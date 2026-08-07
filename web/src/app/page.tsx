@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
 import {
   Sparkles, Shield, BarChart3, Users, Rocket,
   ArrowRight, Star, CheckCircle2, Download, Smartphone,
@@ -43,14 +43,18 @@ const InstilifyWordmark = ({ className = "" }: { className?: string }) => (
 );
 
 /* ─── Animations ─── */
-const fadeUp = {
+// Framer's `ease` takes a cubic-bezier 4-tuple; a bare array literal widens
+// to number[] and fails to match. Annotating as Variants types it correctly.
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+const fadeUp: Variants = {
   hidden: { opacity: 0, y: 30 },
   visible: (i: number) => ({
     opacity: 1, y: 0,
-    transition: { delay: i * 0.1, duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+    transition: { delay: i * 0.1, duration: 0.6, ease: EASE_OUT }
   }),
 };
-const stagger = { visible: { transition: { staggerChildren: 0.08 } } };
+const stagger: Variants = { visible: { transition: { staggerChildren: 0.08 } } };
 
 /* ─── Data ─── */
 const FEATURES = [

@@ -1,50 +1,75 @@
 # Instilify
 
-Creator-commerce app for brands and creators — campaigns, escrow payments, AI creator discovery and chat.
-Built with Expo (SDK 57) + Expo Router + React Native 0.86.
+Creator-commerce platform — brands run campaigns, creators get paid through escrow.
+Three projects in one repo.
 
-## Run it
+| | Stack | Runs on |
+|---|---|---|
+| **Mobile app** (repo root) | Expo SDK 57 · Expo Router · React Native 0.86 | iOS · Android · web |
+| **`server/`** | NestJS · Prisma · PostgreSQL · Redis | `:3000` |
+| **`web/`** | Next.js · Tailwind · Framer Motion | `:3001` |
+
+---
+
+## Getting started
+
+Each project installs separately — there is no workspace linking yet.
 
 ```bash
+# Mobile app
 npm install
-npm start          # then press i / a, or scan the QR code
-npm run ios        # iOS simulator
-npm run android    # Android emulator
-npm run web        # browser
+npm start                 # then press i / a, or scan the QR
+
+# API server
+cd server
+npm install
+cp .env.example .env      # fill DATABASE_URL, REDIS_URL, JWT_SECRET
+npx prisma generate
+npm run db:push
+npm run db:seed
+npm run dev
+
+# Web client
+cd web
+npm install
+npm run dev
 ```
 
-Before committing:
+## Checks
+
+All three are green. Run them before pushing — CI runs the same three jobs.
 
 ```bash
-npm run typecheck   # tsc --noEmit
-npm test            # jest-expo
+npm run typecheck                       # mobile app
+npm test                                # 28 tests
+
+cd server && npx tsc -p tsconfig.json --noEmit && npm run build
+cd web    && npx tsc -p tsconfig.json --noEmit && npm run build
 ```
 
-## How it's put together
+The mobile app's `tsconfig.json` **excludes `server/` and `web/`**. They have their own
+configs — NestJS needs decorator support that the Expo config does not enable, and
+type-checking them with the wrong compiler options produced ~300 phantom errors.
+
+---
+
+## Mobile app
 
 ```
-app/                      Expo Router file-based routes
-  _layout.tsx             Providers, splash gate, auth redirect guard
-  (tabs)/                 Home · Campaigns · Chat · Wallet · Profile
-  onboarding.tsx          4-slide intro (shown once, persisted)
-  login.tsx / register.tsx
-  discover.tsx            Creator search + AI Smart Match ranking
-  conversation.tsx        Message thread (reads ?id & ?name)
-  campaign-new.tsx        Create-campaign form
-  edit-profile.tsx        Edit name / handle / bio / role
-  analytics.tsx           KPIs, revenue chart, platform mix (7d / 30d / 12mo)
-  notifications.tsx       Filterable feed with read state
-  modal.tsx               Generic themed detail sheet
+app/                    84 routes (Expo Router, file-based)
+  _layout.tsx           Providers, splash gate, auth redirect guard
+  (tabs)/               Home · Campaigns · Chat · Wallet · Profile
+components/             Shared UI — import from '@/components'
 constants/
-  theme.ts                Palette, gradients, alpha() helper — single source of colour truth
-  mockData.ts             Demo creators, campaigns, conversations, threads
+  theme.ts              Palette, gradients, radius, spacing, alpha()
+  mockData.ts           Demo seed data
 lib/
-  auth.tsx                AuthProvider: session, onboarding flag, sign in/up/out
-  campaigns.tsx           CampaignsProvider: campaign list + addCampaign
-  chat.tsx                ChatProvider: threads, send, unread counts
-  notifications.tsx       NotificationsProvider: feed + read state
-  storage.ts              SecureStore on native, localStorage on web
-  usePersistedState.ts    useState backed by storage, scoped per account
+  auth.tsx              Session, onboarding flag, sign in/up/out
+  campaigns.tsx         Campaign list + addCampaign
+  chat.tsx              Threads, send, unread counts
+  notifications.tsx     Feed + read state
+  storage.ts            SecureStore on native, localStorage on web
+  usePersistedState.ts  useState backed by storage, scoped per account
 ```
 
 ### State and persistence
@@ -56,71 +81,84 @@ tab badge never cleared.
 
 `usePersistedState` writes each provider's state to device storage under a key
 scoped to the signed-in account (`instilify.campaigns.<account>`), so two people
-sharing a device never see each other's data. Writes are gated on which key has
+sharing a device never see each other's data. Writes are gated on *which* key has
 finished hydrating — otherwise the seed value would overwrite stored data on
-launch, and the previous account's data would be written under the new
-account's key on switch.
+launch, and the previous account's data would be written under the new account's
+key on switch.
 
 Stored chat threads are capped at 50 messages each; the native backing store is
-the keychain, which is not meant for bulk data. Swap `lib/storage.ts` for a real
-database when the backend lands.
+the keychain, which is not meant for bulk data.
 
 ### Auth
 
-`lib/auth.tsx` mints a session locally — there is no backend yet. Sessions persist through
-`expo-secure-store` (native) or `localStorage` (web) so a restart keeps you signed in.
+`lib/auth.tsx` mints sessions locally — the mobile app is not wired to `server/`
+yet. To connect it, replace the bodies of `signIn` / `signUp`. Nothing else needs
+to change: every screen reads from `useAuth()`.
 
-To connect a real API, replace the bodies of `signIn` / `signUp` in `lib/auth.tsx`. Nothing
-else in the app needs to change — every screen reads from `useAuth()`.
+The redirect guard in `app/_layout.tsx`:
 
-The redirect guard lives in `app/_layout.tsx`:
-
-- no session + onboarding not seen → `/onboarding`
-- no session + onboarding seen → `/login`
-- signed in but sitting on a public route → `/(tabs)`
+- no session, onboarding unseen → `/onboarding`
+- no session, onboarding seen → `/login`
+- signed in, profile incomplete → `/profile-setup`
+- signed in on a public route → `/(tabs)`
 
 ### Styling
 
-Import colours from `constants/theme.ts`, not hex literals:
+Import from `constants/theme.ts` rather than writing hex or raw numbers:
 
 ```ts
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette, radius, spacing } from '@/constants/theme';
 
 backgroundColor: palette.surface
+borderRadius: radius.lg
+padding: spacing.lg
 borderColor: alpha(palette.primary, 0.25)
-<LinearGradient colors={gradients.primary} />
 ```
 
-`gradients.*` are tuples so they satisfy `LinearGradient`'s `readonly [color, color, ...]` prop type.
-The app is dark-only by design — there is no light theme to switch to.
+`gradients.*` are tuples, so they satisfy `LinearGradient`'s `readonly [color, color, ...]`.
+The app is dark-only by design — there is no light theme.
 
-## Still to build
+There is a published design system covering every token and component, including
+the places where the code still diverges from it.
 
-These are wired to an explanatory sheet rather than left as dead buttons:
+---
 
-- Google OAuth on login/register, and password reset
-- Payments: deposit, payout, transfer, invoices (Wallet)
-- Push delivery, connected social accounts, 2FA (Profile)
-- Advanced campaign filters (budget range, deadline, creator tier)
-- Chat attachments and video calls
-- Profile photo upload
+## Secrets
 
-All data still seeds from `constants/mockData.ts` — there is no server, so nothing
-syncs between devices and no one else ever receives your messages.
+`server/.env` holds `DATABASE_URL`, `JWT_SECRET` and `REDIS_URL`. It is gitignored —
+`server/.env.example` is the tracked template and lists every key.
 
-## Builds
+Do not loosen the `.env` rules in `.gitignore`. The previous pattern (`.env*.local`)
+did not match `server/.env`, which meant real credentials were one `git add -A` away
+from entering history permanently.
 
-`eas.json` has development / preview / production profiles. Before the first build:
+## Backup
+
+A bare mirror lives outside this working directory:
 
 ```bash
-npx eas init      # writes extra.eas.projectId into app.json
-npx eas build --profile preview --platform android
+git push backup main                                    # push to it
+git clone ~/Projects/instilify-backup.git instilify     # restore from it
 ```
 
-`eas submit` prompts for store credentials interactively; add a `submit` block to `eas.json`
-once you have an Apple Team ID and a Play service-account key.
+This directory sits under another tool's scratch folder, so the mirror is the only
+thing standing between a scratch cleanup and losing the work. Add a GitHub remote
+when convenient:
 
-**Note:** `app.json` declares `CAMERA` and `READ_EXTERNAL_STORAGE` on Android plus the matching
-iOS usage strings, but no screen uses the camera or photo library yet. Drop them from `app.json`
-before shipping to the stores, or add the media features first — store review flags permissions
-an app never exercises.
+```bash
+gh auth login
+gh repo create instilify --private --source=. --remote=origin --push
+```
+
+---
+
+## Not built yet
+
+- Mobile app talks to `lib/` mocks, not `server/` — no client is wired up
+- Google OAuth, password reset
+- Payments: deposit, payout, transfer, invoices
+- Push delivery, connected social accounts, 2FA
+
+`app.json` declares Android `CAMERA` and `READ_EXTERNAL_STORAGE` plus the matching iOS
+usage strings, but no screen uses the camera or photo library. Drop them before store
+submission, or add the media features first — review flags permissions an app never uses.
