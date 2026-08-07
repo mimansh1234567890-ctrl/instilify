@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 export default function HelpCenterScreen() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function HelpCenterScreen() {
             <Text style={s.csTitle}>Need direct help?</Text>
             <Text style={s.csDesc}>Our creator success team usually responds in under 5 minutes.</Text>
           </View>
-          <TouchableOpacity style={s.csBtn}>
+          <TouchableOpacity onPress={() => notReady('Message')} style={s.csBtn}>
             <Ionicons name="chatbubbles" size={16} color="#fff" />
             <Text style={s.csBtnText}>Chat Now</Text>
           </TouchableOpacity>
@@ -53,7 +54,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Topics</Text>
         <View style={s.grid}>
           {categories.map((c, i) => (
-            <TouchableOpacity key={i} style={s.gridItem}>
+            <TouchableOpacity onPress={() => notReady('Frequently Asked')} key={i} style={s.gridItem}>
               <Ionicons name={c.icon as any} size={24} color={palette.primary} />
               <Text style={s.gridItemText}>{c.title}</Text>
             </TouchableOpacity>

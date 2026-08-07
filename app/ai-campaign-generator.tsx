@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { notReady } from '@/lib/actions';
 
 export default function AiCampaignGeneratorScreen() {
   const router = useRouter();
@@ -115,7 +116,7 @@ export default function AiCampaignGeneratorScreen() {
               <TouchableOpacity style={s.secondaryBtn} onPress={() => setResult(null)}>
                 <Text style={s.secondaryBtnText}>Edit Prompt</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={s.primaryBtn}>
+              <TouchableOpacity onPress={() => notReady('Publish Campaign')} style={s.primaryBtn}>
                 <Text style={s.primaryBtnText}>Publish Campaign</Text>
               </TouchableOpacity>
             </View>

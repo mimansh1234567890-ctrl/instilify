@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { notReady } from '@/lib/actions';
 
 export default function SubscriptionScreen() {
   const router = useRouter();
@@ -61,7 +62,7 @@ export default function SubscriptionScreen() {
             ))}
           </View>
 
-          <TouchableOpacity style={s.upgradeBtn}>
+          <TouchableOpacity onPress={() => notReady('Upgrade to PRO')} style={s.upgradeBtn}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.upgradeBtnGrad}>
               <Text style={s.upgradeBtnText}>Upgrade to PRO</Text>
             </LinearGradient>

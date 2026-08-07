@@ -7,6 +7,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -45,7 +46,7 @@ export default function CreatorDetailScreen() {
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('Save')} style={s.backBtn}>
           <Ionicons name="bookmark-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -85,13 +86,13 @@ export default function CreatorDetailScreen() {
 
         {/* Action Buttons */}
         <View style={s.actionRow}>
-          <TouchableOpacity style={{ flex: 1 }}>
+          <TouchableOpacity onPress={() => notReady('Send')} style={{ flex: 1 }}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtn}>
               <Ionicons name="send" size={16} color="#fff" />
               <Text style={s.primaryBtnText}>Send Proposal</Text>
             </LinearGradient>
           </TouchableOpacity>
-          <TouchableOpacity style={s.secondaryBtn}>
+          <TouchableOpacity onPress={() => notReady('Message')} style={s.secondaryBtn}>
             <Ionicons name="chatbubble-outline" size={18} color={palette.primary} />
           </TouchableOpacity>
         </View>

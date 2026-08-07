@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 const DAY_SIZE = (width - spacing.lg * 2 - 6 * 4) / 7;
@@ -103,7 +104,7 @@ export default function CalendarScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Calendar</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('Create')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -169,7 +170,7 @@ export default function CalendarScreen() {
             <View style={s.emptyEvents}>
               <Ionicons name="calendar-outline" size={40} color={palette.textGhost} />
               <Text style={s.emptyEventsText}>No events scheduled</Text>
-              <TouchableOpacity style={s.addEventBtn}>
+              <TouchableOpacity onPress={() => notReady('Create')} style={s.addEventBtn}>
                 <Ionicons name="add" size={16} color={palette.primary} />
                 <Text style={s.addEventText}>Add Event</Text>
               </TouchableOpacity>

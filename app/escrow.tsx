@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -146,10 +147,10 @@ export default function EscrowScreen() {
                 </View>
                 {item.status === 'held' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
+                    <TouchableOpacity onPress={() => notReady('Release')} style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.mint }]}>Release</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                    <TouchableOpacity onPress={() => notReady('Dispute', 'This is destructive and is not wired up yet — it will ask for confirmation once it is.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.danger }]}>Dispute</Text>
                     </TouchableOpacity>
                   </View>

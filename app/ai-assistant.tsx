@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -158,7 +159,7 @@ export default function AIAssistantScreen() {
             <Text style={s.headerSub}>Always available</Text>
           </View>
         </View>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('More options')} style={s.backBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -203,7 +204,7 @@ export default function AIAssistantScreen() {
 
         {/* Input */}
         <View style={s.inputBar}>
-          <TouchableOpacity style={s.attachBtn}>
+          <TouchableOpacity onPress={() => notReady('Create')} style={s.attachBtn}>
             <Ionicons name="add-circle-outline" size={24} color={palette.textDim} />
           </TouchableOpacity>
           <View style={s.inputWrap}>

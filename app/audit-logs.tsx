@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 export default function AuditLogsScreen() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function AuditLogsScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Security Logs</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="download-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.backBtn}><Ionicons name="download-outline" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

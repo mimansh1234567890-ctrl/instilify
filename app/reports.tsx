@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline, StatCard } from '@/components/Charts';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -22,7 +23,7 @@ export default function ReportsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Reports</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.backBtn}>
           <Ionicons name="download-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>

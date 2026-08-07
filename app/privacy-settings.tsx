@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 export default function PrivacySettingsScreen() {
   const router = useRouter();
@@ -64,11 +65,11 @@ export default function PrivacySettingsScreen() {
           <SettingRow title="Anonymous Data Sharing" desc="Share anonymous usage data to help improve our AI algorithms." value={settings.dataSharing} onToggle={() => toggle('dataSharing')} />
         </View>
 
-        <TouchableOpacity style={s.dangerBtn}>
+        <TouchableOpacity onPress={() => notReady('Request Data Archive')} style={s.dangerBtn}>
           <Text style={s.dangerText}>Request Data Archive</Text>
         </TouchableOpacity>
         
-        <TouchableOpacity style={[s.dangerBtn, { marginTop: spacing.md, borderWidth: 0, backgroundColor: alpha(palette.danger, 0.1) }]}>
+        <TouchableOpacity onPress={() => notReady('Delete Account', 'This is destructive and is not wired up yet — it will ask for confirmation once it is.')} style={[s.dangerBtn, { marginTop: spacing.md, borderWidth: 0, backgroundColor: alpha(palette.danger, 0.1) }]}>
           <Text style={[s.dangerText, { color: palette.danger }]}>Delete Account</Text>
         </TouchableOpacity>
 

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -29,7 +30,7 @@ export default function AIInsightsScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>AI Insights</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Refresh')} style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -74,7 +75,7 @@ export default function AIInsightsScreen() {
                     <Ionicons name="flash" size={12} color={palette.mint} />
                     <Text style={s.impactText}>{insight.impact}</Text>
                   </View>
-                  <TouchableOpacity style={s.actionBtn}>
+                  <TouchableOpacity onPress={() => notReady('Apply This Insight')} style={s.actionBtn}>
                     <Text style={s.actionBtnText}>Apply This Insight</Text>
                     <Ionicons name="arrow-forward" size={14} color={palette.primary} />
                   </TouchableOpacity>
@@ -85,7 +86,7 @@ export default function AIInsightsScreen() {
         </View>
 
         {/* AI Chat CTA */}
-        <TouchableOpacity style={s.chatCTA}>
+        <TouchableOpacity onPress={() => notReady('AI assist')} style={s.chatCTA}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.chatCTAGrad}>
             <Ionicons name="sparkles" size={20} color="#fff" />
             <View>

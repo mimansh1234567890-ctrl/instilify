@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -152,7 +153,7 @@ export default function MilestonesScreen() {
                         </View>
                       ))}
                       {milestone.status === 'active' && (
-                        <TouchableOpacity style={s.submitBtn}>
+                        <TouchableOpacity onPress={() => notReady('Submit for Review')} style={s.submitBtn}>
                           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
                             <Text style={s.submitBtnText}>Submit for Review</Text>
                           </LinearGradient>

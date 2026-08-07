@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
 import { useAuth } from '@/lib/auth';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -232,7 +233,7 @@ export default function MediaKitScreen() {
             ))}
 
             {/* CTA */}
-            <TouchableOpacity style={{ marginTop: spacing.xl }}>
+            <TouchableOpacity onPress={() => notReady('Send')} style={{ marginTop: spacing.xl }}>
               <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ctaBtn}>
                 <Ionicons name="send" size={18} color="#fff" />
                 <Text style={s.ctaBtnText}>Contact for Custom Package</Text>

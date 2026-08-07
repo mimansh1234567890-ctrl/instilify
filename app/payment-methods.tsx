@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -63,7 +64,7 @@ export default function PaymentMethodsScreen() {
           ))}
 
           {/* Add New */}
-          <TouchableOpacity style={s.addCard}>
+          <TouchableOpacity onPress={() => notReady('Create')} style={s.addCard}>
             <Ionicons name="add-circle-outline" size={22} color={palette.primary} />
             <Text style={s.addText}>Add Payment Method</Text>
           </TouchableOpacity>

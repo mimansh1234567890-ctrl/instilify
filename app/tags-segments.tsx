@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const TAGS = [
   { id: '1', name: 'VIP Brands', count: 12, color: palette.amber },
@@ -74,7 +75,7 @@ export default function TagsSegmentsScreen() {
                   <Text style={s.segName}>{seg.name}</Text>
                   <Text style={s.segDesc}>{seg.desc}</Text>
                 </View>
-                <TouchableOpacity>
+                <TouchableOpacity onPress={() => notReady('More options')}>
                   <Ionicons name="ellipsis-horizontal" size={18} color={palette.textDim} />
                 </TouchableOpacity>
               </View>

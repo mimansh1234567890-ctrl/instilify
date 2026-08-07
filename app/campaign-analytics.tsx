@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline } from '@/components/Charts';
+import { shareText } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -59,7 +60,7 @@ export default function CampaignAnalyticsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Campaign Analytics</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
           <Ionicons name="share-outline" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>

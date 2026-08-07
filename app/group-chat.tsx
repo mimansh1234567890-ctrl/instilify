@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const MESSAGES = [
   { id: '1', text: 'Hey team, just shared the moodboard for the upcoming reel. Thoughts?', sender: 'You', time: '10:42 AM', isMe: true },
@@ -55,9 +56,9 @@ export default function GroupChatScreen() {
         </ScrollView>
 
         <View style={s.inputArea}>
-          <TouchableOpacity style={s.attachBtn}><Ionicons name="add" size={24} color={palette.textDim} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => notReady('Create')} style={s.attachBtn}><Ionicons name="add" size={24} color={palette.textDim} /></TouchableOpacity>
           <TextInput style={s.input} placeholder="Type a message..." placeholderTextColor={palette.textGhost} multiline />
-          <TouchableOpacity style={s.sendBtn}><Ionicons name="send" size={16} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity onPress={() => notReady('Send')} style={s.sendBtn}><Ionicons name="send" size={16} color="#fff" /></TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

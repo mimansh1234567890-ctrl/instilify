@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 export default function ContentSchedulerScreen() {
   const router = useRouter();
@@ -29,7 +30,7 @@ export default function ContentSchedulerScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Scheduler</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Create')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
       </View>
 
       {/* Calendar Strip */}

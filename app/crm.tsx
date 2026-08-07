@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
@@ -120,7 +121,7 @@ export default function CRMScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>CRM</Text>
-        <TouchableOpacity style={s.addBtn}>
+        <TouchableOpacity onPress={() => notReady('Sales Pipeline')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="person-add" size={18} color="#fff" />
           </LinearGradient>
@@ -146,7 +147,7 @@ export default function CRMScreen() {
           placeholderTextColor={palette.textGhost}
           style={s.searchInput}
         />
-        <TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Filters')}>
           <Ionicons name="filter" size={18} color={palette.textDim} />
         </TouchableOpacity>
       </View>

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -53,7 +54,7 @@ export default function ConnectSocialsScreen() {
                 <Text style={s.platformHandle}>{p.handle} · {p.followers} followers</Text>
               </View>
               <View style={s.connectedBadge}><Ionicons name="checkmark-circle" size={14} color={palette.mint} /><Text style={s.connectedText}>Connected</Text></View>
-              <TouchableOpacity style={s.disconnectBtn}><Ionicons name="ellipsis-horizontal" size={16} color={palette.textDim} /></TouchableOpacity>
+              <TouchableOpacity onPress={() => notReady('More options')} style={s.disconnectBtn}><Ionicons name="ellipsis-horizontal" size={16} color={palette.textDim} /></TouchableOpacity>
             </View>
           ))}
         </View>
@@ -62,7 +63,7 @@ export default function ConnectSocialsScreen() {
         <Text style={s.sectionTitle}>Available Platforms</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {available.map(p => (
-            <TouchableOpacity key={p.key} style={s.platformCard}>
+            <TouchableOpacity onPress={() => notReady('Tap to connect')} key={p.key} style={s.platformCard}>
               <View style={[s.platformIcon, { backgroundColor: alpha(p.color, 0.12) }]}>
                 <Ionicons name={p.icon as any} size={20} color={p.color} />
               </View>

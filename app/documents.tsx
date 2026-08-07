@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -62,7 +63,7 @@ export default function DocumentsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Documents</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('Upload')} style={s.backBtn}>
           <Ionicons name="cloud-upload-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -155,7 +156,7 @@ export default function DocumentsScreen() {
         </View>
 
         {/* Upload CTA */}
-        <TouchableOpacity style={s.uploadCard}>
+        <TouchableOpacity onPress={() => notReady('Upload')} style={s.uploadCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadGrad}>
             <Ionicons name="cloud-upload" size={24} color="#fff" />
             <Text style={s.uploadTitle}>Upload Document</Text>

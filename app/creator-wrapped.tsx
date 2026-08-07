@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { shareText } from '@/lib/actions';
 
 const { width, height: screenHeight } = Dimensions.get('window');
 
@@ -91,7 +92,7 @@ export default function CreatorWrappedScreen() {
             <View key={i} style={[s.progressDot, i === slide && s.progressDotActive, i < slide && s.progressDotDone]} />
           ))}
         </View>
-        <TouchableOpacity style={s.closeBtn}>
+        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.closeBtn}>
           <Ionicons name="share-outline" size={18} color="#fff" />
         </TouchableOpacity>
       </View>

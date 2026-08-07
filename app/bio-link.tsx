@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { copyText, notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -25,7 +26,7 @@ export default function BioLinkScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Bio Link</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="eye-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Preview')} style={s.backBtn}><Ionicons name="eye-outline" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -34,7 +35,7 @@ export default function BioLinkScreen() {
           <View style={s.previewAvatar}><Text style={s.previewAvatarText}>P</Text></View>
           <Text style={s.previewName}>@priyasharma</Text>
           <Text style={s.previewUrl}>instilify.com/priya</Text>
-          <TouchableOpacity style={s.copyBtn}>
+          <TouchableOpacity onPress={() => copyText('Instilify')} style={s.copyBtn}>
             <Ionicons name="copy-outline" size={14} color={palette.primary} />
             <Text style={s.copyText}>Copy Link</Text>
           </TouchableOpacity>
@@ -72,7 +73,7 @@ export default function BioLinkScreen() {
             </View>
           ))}
 
-          <TouchableOpacity style={s.addLinkBtn}>
+          <TouchableOpacity onPress={() => notReady('Create')} style={s.addLinkBtn}>
             <Ionicons name="add-circle-outline" size={20} color={palette.primary} />
             <Text style={s.addLinkText}>Add New Link</Text>
           </TouchableOpacity>

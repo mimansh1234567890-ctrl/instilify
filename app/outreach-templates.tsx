@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { copyText, notReady } from '@/lib/actions';
 
 const TEMPLATES = [
   { id: '1', name: 'Cold Pitch - Fashion', subject: 'Collab Inquiry: [MyName] x [BrandName]', usage: 45, successRate: '28%' },
@@ -26,7 +27,7 @@ export default function OutreachTemplatesScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* AI Generator CTA */}
-        <TouchableOpacity style={s.aiCtaCard}>
+        <TouchableOpacity onPress={() => notReady('AI assist')} style={s.aiCtaCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCtaGrad}>
             <Ionicons name="sparkles" size={24} color="#fff" />
             <View style={{ flex: 1 }}>
@@ -49,7 +50,7 @@ export default function OutreachTemplatesScreen() {
               <View style={s.tempHeader}>
                 <View style={s.tempIcon}><Ionicons name="mail" size={16} color={palette.primary} /></View>
                 <Text style={s.tempName}>{t.name}</Text>
-                <TouchableOpacity><Ionicons name="copy-outline" size={16} color={palette.textDim} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => copyText('Instilify')}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></TouchableOpacity>
               </View>
               <View style={s.tempBody}>
                 <Text style={s.subjLabel}>Subject</Text>

@@ -7,13 +7,19 @@
     "icon": "./assets/images/icon.png",
     "scheme": "instilify",
     "userInterfaceStyle": "dark",
+    "primaryColor": "#7c5cfc",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.instilify.app",
       "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
-        "NSCameraUsageDescription": "Instilify needs camera access to create content.",
-        "NSPhotoLibraryUsageDescription": "Instilify needs photo access to upload media."
+        "NSPhotoLibraryUsageDescription": "Instilify uses your photo library so you can set a profile picture and attach media to campaigns."
       }
     },
     "android": {
@@ -25,10 +31,6 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE"
-      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -39,6 +41,13 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Instilify uses your photo library so you can set a profile picture and attach media to campaigns."
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -46,8 +55,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#0c0c1d"
         }
-      ],
-      "expo-image"
+      ]
     ],
     "experiments": {
       "typedRoutes": true

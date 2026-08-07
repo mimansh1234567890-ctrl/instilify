@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const FOLDERS = [
   { name: 'Contracts', count: 12, size: '24 MB', icon: 'folder', color: palette.amber },
@@ -36,7 +37,7 @@ export default function FileBrowserScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Files</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Create')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -76,7 +77,7 @@ export default function FileBrowserScreen() {
                   <Text style={s.fileName} numberOfLines={1}>{file.name}</Text>
                   <Text style={s.fileMeta}>{file.date} · {file.size}</Text>
                 </View>
-                <TouchableOpacity><Ionicons name="ellipsis-vertical" size={18} color={palette.textDim} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => notReady('More options')}><Ionicons name="ellipsis-vertical" size={18} color={palette.textDim} /></TouchableOpacity>
               </TouchableOpacity>
             );
           })}

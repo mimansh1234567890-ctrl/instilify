@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 type Activity = { id: string; type: string; action: string; detail: string; time: string; icon: string; color: string; };
 
@@ -40,7 +41,7 @@ export default function ActivityTimelineScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Activity</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="filter-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Filters')} style={s.backBtn}><Ionicons name="filter-outline" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

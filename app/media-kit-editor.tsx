@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -24,7 +25,7 @@ export default function MediaKitEditorScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Edit Media Kit</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Preview')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <View style={s.tabs}>
@@ -61,7 +62,7 @@ export default function MediaKitEditorScreen() {
               ))}
             </View>
 
-            <TouchableOpacity style={s.addBlockBtn}>
+            <TouchableOpacity onPress={() => notReady('Create')} style={s.addBlockBtn}>
               <Ionicons name="add" size={18} color={palette.primary} />
               <Text style={s.addBlockText}>Add Custom Block</Text>
             </TouchableOpacity>
@@ -73,7 +74,7 @@ export default function MediaKitEditorScreen() {
             <Text style={s.sectionTitle}>Color Palette</Text>
             <View style={s.colorGrid}>
               {['#000000', '#1C1C1E', '#FFFFFF', '#00d4ff', '#a855f7', '#E4405F'].map((c, i) => (
-                <TouchableOpacity key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
+                <TouchableOpacity onPress={() => notReady('Typography')} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
               ))}
             </View>
 
@@ -87,7 +88,7 @@ export default function MediaKitEditorScreen() {
       </ScrollView>
 
       <View style={s.footer}>
-        <TouchableOpacity style={s.publishBtn}>
+        <TouchableOpacity onPress={() => notReady('Publish Changes')} style={s.publishBtn}>
           <Text style={s.publishBtnText}>Publish Changes</Text>
         </TouchableOpacity>
       </View>

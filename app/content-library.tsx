@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
@@ -73,7 +74,7 @@ export default function ContentLibraryScreen() {
           <TouchableOpacity onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </TouchableOpacity>
-          <TouchableOpacity style={s.backBtn}>
+          <TouchableOpacity onPress={() => notReady('Upload')} style={s.backBtn}>
             <Ionicons name="cloud-upload" size={18} color={palette.text} />
           </TouchableOpacity>
         </View>
@@ -153,7 +154,7 @@ export default function ContentLibraryScreen() {
         )}
 
         {/* Upload CTA */}
-        <TouchableOpacity style={s.uploadCta}>
+        <TouchableOpacity onPress={() => notReady('Create')} style={s.uploadCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadCtaGrad}>
             <Ionicons name="add-circle" size={24} color="#fff" />
             <Text style={s.uploadCtaTitle}>Upload Content</Text>

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { copyText, notReady, shareText } from '@/lib/actions';
 
 export default function InvoiceDetailScreen() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function InvoiceDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Invoice</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
           <Ionicons name="share-outline" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -96,15 +97,15 @@ export default function InvoiceDetailScreen() {
 
         {/* Actions */}
         <View style={s.actionsRow}>
-          <TouchableOpacity style={s.actionCard}>
+          <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.actionCard}>
             <Ionicons name="download-outline" size={20} color={palette.primary} />
             <Text style={s.actionText}>Download PDF</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.actionCard}>
+          <TouchableOpacity onPress={() => notReady('Email')} style={s.actionCard}>
             <Ionicons name="mail-outline" size={20} color={palette.mint} />
             <Text style={s.actionText}>Resend</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.actionCard}>
+          <TouchableOpacity onPress={() => copyText('Instilify')} style={s.actionCard}>
             <Ionicons name="copy-outline" size={20} color={palette.amber} />
             <Text style={s.actionText}>Duplicate</Text>
           </TouchableOpacity>

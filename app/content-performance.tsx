@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { notReady } from '@/lib/actions';
 
 const POSTS = [
   { id: '1', type: 'reel', title: 'Summer Morning Routine', platform: 'instagram', views: '2.4M', likes: '145K', comments: '3.2K', shares: '12K', engagement: '6.8%', rating: 'exceptional' },
@@ -30,7 +31,7 @@ export default function ContentPerformanceScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Content Performance</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="filter-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Filters')} style={s.backBtn}><Ionicons name="filter-outline" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

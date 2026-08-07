@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -140,7 +141,7 @@ export default function IntegrationsScreen() {
             <Text style={s.apiTitle}>API Access</Text>
             <Text style={s.apiSub}>Build custom integrations with our REST API</Text>
           </View>
-          <TouchableOpacity style={s.apiBtn}>
+          <TouchableOpacity onPress={() => notReady('View Docs')} style={s.apiBtn}>
             <Text style={s.apiBtnText}>View Docs</Text>
           </TouchableOpacity>
         </View>
@@ -152,7 +153,7 @@ export default function IntegrationsScreen() {
             <Text style={s.apiTitle}>Webhooks</Text>
             <Text style={s.apiSub}>Receive real-time event notifications</Text>
           </View>
-          <TouchableOpacity style={s.apiBtn}>
+          <TouchableOpacity onPress={() => notReady('Configure')} style={s.apiBtn}>
             <Text style={s.apiBtnText}>Configure</Text>
           </TouchableOpacity>
         </View>

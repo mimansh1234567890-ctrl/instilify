@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { copyText, notReady } from '@/lib/actions';
 
 export default function CaptionGeneratorScreen() {
   const router = useRouter();
@@ -97,9 +98,9 @@ export default function CaptionGeneratorScreen() {
                   <View style={s.captionHeader}>
                     <Text style={s.captionNumber}>Option {i + 1}</Text>
                     <View style={s.captionActions}>
-                      <TouchableOpacity style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></TouchableOpacity>
-                      <TouchableOpacity style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
-                      <TouchableOpacity style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => copyText('Instilify')} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => notReady('Edit')} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => notReady('Like')} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
                     </View>
                   </View>
                   <Text style={s.captionText}>{caption}</Text>

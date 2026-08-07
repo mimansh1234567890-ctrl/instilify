@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const FOLLOW_UPS = [
   { id: '1', brand: 'Samsung India', contact: 'Rohan Gupta', context: 'Sent media kit 3 days ago. No response.', priority: 'high', due: 'Today, 2:00 PM', avatar: 'S' },
@@ -31,7 +32,7 @@ export default function FollowUpQueueScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Follow-up Queue</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="checkmark-done" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('You have')} style={s.backBtn}><Ionicons name="checkmark-done" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -62,15 +63,15 @@ export default function FollowUpQueueScreen() {
                   
                   {!isDone && (
                     <View style={s.actionRow}>
-                      <TouchableOpacity style={s.actionBtn}>
+                      <TouchableOpacity onPress={() => notReady('Email')} style={s.actionBtn}>
                         <Ionicons name="mail" size={12} color={palette.primary} />
                         <Text style={s.actionText}>Email Template</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={s.actionBtn}>
+                      <TouchableOpacity onPress={() => notReady('WhatsApp')} style={s.actionBtn}>
                         <Ionicons name="logo-whatsapp" size={12} color={palette.mint} />
                         <Text style={[s.actionText, { color: palette.mint }]}>WhatsApp</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={s.actionBtn}>
+                      <TouchableOpacity onPress={() => notReady('Snooze')} style={s.actionBtn}>
                         <Ionicons name="time" size={12} color={palette.textDim} />
                         <Text style={[s.actionText, { color: palette.textDim }]}>Snooze</Text>
                       </TouchableOpacity>

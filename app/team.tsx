@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -107,7 +108,7 @@ export default function TeamScreen() {
                   placeholderTextColor="rgba(255,255,255,0.5)"
                   style={s.inviteInput}
                 />
-                <TouchableOpacity style={s.inviteBtn}>
+                <TouchableOpacity onPress={() => notReady('Send')} style={s.inviteBtn}>
                   <Text style={s.inviteBtnText}>Send</Text>
                 </TouchableOpacity>
               </View>

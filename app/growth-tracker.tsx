@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { shareText } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -22,7 +23,7 @@ export default function GrowthTrackerScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Growth Tracker</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="share-social-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}><Ionicons name="share-social-outline" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

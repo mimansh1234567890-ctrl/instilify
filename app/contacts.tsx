@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -144,13 +145,13 @@ export default function ContactsScreen() {
               </View>
 
               <View style={s.contactActions}>
-                <TouchableOpacity style={s.actionBtn}>
+                <TouchableOpacity onPress={() => notReady('Call')} style={s.actionBtn}>
                   <Ionicons name="call-outline" size={14} color={palette.mint} />
                 </TouchableOpacity>
-                <TouchableOpacity style={s.actionBtn}>
+                <TouchableOpacity onPress={() => notReady('Email')} style={s.actionBtn}>
                   <Ionicons name="mail-outline" size={14} color={palette.primary} />
                 </TouchableOpacity>
-                <TouchableOpacity style={s.actionBtn}>
+                <TouchableOpacity onPress={() => notReady('Message')} style={s.actionBtn}>
                   <Ionicons name="chatbubble-outline" size={14} color={palette.amber} />
                 </TouchableOpacity>
               </View>

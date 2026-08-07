@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -49,7 +50,7 @@ export default function SupportScreen() {
                 <Ionicons name="mail" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Email</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={s.contactBtn}>
+              <TouchableOpacity onPress={() => notReady('Message')} style={s.contactBtn}>
                 <Ionicons name="chatbubble" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Live Chat</Text>
               </TouchableOpacity>
@@ -67,7 +68,7 @@ export default function SupportScreen() {
             { icon: 'shield-outline', label: 'Security', color: palette.blue },
             { icon: 'people-outline', label: 'Account', color: palette.pink },
           ].map((item, i) => (
-            <TouchableOpacity key={i} style={s.helpCard}>
+            <TouchableOpacity onPress={() => notReady('Frequently Asked Questions')} key={i} style={s.helpCard}>
               <Ionicons name={item.icon as any} size={22} color={item.color} />
               <Text style={s.helpLabel}>{item.label}</Text>
             </TouchableOpacity>
@@ -112,7 +113,7 @@ export default function SupportScreen() {
             numberOfLines={4}
             textAlignVertical="top"
           />
-          <TouchableOpacity activeOpacity={0.8}>
+          <TouchableOpacity onPress={() => notReady('Send')} activeOpacity={0.8}>
             <LinearGradient
               colors={message.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}

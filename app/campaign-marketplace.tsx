@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -43,7 +44,7 @@ export default function CampaignMarketplace() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Campaign Marketplace</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('Filters')} style={s.backBtn}>
           <Ionicons name="options-outline" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -125,13 +126,13 @@ export default function CampaignMarketplace() {
               </View>
 
               <View style={s.briefActions}>
-                <TouchableOpacity style={s.applyBtn}>
+                <TouchableOpacity onPress={() => notReady('Apply Now')} style={s.applyBtn}>
                   <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.applyBtnGrad}>
                     <Text style={s.applyBtnText}>Apply Now</Text>
                     <Ionicons name="arrow-forward" size={14} color="#fff" />
                   </LinearGradient>
                 </TouchableOpacity>
-                <TouchableOpacity style={s.saveBtn}>
+                <TouchableOpacity onPress={() => notReady('Save')} style={s.saveBtn}>
                   <Ionicons name="bookmark-outline" size={18} color={palette.textDim} />
                 </TouchableOpacity>
               </View>

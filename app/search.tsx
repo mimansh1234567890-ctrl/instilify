@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -136,7 +137,7 @@ export default function SearchScreen() {
             <View style={s.section}>
               <View style={s.sectionHeader}>
                 <Text style={s.sectionTitle}>Recent</Text>
-                <TouchableOpacity><Text style={s.clearText}>Clear</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => notReady('Clear')}><Text style={s.clearText}>Clear</Text></TouchableOpacity>
               </View>
               {RECENT.map((item, i) => (
                 <TouchableOpacity key={i} style={s.recentRow} onPress={() => setQuery(item)}>

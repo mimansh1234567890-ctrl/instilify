@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 export default function SecuritySettingsScreen() {
   const router = useRouter();
@@ -67,7 +68,7 @@ export default function SecuritySettingsScreen() {
         </View>
 
         {/* Change Password */}
-        <TouchableOpacity style={s.actionRow}>
+        <TouchableOpacity onPress={() => notReady('Change Password')} style={s.actionRow}>
           <View style={[s.settingIcon, { backgroundColor: alpha(palette.amber, 0.1) }]}>
             <Ionicons name="lock-closed" size={16} color={palette.amber} />
           </View>
@@ -90,7 +91,7 @@ export default function SecuritySettingsScreen() {
               {session.current ? (
                 <View style={s.currentBadge}><Text style={s.currentText}>CURRENT</Text></View>
               ) : (
-                <TouchableOpacity><Ionicons name="close-circle" size={18} color={palette.danger} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => notReady('Recent Login Activity')}><Ionicons name="close-circle" size={18} color={palette.danger} /></TouchableOpacity>
               )}
             </View>
           ))}
@@ -112,7 +113,7 @@ export default function SecuritySettingsScreen() {
 
         {/* Danger Zone */}
         <Text style={s.sectionTitle}>Danger Zone</Text>
-        <TouchableOpacity style={s.dangerCard}>
+        <TouchableOpacity onPress={() => notReady('Delete Account', 'This is destructive and is not wired up yet — it will ask for confirmation once it is.')} style={s.dangerCard}>
           <Ionicons name="warning" size={18} color={palette.danger} />
           <View style={{ flex: 1 }}>
             <Text style={s.dangerLabel}>Delete Account</Text>

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 type MilestoneStatus = 'completed' | 'in_progress' | 'pending';
 
@@ -57,7 +58,7 @@ export default function ContractDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Contract</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('More options')} style={s.backBtn}>
           <Ionicons name="ellipsis-horizontal" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -147,11 +148,11 @@ export default function ContractDetailScreen() {
 
       {/* Bottom Actions */}
       <View style={s.bottomBar}>
-        <TouchableOpacity style={s.downloadBtn}>
+        <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.downloadBtn}>
           <Ionicons name="download-outline" size={16} color={palette.textDim} />
           <Text style={s.downloadBtnText}>PDF</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+        <TouchableOpacity onPress={() => notReady('Edit')} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
             <Ionicons name="create-outline" size={16} color="#fff" />
             <Text style={s.primaryBtnText}>Request Amendment</Text>

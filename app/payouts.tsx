@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -54,7 +55,7 @@ export default function PayoutsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Payouts</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.backBtn}>
           <Ionicons name="download-outline" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -120,7 +121,7 @@ export default function PayoutsScreen() {
                   {payout.campaign && <Text style={s.payoutCampaign}>{payout.campaign}</Text>}
                 </View>
                 {payout.status === 'failed' && (
-                  <TouchableOpacity style={s.retryBtn}>
+                  <TouchableOpacity onPress={() => notReady('Refresh')} style={s.retryBtn}>
                     <Ionicons name="refresh" size={14} color={palette.primary} />
                     <Text style={s.retryText}>Retry Payout</Text>
                   </TouchableOpacity>

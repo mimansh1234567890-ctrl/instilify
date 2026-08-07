@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -53,7 +54,7 @@ export default function BrandDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Brand</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => notReady('More options')} style={s.backBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -80,11 +81,11 @@ export default function BrandDetailScreen() {
               ))}
             </View>
             <View style={s.heroBtns}>
-              <TouchableOpacity style={s.heroBtn}>
+              <TouchableOpacity onPress={() => notReady('Message')} style={s.heroBtn}>
                 <Ionicons name="chatbubble" size={16} color="#fff" />
                 <Text style={s.heroBtnText}>Message</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[s.heroBtn, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
+              <TouchableOpacity onPress={() => notReady('Call')} style={[s.heroBtn, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
                 <Ionicons name="call" size={16} color="#fff" />
                 <Text style={s.heroBtnText}>Call</Text>
               </TouchableOpacity>
@@ -114,7 +115,7 @@ export default function BrandDetailScreen() {
                 <Text style={s.contactRole}>{brand.contactRole}</Text>
                 <Text style={s.contactEmail}>{brand.contactEmail}</Text>
               </View>
-              <TouchableOpacity style={s.contactBtn}>
+              <TouchableOpacity onPress={() => notReady('Email')} style={s.contactBtn}>
                 <Ionicons name="mail" size={16} color={palette.primary} />
               </TouchableOpacity>
             </View>
