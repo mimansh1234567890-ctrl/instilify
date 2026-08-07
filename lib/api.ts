@@ -1,0 +1,243 @@
+import { getItem, setItem, removeItem } from './storage';
+
+const API_BASE = __DEV__
+  ? 'http://localhost:3001/api'
+  : 'https://api.instilify.com/api';
+
+const WS_BASE = __DEV__
+  ? 'http://localhost:3001'
+  : 'https://api.instilify.com';
+
+const TOKEN_KEY = 'instilify.accessToken';
+const REFRESH_KEY = 'instilify.refreshToken';
+
+type RequestOptions = {
+  method?: string;
+  body?: any;
+  headers?: Record<string, string>;
+};
+
+class ApiClient {
+  private accessToken: string | null = null;
+  private refreshToken: string | null = null;
+  private refreshPromise: Promise<void> | null = null;
+
+  async init() {
+    this.accessToken = await getItem(TOKEN_KEY);
+    this.refreshToken = await getItem(REFRESH_KEY);
+  }
+
+  async setTokens(access: string, refresh: string) {
+    this.accessToken = access;
+    this.refreshToken = refresh;
+    await setItem(TOKEN_KEY, access);
+    await setItem(REFRESH_KEY, refresh);
+  }
+
+  async clearTokens() {
+    this.accessToken = null;
+    this.refreshToken = null;
+    await removeItem(TOKEN_KEY);
+    await removeItem(REFRESH_KEY);
+  }
+
+  getAccessToken() {
+    return this.accessToken;
+  }
+
+  getWsBase() {
+    return WS_BASE;
+  }
+
+  private async refreshAccessToken(): Promise<void> {
+    if (!this.refreshToken) throw new Error('No refresh token');
+    
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: this.refreshToken }),
+    });
+
+    if (!res.ok) {
+      await this.clearTokens();
+      throw new Error('Token refresh failed');
+    }
+
+    const data = await res.json();
+    await this.setTokens(data.accessToken, data.refreshToken);
+  }
+
+  async request<T = any>(path: string, options: RequestOptions = {}): Promise<T> {
+    const { method = 'GET', body, headers = {} } = options;
+
+    const doFetch = async () => {
+      const reqHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...headers,
+      };
+
+      if (this.accessToken) {
+        reqHeaders['Authorization'] = `Bearer ${this.accessToken}`;
+      }
+
+      const res = await fetch(`${API_BASE}${path}`, {
+        method,
+        headers: reqHeaders,
+        ...(body && { body: JSON.stringify(body) }),
+      });
+
+      return res;
+    };
+
+    let res = await doFetch();
+
+    // Auto-refresh on 401
+    if (res.status === 401 && this.refreshToken) {
+      if (!this.refreshPromise) {
+        this.refreshPromise = this.refreshAccessToken().finally(() => {
+          this.refreshPromise = null;
+        });
+      }
+      await this.refreshPromise;
+      res = await doFetch();
+    }
+
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: res.statusText }));
+      throw new Error(error.message || `API error ${res.status}`);
+    }
+
+    return res.json();
+  }
+
+  // ── Auth ──
+
+  async register(name: string, email: string, password: string, role: 'CREATOR' | 'BRAND') {
+    const data = await this.request('/auth/register', {
+      method: 'POST',
+      body: { name, email, password, role },
+    });
+    await this.setTokens(data.accessToken, data.refreshToken);
+    return data;
+  }
+
+  async login(email: string, password: string) {
+    const data = await this.request('/auth/login', {
+      method: 'POST',
+      body: { email, password },
+    });
+    await this.setTokens(data.accessToken, data.refreshToken);
+    return data;
+  }
+
+  async googleAuth(idToken: string) {
+    const data = await this.request('/auth/google', {
+      method: 'POST',
+      body: { idToken },
+    });
+    await this.setTokens(data.accessToken, data.refreshToken);
+    return data;
+  }
+
+  async logout() {
+    if (this.refreshToken) {
+      await this.request('/auth/logout', {
+        method: 'POST',
+        body: { refreshToken: this.refreshToken },
+      }).catch(() => {});
+    }
+    await this.clearTokens();
+  }
+
+  // ── Users ──
+
+  getMe() { return this.request('/users/me'); }
+  updateMe(data: any) { return this.request('/users/me', { method: 'PUT', body: data }); }
+  updateCreatorProfile(data: any) { return this.request('/users/me/creator-profile', { method: 'PUT', body: data }); }
+  updatePushToken(pushToken: string) { return this.request('/users/me/push-token', { method: 'PUT', body: { pushToken } }); }
+
+  // ── Campaigns ──
+
+  getCampaigns(params?: { status?: string; niche?: string; page?: number }) {
+    const qs = new URLSearchParams(params as any).toString();
+    return this.request(`/campaigns${qs ? `?${qs}` : ''}`);
+  }
+  getMyCampaigns(page?: number) { return this.request(`/campaigns/mine${page ? `?page=${page}` : ''}`); }
+  getCampaign(id: string) { return this.request(`/campaigns/${id}`); }
+  createCampaign(data: any) { return this.request('/campaigns', { method: 'POST', body: data }); }
+  updateCampaign(id: string, data: any) { return this.request(`/campaigns/${id}`, { method: 'PUT', body: data }); }
+  applyCampaign(id: string, pitch: string, rate?: number) {
+    return this.request(`/campaigns/${id}/apply`, { method: 'POST', body: { pitch, proposedRate: rate } });
+  }
+  updateApplication(appId: string, status: string) {
+    return this.request(`/campaigns/applications/${appId}`, { method: 'PUT', body: { status } });
+  }
+
+  // ── Chat ──
+
+  getConversations() { return this.request('/chat/conversations'); }
+  createConversation(userId: string) { return this.request('/chat/conversations', { method: 'POST', body: { userId } }); }
+  getMessages(conversationId: string, cursor?: string) {
+    return this.request(`/chat/conversations/${conversationId}/messages${cursor ? `?cursor=${cursor}` : ''}`);
+  }
+
+  // ── Wallet ──
+
+  getBalance() { return this.request('/wallet/balance'); }
+  getTransactions(page?: number) { return this.request(`/wallet/transactions${page ? `?page=${page}` : ''}`); }
+  fundEscrow(campaignId: string, amount: number) {
+    return this.request('/wallet/escrow/fund', { method: 'POST', body: { campaignId, amount } });
+  }
+  requestPayout(amount: number) {
+    return this.request('/wallet/payout', { method: 'POST', body: { amount } });
+  }
+
+  // ── Notifications ──
+
+  getNotifications(type?: string, page?: number) {
+    const params = new URLSearchParams();
+    if (type) params.set('type', type);
+    if (page) params.set('page', String(page));
+    const qs = params.toString();
+    return this.request(`/notifications${qs ? `?${qs}` : ''}`);
+  }
+  getUnreadCount() { return this.request('/notifications/unread-count'); }
+  markNotificationRead(id: string) { return this.request(`/notifications/${id}/read`, { method: 'PUT' }); }
+  markAllNotificationsRead() { return this.request('/notifications/read-all', { method: 'PUT' }); }
+
+  // ── Discover ──
+
+  searchCreators(params?: { q?: string; niche?: string; category?: string; verified?: boolean; page?: number }) {
+    const qs = new URLSearchParams(params as any).toString();
+    return this.request(`/discover/creators${qs ? `?${qs}` : ''}`);
+  }
+  aiMatch(brief: string, niche?: string) {
+    return this.request('/discover/ai-match', { method: 'POST', body: { brief, niche } });
+  }
+
+  // ── Analytics ──
+
+  getDashboard() { return this.request('/analytics/dashboard'); }
+  getMonthlyRevenue(months?: number) { return this.request(`/analytics/revenue${months ? `?months=${months}` : ''}`); }
+  getCampaignAnalytics(id: string) { return this.request(`/analytics/campaigns/${id}`); }
+
+  // ── Uploads ──
+
+  async uploadFile(uri: string, type: string = 'image/jpeg') {
+    const formData = new FormData();
+    formData.append('file', { uri, type, name: `upload.${type.split('/')[1]}` } as any);
+
+    const res = await fetch(`${API_BASE}/uploads`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+      },
+      body: formData,
+    });
+
+    if (!res.ok) throw new Error('Upload failed');
+    return res.json();
+  }
+}
+
+export const api = new ApiClient();

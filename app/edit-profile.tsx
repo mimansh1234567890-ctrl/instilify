@@ -1,0 +1,271 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { initials } from '@/constants/mockData';
+import { alpha, gradients, palette } from '@/constants/theme';
+import { useAuth, type Role } from '@/lib/auth';
+import { showToast } from '@/components/Toast';
+
+const BIO_LIMIT = 140;
+
+/** Role values are the server's enum (`CREATOR` / `BRAND`); the label is what
+ *  the user reads. Keeping both in one table means no case-mapping at the
+ *  call site — that mismatch is what broke this screen's types. */
+const ROLES: { value: Role; label: string; emoji: string }[] = [
+  { value: 'CREATOR', label: 'Creator', emoji: '🎨' },
+  { value: 'BRAND', label: 'Brand', emoji: '🏢' },
+];
+
+export default function EditProfileScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user, updateUser } = useAuth();
+
+  const [name, setName] = useState(user?.name ?? '');
+  const [handle, setHandle] = useState(user?.handle ?? '');
+  const [bio, setBio] = useState(user?.bio ?? '');
+  const [role, setRole] = useState<Role>(user?.role ?? 'CREATOR');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async () => {
+    const cleanName = name.trim();
+    if (cleanName.length < 2) {
+      setError('Please enter your full name.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+
+    const cleanHandle = '@' + handle.replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9_.]/g, '');
+    if (cleanHandle.length < 3) {
+      setError('Handle needs at least 2 characters.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+
+    setError(null);
+    setSaving(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await updateUser({ name: cleanName, handle: cleanHandle, bio: bio.trim(), role });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('success', 'Profile updated!', 'Your changes have been saved');
+      router.back();
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError('Could not save your profile. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[s.header, { paddingTop: insets.top + 10 }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={s.iconBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Close">
+          <Ionicons name="close" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Edit Profile</Text>
+        <View style={s.iconBtn} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <View style={s.avatarSection}>
+          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarGrad}>
+            <View style={s.avatarInner}>
+              <Text style={s.avatarText}>{initials(name || 'IN')}</Text>
+            </View>
+          </LinearGradient>
+          <Text style={s.avatarHint}>Photo uploads arrive with the media release</Text>
+        </View>
+
+        <Text style={s.label}>Display name</Text>
+        <View style={s.inputWrap}>
+          <TextInput
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              if (error) setError(null);
+            }}
+            placeholder="Your name"
+            placeholderTextColor={palette.textGhost}
+            editable={!saving}
+            style={s.input}
+          />
+        </View>
+
+        <Text style={s.label}>Handle</Text>
+        <View style={s.inputWrap}>
+          <TextInput
+            value={handle}
+            onChangeText={(v) => {
+              setHandle(v);
+              if (error) setError(null);
+            }}
+            placeholder="@yourhandle"
+            placeholderTextColor={palette.textGhost}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!saving}
+            style={s.input}
+          />
+        </View>
+
+        <View style={s.bioLabelRow}>
+          <Text style={[s.label, { marginBottom: 0 }]}>Bio</Text>
+          <Text style={[s.counter, bio.length > BIO_LIMIT && { color: palette.danger }]}>
+            {bio.length}/{BIO_LIMIT}
+          </Text>
+        </View>
+        <View style={s.inputWrap}>
+          <TextInput
+            value={bio}
+            onChangeText={(v) => setBio(v.slice(0, BIO_LIMIT))}
+            placeholder="Tell brands what you're about"
+            placeholderTextColor={palette.textGhost}
+            multiline
+            editable={!saving}
+            style={[s.input, { minHeight: 88, textAlignVertical: 'top' }]}
+          />
+        </View>
+
+        <Text style={s.label}>I am a</Text>
+        <View style={s.roleRow}>
+          {ROLES.map((r) => (
+            <TouchableOpacity
+              key={r.value}
+              onPress={() => setRole(r.value)}
+              style={[s.roleBtn, role === r.value && s.roleBtnActive]}
+              activeOpacity={0.7}>
+              <Text style={s.roleEmoji}>{r.emoji}</Text>
+              <Text style={[s.roleText, role === r.value && s.roleTextActive]}>{r.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {error && (
+          <View style={s.errorRow}>
+            <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
+            <Text style={s.errorText}>{error}</Text>
+          </View>
+        )}
+
+        <TouchableOpacity onPress={save} activeOpacity={0.85} disabled={saving} style={{ marginTop: 24 }}>
+          <LinearGradient
+            colors={gradients.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[s.saveBtn, saving && { opacity: 0.7 }]}>
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="checkmark" size={19} color="#fff" />
+                <Text style={s.saveText}>Save Changes</Text>
+              </>
+            )}
+          </LinearGradient>
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.border,
+  },
+  iconBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, textAlign: 'center', color: palette.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+
+  avatarSection: { alignItems: 'center', marginBottom: 28, gap: 10 },
+  avatarGrad: { width: 88, height: 88, borderRadius: 30, padding: 3 },
+  avatarInner: { flex: 1, borderRadius: 27, backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: palette.text, fontSize: 28, fontWeight: '800' },
+  avatarHint: { color: palette.textGhost, fontSize: 12 },
+
+  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
+  inputWrap: {
+    backgroundColor: palette.fill,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: palette.border,
+    marginBottom: 18,
+  },
+  input: { color: palette.text, fontSize: 15, paddingVertical: 14 },
+
+  bioLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  counter: { color: palette.textGhost, fontSize: 11.5, fontWeight: '600' },
+
+  roleRow: { flexDirection: 'row', gap: 10 },
+  roleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: palette.fill,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  roleBtnActive: { backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.25) },
+  roleEmoji: { fontSize: 18 },
+  roleText: { color: palette.textFaint, fontSize: 14, fontWeight: '600' },
+  roleTextActive: { color: palette.primarySoft },
+
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: alpha(palette.danger, 0.08),
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 18,
+  },
+  errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
+
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
+    paddingVertical: 16,
+    minHeight: 54,
+  },
+  saveText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+});

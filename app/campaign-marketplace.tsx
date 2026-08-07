@@ -1,0 +1,178 @@
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+
+const { width } = Dimensions.get('window');
+
+type Brief = {
+  id: string; brand: string; brandAvatar: string; title: string; platform: string;
+  budget: string; niche: string; deadline: string; applicants: number;
+  requirements: string[]; status: 'open' | 'closing_soon';
+};
+
+const BRIEFS: Brief[] = [
+  { id: '1', brand: 'Nike India', brandAvatar: 'N', title: 'Summer Fitness Challenge', platform: 'Instagram Reels', budget: '₹25K - ₹50K', niche: 'Fitness', deadline: '5 days left', applicants: 23, requirements: ['10K+ followers', 'Fitness niche', 'India based'], status: 'open' },
+  { id: '2', brand: "L'Oréal", brandAvatar: 'L', title: 'Monsoon Skincare Routine', platform: 'YouTube', budget: '₹40K - ₹80K', niche: 'Beauty', deadline: '3 days left', applicants: 45, requirements: ['25K+ followers', 'Beauty/Skincare', 'Female audience 60%+'], status: 'closing_soon' },
+  { id: '3', brand: 'Swiggy', brandAvatar: 'S', title: 'Weekend Food Haul', platform: 'Instagram + TikTok', budget: '₹15K - ₹30K', niche: 'Food', deadline: '10 days left', applicants: 12, requirements: ['5K+ followers', 'Food niche', 'Metro city'], status: 'open' },
+  { id: '4', brand: 'Samsung', brandAvatar: 'S', title: 'Galaxy S26 Unboxing', platform: 'YouTube', budget: '₹60K - ₹1.2L', niche: 'Tech', deadline: '7 days left', applicants: 67, requirements: ['50K+ subscribers', 'Tech niche', 'High production quality'], status: 'open' },
+  { id: '5', brand: 'Adidas', brandAvatar: 'A', title: 'Street Style Lookbook', platform: 'Instagram', budget: '₹20K - ₹40K', niche: 'Fashion', deadline: '2 days left', applicants: 38, requirements: ['15K+ followers', 'Fashion/Lifestyle', 'Age 18-30 audience'], status: 'closing_soon' },
+  { id: '6', brand: 'Spotify', brandAvatar: 'S', title: 'My Music My Vibe', platform: 'TikTok', budget: '₹10K - ₹25K', niche: 'Music', deadline: '14 days left', applicants: 8, requirements: ['3K+ followers', 'Music/Entertainment', 'Any region'], status: 'open' },
+];
+
+export default function CampaignMarketplace() {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+
+  const filtered = BRIEFS.filter(b => {
+    const matchSearch = b.title.toLowerCase().includes(search.toLowerCase()) || b.brand.toLowerCase().includes(search.toLowerCase());
+    const matchFilter = filter === 'all' || b.niche.toLowerCase() === filter;
+    return matchSearch && matchFilter;
+  });
+
+  const niches = ['all', 'fitness', 'beauty', 'food', 'tech', 'fashion', 'music'];
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Campaign Marketplace</Text>
+        <TouchableOpacity style={s.backBtn}>
+          <Ionicons name="options-outline" size={18} color={palette.text} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Stats */}
+        <View style={s.statsRow}>
+          <View style={s.statCard}>
+            <Text style={[s.statValue, { color: palette.primary }]}>{BRIEFS.length}</Text>
+            <Text style={s.statLabel}>Open Briefs</Text>
+          </View>
+          <View style={s.statCard}>
+            <Text style={[s.statValue, { color: palette.mint }]}>₹3.5L+</Text>
+            <Text style={s.statLabel}>Total Budget</Text>
+          </View>
+          <View style={s.statCard}>
+            <Text style={[s.statValue, { color: palette.amber }]}>193</Text>
+            <Text style={s.statLabel}>Applications</Text>
+          </View>
+        </View>
+
+        {/* Search */}
+        <View style={s.searchRow}>
+          <View style={s.searchBox}>
+            <Ionicons name="search" size={16} color={palette.textGhost} />
+            <TextInput style={s.searchInput} placeholder="Search campaigns..." placeholderTextColor={palette.textGhost} value={search} onChangeText={setSearch} />
+          </View>
+        </View>
+
+        {/* Filter Chips */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
+          {niches.map(n => (
+            <TouchableOpacity key={n} onPress={() => setFilter(n)} style={[s.filterChip, filter === n && s.filterChipActive]}>
+              <Text style={[s.filterText, filter === n && s.filterTextActive]}>{n === 'all' ? 'All' : n.charAt(0).toUpperCase() + n.slice(1)}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* Briefs */}
+        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+          {filtered.map(brief => (
+            <TouchableOpacity key={brief.id} style={[s.briefCard, brief.status === 'closing_soon' && s.briefCardClosing]} activeOpacity={0.7}>
+              {brief.status === 'closing_soon' && (
+                <View style={s.closingBadge}><Text style={s.closingText}>⏰ Closing Soon</Text></View>
+              )}
+              <View style={s.briefTop}>
+                <View style={[s.brandAvatar, { backgroundColor: alpha(palette.primary, 0.12) }]}>
+                  <Text style={s.brandAvatarText}>{brief.brandAvatar}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.briefTitle}>{brief.title}</Text>
+                  <Text style={s.briefBrand}>{brief.brand} · {brief.platform}</Text>
+                </View>
+              </View>
+
+              <View style={s.briefMeta}>
+                <View style={s.briefMetaItem}>
+                  <Ionicons name="cash-outline" size={12} color={palette.mint} />
+                  <Text style={[s.briefMetaText, { color: palette.mint }]}>{brief.budget}</Text>
+                </View>
+                <View style={s.briefMetaItem}>
+                  <Ionicons name="time-outline" size={12} color={palette.amber} />
+                  <Text style={[s.briefMetaText, { color: palette.amber }]}>{brief.deadline}</Text>
+                </View>
+                <View style={s.briefMetaItem}>
+                  <Ionicons name="people-outline" size={12} color={palette.textDim} />
+                  <Text style={s.briefMetaText}>{brief.applicants} applied</Text>
+                </View>
+              </View>
+
+              <View style={s.reqRow}>
+                {brief.requirements.map((r, i) => (
+                  <View key={i} style={s.reqChip}><Text style={s.reqText}>{r}</Text></View>
+                ))}
+              </View>
+
+              <View style={s.briefActions}>
+                <TouchableOpacity style={s.applyBtn}>
+                  <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.applyBtnGrad}>
+                    <Text style={s.applyBtnText}>Apply Now</Text>
+                    <Ionicons name="arrow-forward" size={14} color="#fff" />
+                  </LinearGradient>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.saveBtn}>
+                  <Ionicons name="bookmark-outline" size={18} color={palette.textDim} />
+                </TouchableOpacity>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
+  statsRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg },
+  statCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
+  statValue: { fontSize: 18, fontWeight: '800' },
+  statLabel: { fontSize: 9, color: palette.textDim, marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.5 },
+  searchRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: 10, borderWidth: 1, borderColor: palette.border },
+  searchInput: { flex: 1, fontSize: 14, color: palette.text },
+  filterChip: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border, marginRight: spacing.sm },
+  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  filterText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
+  filterTextActive: { color: palette.primary },
+  briefCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  briefCardClosing: { borderColor: alpha(palette.amber, 0.3) },
+  closingBadge: { position: 'absolute', top: -8, right: 12, backgroundColor: palette.amber, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, zIndex: 1 },
+  closingText: { fontSize: 9, fontWeight: '700', color: '#000' },
+  briefTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
+  brandAvatar: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  brandAvatarText: { fontSize: 18, fontWeight: '700', color: palette.primary },
+  briefTitle: { fontSize: 15, fontWeight: '700', color: palette.text },
+  briefBrand: { fontSize: 11, color: palette.textDim, marginTop: 2 },
+  briefMeta: { flexDirection: 'row', gap: spacing.lg, marginBottom: spacing.md },
+  briefMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  briefMetaText: { fontSize: 11, color: palette.textDim, fontWeight: '600' },
+  reqRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginBottom: spacing.md },
+  reqChip: { backgroundColor: alpha(palette.blue, 0.08), paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  reqText: { fontSize: 9, color: palette.blue, fontWeight: '600' },
+  briefActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  applyBtn: { flex: 1, borderRadius: radius.lg, overflow: 'hidden' },
+  applyBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: radius.lg },
+  applyBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  saveBtn: { width: 42, height: 42, borderRadius: radius.lg, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+});

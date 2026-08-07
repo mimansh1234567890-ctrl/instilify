@@ -1,0 +1,106 @@
+import React from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { palette, alpha, radius, spacing } from '@/constants/theme';
+
+export default function ContentSchedulerScreen() {
+  const router = useRouter();
+
+  const days = [
+    { date: '10', day: 'Mon', active: false },
+    { date: '11', day: 'Tue', active: false },
+    { date: '12', day: 'Wed', active: true },
+    { date: '13', day: 'Thu', active: false },
+    { date: '14', day: 'Fri', active: false },
+    { date: '15', day: 'Sat', active: false },
+    { date: '16', day: 'Sun', active: false },
+  ];
+
+  const schedule = [
+    { time: '10:00 AM', type: 'reel', platform: 'instagram', title: 'Summer Workout VLOG', status: 'scheduled', brand: 'Nike India' },
+    { time: '02:30 PM', type: 'story', platform: 'instagram', title: 'Promo Code Drop', status: 'draft', brand: 'Nike India' },
+    { time: '06:00 PM', type: 'video', platform: 'youtube', title: 'Full Body Routine', status: 'scheduled' },
+  ];
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <Text style={s.headerTitle}>Scheduler</Text>
+        <TouchableOpacity style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+      </View>
+
+      {/* Calendar Strip */}
+      <View style={s.calendarStrip}>
+        {days.map((d, i) => (
+          <TouchableOpacity key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
+            <Text style={[s.dayName, d.active && s.dayTextActive]}>{d.day}</Text>
+            <Text style={[s.dayDate, d.active && s.dayTextActive]}>{d.date}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <Text style={s.dateHeading}>Wednesday, August 12</Text>
+
+        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+          {schedule.map((item, i) => (
+            <View key={i} style={s.scheduleCard}>
+              <View style={s.timeCol}>
+                <Text style={s.timeText}>{item.time.split(' ')[0]}</Text>
+                <Text style={s.amPm}>{item.time.split(' ')[1]}</Text>
+              </View>
+              <View style={s.cardDivider} />
+              <View style={s.contentCol}>
+                <View style={s.contentHeader}>
+                  <Ionicons name={`logo-${item.platform}` as any} size={14} color={palette.text} />
+                  <Text style={s.contentType}>{item.type.toUpperCase()}</Text>
+                  <View style={[s.statusBadge, { backgroundColor: item.status === 'scheduled' ? alpha(palette.mint, 0.1) : alpha(palette.amber, 0.1) }]}>
+                    <Text style={[s.statusText, { color: item.status === 'scheduled' ? palette.mint : palette.amber }]}>{item.status}</Text>
+                  </View>
+                </View>
+                <Text style={s.contentTitle}>{item.title}</Text>
+                {item.brand && (
+                  <View style={s.brandTag}>
+                    <Ionicons name="briefcase-outline" size={10} color={palette.textDim} />
+                    <Text style={s.brandText}>{item.brand}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          ))}
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
+  calendarStrip: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
+  dayBox: { alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.lg },
+  dayBoxActive: { backgroundColor: palette.primary },
+  dayName: { fontSize: 11, color: palette.textDim, marginBottom: 4 },
+  dayDate: { fontSize: 16, fontWeight: '700', color: palette.text },
+  dayTextActive: { color: '#fff' },
+  dateHeading: { fontSize: 16, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginVertical: spacing.lg },
+  scheduleCard: { flexDirection: 'row', backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border },
+  timeCol: { width: 50, alignItems: 'center', justifyContent: 'center' },
+  timeText: { fontSize: 16, fontWeight: '800', color: palette.text },
+  amPm: { fontSize: 10, color: palette.textDim, marginTop: 2, fontWeight: '700' },
+  cardDivider: { width: 1, backgroundColor: palette.border, marginHorizontal: spacing.md },
+  contentCol: { flex: 1 },
+  contentHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
+  contentType: { fontSize: 10, color: palette.textGhost, marginLeft: 6, fontWeight: '700', flex: 1 },
+  statusBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
+  statusText: { fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
+  contentTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: 8 },
+  brandTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: palette.surfaceHigh, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
+  brandText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
+});

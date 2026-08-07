@@ -30,8 +30,13 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# env files — ignore every real one, keep the checked-in templates.
+# The old `.env*.local` pattern missed `server/.env`, which holds
+# DATABASE_URL, JWT_SECRET and REDIS_URL.
+.env
+.env.*
+!.env.example
+!.env.*.example
 
 # typescript
 *.tsbuildinfo
@@ -39,3 +44,15 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# server (NestJS)
+server/dist/
+server/coverage/
+
+# web (Next.js)
+web/.next/
+web/out/
+web/build/
+
+# test output
+coverage/

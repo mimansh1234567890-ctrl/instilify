@@ -1,0 +1,181 @@
+import React, { useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  Linking, Dimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+
+const { width } = Dimensions.get('window');
+
+type FAQ = { q: string; a: string };
+
+const FAQS: FAQ[] = [
+  { q: 'How do I create a campaign?', a: 'Go to Dashboard → tap "Campaign" quick action → fill in details → publish. Your campaign will be visible to matching creators within minutes.' },
+  { q: 'How does escrow payment work?', a: 'When you hire a creator, funds are held in escrow. The creator receives payment only after you approve the deliverables. If there\'s a dispute, our team mediates.' },
+  { q: 'How do I withdraw earnings?', a: 'Go to Wallet → Withdraw → enter amount → select bank account or UPI. Withdrawals are processed within 1-3 business days.' },
+  { q: 'Can I cancel a campaign?', a: 'You can cancel a draft or open campaign anytime. Active campaigns require mutual agreement. Escrow funds are returned minus processing fees.' },
+  { q: 'How does AI matching work?', a: 'Our AI analyzes creator metrics, content quality, audience demographics, and past performance to recommend the best creators for your brand and campaign goals.' },
+  { q: 'Is my data secure?', a: 'Yes. We use bank-grade encryption, SSL pinning, and comply with DPDPA (India) and GDPR. Your financial data is processed by certified payment partners.' },
+];
+
+export default function SupportScreen() {
+  const router = useRouter();
+  const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+  const [message, setMessage] = useState('');
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Help & Support</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Contact Card */}
+        <View style={s.contactCard}>
+          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.contactGrad}>
+            <Ionicons name="headset" size={28} color="#fff" />
+            <Text style={s.contactTitle}>Need Help?</Text>
+            <Text style={s.contactSub}>Our support team typically responds within 2 hours</Text>
+            <View style={s.contactBtns}>
+              <TouchableOpacity style={s.contactBtn} onPress={() => Linking.openURL('mailto:support@instilify.com')}>
+                <Ionicons name="mail" size={16} color={palette.primary} />
+                <Text style={s.contactBtnText}>Email</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.contactBtn}>
+                <Ionicons name="chatbubble" size={16} color={palette.primary} />
+                <Text style={s.contactBtnText}>Live Chat</Text>
+              </TouchableOpacity>
+            </View>
+          </LinearGradient>
+        </View>
+
+        {/* Quick Help */}
+        <Text style={s.sectionTitle}>Quick Help</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {[
+            { icon: 'play-circle-outline', label: 'Getting Started', color: palette.primary },
+            { icon: 'card-outline', label: 'Payments', color: palette.mint },
+            { icon: 'rocket-outline', label: 'Campaigns', color: palette.amber },
+            { icon: 'shield-outline', label: 'Security', color: palette.blue },
+            { icon: 'people-outline', label: 'Account', color: palette.pink },
+          ].map((item, i) => (
+            <TouchableOpacity key={i} style={s.helpCard}>
+              <Ionicons name={item.icon as any} size={22} color={item.color} />
+              <Text style={s.helpLabel}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* FAQs */}
+        <Text style={s.sectionTitle}>Frequently Asked Questions</Text>
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          {FAQS.map((faq, i) => (
+            <TouchableOpacity
+              key={i}
+              style={s.faqCard}
+              onPress={() => setExpandedFaq(expandedFaq === i ? null : i)}
+              activeOpacity={0.7}
+            >
+              <View style={s.faqHeader}>
+                <Text style={s.faqQuestion}>{faq.q}</Text>
+                <Ionicons
+                  name={expandedFaq === i ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={palette.textDim}
+                />
+              </View>
+              {expandedFaq === i && (
+                <Text style={s.faqAnswer}>{faq.a}</Text>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Contact Form */}
+        <Text style={s.sectionTitle}>Send us a message</Text>
+        <View style={s.formCard}>
+          <TextInput
+            value={message}
+            onChangeText={setMessage}
+            placeholder="Describe your issue..."
+            placeholderTextColor={palette.textGhost}
+            style={s.textArea}
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+          />
+          <TouchableOpacity activeOpacity={0.8}>
+            <LinearGradient
+              colors={message.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              style={s.submitBtn}
+            >
+              <Ionicons name="send" size={16} color={message.trim() ? '#fff' : palette.textGhost} />
+              <Text style={[s.submitBtnText, !message.trim() && { color: palette.textGhost }]}>Send Message</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+  },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  contactCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.xl },
+  contactGrad: { padding: spacing.xl, alignItems: 'center' },
+  contactTitle: { fontSize: 20, fontWeight: '800', color: '#fff', marginTop: spacing.md },
+  contactSub: { fontSize: 13, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginTop: spacing.sm },
+  contactBtns: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
+  contactBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: '#fff', borderRadius: radius.pill,
+    paddingHorizontal: 20, paddingVertical: 10,
+  },
+  contactBtnText: { fontSize: 13, fontWeight: '700', color: palette.primary },
+  sectionTitle: {
+    fontSize: 12, fontWeight: '700', color: palette.textDim,
+    textTransform: 'uppercase', letterSpacing: 0.8,
+    paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md,
+  },
+  helpCard: {
+    width: 100, backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.lg, padding: spacing.lg, alignItems: 'center', gap: spacing.sm,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  helpLabel: { fontSize: 11, fontWeight: '600', color: palette.textMuted, textAlign: 'center' },
+  faqCard: {
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, marginBottom: spacing.sm,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  faqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  faqQuestion: { fontSize: 14, fontWeight: '600', color: palette.text, flex: 1, marginRight: spacing.md },
+  faqAnswer: { fontSize: 13, color: palette.textMuted, lineHeight: 20, marginTop: spacing.md },
+  formCard: { paddingHorizontal: spacing.lg },
+  textArea: {
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, fontSize: 14, color: palette.text,
+    borderWidth: 1, borderColor: palette.border, minHeight: 100,
+    marginBottom: spacing.md,
+  },
+  submitBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, borderRadius: radius.lg,
+  },
+  submitBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+});

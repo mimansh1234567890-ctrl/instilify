@@ -1,0 +1,170 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
+import { alpha, palette } from '@/constants/theme';
+import { useNotifications } from '@/lib/notifications';
+
+const typeConfig: Record<NotifType, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
+  payment: { icon: 'cash-outline', color: palette.mint },
+  campaign: { icon: 'rocket-outline', color: palette.primary },
+  social: { icon: 'person-add-outline', color: palette.pink },
+  system: { icon: 'settings-outline', color: palette.textFaint },
+  ai: { icon: 'sparkles-outline', color: palette.amber },
+};
+
+const FILTERS = Object.keys(notifFilters);
+
+export default function NotificationsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  // Read state lives in a provider, not a module constant — otherwise tapping
+  // a notification (or "Mark all read") could never change anything.
+  const { notifications: items, unreadCount, markRead, markAllRead } = useNotifications();
+  const [filter, setFilter] = useState('All');
+
+  // The filter chips previously set state that the list never consulted.
+  const visible = useMemo(() => {
+    const allowed = notifFilters[filter];
+    return allowed ? items.filter((n) => allowed.includes(n.type)) : items;
+  }, [items, filter]);
+
+  const open = (item: Notification) => {
+    markRead(item.id);
+    router.push({
+      pathname: '/modal',
+      params: {
+        title: item.title,
+        message: `${item.body}\n\n${item.time}`,
+        icon: typeConfig[item.type].icon,
+        accent: typeConfig[item.type].color,
+      },
+    });
+  };
+
+  return (
+    <View style={s.container}>
+      {/* Header */}
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={s.backBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Go back">
+          <Ionicons name="chevron-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Notifications</Text>
+        {unreadCount > 0 && (
+          <View style={s.unreadBadge}>
+            <Text style={s.unreadText}>{unreadCount}</Text>
+          </View>
+        )}
+        <View style={{ flex: 1 }} />
+        <TouchableOpacity
+          onPress={markAllRead}
+          disabled={unreadCount === 0}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Mark all notifications read"
+          accessibilityState={{ disabled: unreadCount === 0 }}>
+          <Text style={[s.markAll, unreadCount === 0 && { color: palette.textDisabled }]}>Mark all read</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Filters — scrollable so the chips never clip on narrow screens */}
+      <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
+          {FILTERS.map((f) => (
+            <TouchableOpacity key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterActive]}>
+              <Text style={[s.filterText, filter === f && s.filterTextActive]}>{f}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      <FlatList
+        data={visible}
+        keyExtractor={(i) => i.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 30, flexGrow: 1 }}
+        ListEmptyComponent={
+          <View style={s.empty}>
+            <Ionicons name="notifications-off-outline" size={40} color={palette.textDisabled} />
+            <Text style={s.emptyTitle}>Nothing here</Text>
+            <Text style={s.emptySub}>No {filter.toLowerCase()} notifications yet.</Text>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const cfg = typeConfig[item.type];
+          return (
+            <TouchableOpacity style={[s.notif, !item.read && s.notifUnread]} activeOpacity={0.6} onPress={() => open(item)}>
+              <View style={[s.notifIcon, { backgroundColor: alpha(cfg.color, 0.09) }]}>
+                <Ionicons name={cfg.icon} size={20} color={cfg.color} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={s.notifTop}>
+                  <Text style={[s.notifTitle, !item.read && { color: palette.text }]}>{item.title}</Text>
+                  {!item.read && <View style={s.unreadDot} />}
+                </View>
+                <Text style={s.notifBody} numberOfLines={2}>
+                  {item.body}
+                </Text>
+                <Text style={s.notifTime}>{item.time}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+  },
+  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  unreadBadge: {
+    backgroundColor: palette.primary,
+    borderRadius: 8,
+    minWidth: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  unreadText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  markAll: { color: palette.primary, fontSize: 13, fontWeight: '600' },
+
+  filters: { paddingHorizontal: 20, paddingBottom: 10, gap: 8 },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: palette.surface },
+  filterActive: { backgroundColor: alpha(palette.primary, 0.15) },
+  filterText: { color: palette.textFaint, fontSize: 12, fontWeight: '600' },
+  filterTextActive: { color: palette.primarySoft },
+
+  notif: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 16, gap: 14 },
+  notifUnread: { backgroundColor: alpha(palette.primary, 0.04) },
+  notifIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  notifTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notifTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700' },
+  unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.primary },
+  notifBody: { color: palette.textFaint, fontSize: 13, lineHeight: 19, marginTop: 3 },
+  notifTime: { color: palette.textGhost, fontSize: 11, fontWeight: '500', marginTop: 6 },
+
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, gap: 6 },
+  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: 8 },
+  emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
+});

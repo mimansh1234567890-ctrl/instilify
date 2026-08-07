@@ -1,0 +1,231 @@
+import React, { useState, useCallback } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  RefreshControl, Dimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+
+const { width } = Dimensions.get('window');
+
+type Contract = {
+  id: string;
+  title: string;
+  brandName: string;
+  creatorName: string;
+  status: 'DRAFT' | 'PENDING_SIGNATURE' | 'SIGNED' | 'ACTIVE' | 'COMPLETED';
+  amount: number;
+  startDate: string;
+  endDate: string;
+};
+
+const MOCK_CONTRACTS: Contract[] = [
+  { id: '1', title: 'Summer Fashion Campaign', brandName: 'Nike India', creatorName: '@priya_creates', status: 'ACTIVE', amount: 15000, startDate: '2026-07-01', endDate: '2026-08-31' },
+  { id: '2', title: 'Tech Review Series', brandName: 'Samsung', creatorName: '@tech_rahul', status: 'PENDING_SIGNATURE', amount: 25000, startDate: '2026-08-01', endDate: '2026-10-30' },
+  { id: '3', title: 'Beauty Unboxing', brandName: "L'Oréal", creatorName: '@beauty_aisha', status: 'COMPLETED', amount: 12000, startDate: '2026-05-01', endDate: '2026-06-30' },
+  { id: '4', title: 'Gaming Launch', brandName: 'Riot Games', creatorName: '@gamer_arjun', status: 'DRAFT', amount: 50000, startDate: '2026-09-01', endDate: '2026-12-31' },
+  { id: '5', title: 'Food Review Series', brandName: 'Zomato', creatorName: '@foodie_neha', status: 'SIGNED', amount: 8000, startDate: '2026-08-15', endDate: '2026-09-30' },
+];
+
+const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
+  DRAFT: { label: 'Draft', color: palette.textDim, bg: alpha(palette.textDim, 0.12) },
+  PENDING_SIGNATURE: { label: 'Pending', color: palette.amber, bg: alpha(palette.amber, 0.12) },
+  SIGNED: { label: 'Signed', color: palette.blue, bg: alpha(palette.blue, 0.12) },
+  ACTIVE: { label: 'Active', color: palette.mint, bg: alpha(palette.mint, 0.12) },
+  COMPLETED: { label: 'Completed', color: palette.primary, bg: alpha(palette.primary, 0.12) },
+};
+
+function ContractCard({ contract }: { contract: Contract }) {
+  const router = useRouter();
+  const status = statusConfig[contract.status];
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      style={s.card}
+    >
+      <View style={s.cardHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.cardTitle}>{contract.title}</Text>
+          <Text style={s.cardSub}>{contract.brandName} → {contract.creatorName}</Text>
+        </View>
+        <View style={[s.badge, { backgroundColor: status.bg }]}>
+          <Text style={[s.badgeText, { color: status.color }]}>{status.label}</Text>
+        </View>
+      </View>
+
+      <View style={s.cardFooter}>
+        <View style={s.cardStat}>
+          <Ionicons name="cash-outline" size={14} color={palette.textDim} />
+          <Text style={s.cardStatText}>${contract.amount.toLocaleString()}</Text>
+        </View>
+        <View style={s.cardStat}>
+          <Ionicons name="calendar-outline" size={14} color={palette.textDim} />
+          <Text style={s.cardStatText}>{contract.startDate} → {contract.endDate}</Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+export default function ContractsScreen() {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('ALL');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const filters = ['ALL', 'ACTIVE', 'PENDING_SIGNATURE', 'DRAFT', 'COMPLETED'];
+  const filterLabels: Record<string, string> = {
+    ALL: 'All', ACTIVE: 'Active', PENDING_SIGNATURE: 'Pending', DRAFT: 'Draft', COMPLETED: 'Done',
+  };
+
+  const filtered = MOCK_CONTRACTS.filter(c => {
+    if (filter !== 'ALL' && c.status !== filter) return false;
+    if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  });
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 800);
+  }, []);
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      {/* Header */}
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Contracts</Text>
+        <TouchableOpacity style={s.addBtn}>
+          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
+            <Ionicons name="add" size={20} color="#fff" />
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+
+      {/* Search */}
+      <View style={s.searchWrap}>
+        <Ionicons name="search" size={16} color={palette.textGhost} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search contracts..."
+          placeholderTextColor={palette.textGhost}
+          style={s.searchInput}
+        />
+      </View>
+
+      {/* Filters */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterRow} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+        {filters.map(f => (
+          <TouchableOpacity
+            key={f}
+            onPress={() => setFilter(f)}
+            style={[s.filterChip, filter === f && s.filterChipActive]}
+          >
+            <Text style={[s.filterChipText, filter === f && s.filterChipTextActive]}>
+              {filterLabels[f]}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* Stats */}
+      <View style={s.statsRow}>
+        {[
+          { label: 'Active', value: MOCK_CONTRACTS.filter(c => c.status === 'ACTIVE').length, color: palette.mint },
+          { label: 'Pending', value: MOCK_CONTRACTS.filter(c => c.status === 'PENDING_SIGNATURE').length, color: palette.amber },
+          { label: 'Total Value', value: `$${(MOCK_CONTRACTS.reduce((s, c) => s + c.amount, 0) / 1000).toFixed(0)}K`, color: palette.primary },
+        ].map((stat, i) => (
+          <View key={i} style={s.statCard}>
+            <Text style={[s.statValue, { color: stat.color }]}>{stat.value}</Text>
+            <Text style={s.statLabel}>{stat.label}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* List */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+      >
+        {filtered.map(contract => (
+          <ContractCard key={contract.id} contract={contract} />
+        ))}
+        {filtered.length === 0 && (
+          <View style={s.empty}>
+            <Ionicons name="document-text-outline" size={48} color={palette.textGhost} />
+            <Text style={s.emptyText}>No contracts found</Text>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+  },
+  backBtn: {
+    width: 36, height: 36, borderRadius: radius.md,
+    backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  addBtn: {},
+  addBtnGrad: {
+    width: 36, height: 36, borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  searchWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    marginHorizontal: spacing.lg, marginBottom: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    paddingHorizontal: spacing.md, paddingVertical: 10,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  searchInput: { flex: 1, color: palette.text, fontSize: 14 },
+  filterRow: { marginBottom: spacing.md },
+  filterChip: {
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
+    borderRadius: radius.pill, marginRight: spacing.sm,
+    backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border,
+  },
+  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  filterChipText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
+  filterChipTextActive: { color: palette.primary },
+  statsRow: {
+    flexDirection: 'row', gap: spacing.sm,
+    marginHorizontal: spacing.lg, marginBottom: spacing.lg,
+  },
+  statCard: {
+    flex: 1, backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.lg, padding: spacing.md,
+    borderWidth: 1, borderColor: palette.border, alignItems: 'center',
+  },
+  statValue: { fontSize: 20, fontWeight: '800' },
+  statLabel: { fontSize: 11, color: palette.textDim, marginTop: 2 },
+  card: {
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, marginBottom: spacing.md,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: 4 },
+  cardSub: { fontSize: 12, color: palette.textDim },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
+  badgeText: { fontSize: 11, fontWeight: '700' },
+  cardFooter: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
+  cardStat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardStatText: { fontSize: 12, color: palette.textDim },
+  empty: { alignItems: 'center', marginTop: 60 },
+  emptyText: { fontSize: 14, color: palette.textGhost, marginTop: spacing.md },
+});

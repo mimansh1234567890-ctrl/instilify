@@ -1,0 +1,104 @@
+import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength, Length } from 'class-validator';
+import { UserRole } from '@prisma/client';
+import { AuthService } from './auth.service';
+
+class RegisterDto {
+  @IsString() @IsNotEmpty() name: string;
+  @IsEmail() email: string;
+  @IsString() @MinLength(8) password: string;
+  @IsEnum(UserRole) role: UserRole;
+}
+
+class LoginDto {
+  @IsEmail() email: string;
+  @IsString() password: string;
+}
+
+class GoogleAuthDto {
+  @IsString() @IsNotEmpty() idToken: string;
+}
+
+class RefreshDto {
+  @IsString() @IsNotEmpty() refreshToken: string;
+}
+
+class ForgotPasswordDto {
+  @IsEmail() email: string;
+}
+
+class VerifyOtpDto {
+  @IsEmail() email: string;
+  @IsString() @Length(6, 6) otp: string;
+}
+
+class ResetPasswordDto {
+  @IsEmail() email: string;
+  @IsString() @Length(6, 6) otp: string;
+  @IsString() @MinLength(8) newPassword: string;
+}
+
+@ApiTags('auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private authService: AuthService) {}
+
+  @Post('register')
+  @ApiOperation({ summary: 'Register with email/password' })
+  async register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Login with email/password' })
+  async login(@Body() dto: LoginDto) {
+    return this.authService.login(dto.email, dto.password);
+  }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Authenticate with Google OAuth' })
+  async google(@Body() dto: GoogleAuthDto) {
+    return this.authService.googleAuth(dto.idToken);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh access token' })
+  async refresh(@Body() dto: RefreshDto) {
+    return this.authService.refreshTokens(dto.refreshToken);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Logout (invalidate refresh token)' })
+  async logout(@Body() dto: RefreshDto) {
+    await this.authService.logout(dto.refreshToken);
+    return { message: 'Logged out' };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request password reset OTP via email' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.authService.forgotPassword(dto.email);
+    return { message: 'Reset code sent to your email' };
+  }
+
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify password reset OTP' })
+  async verifyOtp(@Body() dto: VerifyOtpDto) {
+    return this.authService.verifyOtp(dto.email, dto.otp);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset password with verified OTP' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.authService.resetPassword(dto.email, dto.otp, dto.newPassword);
+    return { message: 'Password reset successfully' };
+  }
+}

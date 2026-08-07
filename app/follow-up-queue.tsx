@@ -1,0 +1,111 @@
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { palette, alpha, radius, spacing } from '@/constants/theme';
+
+const FOLLOW_UPS = [
+  { id: '1', brand: 'Samsung India', contact: 'Rohan Gupta', context: 'Sent media kit 3 days ago. No response.', priority: 'high', due: 'Today, 2:00 PM', avatar: 'S' },
+  { id: '2', brand: 'Myntra', contact: 'Sneha Rao', context: 'Waiting for draft approval on Diwali Reel.', priority: 'high', due: 'Today, 4:30 PM', avatar: 'M' },
+  { id: '3', brand: 'Boat Lifestyle', contact: 'Aman Patel', context: 'Follow up on Q4 campaign budget discussion.', priority: 'medium', due: 'Tomorrow', avatar: 'B' },
+  { id: '4', brand: 'Nykaa', contact: 'Kritika Singh', context: 'Check if they received the signed contract.', priority: 'low', due: 'Aug 12', avatar: 'N' },
+];
+
+export default function FollowUpQueueScreen() {
+  const router = useRouter();
+  const [completed, setCompleted] = useState<string[]>([]);
+
+  const handleComplete = (id: string) => {
+    if (completed.includes(id)) {
+      setCompleted(completed.filter(i => i !== id));
+    } else {
+      setCompleted([...completed, id]);
+    }
+  };
+
+  const priorityColors = { high: palette.danger, medium: palette.amber, low: palette.mint };
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <Text style={s.headerTitle}>Follow-up Queue</Text>
+        <TouchableOpacity style={s.backBtn}><Ionicons name="checkmark-done" size={20} color={palette.text} /></TouchableOpacity>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Header Stats */}
+        <View style={s.statsHeader}>
+          <Text style={s.statsText}>You have <Text style={{ color: palette.primary, fontWeight: '800' }}>{FOLLOW_UPS.length - completed.length}</Text> pending follow-ups</Text>
+          <View style={s.progressBarBg}>
+            <View style={[s.progressBarFill, { width: `${(completed.length / FOLLOW_UPS.length) * 100}%` }]} />
+          </View>
+        </View>
+
+        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {FOLLOW_UPS.map(task => {
+            const isDone = completed.includes(task.id);
+            return (
+              <View key={task.id} style={[s.taskCard, isDone && s.taskCardDone]}>
+                <TouchableOpacity onPress={() => handleComplete(task.id)} style={[s.checkbox, isDone && s.checkboxDone]}>
+                  {isDone && <Ionicons name="checkmark" size={14} color="#fff" />}
+                </TouchableOpacity>
+                <View style={{ flex: 1, opacity: isDone ? 0.5 : 1 }}>
+                  <View style={s.taskHeader}>
+                    <Text style={s.brandName}>{task.brand} <Text style={s.contactName}>({task.contact})</Text></Text>
+                    <View style={[s.priorityBadge, { backgroundColor: alpha(priorityColors[task.priority as keyof typeof priorityColors], 0.1) }]}>
+                      <Text style={[s.priorityText, { color: priorityColors[task.priority as keyof typeof priorityColors] }]}>{task.due}</Text>
+                    </View>
+                  </View>
+                  <Text style={s.contextText}>{task.context}</Text>
+                  
+                  {!isDone && (
+                    <View style={s.actionRow}>
+                      <TouchableOpacity style={s.actionBtn}>
+                        <Ionicons name="mail" size={12} color={palette.primary} />
+                        <Text style={s.actionText}>Email Template</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={s.actionBtn}>
+                        <Ionicons name="logo-whatsapp" size={12} color={palette.mint} />
+                        <Text style={[s.actionText, { color: palette.mint }]}>WhatsApp</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={s.actionBtn}>
+                        <Ionicons name="time" size={12} color={palette.textDim} />
+                        <Text style={[s.actionText, { color: palette.textDim }]}>Snooze</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
+  statsHeader: { paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
+  statsText: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: spacing.sm },
+  progressBarBg: { height: 6, backgroundColor: palette.surfaceRaised, borderRadius: 3, overflow: 'hidden' },
+  progressBarFill: { height: '100%', backgroundColor: palette.primary, borderRadius: 3 },
+  taskCard: { flexDirection: 'row', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border },
+  taskCardDone: { backgroundColor: palette.bg, borderColor: 'transparent' },
+  checkbox: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: palette.textDim, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  checkboxDone: { backgroundColor: palette.primary, borderColor: palette.primary },
+  taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  brandName: { fontSize: 14, fontWeight: '700', color: palette.text },
+  contactName: { fontSize: 12, fontWeight: '400', color: palette.textDim },
+  priorityBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
+  priorityText: { fontSize: 9, fontWeight: '700' },
+  contextText: { fontSize: 12, color: palette.textDim, lineHeight: 18 },
+  actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.surfaceHigh, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
+  actionText: { fontSize: 10, fontWeight: '600', color: palette.primary },
+});

@@ -1,35 +1,72 @@
-import { StatusBar } from 'expo-status-bar';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+import { alpha, palette } from '@/constants/theme';
 
+/**
+ * Generic themed detail sheet.
+ *
+ * Replaces the Expo starter's light-mode "Modal / EditScreenInfo" placeholder,
+ * which looked broken inside this dark app. Screens push here with
+ * `{ title, message, icon, accent }` instead of leaving buttons inert.
+ */
 export default function ModalScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Modal</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/modal.tsx" />
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ title?: string; message?: string; icon?: string; accent?: string }>();
 
-      {/* Use a light status bar on iOS to account for the black space above the modal */}
-      <StatusBar style={Platform.OS === 'ios' ? 'light' : 'auto'} />
+  const title = params.title ?? 'Instilify';
+  const message = params.message ?? 'Nothing to show here yet.';
+  const icon = (params.icon ?? 'information-circle') as keyof typeof Ionicons.glyphMap;
+  const accent = params.accent ?? palette.primary;
+
+  return (
+    <View style={[s.container, { paddingBottom: insets.bottom + 24 }]}>
+      <View style={s.grabber} />
+
+      <View style={[s.iconWrap, { backgroundColor: alpha(accent, 0.12) }]}>
+        <Ionicons name={icon} size={30} color={accent} />
+      </View>
+
+      <Text style={s.title}>{title}</Text>
+      <Text style={s.message}>{message}</Text>
+
+      <TouchableOpacity style={s.closeBtn} activeOpacity={0.8} onPress={() => router.back()}>
+        <Text style={s.closeText}>Got it</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: palette.bg,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 32,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  grabber: {
+    position: 'absolute',
+    top: 12,
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: palette.textDisabled,
   },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
+  iconWrap: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
+  message: { color: palette.textFaint, fontSize: 14.5, lineHeight: 22, textAlign: 'center', marginTop: 10 },
+  closeBtn: {
+    marginTop: 28,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.borderStrong,
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 40,
   },
+  closeText: { color: palette.text, fontSize: 15, fontWeight: '700' },
 });

@@ -1,0 +1,148 @@
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  MessageBody,
+  ConnectedSocket,
+} from '@nestjs/websockets';
+import { JwtService } from '@nestjs/jwt';
+import { Server, Socket } from 'socket.io';
+import { ChatService } from './chat.service';
+import { RedisService } from '../common/redis.service';
+
+@WebSocketGateway({
+  cors: { origin: '*' },
+  namespace: '/chat',
+})
+export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer()
+  server: Server;
+
+  // userId -> Set<socketId>
+  private onlineUsers = new Map<string, Set<string>>();
+
+  constructor(
+    private chatService: ChatService,
+    private jwtService: JwtService,
+    private redis: RedisService,
+  ) {}
+
+  async handleConnection(client: Socket) {
+    try {
+      const token = client.handshake.auth?.token || client.handshake.headers?.authorization?.split(' ')[1];
+      if (!token) { client.disconnect(); return; }
+
+      const payload = this.jwtService.verify(token);
+      const userId = payload.sub;
+
+      // Store user ID on socket
+      (client as any).userId = userId;
+
+      // Track online status
+      if (!this.onlineUsers.has(userId)) {
+        this.onlineUsers.set(userId, new Set());
+      }
+      this.onlineUsers.get(userId)!.add(client.id);
+
+      // Join personal room
+      client.join(`user:${userId}`);
+
+      // Join all conversation rooms
+      const conversations = await this.chatService.getConversations(userId);
+      for (const convo of conversations) {
+        client.join(`convo:${convo.id}`);
+      }
+
+      // Broadcast online status
+      this.server.emit('userOnline', { userId });
+      await this.redis.setCache(`online:${userId}`, true, 3600);
+
+      console.log(`🟢 User ${userId} connected (socket: ${client.id})`);
+    } catch {
+      client.disconnect();
+    }
+  }
+
+  async handleDisconnect(client: Socket) {
+    const userId = (client as any).userId;
+    if (!userId) return;
+
+    const sockets = this.onlineUsers.get(userId);
+    sockets?.delete(client.id);
+
+    if (!sockets || sockets.size === 0) {
+      this.onlineUsers.delete(userId);
+      this.server.emit('userOffline', { userId });
+      await this.redis.del(`online:${userId}`);
+      console.log(`🔴 User ${userId} disconnected`);
+    }
+  }
+
+  @SubscribeMessage('sendMessage')
+  async handleMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { conversationId: string; text: string; attachmentUrl?: string },
+  ) {
+    const userId = (client as any).userId;
+    if (!userId) return;
+
+    const message = await this.chatService.sendMessage(
+      data.conversationId, userId, data.text, data.attachmentUrl,
+    );
+
+    // Broadcast to all participants in the conversation
+    this.server.to(`convo:${data.conversationId}`).emit('newMessage', message);
+
+    return message;
+  }
+
+  @SubscribeMessage('markRead')
+  async handleMarkRead(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { conversationId: string },
+  ) {
+    const userId = (client as any).userId;
+    if (!userId) return;
+
+    await this.chatService.markRead(data.conversationId, userId);
+    this.server.to(`convo:${data.conversationId}`).emit('messagesRead', {
+      conversationId: data.conversationId,
+      userId,
+    });
+  }
+
+  @SubscribeMessage('typing')
+  async handleTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { conversationId: string },
+  ) {
+    const userId = (client as any).userId;
+    if (!userId) return;
+
+    client.to(`convo:${data.conversationId}`).emit('userTyping', {
+      conversationId: data.conversationId,
+      userId,
+    });
+  }
+
+  @SubscribeMessage('stopTyping')
+  async handleStopTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { conversationId: string },
+  ) {
+    const userId = (client as any).userId;
+    if (!userId) return;
+
+    client.to(`convo:${data.conversationId}`).emit('userStoppedTyping', {
+      conversationId: data.conversationId,
+      userId,
+    });
+  }
+
+  /** Check if a user is currently online. */
+  isOnline(userId: string): boolean {
+    return this.onlineUsers.has(userId) && this.onlineUsers.get(userId)!.size > 0;
+  }
+}

@@ -1,0 +1,597 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { alpha, gradients, palette } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
+import { showToast } from '@/components/Toast';
+import { setBiometricEnabled, isBiometricAvailable, getBiometricType } from '@/lib/biometric';
+
+const NICHES = [
+  { label: 'Lifestyle', icon: '✨' }, { label: 'Tech', icon: '💻' },
+  { label: 'Fashion', icon: '👗' }, { label: 'Fitness', icon: '💪' },
+  { label: 'Food', icon: '🍕' }, { label: 'Travel', icon: '✈️' },
+  { label: 'Gaming', icon: '🎮' }, { label: 'Beauty', icon: '💄' },
+  { label: 'Music', icon: '🎵' }, { label: 'Film', icon: '🎬' },
+  { label: 'Education', icon: '📚' }, { label: 'Comedy', icon: '😂' },
+];
+
+const CATEGORIES = [
+  { label: 'Video', icon: '🎬' }, { label: 'Photo', icon: '📸' },
+  { label: 'Blog', icon: '✍️' }, { label: 'Podcast', icon: '🎙️' },
+  { label: 'Streaming', icon: '🎮' }, { label: 'Music', icon: '🎵' },
+];
+
+const PLATFORMS = [
+  { label: 'Instagram', icon: 'logo-instagram' as const },
+  { label: 'TikTok', icon: 'logo-tiktok' as const },
+  { label: 'YouTube', icon: 'logo-youtube' as const },
+  { label: 'Twitter/X', icon: 'logo-twitter' as const },
+  { label: 'LinkedIn', icon: 'logo-linkedin' as const },
+  { label: 'Twitch', icon: 'logo-twitch' as const },
+];
+
+const INDUSTRIES = [
+  { label: 'Sportswear', icon: '👟' }, { label: 'Fashion', icon: '👔' },
+  { label: 'Tech', icon: '📱' }, { label: 'Beauty', icon: '💅' },
+  { label: 'Food & Beverage', icon: '🥤' }, { label: 'Health', icon: '🏥' },
+  { label: 'Finance', icon: '💰' }, { label: 'Entertainment', icon: '🎭' },
+  { label: 'Education', icon: '🎓' }, { label: 'Travel', icon: '🗺️' },
+  { label: 'Automotive', icon: '🚗' }, { label: 'Real Estate', icon: '🏠' },
+];
+
+export default function ProfileSetupScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user, completeProfileSetup } = useAuth();
+  const isCreator = user?.role === 'CREATOR';
+
+  const [step, setStep] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<string | null>(null);
+
+  // Creator fields
+  const [handle, setHandle] = useState(user?.handle || '');
+  const [bio, setBio] = useState('');
+  const [niche, setNiche] = useState('');
+  const [category, setCategory] = useState('');
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [rate, setRate] = useState('');
+
+  // Brand fields
+  const [companyName, setCompanyName] = useState('');
+  const [industry, setIndustry] = useState('');
+  const [website, setWebsite] = useState('');
+
+  const totalSteps = isCreator ? 4 : 3; // Added avatar step
+  const progress = (step + 1) / totalSteps;
+
+  // ── Animations ──
+  const stepAnim = useRef(new Animated.Value(0)).current;
+  const cardScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    // Bounce card on step change
+    Animated.sequence([
+      Animated.timing(cardScale, { toValue: 0.97, duration: 100, useNativeDriver: true }),
+      Animated.spring(cardScale, { toValue: 1, tension: 100, friction: 10, useNativeDriver: true }),
+    ]).start();
+  }, [step]);
+
+  const togglePlatform = (p: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedPlatforms(prev =>
+      prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]
+    );
+  };
+
+  const pickAvatar = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setAvatar(result.assets[0].uri);
+      showToast('success', 'Looking great!', 'Avatar selected');
+    }
+  };
+
+  const canProceed = () => {
+    if (isCreator) {
+      if (step === 0) return true; // avatar is optional
+      if (step === 1) return handle.trim().length >= 2;
+      if (step === 2) return niche !== '' && category !== '';
+      if (step === 3) return selectedPlatforms.length > 0;
+    } else {
+      if (step === 0) return true; // avatar optional
+      if (step === 1) return companyName.trim().length >= 2 && industry !== '';
+      if (step === 2) return true; // website optional
+    }
+    return true;
+  };
+
+  const handleNext = async () => {
+    if (!canProceed()) {
+      setError('Please fill in the required fields.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    setError(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    if (step < totalSteps - 1) {
+      setStep(step + 1);
+      return;
+    }
+
+    // Final step — submit
+    setLoading(true);
+    try {
+      await api.updateMe({ handle: handle.trim(), bio: bio.trim() });
+
+      if (isCreator) {
+        await api.updateCreatorProfile({
+          niche,
+          category,
+          platforms: selectedPlatforms.map(p => p.toLowerCase()),
+          ratePerPost: rate ? Math.round(parseFloat(rate) * 100) : 0,
+        });
+      }
+
+      // Offer biometric setup
+      const biometricAvailable = await isBiometricAvailable();
+      if (biometricAvailable) {
+        await setBiometricEnabled(true);
+        const type = await getBiometricType();
+        showToast('success', `${type === 'face' ? 'Face ID' : 'Touch ID'} enabled!`, 'You can sign in with biometrics next time');
+      }
+
+      await completeProfileSetup();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('success', 'Profile complete! 🎉', 'Welcome to Instilify');
+      router.replace('/(tabs)');
+    } catch (err: any) {
+      setError(err.message || 'Something went wrong. Please try again.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBack = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setStep(step - 1);
+  };
+
+  // ── Step Renderers ──
+
+  const renderAvatarStep = () => (
+    <>
+      <Text style={s.stepTitle}>Add a profile photo</Text>
+      <Text style={s.stepDesc}>Help people recognize you {isCreator ? '— brands love seeing your face!' : '— show your brand identity!'}</Text>
+
+      <TouchableOpacity onPress={pickAvatar} style={s.avatarPicker} activeOpacity={0.7}>
+        {avatar ? (
+          <Image source={{ uri: avatar }} style={s.avatarImage} />
+        ) : (
+          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarPlaceholder}>
+            <Ionicons name="camera-outline" size={32} color="#fff" />
+          </LinearGradient>
+        )}
+        <View style={s.avatarBadge}>
+          <Ionicons name={avatar ? 'pencil' : 'add'} size={14} color="#fff" />
+        </View>
+      </TouchableOpacity>
+
+      <Text style={s.avatarHint}>Tap to upload</Text>
+
+      {!avatar && (
+        <TouchableOpacity onPress={() => { setStep(step + 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} style={s.skipBtn}>
+          <Text style={s.skipText}>Skip for now</Text>
+          <Ionicons name="arrow-forward" size={14} color={palette.textGhost} />
+        </TouchableOpacity>
+      )}
+    </>
+  );
+
+  const renderCreatorStep = () => {
+    const creatorStep = step - 1; // offset by avatar step
+    switch (creatorStep) {
+      case 0:
+        return (
+          <>
+            <Text style={s.stepTitle}>Set up your handle</Text>
+            <Text style={s.stepDesc}>This is how brands will find and tag you</Text>
+
+            <Text style={s.label}>Username</Text>
+            <View style={[s.inputWrap, handle.length >= 2 && s.inputValid]}>
+              <Text style={s.atSign}>@</Text>
+              <TextInput
+                value={handle}
+                onChangeText={v => { setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, '')); setError(null); }}
+                placeholder="yourhandle"
+                placeholderTextColor={palette.textGhost}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={s.input}
+              />
+              {handle.length >= 2 && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
+            </View>
+
+            <Text style={s.label}>Bio</Text>
+            <View style={[s.inputWrap, { minHeight: 90, alignItems: 'flex-start', paddingTop: 12 }]}>
+              <TextInput
+                value={bio}
+                onChangeText={v => { setBio(v); setError(null); }}
+                placeholder="Tell brands about yourself..."
+                placeholderTextColor={palette.textGhost}
+                multiline
+                maxLength={160}
+                style={[s.input, { paddingVertical: 0 }]}
+              />
+            </View>
+            <View style={s.charCountRow}>
+              <View style={[s.charBar, { width: `${(bio.length / 160) * 100}%` } as any]} />
+              <Text style={s.charCount}>{bio.length}/160</Text>
+            </View>
+          </>
+        );
+
+      case 1:
+        return (
+          <>
+            <Text style={s.stepTitle}>What's your niche?</Text>
+            <Text style={s.stepDesc}>Select your primary content area</Text>
+
+            <Text style={s.label}>Niche</Text>
+            <View style={s.chipGrid}>
+              {NICHES.map(n => (
+                <TouchableOpacity
+                  key={n.label}
+                  onPress={() => { setNiche(n.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                  style={[s.chip, niche === n.label && s.chipActive]}>
+                  <Text style={s.chipEmoji}>{n.icon}</Text>
+                  <Text style={[s.chipText, niche === n.label && s.chipTextActive]}>{n.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[s.label, { marginTop: 20 }]}>Content Type</Text>
+            <View style={s.chipGrid}>
+              {CATEGORIES.map(c => (
+                <TouchableOpacity
+                  key={c.label}
+                  onPress={() => { setCategory(c.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                  style={[s.chip, category === c.label && s.chipActive]}>
+                  <Text style={s.chipEmoji}>{c.icon}</Text>
+                  <Text style={[s.chipText, category === c.label && s.chipTextActive]}>{c.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        );
+
+      case 2:
+        return (
+          <>
+            <Text style={s.stepTitle}>Where are you active?</Text>
+            <Text style={s.stepDesc}>Select your platforms (at least one)</Text>
+
+            <View style={s.platformGrid}>
+              {PLATFORMS.map(p => {
+                const active = selectedPlatforms.includes(p.label);
+                return (
+                  <TouchableOpacity
+                    key={p.label}
+                    onPress={() => togglePlatform(p.label)}
+                    style={[s.platformCard, active && s.platformActive]}>
+                    <Ionicons name={p.icon} size={24} color={active ? palette.primary : palette.textGhost} />
+                    <Text style={[s.platformLabel, active && s.platformLabelActive]}>{p.label}</Text>
+                    {active && (
+                      <View style={s.platformCheck}>
+                        <Ionicons name="checkmark" size={12} color="#fff" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={[s.label, { marginTop: 20 }]}>Rate per post (optional)</Text>
+            <View style={s.inputWrap}>
+              <Text style={s.atSign}>$</Text>
+              <TextInput
+                value={rate}
+                onChangeText={setRate}
+                placeholder="0.00"
+                placeholderTextColor={palette.textGhost}
+                keyboardType="decimal-pad"
+                style={s.input}
+              />
+              <Text style={s.rateSuffix}>per post</Text>
+            </View>
+          </>
+        );
+    }
+  };
+
+  const renderBrandStep = () => {
+    const brandStep = step - 1;
+    switch (brandStep) {
+      case 0:
+        return (
+          <>
+            <Text style={s.stepTitle}>Tell us about your brand</Text>
+            <Text style={s.stepDesc}>Creators will see this when you reach out</Text>
+
+            <Text style={s.label}>Company Name</Text>
+            <View style={[s.inputWrap, companyName.trim().length >= 2 && s.inputValid]}>
+              <Ionicons name="business-outline" size={18} color={palette.textGhost} style={{ marginRight: 10 }} />
+              <TextInput
+                value={companyName}
+                onChangeText={v => { setCompanyName(v); setError(null); }}
+                placeholder="Your company name"
+                placeholderTextColor={palette.textGhost}
+                style={s.input}
+              />
+              {companyName.trim().length >= 2 && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
+            </View>
+
+            <Text style={s.label}>Industry</Text>
+            <View style={s.chipGrid}>
+              {INDUSTRIES.map(i => (
+                <TouchableOpacity
+                  key={i.label}
+                  onPress={() => { setIndustry(i.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                  style={[s.chip, industry === i.label && s.chipActive]}>
+                  <Text style={s.chipEmoji}>{i.icon}</Text>
+                  <Text style={[s.chipText, industry === i.label && s.chipTextActive]}>{i.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        );
+
+      case 1:
+        return (
+          <>
+            <Text style={s.stepTitle}>Almost there!</Text>
+            <Text style={s.stepDesc}>Optional details to strengthen your profile</Text>
+
+            <Text style={s.label}>Website (optional)</Text>
+            <View style={s.inputWrap}>
+              <Ionicons name="globe-outline" size={18} color={palette.textGhost} style={{ marginRight: 10 }} />
+              <TextInput
+                value={website}
+                onChangeText={setWebsite}
+                placeholder="https://yourcompany.com"
+                placeholderTextColor={palette.textGhost}
+                keyboardType="url"
+                autoCapitalize="none"
+                style={s.input}
+              />
+            </View>
+
+            <Text style={s.label}>Bio</Text>
+            <View style={[s.inputWrap, { minHeight: 90, alignItems: 'flex-start', paddingTop: 12 }]}>
+              <TextInput
+                value={bio}
+                onChangeText={setBio}
+                placeholder="Tell creators about your brand..."
+                placeholderTextColor={palette.textGhost}
+                multiline
+                maxLength={160}
+                style={[s.input, { paddingVertical: 0 }]}
+              />
+            </View>
+            <View style={s.charCountRow}>
+              <View style={[s.charBar, { width: `${(bio.length / 160) * 100}%` } as any]} />
+              <Text style={s.charCount}>{bio.length}/160</Text>
+            </View>
+          </>
+        );
+    }
+  };
+
+  return (
+    <View style={s.container}>
+      <View style={[s.orb, { top: -100, right: -80, backgroundColor: alpha(palette.primary, 0.06) }]} />
+
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={[s.scroll, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 30 }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+
+          {/* Progress Bar */}
+          <View style={s.progressWrap}>
+            <View style={s.progressTrack}>
+              <LinearGradient
+                colors={gradients.brand}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[s.progressFill, { width: `${progress * 100}%` as any }]}
+              />
+            </View>
+            <Text style={s.progressText}>Step {step + 1} of {totalSteps}</Text>
+          </View>
+
+          {/* Header */}
+          <View style={s.header}>
+            <Text style={s.welcomeEmoji}>{isCreator ? '🎨' : '🏢'}</Text>
+            <View>
+              <Text style={s.welcomeName}>Hey {user?.name?.split(' ')[0]}!</Text>
+              <Text style={s.welcomeSub}>Let's make your profile stand out</Text>
+            </View>
+          </View>
+
+          {/* Step Content */}
+          <Animated.View style={[s.card, { transform: [{ scale: cardScale }] }]}>
+            {step === 0 && renderAvatarStep()}
+            {step > 0 && (isCreator ? renderCreatorStep() : renderBrandStep())}
+
+            {error && (
+              <View style={s.errorRow}>
+                <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
+                <Text style={s.errorText}>{error}</Text>
+              </View>
+            )}
+          </Animated.View>
+
+          {/* Navigation Buttons */}
+          <View style={s.btnRow}>
+            {step > 0 && (
+              <TouchableOpacity onPress={handleBack} style={s.backBtn}>
+                <Ionicons name="arrow-back" size={20} color={palette.textFaint} />
+                <Text style={s.backText}>Back</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              onPress={handleNext}
+              activeOpacity={0.8}
+              disabled={loading || !canProceed()}
+              style={{ flex: 1, marginLeft: step > 0 ? 12 : 0 }}>
+              <LinearGradient
+                colors={canProceed() ? gradients.brand : [palette.fill, palette.fill]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[s.nextBtn, loading && { opacity: 0.7 }]}>
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <>
+                    <Text style={[s.nextText, !canProceed() && { color: palette.textGhost }]}>
+                      {step === totalSteps - 1 ? '🚀 Complete Setup' : 'Continue'}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={18} color={canProceed() ? '#fff' : palette.textGhost} />
+                  </>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  orb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
+  scroll: { flexGrow: 1, paddingHorizontal: 24 },
+
+  progressWrap: { marginBottom: 24 },
+  progressTrack: { height: 5, backgroundColor: palette.fill, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
+  progressText: { color: palette.textGhost, fontSize: 12, fontWeight: '600', marginTop: 8, textAlign: 'right' },
+
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 24 },
+  welcomeEmoji: { fontSize: 40 },
+  welcomeName: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  welcomeSub: { color: palette.textFaint, fontSize: 13, marginTop: 2 },
+
+  card: {
+    backgroundColor: palette.surface,
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+
+  stepTitle: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, marginBottom: 6 },
+  stepDesc: { color: palette.textFaint, fontSize: 14, lineHeight: 20, marginBottom: 24 },
+
+  label: { color: palette.textFaint, fontSize: 13, fontWeight: '600', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+
+  inputWrap: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
+    borderRadius: 16, paddingHorizontal: 14, marginBottom: 14,
+    borderWidth: 1.5, borderColor: palette.border,
+  },
+  inputValid: { borderColor: alpha(palette.mint, 0.4) },
+  atSign: { color: palette.textGhost, fontSize: 16, fontWeight: '600', marginRight: 4 },
+  input: { flex: 1, color: palette.text, fontSize: 15, paddingVertical: 14 },
+  rateSuffix: { color: palette.textGhost, fontSize: 12, fontWeight: '600' },
+
+  charCountRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -8, marginBottom: 16 },
+  charBar: { height: 2, borderRadius: 1, backgroundColor: palette.primary },
+  charCount: { color: palette.textGhost, fontSize: 11, fontWeight: '600' },
+
+  avatarPicker: { alignItems: 'center', marginBottom: 16, marginTop: 8 },
+  avatarPlaceholder: { width: 120, height: 120, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  avatarImage: { width: 120, height: 120, borderRadius: 40 },
+  avatarBadge: {
+    position: 'absolute', bottom: 0, right: '35%',
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: palette.primary, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 3, borderColor: palette.surface,
+  },
+  avatarHint: { color: palette.textGhost, fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: 12 },
+  skipBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12 },
+  skipText: { color: palette.textGhost, fontSize: 14, fontWeight: '600' },
+
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20,
+    backgroundColor: palette.fill, borderWidth: 1.5, borderColor: palette.border,
+  },
+  chipActive: { backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.3) },
+  chipEmoji: { fontSize: 16 },
+  chipText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: palette.primarySoft },
+
+  platformGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  platformCard: {
+    width: '30.5%', alignItems: 'center', paddingVertical: 16,
+    borderRadius: 16, backgroundColor: palette.fill,
+    borderWidth: 1.5, borderColor: palette.border,
+  },
+  platformActive: { backgroundColor: alpha(palette.primary, 0.08), borderColor: alpha(palette.primary, 0.25) },
+  platformLabel: { color: palette.textGhost, fontSize: 11, fontWeight: '600', marginTop: 6 },
+  platformLabelActive: { color: palette.primary },
+  platformCheck: {
+    position: 'absolute', top: 6, right: 6,
+    width: 20, height: 20, borderRadius: 10,
+    backgroundColor: palette.primary, alignItems: 'center', justifyContent: 'center',
+  },
+
+  errorRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: alpha(palette.danger, 0.08), borderRadius: 12,
+    paddingHorizontal: 12, paddingVertical: 10, marginTop: 16,
+  },
+  errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
+
+  btnRow: { flexDirection: 'row', alignItems: 'center', marginTop: 24 },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 16, paddingHorizontal: 12 },
+  backText: { color: palette.textFaint, fontSize: 15, fontWeight: '600' },
+  nextBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    borderRadius: 16, paddingVertical: 16, minHeight: 54,
+  },
+  nextText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+});

@@ -1,0 +1,201 @@
+import React, { useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch, Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+
+type SettingItem = {
+  icon: string;
+  label: string;
+  sublabel?: string;
+  type: 'link' | 'toggle' | 'danger';
+  value?: boolean;
+  onPress?: () => void;
+};
+
+function SettingRow({ item, onToggle }: { item: SettingItem; onToggle?: (v: boolean) => void }) {
+  return (
+    <TouchableOpacity
+      activeOpacity={item.type === 'toggle' ? 1 : 0.7}
+      onPress={item.type !== 'toggle' ? item.onPress : undefined}
+      style={s.settingRow}
+    >
+      <View style={[s.settingIcon, item.type === 'danger' && { backgroundColor: alpha(palette.danger, 0.12) }]}>
+        <Ionicons
+          name={item.icon as any}
+          size={18}
+          color={item.type === 'danger' ? palette.danger : palette.primary}
+        />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[s.settingLabel, item.type === 'danger' && { color: palette.danger }]}>
+          {item.label}
+        </Text>
+        {item.sublabel ? <Text style={s.settingSub}>{item.sublabel}</Text> : null}
+      </View>
+      {item.type === 'toggle' ? (
+        <Switch
+          value={item.value}
+          onValueChange={onToggle}
+          trackColor={{ false: palette.surfaceHigh, true: alpha(palette.primary, 0.4) }}
+          thumbColor={item.value ? palette.primary : palette.textDim}
+        />
+      ) : item.type === 'link' ? (
+        <Ionicons name="chevron-forward" size={18} color={palette.textGhost} />
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const { signOut } = useAuth();
+
+  const [pushNotifs, setPushNotifs] = useState(true);
+  const [emailNotifs, setEmailNotifs] = useState(true);
+  const [biometric, setBiometric] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
+
+  const handleLogout = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
+    ]);
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account',
+      'This action is permanent and cannot be undone. All your data will be lost.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => {} },
+      ]
+    );
+  };
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      {/* Header */}
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Settings</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
+        {/* Account */}
+        <Text style={s.sectionTitle}>Account</Text>
+        <View style={s.section}>
+          <SettingRow item={{ icon: 'person-outline', label: 'Edit Profile', type: 'link', onPress: () => router.push('/edit-profile') }} />
+          <SettingRow item={{ icon: 'key-outline', label: 'Change Password', type: 'link' }} />
+          <SettingRow item={{ icon: 'card-outline', label: 'Payment Methods', sublabel: 'Visa •••• 4242', type: 'link' }} />
+          <SettingRow item={{ icon: 'business-outline', label: 'Organization', sublabel: 'Manage team & billing', type: 'link' }} />
+        </View>
+
+        {/* Notifications */}
+        <Text style={s.sectionTitle}>Notifications</Text>
+        <View style={s.section}>
+          <SettingRow
+            item={{ icon: 'notifications-outline', label: 'Push Notifications', type: 'toggle', value: pushNotifs }}
+            onToggle={setPushNotifs}
+          />
+          <SettingRow
+            item={{ icon: 'mail-outline', label: 'Email Notifications', type: 'toggle', value: emailNotifs }}
+            onToggle={setEmailNotifs}
+          />
+        </View>
+
+        {/* Security */}
+        <Text style={s.sectionTitle}>Security</Text>
+        <View style={s.section}>
+          <SettingRow
+            item={{ icon: 'finger-print', label: 'Biometric Lock', sublabel: 'Face ID / Touch ID', type: 'toggle', value: biometric }}
+            onToggle={setBiometric}
+          />
+          <SettingRow item={{ icon: 'shield-checkmark-outline', label: 'Two-Factor Auth', sublabel: 'Not enabled', type: 'link' }} />
+          <SettingRow item={{ icon: 'lock-closed-outline', label: 'Privacy', type: 'link' }} />
+        </View>
+
+        {/* Appearance */}
+        <Text style={s.sectionTitle}>Appearance</Text>
+        <View style={s.section}>
+          <SettingRow
+            item={{ icon: 'moon-outline', label: 'Dark Mode', type: 'toggle', value: darkMode }}
+            onToggle={setDarkMode}
+          />
+          <SettingRow item={{ icon: 'language-outline', label: 'Language', sublabel: 'English', type: 'link' }} />
+          <SettingRow item={{ icon: 'text-outline', label: 'Font Size', sublabel: 'Default', type: 'link' }} />
+        </View>
+
+        {/* Integrations */}
+        <Text style={s.sectionTitle}>Integrations</Text>
+        <View style={s.section}>
+          <SettingRow item={{ icon: 'logo-instagram', label: 'Instagram', sublabel: 'Connected', type: 'link' }} />
+          <SettingRow item={{ icon: 'logo-youtube', label: 'YouTube', sublabel: 'Not connected', type: 'link' }} />
+          <SettingRow item={{ icon: 'logo-tiktok', label: 'TikTok', sublabel: 'Not connected', type: 'link' }} />
+          <SettingRow item={{ icon: 'logo-google', label: 'Google Analytics', type: 'link' }} />
+        </View>
+
+        {/* About */}
+        <Text style={s.sectionTitle}>About</Text>
+        <View style={s.section}>
+          <SettingRow item={{ icon: 'document-text-outline', label: 'Terms of Service', type: 'link' }} />
+          <SettingRow item={{ icon: 'shield-outline', label: 'Privacy Policy', type: 'link' }} />
+          <SettingRow item={{ icon: 'help-circle-outline', label: 'Help & Support', type: 'link' }} />
+          <SettingRow item={{ icon: 'information-circle-outline', label: 'App Version', sublabel: 'v1.0.0 (build 1)', type: 'link' }} />
+        </View>
+
+        {/* Danger Zone */}
+        <Text style={s.sectionTitle}>Danger Zone</Text>
+        <View style={s.section}>
+          <SettingRow item={{ icon: 'log-out-outline', label: 'Sign Out', type: 'danger', onPress: handleLogout }} />
+          <SettingRow item={{ icon: 'trash-outline', label: 'Delete Account', type: 'danger', onPress: handleDeleteAccount }} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+  },
+  backBtn: {
+    width: 36, height: 36, borderRadius: radius.md,
+    backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  sectionTitle: {
+    fontSize: 12, fontWeight: '700', color: palette.textDim,
+    paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.sm,
+    textTransform: 'uppercase', letterSpacing: 0.8,
+  },
+  section: {
+    marginHorizontal: spacing.lg,
+    backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border,
+    overflow: 'hidden',
+  },
+  settingRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    paddingHorizontal: spacing.lg, paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: palette.border,
+  },
+  settingIcon: {
+    width: 32, height: 32, borderRadius: radius.sm,
+    backgroundColor: alpha(palette.primary, 0.1),
+    alignItems: 'center', justifyContent: 'center',
+  },
+  settingLabel: { fontSize: 14, fontWeight: '600', color: palette.text },
+  settingSub: { fontSize: 11, color: palette.textDim, marginTop: 1 },
+});

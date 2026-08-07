@@ -1,0 +1,310 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  Dimensions, Animated, KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+
+const { width } = Dimensions.get('window');
+
+const METHODS = [
+  { id: 'upi', label: 'UPI', sub: 'mimansh@paytm', icon: 'phone-portrait-outline', color: palette.primary },
+  { id: 'bank', label: 'Bank Account', sub: 'HDFC ****4521', icon: 'card-outline', color: palette.mint },
+  { id: 'paypal', label: 'PayPal', sub: 'mimansh@gmail.com', icon: 'globe-outline', color: palette.blue },
+];
+
+const QUICK_AMOUNTS = ['₹1,000', '₹5,000', '₹10,000', '₹25,000', '₹50,000'];
+
+export default function WithdrawScreen() {
+  const router = useRouter();
+  const [amount, setAmount] = useState('');
+  const [selectedMethod, setSelectedMethod] = useState('upi');
+  const [processing, setProcessing] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  const balance = 124500;
+  const formattedBalance = '₹1,24,500';
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+  }, []);
+
+  const numericAmount = parseInt(amount.replace(/[^0-9]/g, '') || '0');
+  const isValid = numericAmount >= 100 && numericAmount <= balance;
+
+  const handleWithdraw = () => {
+    if (!isValid) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    setProcessing(true);
+    setTimeout(() => {
+      setProcessing(false);
+      setSuccess(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }, 2000);
+  };
+
+  if (success) {
+    return (
+      <SafeAreaView style={[s.container, { justifyContent: 'center', alignItems: 'center' }]} edges={['top']}>
+        <View style={s.successWrap}>
+          <LinearGradient colors={gradients.brand} style={s.successIcon}>
+            <Ionicons name="checkmark" size={40} color="#fff" />
+          </LinearGradient>
+          <Text style={s.successTitle}>Withdrawal Initiated!</Text>
+          <Text style={s.successSub}>₹{numericAmount.toLocaleString('en-IN')} will be credited to your account within 1-3 business days.</Text>
+          <View style={s.successDetails}>
+            <View style={s.successRow}>
+              <Text style={s.successLabel}>Amount</Text>
+              <Text style={s.successValue}>₹{numericAmount.toLocaleString('en-IN')}</Text>
+            </View>
+            <View style={s.successRow}>
+              <Text style={s.successLabel}>Method</Text>
+              <Text style={s.successValue}>{METHODS.find(m => m.id === selectedMethod)?.label}</Text>
+            </View>
+            <View style={s.successRow}>
+              <Text style={s.successLabel}>Transaction ID</Text>
+              <Text style={s.successValue}>TXN{Date.now().toString().slice(-8)}</Text>
+            </View>
+          </View>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: spacing.xl }}>
+            <LinearGradient colors={gradients.brand} style={s.doneBtn}>
+              <Text style={s.doneBtnText}>Done</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Withdraw</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+          {/* Balance Card */}
+          <View style={s.balanceCard}>
+            <Text style={s.balanceLabel}>Available Balance</Text>
+            <Text style={s.balanceValue}>{formattedBalance}</Text>
+            <Text style={s.balanceSub}>Min withdrawal: ₹100</Text>
+          </View>
+
+          {/* Amount Input */}
+          <Text style={s.sectionTitle}>Enter Amount</Text>
+          <View style={s.amountWrap}>
+            <Text style={s.rupeeSign}>₹</Text>
+            <TextInput
+              value={amount}
+              onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ''))}
+              placeholder="0"
+              placeholderTextColor={palette.textGhost}
+              style={s.amountInput}
+              keyboardType="numeric"
+              maxLength={8}
+            />
+          </View>
+
+          {/* Quick Amounts */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+            {QUICK_AMOUNTS.map(amt => (
+              <TouchableOpacity
+                key={amt}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setAmount(amt.replace(/[^0-9]/g, ''));
+                }}
+                style={[s.quickChip, amount === amt.replace(/[^0-9]/g, '') && s.quickChipActive]}
+              >
+                <Text style={[s.quickChipText, amount === amt.replace(/[^0-9]/g, '') && s.quickChipTextActive]}>{amt}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setAmount(balance.toString());
+              }}
+              style={[s.quickChip, s.quickChipMax]}
+            >
+              <Text style={[s.quickChipText, { color: palette.mint }]}>Max</Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          {/* Payout Method */}
+          <Text style={s.sectionTitle}>Payout Method</Text>
+          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+            {METHODS.map(method => (
+              <TouchableOpacity
+                key={method.id}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedMethod(method.id);
+                }}
+                style={[s.methodCard, selectedMethod === method.id && s.methodCardActive]}
+                activeOpacity={0.7}
+              >
+                <View style={[s.methodIcon, { backgroundColor: alpha(method.color, 0.12) }]}>
+                  <Ionicons name={method.icon as any} size={20} color={method.color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.methodLabel}>{method.label}</Text>
+                  <Text style={s.methodSub}>{method.sub}</Text>
+                </View>
+                <View style={[s.radio, selectedMethod === method.id && s.radioActive]}>
+                  {selectedMethod === method.id ? <View style={s.radioDot} /> : null}
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Summary */}
+          {numericAmount > 0 && (
+            <View style={s.summary}>
+              <Text style={s.sectionTitle}>Summary</Text>
+              <View style={s.summaryCard}>
+                <View style={s.summaryRow}>
+                  <Text style={s.summaryLabel}>Withdrawal Amount</Text>
+                  <Text style={s.summaryValue}>₹{numericAmount.toLocaleString('en-IN')}</Text>
+                </View>
+                <View style={s.summaryRow}>
+                  <Text style={s.summaryLabel}>Processing Fee</Text>
+                  <Text style={[s.summaryValue, { color: palette.mint }]}>FREE</Text>
+                </View>
+                <View style={s.divider} />
+                <View style={s.summaryRow}>
+                  <Text style={[s.summaryLabel, { fontWeight: '700', color: palette.text }]}>You Receive</Text>
+                  <Text style={[s.summaryValue, { color: palette.mint, fontSize: 18 }]}>₹{numericAmount.toLocaleString('en-IN')}</Text>
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* Warning */}
+          {numericAmount > balance && (
+            <View style={s.warningRow}>
+              <Ionicons name="alert-circle" size={16} color={palette.danger} />
+              <Text style={s.warningText}>Amount exceeds available balance</Text>
+            </View>
+          )}
+
+          {/* Withdraw Button */}
+          <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
+            <TouchableOpacity onPress={handleWithdraw} disabled={!isValid || processing} activeOpacity={0.8}>
+              <LinearGradient
+                colors={isValid ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                style={s.withdrawBtn}
+              >
+                {processing ? (
+                  <Text style={s.withdrawBtnText}>Processing...</Text>
+                ) : (
+                  <>
+                    <Ionicons name="arrow-up-circle" size={20} color={isValid ? '#fff' : palette.textGhost} />
+                    <Text style={[s.withdrawBtnText, !isValid && { color: palette.textGhost }]}>
+                      Withdraw {numericAmount > 0 ? `₹${numericAmount.toLocaleString('en-IN')}` : ''}
+                    </Text>
+                  </>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  balanceCard: {
+    marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl,
+    padding: spacing.xl, alignItems: 'center', marginBottom: spacing.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  balanceLabel: { fontSize: 12, color: palette.textDim, fontWeight: '600' },
+  balanceValue: { fontSize: 32, fontWeight: '900', color: palette.mint, marginTop: spacing.sm },
+  balanceSub: { fontSize: 11, color: palette.textGhost, marginTop: spacing.sm },
+  sectionTitle: {
+    fontSize: 12, fontWeight: '700', color: palette.textDim,
+    textTransform: 'uppercase', letterSpacing: 0.8,
+    paddingHorizontal: spacing.lg, marginBottom: spacing.md,
+  },
+  amountWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.xl, paddingHorizontal: spacing.xl,
+    paddingVertical: 16, marginBottom: spacing.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  rupeeSign: { fontSize: 28, fontWeight: '800', color: palette.textDim, marginRight: spacing.sm },
+  amountInput: { flex: 1, fontSize: 28, fontWeight: '800', color: palette.text },
+  quickChip: {
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
+    borderRadius: radius.pill, backgroundColor: palette.surfaceRaised,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  quickChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  quickChipMax: { borderColor: alpha(palette.mint, 0.3) },
+  quickChipText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
+  quickChipTextActive: { color: palette.primary },
+  methodCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, borderWidth: 1, borderColor: palette.border,
+  },
+  methodCardActive: { borderColor: palette.primary },
+  methodIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  methodLabel: { fontSize: 14, fontWeight: '700', color: palette.text },
+  methodSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: palette.textGhost, alignItems: 'center', justifyContent: 'center' },
+  radioActive: { borderColor: palette.primary },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.primary },
+  summary: { marginTop: spacing.xl },
+  summaryCard: {
+    marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.lg, padding: spacing.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
+  summaryLabel: { fontSize: 13, color: palette.textDim },
+  summaryValue: { fontSize: 14, fontWeight: '700', color: palette.text },
+  divider: { height: 1, backgroundColor: palette.border, marginVertical: spacing.sm },
+  warningRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: spacing.lg, marginTop: spacing.md,
+  },
+  warningText: { fontSize: 12, color: palette.danger, fontWeight: '500' },
+  withdrawBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 16, borderRadius: radius.lg,
+  },
+  withdrawBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  successWrap: { alignItems: 'center', paddingHorizontal: spacing.xl },
+  successIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xl },
+  successTitle: { fontSize: 24, fontWeight: '800', color: palette.text },
+  successSub: { fontSize: 14, color: palette.textDim, textAlign: 'center', marginTop: spacing.md, lineHeight: 22 },
+  successDetails: {
+    width: '100%', backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, marginTop: spacing.xl,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  successRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.sm },
+  successLabel: { fontSize: 13, color: palette.textDim },
+  successValue: { fontSize: 13, fontWeight: '700', color: palette.text },
+  doneBtn: { paddingHorizontal: 40, paddingVertical: 14, borderRadius: radius.lg },
+  doneBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+});

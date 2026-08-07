@@ -1,0 +1,239 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { showToast } from '@/components/Toast';
+
+import { type CampaignStatus } from '@/constants/mockData';
+import { alpha, gradients, palette } from '@/constants/theme';
+import { useCampaigns } from '@/lib/campaigns';
+
+const FILTERS = ['All', 'Active', 'Open', 'Draft', 'Done'] as const;
+
+const statusStyle: Record<CampaignStatus, { bg: string; text: string }> = {
+  Active: { bg: alpha(palette.mint, 0.1), text: palette.mint },
+  Open: { bg: alpha(palette.primary, 0.1), text: palette.primary },
+  Draft: { bg: alpha(palette.textFaint, 0.1), text: palette.textFaint },
+  Done: { bg: alpha(palette.amber, 0.1), text: palette.amber },
+};
+
+export default function CampaignsScreen() {
+  const router = useRouter();
+  const { campaigns } = useCampaigns();
+  const [active, setActive] = useState<string>('All');
+  const [query, setQuery] = useState('');
+
+  // Both the chips and the search box were previously decorative — the list
+  // always rendered the full array regardless of what was selected or typed.
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return campaigns.filter((c) => {
+      const matchesStatus = active === 'All' || c.status === active;
+      const matchesQuery = !q || c.title.toLowerCase().includes(q) || c.brand.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [campaigns, active, query]);
+
+  return (
+    <View style={s.container}>
+      {/* Search */}
+      <View style={s.searchBar}>
+        <Ionicons name="search" size={18} color={palette.textGhost} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search campaigns..."
+          placeholderTextColor={palette.textGhost}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          style={s.searchInput}
+        />
+        {query.length > 0 ? (
+          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={18} color={palette.textGhost} />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={s.filterBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Advanced filters"
+            onPress={() =>
+              router.push({
+                pathname: '/modal',
+                params: {
+                  title: 'Advanced filters',
+                  message: 'Filtering by budget range, deadline and creator tier is coming next. Status chips and search work today.',
+                  icon: 'options',
+                  accent: palette.primary,
+                },
+              })
+            }>
+            <Ionicons name="options" size={18} color={palette.primary} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Filter Chips — horizontally scrollable so they never clip on
+          narrow screens the way the fixed row did. */}
+      <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+          {FILTERS.map((f) => (
+            <TouchableOpacity key={f} onPress={() => setActive(f)} style={[s.chip, active === f && s.chipActive]}>
+              <Text style={[s.chipText, active === f && s.chipTextActive]}>{f}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      <FlatList
+        data={filtered}
+        keyExtractor={(i) => i.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/campaign-new')}>
+            <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.createBtn}>
+              <Ionicons name="add" size={22} color="#fff" />
+              <Text style={s.createText}>New Campaign</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        }
+        ListEmptyComponent={
+          <View style={s.empty}>
+            <Ionicons name="rocket-outline" size={40} color={palette.textDisabled} />
+            <Text style={s.emptyTitle}>No campaigns here</Text>
+            <Text style={s.emptySub}>
+              {query.trim() ? `Nothing matches “${query.trim()}”.` : `You have no ${active.toLowerCase()} campaigns yet.`}
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const st = statusStyle[item.status] ?? statusStyle.Draft;
+          return (
+            <TouchableOpacity
+              style={s.card}
+              activeOpacity={0.7}
+              onPress={() =>
+                router.push({
+                  pathname: '/campaign-detail',
+                  params: { id: item.id },
+                })
+              }>
+              {/* Top row */}
+              <View style={s.cardTop}>
+                <View style={[s.statusBadge, { backgroundColor: st.bg }]}>
+                  <Text style={[s.statusText, { color: st.text }]}>{item.status}</Text>
+                </View>
+                <Text style={s.budget}>{item.budget}</Text>
+              </View>
+
+              <Text style={s.cardTitle}>{item.title}</Text>
+              <Text style={s.cardBrand}>{item.brand}</Text>
+
+              {/* Progress bar */}
+              <View style={s.progressWrap}>
+                <View style={s.progressTrack}>
+                  <View style={[s.progressFill, { width: `${Math.round(item.progress * 100)}%`, backgroundColor: item.accent }]} />
+                </View>
+                <Text style={[s.progressPct, { color: item.accent }]}>{Math.round(item.progress * 100)}%</Text>
+              </View>
+
+              {/* Footer */}
+              <View style={s.cardFooter}>
+                <View style={s.creatorsWrap}>
+                  <Ionicons name="people-outline" size={14} color={palette.textFaint} />
+                  <Text style={s.creatorsText}>{item.creators} creators</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={palette.textDisabled} />
+              </View>
+            </TouchableOpacity>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginTop: 8,
+    gap: 10,
+    backgroundColor: palette.surface,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  searchInput: { flex: 1, color: palette.text, fontSize: 15 },
+  filterBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: alpha(palette.primary, 0.1),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  chips: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: palette.surface },
+  chipActive: { backgroundColor: alpha(palette.primary, 0.15), borderWidth: 1, borderColor: alpha(palette.primary, 0.3) },
+  chipText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { color: palette.primarySoft },
+
+  createBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 14,
+  },
+  createText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+
+  card: {
+    backgroundColor: palette.surface,
+    borderRadius: 22,
+    padding: 20,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  statusText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  budget: { color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
+  cardTitle: { color: palette.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.2, marginBottom: 3 },
+  cardBrand: { color: palette.textFaint, fontSize: 13, fontWeight: '500' },
+
+  progressWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
+  progressTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: palette.border, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
+  progressPct: { fontSize: 12, fontWeight: '700', width: 35, textAlign: 'right' },
+
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: palette.borderSoft,
+  },
+  creatorsWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  creatorsText: { color: palette.textFaint, fontSize: 13, fontWeight: '500' },
+
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, paddingBottom: 60, gap: 6 },
+  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: 8 },
+  emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
+});

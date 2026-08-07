@@ -1,31 +1,389 @@
-import { StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { Animated, Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+import { initials } from '@/constants/mockData';
+import { alpha, gradients, palette } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { useNotifications } from '@/lib/notifications';
 
-export default function TabOneScreen() {
+const { width } = Dimensions.get('window');
+const CARD_W = (width - 52) / 2;
+
+const metrics = [
+  { label: 'Revenue', value: '$124.5K', change: '+12.5%', icon: 'wallet' as const, color: palette.mint },
+  { label: 'Campaigns', value: '23', change: '+3 new', icon: 'rocket' as const, color: palette.primary },
+  { label: 'Creators', value: '1,284', change: '+89', icon: 'people' as const, color: palette.pink },
+  { label: 'Avg ROI', value: '340%', change: '+52%', icon: 'trending-up' as const, color: palette.amber },
+];
+
+const activity = [
+  { icon: 'checkmark-circle' as const, text: 'Nike escrow released', sub: '$2,500 credited', accent: palette.mint, time: '2m' },
+  { icon: 'person-add' as const, text: 'Sarah Chen applied', sub: 'Summer Vibes campaign', accent: palette.primary, time: '15m' },
+  { icon: 'create' as const, text: 'Contract signed', sub: 'Alex Rivera • Samsung', accent: palette.pink, time: '1h' },
+  { icon: 'card' as const, text: 'Invoice paid', sub: 'Samsung Tech Series', accent: palette.mint, time: '3h' },
+  { icon: 'sparkles' as const, text: 'AI matched 5 creators', sub: 'For Adidas Fitness campaign', accent: palette.amber, time: '5h' },
+];
+
+function greetingFor(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { unreadCount } = useNotifications();
+
+  const name = user?.name ?? 'there';
+  const greeting = greetingFor(new Date().getHours());
+
+  // ── Staggered Entrance Animations ──
+  const headerOpacity = useRef(new Animated.Value(0)).current;
+  const headerY = useRef(new Animated.Value(-20)).current;
+  const heroScale = useRef(new Animated.Value(0.92)).current;
+  const heroOpacity = useRef(new Animated.Value(0)).current;
+  const quickOpacity = useRef(new Animated.Value(0)).current;
+  const metricsOpacity = useRef(new Animated.Value(0)).current;
+  const metricsY = useRef(new Animated.Value(30)).current;
+  const activityOpacity = useRef(new Animated.Value(0)).current;
+  const activityY = useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    Animated.stagger(100, [
+      // Header slides down
+      Animated.parallel([
+        Animated.spring(headerY, { toValue: 0, tension: 60, friction: 10, useNativeDriver: true }),
+        Animated.timing(headerOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
+      ]),
+      // Hero card scales in
+      Animated.parallel([
+        Animated.spring(heroScale, { toValue: 1, tension: 50, friction: 10, useNativeDriver: true }),
+        Animated.timing(heroOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+      ]),
+      // Quick actions fade
+      Animated.timing(quickOpacity, { toValue: 1, duration: 250, useNativeDriver: true }),
+      // Metrics slide up
+      Animated.parallel([
+        Animated.spring(metricsY, { toValue: 0, tension: 50, friction: 10, useNativeDriver: true }),
+        Animated.timing(metricsOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+      ]),
+      // Activity slides up
+      Animated.parallel([
+        Animated.spring(activityY, { toValue: 0, tension: 50, friction: 10, useNativeDriver: true }),
+        Animated.timing(activityOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+      ]),
+    ]).start();
+  }, []);
+
+  const quickActions = [
+    {
+      icon: 'add-circle' as const,
+      label: 'Campaign',
+      color: palette.primary,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/campaign-new'); },
+    },
+    { icon: 'search' as const, label: 'Discover', color: palette.mint, onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
+    {
+      icon: 'sparkles' as const,
+      label: 'AI Match',
+      color: palette.amber,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/discover', params: { ai: '1' } }); },
+    },
+    {
+      icon: 'bar-chart' as const,
+      label: 'Analytics',
+      color: palette.pink,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/analytics'); },
+    },
+    {
+      icon: 'people' as const,
+      label: 'CRM',
+      color: palette.cyan,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/crm'); },
+    },
+    {
+      icon: 'document-text' as const,
+      label: 'Contracts',
+      color: palette.indigo,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/contracts'); },
+    },
+    {
+      icon: 'receipt' as const,
+      label: 'Invoices',
+      color: palette.blue,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/invoices'); },
+    },
+    {
+      icon: 'settings' as const,
+      label: 'Settings',
+      color: palette.textDim,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/settings'); },
+    },
+    {
+      icon: 'sparkles' as const,
+      label: 'AI Assistant',
+      color: palette.mint,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/ai-assistant'); },
+    },
+    {
+      icon: 'calendar' as const,
+      label: 'Calendar',
+      color: palette.danger,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/calendar'); },
+    },
+    {
+      icon: 'newspaper' as const,
+      label: 'Media Kit',
+      color: palette.pink,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/media-kit'); },
+    },
+    {
+      icon: 'stats-chart' as const,
+      label: 'Reports',
+      color: palette.blue,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/reports'); },
+    },
+    {
+      icon: 'gift' as const,
+      label: 'Rewards',
+      color: palette.amber,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/referral'); },
+    },
+    {
+      icon: 'folder' as const,
+      label: 'Documents',
+      color: palette.indigo,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/documents'); },
+    },
+  ];
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab One</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/index.tsx" />
+    <View style={s.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
+        {/* ═══ HEADER ═══ */}
+        <Animated.View style={[s.header, { paddingTop: insets.top + 14, opacity: headerOpacity, transform: [{ translateY: headerY }] }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.greeting}>{greeting}</Text>
+            <Text style={s.name} numberOfLines={1}>
+              {name} ✨
+            </Text>
+          </View>
+          <View style={s.headerRight}>
+            {/* Search */}
+            <TouchableOpacity
+              style={s.bellBtn}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/search'); }}
+              activeOpacity={0.7}>
+              <Ionicons name="search-outline" size={22} color={palette.text} />
+            </TouchableOpacity>
+            {/* Notification Bell */}
+            <TouchableOpacity
+              style={s.bellBtn}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/notifications'); }}
+              activeOpacity={0.7}>
+              <Ionicons name="notifications-outline" size={22} color={palette.text} />
+              {unreadCount > 0 && (
+                <View style={s.bellBadge}>
+                  <Text style={s.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={s.avatarBtn}
+              onPress={() => router.navigate('/(tabs)/profile')}
+              activeOpacity={0.8}>
+              <LinearGradient colors={gradients.sunset} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarGrad}>
+                <Text style={s.avatarText}>{initials(name)}</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+
+        {/* ═══ BALANCE HERO CARD ═══ */}
+        <Animated.View style={[s.heroWrap, { opacity: heroOpacity, transform: [{ scale: heroScale }] }]}>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); router.navigate('/(tabs)/wallet'); }}>
+            <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.heroCard}>
+              <View style={s.heroGlow} />
+              <View style={s.heroGlow2} />
+              <View style={s.heroTopRow}>
+                <Text style={s.heroLabel}>Total Earnings</Text>
+                <View style={s.heroBadge}>
+                  <Ionicons name="trending-up" size={10} color={palette.mint} />
+                  <Text style={s.heroBadgeText}>+24.5%</Text>
+                </View>
+              </View>
+              <Text style={s.heroValue}>$124,580</Text>
+              <View style={s.heroBottomRow}>
+                <View style={s.heroStat}>
+                  <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
+                  <Text style={s.heroStatText}>$45.8K available</Text>
+                </View>
+                <View style={s.heroStat}>
+                  <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
+                  <Text style={s.heroStatText}>$28K in escrow</Text>
+                </View>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* ═══ QUICK ACTIONS ═══ */}
+        <Animated.View style={[s.quickRow, { opacity: quickOpacity }]}>
+          {quickActions.map((a) => (
+            <TouchableOpacity key={a.label} style={s.quickBtn} activeOpacity={0.7} onPress={a.onPress}>
+              <View style={[s.quickIcon, { backgroundColor: alpha(a.color, 0.1) }]}>
+                <Ionicons name={a.icon} size={22} color={a.color} />
+              </View>
+              <Text style={s.quickLabel}>{a.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </Animated.View>
+
+        {/* ═══ METRICS GRID ═══ */}
+        <Animated.View style={[s.section, { opacity: metricsOpacity, transform: [{ translateY: metricsY }] }]}>
+          <Text style={s.sectionTitle}>Overview</Text>
+          <View style={s.metricsGrid}>
+            {metrics.map((m) => (
+              <TouchableOpacity key={m.label} style={s.metricCard} activeOpacity={0.7}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/analytics'); }}>
+                <View style={[s.metricIconWrap, { backgroundColor: alpha(m.color, 0.09) }]}>
+                  <Ionicons name={m.icon} size={18} color={m.color} />
+                </View>
+                <Text style={s.metricValue}>{m.value}</Text>
+                <View style={s.metricBottom}>
+                  <Text style={s.metricLabel}>{m.label}</Text>
+                  <Text style={[s.metricChange, { color: m.color }]}>{m.change}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* ═══ RECENT ACTIVITY ═══ */}
+        <Animated.View style={[s.section, { opacity: activityOpacity, transform: [{ translateY: activityY }] }]}>
+          <View style={s.sectionHeader}>
+            <Text style={[s.sectionTitle, { marginBottom: 0 }]}>Activity</Text>
+            <TouchableOpacity onPress={() => router.push('/notifications')}>
+              <Text style={s.seeAll}>View all</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={s.activityCard}>
+            {activity.map((item, i) => (
+              <TouchableOpacity
+                key={item.text}
+                style={[s.actItem, i === activity.length - 1 && { borderBottomWidth: 0 }]}
+                activeOpacity={0.6}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({
+                    pathname: '/modal',
+                    params: { title: item.text, message: item.sub, icon: item.icon, accent: item.accent },
+                  });
+                }}>
+                <View style={[s.actIcon, { backgroundColor: alpha(item.accent, 0.07) }]}>
+                  <Ionicons name={item.icon} size={18} color={item.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.actText}>{item.text}</Text>
+                  <Text style={s.actSub}>{item.sub}</Text>
+                </View>
+                <Text style={s.actTime}>{item.time}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Animated.View>
+      </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  greeting: { color: palette.textFaint, fontSize: 14, fontWeight: '500' },
+  name: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bellBtn: { position: 'relative', padding: 4 },
+  bellBadge: {
+    position: 'absolute', top: 0, right: 0,
+    minWidth: 16, height: 16, borderRadius: 8,
+    backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 4, borderWidth: 2, borderColor: palette.bg,
   },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
+  bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
+  avatarBtn: {},
+  avatarGrad: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+
+  heroWrap: { paddingHorizontal: 20, marginBottom: 24 },
+  heroCard: { borderRadius: 24, padding: 24, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.12) },
+  heroGlow: {
+    position: 'absolute', top: -40, right: -40,
+    width: 160, height: 160, borderRadius: 80,
+    backgroundColor: alpha(palette.primary, 0.08),
   },
+  heroGlow2: {
+    position: 'absolute', bottom: -30, left: -30,
+    width: 120, height: 120, borderRadius: 60,
+    backgroundColor: alpha(palette.mint, 0.05),
+  },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroLabel: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
+  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: alpha(palette.mint, 0.1), borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  heroBadgeText: { color: palette.mint, fontSize: 11, fontWeight: '700' },
+  heroValue: { color: palette.text, fontSize: 42, fontWeight: '800', letterSpacing: -1.5, marginTop: 8, marginBottom: 16 },
+  heroBottomRow: { flexDirection: 'row', gap: 20 },
+  heroStat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heroDot: { width: 6, height: 6, borderRadius: 3 },
+  heroStatText: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
+
+  quickRow: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 28, gap: 10 },
+  quickBtn: { flex: 1, alignItems: 'center', gap: 8 },
+  quickIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { color: palette.textDim, fontSize: 11, fontWeight: '600' },
+
+  section: { paddingHorizontal: 20, marginBottom: 24 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  sectionTitle: { color: palette.text, fontSize: 18, fontWeight: '700', letterSpacing: -0.3, marginBottom: 14 },
+  seeAll: { color: palette.primary, fontSize: 13, fontWeight: '600' },
+
+  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  metricCard: {
+    width: CARD_W, backgroundColor: palette.surface,
+    borderRadius: 20, padding: 16,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  metricIconWrap: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  metricValue: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  metricBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
+  metricLabel: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
+  metricChange: { fontSize: 11, fontWeight: '700' },
+
+  activityCard: {
+    backgroundColor: palette.surface, borderRadius: 20, overflow: 'hidden',
+    borderWidth: 1, borderColor: palette.border,
+  },
+  actItem: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16,
+    gap: 12, borderBottomWidth: 1, borderBottomColor: palette.borderSoft,
+  },
+  actIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  actText: { color: palette.text, fontSize: 14, fontWeight: '600' },
+  actSub: { color: palette.textFaint, fontSize: 12, marginTop: 2 },
+  actTime: { color: palette.textGhost, fontSize: 11, fontWeight: '600' },
 });

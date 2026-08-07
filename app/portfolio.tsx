@@ -1,0 +1,192 @@
+import React, { useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  Image,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+
+const { width } = Dimensions.get('window');
+const GRID_SIZE = (width - spacing.lg * 2 - spacing.sm) / 2;
+
+type PortfolioItem = {
+  id: string;
+  title: string;
+  brand: string;
+  platform: string;
+  type: 'reel' | 'post' | 'video' | 'story';
+  metrics: { views: string; likes: string; engagement: string };
+  color: string;
+  icon: string;
+};
+
+const PORTFOLIO: PortfolioItem[] = [
+  { id: '1', title: 'Summer Fashion Reel', brand: 'Nike', platform: 'Instagram', type: 'reel', metrics: { views: '2.1M', likes: '185K', engagement: '8.8%' }, color: '#E4405F', icon: 'logo-instagram' },
+  { id: '2', title: 'Tech Unboxing', brand: 'Samsung', platform: 'YouTube', type: 'video', metrics: { views: '890K', likes: '45K', engagement: '5.1%' }, color: '#FF0000', icon: 'logo-youtube' },
+  { id: '3', title: 'Beauty Tutorial', brand: "L'Oréal", platform: 'TikTok', type: 'reel', metrics: { views: '1.5M', likes: '120K', engagement: '7.9%' }, color: '#000', icon: 'logo-tiktok' },
+  { id: '4', title: 'Product Showcase', brand: 'Sephora', platform: 'Instagram', type: 'post', metrics: { views: '450K', likes: '32K', engagement: '7.1%' }, color: '#E4405F', icon: 'logo-instagram' },
+  { id: '5', title: 'Day in My Life', brand: 'Zara', platform: 'YouTube', type: 'video', metrics: { views: '1.2M', likes: '78K', engagement: '6.5%' }, color: '#FF0000', icon: 'logo-youtube' },
+  { id: '6', title: 'Quick GRWM', brand: 'H&M', platform: 'TikTok', type: 'reel', metrics: { views: '3.4M', likes: '290K', engagement: '8.5%' }, color: '#000', icon: 'logo-tiktok' },
+];
+
+const typeColors: Record<string, string> = {
+  reel: palette.pink, post: palette.blue, video: palette.danger, story: palette.amber,
+};
+
+export default function PortfolioScreen() {
+  const router = useRouter();
+  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [filter, setFilter] = useState('all');
+
+  const filtered = filter === 'all' ? PORTFOLIO : PORTFOLIO.filter(p => p.platform.toLowerCase() === filter);
+
+  const totalViews = '9.55M';
+  const totalLikes = '750K';
+  const avgEngagement = '7.3%';
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Portfolio</Text>
+        <View style={s.headerActions}>
+          <TouchableOpacity
+            onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
+            style={s.backBtn}
+          >
+            <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
+          </TouchableOpacity>
+          <TouchableOpacity style={s.backBtn}>
+            <Ionicons name="add" size={20} color={palette.text} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Stats */}
+        <View style={s.statsRow}>
+          {[
+            { value: totalViews, label: 'Total Views', color: palette.primary },
+            { value: totalLikes, label: 'Total Likes', color: palette.pink },
+            { value: avgEngagement, label: 'Avg Engagement', color: palette.mint },
+          ].map((stat, i) => (
+            <View key={i} style={s.statCard}>
+              <Text style={[s.statValue, { color: stat.color }]}>{stat.value}</Text>
+              <Text style={s.statLabel}>{stat.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Filters */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+          {['all', 'instagram', 'youtube', 'tiktok'].map(f => (
+            <TouchableOpacity
+              key={f}
+              onPress={() => setFilter(f)}
+              style={[s.filterChip, filter === f && s.filterChipActive]}
+            >
+              <Text style={[s.filterText, filter === f && s.filterTextActive]}>
+                {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* Portfolio Grid / List */}
+        {view === 'grid' ? (
+          <View style={s.grid}>
+            {filtered.map(item => (
+              <TouchableOpacity key={item.id} style={s.gridItem} activeOpacity={0.7}>
+                {/* Placeholder thumbnail */}
+                <View style={[s.gridThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
+                  <Ionicons name="play-circle" size={32} color={alpha(item.color, 0.6)} />
+                  <View style={s.gridTypeBadge}>
+                    <Text style={[s.gridTypeText, { color: typeColors[item.type] }]}>
+                      {item.type.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+                <View style={s.gridInfo}>
+                  <Text style={s.gridTitle} numberOfLines={1}>{item.title}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name={item.icon as any} size={12} color={palette.textDim} />
+                    <Text style={s.gridSub}>{item.brand}</Text>
+                  </View>
+                  <Text style={s.gridMetric}>{item.metrics.views} views</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : (
+          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+            {filtered.map(item => (
+              <TouchableOpacity key={item.id} style={s.listItem} activeOpacity={0.7}>
+                <View style={[s.listThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
+                  <Ionicons name="play-circle" size={24} color={alpha(item.color, 0.6)} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.listTitle}>{item.title}</Text>
+                  <Text style={s.listSub}>{item.brand} · {item.platform}</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={s.listViews}>{item.metrics.views}</Text>
+                  <Text style={[s.listEng, { color: palette.mint }]}>{item.metrics.engagement}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Add Content CTA */}
+        <TouchableOpacity style={s.addCta}>
+          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addCtaGrad}>
+            <Ionicons name="cloud-upload" size={22} color="#fff" />
+            <Text style={s.addCtaTitle}>Add to Portfolio</Text>
+            <Text style={s.addCtaSub}>Upload content or import from social accounts</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  headerActions: { flexDirection: 'row', gap: spacing.sm },
+  statsRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg },
+  statCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
+  statValue: { fontSize: 16, fontWeight: '800' },
+  statLabel: { fontSize: 10, color: palette.textDim, marginTop: 2 },
+  filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
+  filterTextActive: { color: palette.primary },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  gridItem: { width: GRID_SIZE, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: palette.border },
+  gridThumb: { width: '100%', height: GRID_SIZE * 0.75, alignItems: 'center', justifyContent: 'center' },
+  gridTypeBadge: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
+  gridTypeText: { fontSize: 8, fontWeight: '800' },
+  gridInfo: { padding: spacing.sm },
+  gridTitle: { fontSize: 12, fontWeight: '700', color: palette.text },
+  gridSub: { fontSize: 10, color: palette.textDim },
+  gridMetric: { fontSize: 10, color: palette.mint, fontWeight: '600', marginTop: 4 },
+  listItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  listThumb: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  listTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
+  listSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
+  listViews: { fontSize: 13, fontWeight: '700', color: palette.text },
+  listEng: { fontSize: 11, fontWeight: '600', marginTop: 2 },
+  addCta: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
+  addCtaGrad: { padding: spacing.xl, alignItems: 'center' },
+  addCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
+  addCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
+});

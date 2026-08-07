@@ -1,40 +1,58 @@
-import { Link, Stack } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { Text, View } from '@/components/Themed';
+import { alpha, gradients, palette } from '@/constants/theme';
 
 export default function NotFoundScreen() {
-  return (
-    <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
-      <View style={styles.container}>
-        <Text style={styles.title}>This screen doesn't exist.</Text>
+  const router = useRouter();
 
-        <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Go to home screen!</Text>
-        </Link>
+  return (
+    <View style={s.container}>
+      <View style={s.iconWrap}>
+        <Ionicons name="compass-outline" size={34} color={palette.primary} />
       </View>
-    </>
+      <Text style={s.title}>Screen not found</Text>
+      <Text style={s.sub}>That link doesn&apos;t point anywhere in Instilify.</Text>
+
+      <TouchableOpacity activeOpacity={0.85} onPress={() => router.replace('/(tabs)')} style={{ marginTop: 26 }}>
+        <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.btn}>
+          <Ionicons name="home" size={18} color="#fff" />
+          <Text style={s.btnText}>Back to Home</Text>
+        </LinearGradient>
+      </TouchableOpacity>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: palette.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: 32,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  iconWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: 26,
+    backgroundColor: alpha(palette.primary, 0.12),
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
   },
-  link: {
-    marginTop: 15,
+  title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  sub: { color: palette.textFaint, fontSize: 14.5, marginTop: 8, textAlign: 'center', lineHeight: 21 },
+  btn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
     paddingVertical: 15,
+    paddingHorizontal: 34,
   },
-  linkText: {
-    fontSize: 14,
-    color: '#2e78b7',
-  },
+  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

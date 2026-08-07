@@ -1,0 +1,229 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api } from './api';
+import { getItem, setItem, removeItem } from './storage';
+
+export type Role = 'CREATOR' | 'BRAND';
+
+export const DEFAULT_BIO = 'Building something great on Instilify ✨';
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  handle: string;
+  bio: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  creatorProfile?: {
+    niche: string;
+    category: string;
+    followers: number;
+    engagement: number;
+    ratePerPost: number;
+    platforms: string[];
+    location: string;
+    trustScore: number;
+  } | null;
+  brandProfile?: {
+    companyName: string;
+    industry: string;
+    website: string;
+  } | null;
+};
+
+type AuthState = {
+  user: User | null;
+  ready: boolean;
+  hasOnboarded: boolean;
+  hasProfile: boolean;
+  loading: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string, role: Role) => Promise<void>;
+  googleAuth: (idToken: string) => Promise<{ isNew: boolean }>;
+  signOut: () => Promise<void>;
+  completeOnboarding: () => Promise<void>;
+  completeProfileSetup: () => Promise<void>;
+  updateUser: (patch: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
+};
+
+const ONBOARDED_KEY = 'instilify.onboarded';
+const PROFILE_KEY = 'instilify.profileComplete';
+const USER_CACHE_KEY = 'instilify.userCache';
+
+const AuthContext = createContext<AuthState | null>(null);
+
+function checkProfileComplete(user: User): boolean {
+  if (user.role === 'CREATOR') {
+    const p = user.creatorProfile;
+    return !!(p && p.niche && p.category && p.platforms?.length > 0);
+  }
+  if (user.role === 'BRAND') {
+    const b = user.brandProfile;
+    return !!(b && b.companyName && b.industry);
+  }
+  return true;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [hasOnboarded, setHasOnboarded] = useState(false);
+  const [hasProfile, setHasProfile] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Restore session on mount
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      await api.init();
+      const [onboarded, profileDone, cachedUser] = await Promise.all([
+        getItem(ONBOARDED_KEY),
+        getItem(PROFILE_KEY),
+        getItem(USER_CACHE_KEY),
+      ]);
+
+      if (cancelled) return;
+      setHasOnboarded(onboarded === 'true');
+
+      // Try to restore session from cached user while we verify with API
+      if (cachedUser) {
+        try {
+          const cached = JSON.parse(cachedUser) as User;
+          setUser(cached);
+          setHasProfile(profileDone === 'true' || checkProfileComplete(cached));
+        } catch {
+          await removeItem(USER_CACHE_KEY);
+        }
+      }
+
+      // Verify token with API
+      const token = api.getAccessToken();
+      if (token) {
+        try {
+          const freshUser = await api.getMe();
+          if (!cancelled) {
+            setUser(freshUser);
+            const complete = checkProfileComplete(freshUser);
+            setHasProfile(complete);
+            await setItem(USER_CACHE_KEY, JSON.stringify(freshUser));
+            if (complete) await setItem(PROFILE_KEY, 'true');
+          }
+        } catch {
+          // Token invalid — try refresh happened inside api.request
+          // If still fails, clear everything
+          if (!cancelled) {
+            setUser(null);
+            setHasProfile(false);
+            await api.clearTokens();
+            await removeItem(USER_CACHE_KEY);
+            await removeItem(PROFILE_KEY);
+          }
+        }
+      }
+
+      if (!cancelled) setReady(true);
+    })();
+
+    return () => { cancelled = true; };
+  }, []);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    setLoading(true);
+    try {
+      await api.login(email, password);
+      const me = await api.getMe();
+      setUser(me);
+      const complete = checkProfileComplete(me);
+      setHasProfile(complete);
+      await setItem(USER_CACHE_KEY, JSON.stringify(me));
+      if (complete) await setItem(PROFILE_KEY, 'true');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const signUp = useCallback(async (name: string, email: string, password: string, role: Role) => {
+    setLoading(true);
+    try {
+      await api.register(name, email, password, role);
+      const me = await api.getMe();
+      setUser(me);
+      setHasProfile(false); // New user always needs profile setup
+      await setItem(USER_CACHE_KEY, JSON.stringify(me));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const googleAuth = useCallback(async (idToken: string) => {
+    setLoading(true);
+    try {
+      const result = await api.googleAuth(idToken);
+      const me = await api.getMe();
+      setUser(me);
+      const complete = checkProfileComplete(me);
+      setHasProfile(result.isNew ? false : complete);
+      await setItem(USER_CACHE_KEY, JSON.stringify(me));
+      if (!result.isNew && complete) await setItem(PROFILE_KEY, 'true');
+      return { isNew: result.isNew };
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    setLoading(true);
+    try {
+      await api.logout();
+    } catch { /* ignore logout errors */ }
+    setUser(null);
+    setHasProfile(false);
+    await removeItem(USER_CACHE_KEY);
+    await removeItem(PROFILE_KEY);
+    setLoading(false);
+  }, []);
+
+  const completeOnboarding = useCallback(async () => {
+    setHasOnboarded(true);
+    await setItem(ONBOARDED_KEY, 'true');
+  }, []);
+
+  const completeProfileSetup = useCallback(async () => {
+    setHasProfile(true);
+    await setItem(PROFILE_KEY, 'true');
+    // Refresh user data from server
+    try {
+      const me = await api.getMe();
+      setUser(me);
+      await setItem(USER_CACHE_KEY, JSON.stringify(me));
+    } catch { /* will sync later */ }
+  }, []);
+
+  const updateUser = useCallback((patch: Partial<User>) => {
+    setUser(prev => prev ? { ...prev, ...patch } : null);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const me = await api.getMe();
+      setUser(me);
+      await setItem(USER_CACHE_KEY, JSON.stringify(me));
+    } catch { /* silent */ }
+  }, []);
+
+  const value = useMemo<AuthState>(
+    () => ({ user, ready, hasOnboarded, hasProfile, loading, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser }),
+    [user, ready, hasOnboarded, hasProfile, loading, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
+}

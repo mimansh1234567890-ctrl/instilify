@@ -1,0 +1,118 @@
+import React from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { palette, alpha, radius, spacing } from '@/constants/theme';
+
+const TAGS = [
+  { id: '1', name: 'VIP Brands', count: 12, color: palette.amber },
+  { id: '2', name: 'Fashion Niche', count: 45, color: palette.pink },
+  { id: '3', name: 'Tech/Gadgets', count: 8, color: palette.blue },
+  { id: '4', name: 'Fast Payers', count: 24, color: palette.mint },
+  { id: '5', name: 'Needs Follow-up', count: 7, color: palette.danger },
+];
+
+const SEGMENTS = [
+  { id: '1', name: 'High Value Targets', desc: 'Brands with budget > ₹1L', contactCount: 18, lastUsed: '2 days ago' },
+  { id: '2', name: 'Q4 Holiday Campaign', desc: 'Fashion + Beauty brands', contactCount: 32, lastUsed: '1 week ago' },
+  { id: '3', name: 'Cold Outreach', desc: 'Never responded', contactCount: 56, lastUsed: '3 weeks ago' },
+];
+
+export default function TagsSegmentsScreen() {
+  const router = useRouter();
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <Text style={s.headerTitle}>Tags & Segments</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Search */}
+        <View style={s.searchRow}>
+          <View style={s.searchBox}>
+            <Ionicons name="search" size={16} color={palette.textGhost} />
+            <TextInput style={s.searchInput} placeholder="Search tags or segments..." placeholderTextColor={palette.textGhost} />
+          </View>
+        </View>
+
+        {/* Tags Section */}
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle}>Tags</Text>
+          <TouchableOpacity><Text style={s.addText}>+ Add New</Text></TouchableOpacity>
+        </View>
+        
+        <View style={s.tagsGrid}>
+          {TAGS.map(tag => (
+            <TouchableOpacity key={tag.id} style={s.tagCard}>
+              <View style={[s.tagDot, { backgroundColor: tag.color }]} />
+              <Text style={s.tagName}>{tag.name}</Text>
+              <View style={s.tagCountBadge}>
+                <Text style={s.tagCountText}>{tag.count}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Segments Section */}
+        <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
+          <Text style={s.sectionTitle}>Smart Segments</Text>
+          <TouchableOpacity><Text style={s.addText}>+ Create Segment</Text></TouchableOpacity>
+        </View>
+
+        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {SEGMENTS.map(seg => (
+            <TouchableOpacity key={seg.id} style={s.segmentCard}>
+              <View style={s.segTop}>
+                <View style={s.segIconWrap}>
+                  <Ionicons name="funnel-outline" size={16} color={palette.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.segName}>{seg.name}</Text>
+                  <Text style={s.segDesc}>{seg.desc}</Text>
+                </View>
+                <TouchableOpacity>
+                  <Ionicons name="ellipsis-horizontal" size={18} color={palette.textDim} />
+                </TouchableOpacity>
+              </View>
+              <View style={s.segBottom}>
+                <Text style={s.segContactCount}>{seg.contactCount} contacts</Text>
+                <Text style={s.segLastUsed}>Last used {seg.lastUsed}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
+  searchRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: 10, borderWidth: 1, borderColor: palette.border },
+  searchInput: { flex: 1, fontSize: 14, color: palette.text },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
+  addText: { fontSize: 12, color: palette.primary, fontWeight: '600' },
+  tagsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  tagCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.surfaceRaised, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderWidth: 1, borderColor: palette.border, gap: spacing.sm },
+  tagDot: { width: 8, height: 8, borderRadius: 4 },
+  tagName: { fontSize: 13, color: palette.text, fontWeight: '500' },
+  tagCountBadge: { backgroundColor: palette.surfaceHigh, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill },
+  tagCountText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
+  segmentCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border },
+  segTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  segIconWrap: { width: 32, height: 32, borderRadius: 8, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
+  segName: { fontSize: 14, fontWeight: '700', color: palette.text },
+  segDesc: { fontSize: 12, color: palette.textDim, marginTop: 2 },
+  segBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
+  segContactCount: { fontSize: 11, fontWeight: '600', color: palette.primary },
+  segLastUsed: { fontSize: 10, color: palette.textGhost },
+});

@@ -1,0 +1,250 @@
+import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcryptjs';
+import { v4 as uuid } from 'uuid';
+import { OAuth2Client } from 'google-auth-library';
+import { PrismaService } from '../common/prisma.service';
+import { RedisService } from '../common/redis.service';
+import { EmailService } from './email.service';
+import { UserRole, AuthProvider } from '@prisma/client';
+
+export type TokenPair = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+};
+
+@Injectable()
+export class AuthService {
+  private googleClient: OAuth2Client;
+
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+    private jwt: JwtService,
+    private config: ConfigService,
+    private emailService: EmailService,
+  ) {
+    const clientId = this.config.get('GOOGLE_CLIENT_ID');
+    this.googleClient = new OAuth2Client(clientId);
+  }
+
+  // ── Email/Password Registration ──
+
+  async register(dto: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }): Promise<TokenPair> {
+    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    if (existing) throw new ConflictException('Email already registered');
+
+    if (dto.password.length < 8) throw new BadRequestException('Password must be at least 8 characters');
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const handle = this.generateHandle(dto.name, dto.email);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        passwordHash,
+        name: dto.name,
+        handle,
+        role: dto.role,
+        provider: AuthProvider.EMAIL,
+      },
+    });
+
+    // Create role-specific profile
+    if (dto.role === UserRole.CREATOR) {
+      await this.prisma.creatorProfile.create({ data: { userId: user.id } });
+    } else if (dto.role === UserRole.BRAND) {
+      await this.prisma.brandProfile.create({ data: { userId: user.id } });
+    }
+
+    // Send welcome email (non-blocking)
+    this.emailService.sendWelcome(dto.email, dto.name).catch(err => {
+      console.error('Welcome email failed:', err.message);
+    });
+
+    return this.issueTokens(user.id, user.email, user.role);
+  }
+
+  // ── Email/Password Login ──
+
+  async login(email: string, password: string): Promise<TokenPair> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new UnauthorizedException('No user found with this email');
+    if (!user.passwordHash) throw new UnauthorizedException('This account uses Google sign-in. Please use Google to log in.');
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) throw new UnauthorizedException('Invalid password');
+
+    return this.issueTokens(user.id, user.email, user.role);
+  }
+
+  // ── Google OAuth ──
+
+  async googleAuth(idToken: string): Promise<TokenPair & { isNew: boolean }> {
+    const ticket = await this.googleClient.verifyIdToken({
+      idToken,
+      audience: this.config.get('GOOGLE_CLIENT_ID'),
+    });
+    const payload = ticket.getPayload();
+    if (!payload?.email) throw new UnauthorizedException('Invalid Google token');
+
+    let user = await this.prisma.user.findUnique({ where: { email: payload.email } });
+    let isNew = false;
+
+    if (!user) {
+      isNew = true;
+      const handle = this.generateHandle(payload.name || '', payload.email);
+      user = await this.prisma.user.create({
+        data: {
+          email: payload.email,
+          name: payload.name || 'User',
+          handle,
+          avatarUrl: payload.picture,
+          provider: AuthProvider.GOOGLE,
+          providerId: payload.sub,
+          verified: payload.email_verified || false,
+        },
+      });
+      await this.prisma.creatorProfile.create({ data: { userId: user.id } });
+
+      // Send welcome email
+      this.emailService.sendWelcome(payload.email, payload.name || 'User').catch(() => {});
+    }
+
+    const tokens = await this.issueTokens(user.id, user.email, user.role);
+    return { ...tokens, isNew };
+  }
+
+  // ── Forgot Password ──
+
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new NotFoundException('No account found with this email');
+    if (!user.passwordHash) throw new BadRequestException('This account uses Google sign-in and cannot reset password');
+
+    // Generate 6-digit OTP
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+
+    // Store in Redis with 10-minute TTL
+    const key = `otp:reset:${email}`;
+    await this.redis.set(key, otp, 'EX', 600);
+
+    // Rate limit: max 3 OTPs per hour
+    const rateKey = `otp:rate:${email}`;
+    const attempts = await this.redis.incr(rateKey);
+    if (attempts === 1) await this.redis.expire(rateKey, 3600);
+    if (attempts > 3) throw new BadRequestException('Too many reset attempts. Please try again in an hour.');
+
+    // Send OTP email
+    await this.emailService.sendOTP(email, otp, user.name);
+  }
+
+  // ── Verify OTP ──
+
+  async verifyOtp(email: string, otp: string): Promise<{ valid: boolean }> {
+    const key = `otp:reset:${email}`;
+    const stored = await this.redis.get(key);
+
+    if (!stored) throw new BadRequestException('OTP expired. Please request a new one.');
+    if (stored !== otp) throw new BadRequestException('Invalid code. Please check and try again.');
+
+    // Mark OTP as verified (don't delete yet — needed for reset)
+    await this.redis.set(`otp:verified:${email}`, 'true', 'EX', 300); // 5 min to complete reset
+
+    return { valid: true };
+  }
+
+  // ── Reset Password ──
+
+  async resetPassword(email: string, otp: string, newPassword: string): Promise<void> {
+    // Verify OTP is still valid and was verified
+    const verified = await this.redis.get(`otp:verified:${email}`);
+    const storedOtp = await this.redis.get(`otp:reset:${email}`);
+
+    if (!verified || !storedOtp || storedOtp !== otp) {
+      throw new BadRequestException('Session expired. Please start the password reset process again.');
+    }
+
+    if (newPassword.length < 8) throw new BadRequestException('Password must be at least 8 characters');
+
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    // Clean up Redis
+    await this.redis.del(`otp:reset:${email}`);
+    await this.redis.del(`otp:verified:${email}`);
+    await this.redis.del(`otp:rate:${email}`);
+
+    // Invalidate all existing refresh tokens (force re-login everywhere)
+    await this.prisma.refreshToken.deleteMany({ where: { userId: user.id } });
+  }
+
+  // ── Refresh Token ──
+
+  async refreshTokens(refreshToken: string): Promise<TokenPair> {
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { token: refreshToken },
+      include: { user: true },
+    });
+
+    if (!stored || stored.expiresAt < new Date()) {
+      if (stored) await this.prisma.refreshToken.delete({ where: { id: stored.id } });
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    // Rotate: delete old, issue new
+    await this.prisma.refreshToken.delete({ where: { id: stored.id } });
+    return this.issueTokens(stored.user.id, stored.user.email, stored.user.role);
+  }
+
+  // ── Logout ──
+
+  async logout(refreshToken: string): Promise<void> {
+    await this.prisma.refreshToken.deleteMany({ where: { token: refreshToken } });
+  }
+
+  // ── Helpers ──
+
+  private async issueTokens(userId: string, email: string, role: UserRole): Promise<TokenPair> {
+    const payload = { sub: userId, email, role };
+
+    const accessToken = this.jwt.sign(payload);
+    const refreshToken = uuid();
+    const refreshDays = parseInt(this.config.get('JWT_REFRESH_EXPIRES_IN', '7'), 10) || 7;
+
+    await this.prisma.refreshToken.create({
+      data: {
+        token: refreshToken,
+        userId,
+        expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    return {
+      accessToken,
+      refreshToken,
+      expiresIn: 900, // 15 min in seconds
+    };
+  }
+
+  private generateHandle(name: string, email: string): string {
+    const base = name.trim().split(/\s+/)[0] || email.split('@')[0] || 'user';
+    const clean = base.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    const suffix = Math.floor(Math.random() * 999);
+    return `${clean}${suffix}`;
+  }
+}

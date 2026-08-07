@@ -1,10 +1,19 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { palette } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { CampaignsProvider } from '@/lib/campaigns';
+import { ChatProvider } from '@/lib/chat';
+import { NotificationsProvider } from '@/lib/notifications';
+import { ToastProvider } from '@/components/Toast';
+import { LoadingScreen } from '@/components/LoadingScreen';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -19,6 +28,12 @@ export const unstable_settings = {
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
+/** Routes reachable while signed out. Everything else redirects to /login. */
+const PUBLIC_ROUTES = ['login', 'register', 'onboarding', 'forgot-password'];
+
+/** Routes reachable during profile setup (before profile is complete). */
+const SETUP_ROUTES = ['profile-setup'];
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
@@ -29,28 +44,163 @@ export default function RootLayout() {
     if (error) throw error;
   }, [error]);
 
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
   if (!loaded) {
     return null;
   }
 
-  return <RootLayoutNav />;
+  return (
+    <SafeAreaProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <CampaignsProvider>
+            <ChatProvider>
+              <NotificationsProvider>
+                <RootLayoutNav />
+              </NotificationsProvider>
+            </ChatProvider>
+          </CampaignsProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </SafeAreaProvider>
+  );
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  const { user, ready, hasOnboarded, hasProfile } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  // Hold the splash until fonts *and* the persisted session have both resolved,
+  // otherwise the login screen flashes before the restored user lands.
+  useEffect(() => {
+    if (ready) {
+      SplashScreen.hideAsync();
+    }
+  }, [ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+
+    const root = segments[0];
+    const onPublicRoute = PUBLIC_ROUTES.includes(root as string);
+    const onSetupRoute = SETUP_ROUTES.includes(root as string);
+
+    if (!user) {
+      // ── Not logged in ──
+      if (!hasOnboarded) {
+        // First-time user → onboarding
+        if (root !== 'onboarding') router.replace('/onboarding');
+      } else if (!onPublicRoute) {
+        // Returning user, not on login/register → push to login
+        router.replace('/login');
+      }
+    } else if (!hasProfile) {
+      // ── Logged in but profile incomplete ──
+      if (!onSetupRoute) {
+        router.replace('/profile-setup');
+      }
+    } else if (onPublicRoute || onSetupRoute) {
+      // ── Logged in with complete profile, on auth/setup page → go home ──
+      router.replace('/(tabs)');
+    }
+  }, [ready, user, hasOnboarded, hasProfile, segments, router]);
+
+  if (!ready) {
+    return <LoadingScreen />;
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+    <>
+      {/* `backgroundColor` was removed from expo-status-bar in SDK 54's
+          edge-to-edge Android model; the bar is translucent over the app bg. */}
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: palette.bg },
+          animation: 'slide_from_right',
+        }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="login" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="profile-setup" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
+        <Stack.Screen name="discover" />
+        <Stack.Screen name="conversation" />
+        <Stack.Screen name="analytics" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="campaign-new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="campaign-detail" />
+        <Stack.Screen name="creator-detail" />
+        <Stack.Screen name="contracts" />
+        <Stack.Screen name="crm" />
+        <Stack.Screen name="invoices" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="ai-assistant" />
+        <Stack.Screen name="media-kit" />
+        <Stack.Screen name="search" />
+        <Stack.Screen name="calendar" />
+        <Stack.Screen name="reports" />
+        <Stack.Screen name="referral" />
+        <Stack.Screen name="documents" />
+        <Stack.Screen name="otp" />
+        <Stack.Screen name="support" />
+        <Stack.Screen name="portfolio" />
+        <Stack.Screen name="withdraw" />
+        <Stack.Screen name="escrow" />
+        <Stack.Screen name="team" />
+        <Stack.Screen name="brand-detail" />
+        <Stack.Screen name="content-library" />
+        <Stack.Screen name="proposals" />
+        <Stack.Screen name="integrations" />
+        <Stack.Screen name="milestones" />
+        <Stack.Screen name="reviews" />
+        <Stack.Screen name="payouts" />
+        <Stack.Screen name="campaign-analytics" />
+        <Stack.Screen name="contacts" />
+        <Stack.Screen name="audience" />
+        <Stack.Screen name="rate-card" />
+        <Stack.Screen name="saved" />
+        <Stack.Screen name="campaign-marketplace" />
+        <Stack.Screen name="invoice-create" />
+        <Stack.Screen name="invoice-detail" />
+        <Stack.Screen name="contract-detail" />
+        <Stack.Screen name="tax-center" />
+        <Stack.Screen name="revenue-analytics" />
+        <Stack.Screen name="payment-methods" />
+        <Stack.Screen name="creator-wrapped" />
+        <Stack.Screen name="ai-insights" />
+        <Stack.Screen name="content-review" />
+        <Stack.Screen name="achievements" />
+        <Stack.Screen name="security-settings" />
+        <Stack.Screen name="bio-link" />
+        <Stack.Screen name="caption-generator" />
+        <Stack.Screen name="leaderboard" />
+        <Stack.Screen name="connect-socials" />
+        <Stack.Screen name="deal-tracker" />
+        <Stack.Screen name="tags-segments" />
+        <Stack.Screen name="outreach-templates" />
+        <Stack.Screen name="follow-up-queue" />
+        <Stack.Screen name="contract-create" />
+        <Stack.Screen name="group-chat" />
+        <Stack.Screen name="file-browser" />
+        <Stack.Screen name="content-performance" />
+        <Stack.Screen name="platform-breakdown" />
+        <Stack.Screen name="growth-tracker" />
+        <Stack.Screen name="competitor-analysis" />
+        <Stack.Screen name="media-kit-editor" />
+        <Stack.Screen name="content-scheduler" />
+        <Stack.Screen name="hashtag-research" />
+        <Stack.Screen name="collab-finder" />
+        <Stack.Screen name="privacy-settings" />
+        <Stack.Screen name="subscription" />
+        <Stack.Screen name="help-center" />
+        <Stack.Screen name="audit-logs" />
+        <Stack.Screen name="ai-campaign-generator" />
+        <Stack.Screen name="modal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
-    </ThemeProvider>
+    </>
   );
 }

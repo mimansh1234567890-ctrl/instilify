@@ -1,0 +1,213 @@
+import React, { useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { BarChart, Sparkline, StatCard } from '@/components/Charts';
+
+const { width } = Dimensions.get('window');
+
+export default function ReportsScreen() {
+  const router = useRouter();
+  const [period, setPeriod] = useState('month');
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Reports</Text>
+        <TouchableOpacity style={s.backBtn}>
+          <Ionicons name="download-outline" size={20} color={palette.text} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Period Selector */}
+      <View style={s.periodRow}>
+        {['week', 'month', 'quarter', 'year'].map(p => (
+          <TouchableOpacity
+            key={p}
+            onPress={() => setPeriod(p)}
+            style={[s.periodChip, period === p && s.periodChipActive]}
+          >
+            <Text style={[s.periodText, period === p && s.periodTextActive]}>
+              {p[0].toUpperCase() + p.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* KPI Cards */}
+        <View style={s.kpiRow}>
+          <StatCard label="Revenue" value="$124.5K" change="+12.5%" changePositive sparkData={[20, 35, 28, 45, 38, 52, 48]} color={palette.mint} />
+          <StatCard label="Campaigns" value="23" change="+3" changePositive sparkData={[5, 8, 6, 12, 10, 15, 18]} color={palette.primary} />
+        </View>
+        <View style={s.kpiRow}>
+          <StatCard label="ROI" value="340%" change="+52%" changePositive sparkData={[120, 180, 200, 280, 310, 340]} color={palette.amber} />
+          <StatCard label="Creators" value="1,284" change="+89" changePositive sparkData={[800, 900, 950, 1100, 1200, 1284]} color={palette.pink} />
+        </View>
+
+        {/* Revenue Chart */}
+        <Text style={s.sectionTitle}>Revenue Breakdown</Text>
+        <View style={s.chartCard}>
+          <BarChart
+            data={[18, 24, 32, 28, 42, 38, 52]}
+            labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
+            color={palette.mint}
+            height={120}
+            showValues
+          />
+        </View>
+
+        {/* Campaign Performance */}
+        <Text style={s.sectionTitle}>Campaign Performance</Text>
+        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
+          {[
+            { name: 'Summer Fashion', brand: 'Nike', roi: '420%', reach: '2.1M', spend: '$15K', color: palette.mint },
+            { name: 'Tech Review', brand: 'Samsung', roi: '310%', reach: '1.8M', spend: '$25K', color: palette.blue },
+            { name: 'Beauty Series', brand: "L'Oréal", roi: '280%', reach: '950K', spend: '$12K', color: palette.pink },
+            { name: 'Gaming Launch', brand: 'Riot', roi: '180%', reach: '3.2M', spend: '$50K', color: palette.amber },
+          ].map((camp, i) => (
+            <View key={i} style={s.campRow}>
+              <View style={[s.campRank, { backgroundColor: alpha(camp.color, 0.12) }]}>
+                <Text style={[s.campRankText, { color: camp.color }]}>#{i + 1}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.campName}>{camp.name}</Text>
+                <Text style={s.campBrand}>{camp.brand} · {camp.spend}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[s.campROI, { color: camp.color }]}>{camp.roi}</Text>
+                <Text style={s.campReach}>{camp.reach} reach</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* Top Creators */}
+        <Text style={s.sectionTitle}>Top Performing Creators</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {[
+            { name: 'Priya S.', handle: '@priya_creates', engagement: '4.8%', earned: '$8.5K', color: palette.pink },
+            { name: 'Rahul T.', handle: '@tech_rahul', engagement: '5.2%', earned: '$6.2K', color: palette.blue },
+            { name: 'Aisha B.', handle: '@beauty_aisha', engagement: '6.1%', earned: '$4.8K', color: palette.mint },
+            { name: 'Arjun G.', handle: '@gamer_arjun', engagement: '3.9%', earned: '$12K', color: palette.amber },
+          ].map((creator, i) => (
+            <View key={i} style={s.creatorCard}>
+              <View style={[s.creatorAvatar, { borderColor: alpha(creator.color, 0.4) }]}>
+                <Text style={[s.creatorAvatarText, { color: creator.color }]}>{creator.name[0]}</Text>
+              </View>
+              <Text style={s.creatorName}>{creator.name}</Text>
+              <Text style={s.creatorHandle}>{creator.handle}</Text>
+              <View style={s.creatorStats}>
+                <Text style={[s.creatorStat, { color: creator.color }]}>{creator.engagement}</Text>
+                <Text style={s.creatorStatLabel}>eng</Text>
+              </View>
+              <Text style={s.creatorEarned}>{creator.earned}</Text>
+            </View>
+          ))}
+        </ScrollView>
+
+        {/* Quick Reports */}
+        <Text style={s.sectionTitle}>Generate Report</Text>
+        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {[
+            { icon: 'analytics-outline', label: 'Campaign Performance Report', sub: 'PDF · All campaigns' },
+            { icon: 'people-outline', label: 'Creator Roster Report', sub: 'CSV · All creators' },
+            { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
+            { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
+          ].map((report, i) => (
+            <TouchableOpacity key={i} style={s.reportRow} activeOpacity={0.7}>
+              <View style={s.reportIcon}>
+                <Ionicons name={report.icon as any} size={18} color={palette.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.reportLabel}>{report.label}</Text>
+                <Text style={s.reportSub}>{report.sub}</Text>
+              </View>
+              <Ionicons name="download-outline" size={18} color={palette.textDim} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+  },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  periodRow: {
+    flexDirection: 'row', marginHorizontal: spacing.lg, marginBottom: spacing.lg,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: 3,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  periodChip: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: radius.md },
+  periodChipActive: { backgroundColor: alpha(palette.primary, 0.15) },
+  periodText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
+  periodTextActive: { color: palette.primary },
+  kpiRow: {
+    flexDirection: 'row', gap: spacing.sm,
+    paddingHorizontal: spacing.lg, marginBottom: spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: 12, fontWeight: '700', color: palette.textDim,
+    textTransform: 'uppercase', letterSpacing: 0.8,
+    paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md,
+  },
+  chartCard: {
+    marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.lg, padding: spacing.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  campRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, borderWidth: 1, borderColor: palette.border,
+  },
+  campRank: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  campRankText: { fontSize: 12, fontWeight: '800' },
+  campName: { fontSize: 14, fontWeight: '700', color: palette.text },
+  campBrand: { fontSize: 11, color: palette.textDim, marginTop: 2 },
+  campROI: { fontSize: 16, fontWeight: '800' },
+  campReach: { fontSize: 10, color: palette.textDim, marginTop: 2 },
+  creatorCard: {
+    width: 130, backgroundColor: palette.surfaceRaised,
+    borderRadius: radius.lg, padding: spacing.lg, alignItems: 'center',
+    borderWidth: 1, borderColor: palette.border,
+  },
+  creatorAvatar: {
+    width: 44, height: 44, borderRadius: 22, borderWidth: 2,
+    backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  creatorAvatarText: { fontSize: 18, fontWeight: '700' },
+  creatorName: { fontSize: 13, fontWeight: '700', color: palette.text },
+  creatorHandle: { fontSize: 10, color: palette.textDim, marginTop: 2 },
+  creatorStats: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.sm },
+  creatorStat: { fontSize: 14, fontWeight: '800' },
+  creatorStatLabel: { fontSize: 10, color: palette.textDim },
+  creatorEarned: { fontSize: 12, fontWeight: '700', color: palette.mint, marginTop: 4 },
+  reportRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    padding: spacing.lg, borderWidth: 1, borderColor: palette.border,
+  },
+  reportIcon: {
+    width: 36, height: 36, borderRadius: radius.md,
+    backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center',
+  },
+  reportLabel: { fontSize: 14, fontWeight: '600', color: palette.text },
+  reportSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
+});

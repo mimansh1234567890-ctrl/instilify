@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
+import {
+  Animated,
+  Dimensions,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { alpha, palette } from '@/constants/theme';
+
+type ToastType = 'success' | 'error' | 'info' | 'warning';
+
+type Toast = {
+  id: string;
+  type: ToastType;
+  title: string;
+  message?: string;
+  duration?: number;
+};
+
+const ICONS: Record<ToastType, keyof typeof Ionicons.glyphMap> = {
+  success: 'checkmark-circle',
+  error: 'alert-circle',
+  info: 'information-circle',
+  warning: 'warning',
+};
+
+const COLORS: Record<ToastType, string> = {
+  success: '#30e8bd',
+  error: '#ff4757',
+  info: '#7c5cfc',
+  warning: '#ffb347',
+};
+
+let globalShowToast: ((toast: Omit<Toast, 'id'>) => void) | null = null;
+
+/** Call from anywhere — no context needed. */
+export function showToast(type: ToastType, title: string, message?: string, duration = 3500) {
+  globalShowToast?.({ type, title, message, duration });
+}
+
+function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
+  const translateY = useRef(new Animated.Value(-100)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.9)).current;
+
+  useEffect(() => {
+    // Slide in
+    Animated.parallel([
+      Animated.spring(translateY, { toValue: 0, tension: 80, friction: 12, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 250, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, tension: 120, friction: 10, useNativeDriver: true }),
+    ]).start();
+
+    // Auto dismiss
+    const timer = setTimeout(() => dismiss(), toast.duration || 3500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const dismiss = () => {
+    Animated.parallel([
+      Animated.timing(translateY, { toValue: -100, duration: 200, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }),
+    ]).start(() => onDismiss(toast.id));
+  };
+
+  const color = COLORS[toast.type];
+
+  return (
+    <Animated.View style={[s.toast, { transform: [{ translateY }, { scale }], opacity }]}>
+      <View style={[s.toastAccent, { backgroundColor: color }]} />
+      <View style={[s.toastIcon, { backgroundColor: alpha(color, 0.12) }]}>
+        <Ionicons name={ICONS[toast.type]} size={20} color={color} />
+      </View>
+      <View style={s.toastContent}>
+        <Text style={s.toastTitle}>{toast.title}</Text>
+        {toast.message && <Text style={s.toastMsg}>{toast.message}</Text>}
+      </View>
+      <TouchableOpacity onPress={dismiss} style={s.toastClose}>
+        <Ionicons name="close" size={16} color={palette.textGhost} />
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const insets = useSafeAreaInsets();
+
+  const show = useCallback((toast: Omit<Toast, 'id'>) => {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    setToasts(prev => [{ ...toast, id }, ...prev].slice(0, 3)); // max 3 toasts
+  }, []);
+
+  useEffect(() => {
+    globalShowToast = show;
+    return () => { globalShowToast = null; };
+  }, [show]);
+
+  const dismiss = useCallback((id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  return (
+    <>
+      {children}
+      <View style={[s.container, { top: insets.top + 8 }]} pointerEvents="box-none">
+        {toasts.map(t => (
+          <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
+        ))}
+      </View>
+    </>
+  );
+}
+
+const s = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 9999,
+    gap: 8,
+  },
+  toast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: palette.surface,
+    borderRadius: 16,
+    padding: 12,
+    paddingLeft: 0,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: palette.border,
+    // Shadow
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  toastAccent: {
+    width: 4,
+    borderRadius: 2,
+    alignSelf: 'stretch',
+    marginRight: 12,
+    marginLeft: 2,
+  },
+  toastIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  toastContent: { flex: 1 },
+  toastTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  toastMsg: { color: palette.textFaint, fontSize: 12, marginTop: 2, lineHeight: 16 },
+  toastClose: { padding: 8 },
+});
