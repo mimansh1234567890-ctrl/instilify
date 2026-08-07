@@ -112,7 +112,21 @@ export default function EscrowScreen() {
           {filtered.map(item => {
             const cfg = statusConfig[item.status];
             return (
-              <TouchableOpacity key={item.id} style={s.escrowCard} activeOpacity={0.7}>
+              <TouchableOpacity
+                key={item.id}
+                style={s.escrowCard}
+                activeOpacity={0.7}
+                onPress={() =>
+                  router.push({
+                    pathname: '/modal',
+                    params: {
+                      title: item.campaign,
+                      message: `${item.amount} held in escrow\nMilestone: ${item.milestone}\nStatus: ${item.status}`,
+                      icon: 'lock-closed',
+                      accent: cfg.color,
+                    },
+                  })
+                }>
                 <View style={s.escrowHeader}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.escrowCampaign}>{item.campaign}</Text>

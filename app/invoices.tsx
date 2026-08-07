@@ -95,7 +95,11 @@ export default function InvoicesScreen() {
         {filtered.map(inv => {
           const config = statusConfig[inv.status];
           return (
-            <TouchableOpacity key={inv.id} activeOpacity={0.7} style={s.invoiceCard}>
+            <TouchableOpacity
+              key={inv.id}
+              activeOpacity={0.7}
+              style={s.invoiceCard}
+              onPress={() => router.push({ pathname: '/invoice-detail', params: { id: inv.id } })}>
               <View style={s.invoiceHeader}>
                 <View>
                   <Text style={s.invoiceNumber}>{inv.number}</Text>

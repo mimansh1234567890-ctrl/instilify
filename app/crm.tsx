@@ -62,9 +62,13 @@ function Pipeline() {
 }
 
 function ContactRow({ contact }: { contact: Contact }) {
+  const router = useRouter();
   const stage = stageConfig[contact.stage];
   return (
-    <TouchableOpacity activeOpacity={0.7} style={s.contactCard}>
+    <TouchableOpacity
+      activeOpacity={0.7}
+      style={s.contactCard}
+      onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
       {/* Avatar */}
       <View style={[s.avatar, { borderColor: alpha(stage.color, 0.4) }]}>
         <Text style={s.avatarText}>{contact.name[0]}</Text>

@@ -93,7 +93,21 @@ export default function ProposalsScreen() {
           {filtered.map(proposal => {
             const cfg = statusConfig[proposal.status];
             return (
-              <TouchableOpacity key={proposal.id} style={s.proposalCard} activeOpacity={0.7}>
+              <TouchableOpacity
+                key={proposal.id}
+                style={s.proposalCard}
+                activeOpacity={0.7}
+                onPress={() =>
+                  router.push({
+                    pathname: '/modal',
+                    params: {
+                      title: proposal.campaign,
+                      message: `${proposal.brand} → ${proposal.creator}\n${proposal.amount} · ${proposal.status}\n${proposal.deliverables}\nDue ${proposal.deadline}`,
+                      icon: 'document-text',
+                      accent: cfg.color,
+                    },
+                  })
+                }>
                 {/* Header */}
                 <View style={s.proposalHeader}>
                   <View style={{ flex: 1 }}>

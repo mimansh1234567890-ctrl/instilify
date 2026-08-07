@@ -71,7 +71,20 @@ export default function DealTrackerScreen() {
         {/* Deals List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filteredDeals.map((deal) => (
-            <TouchableOpacity key={deal.id} style={s.dealCard}>
+            <TouchableOpacity
+              key={deal.id}
+              style={s.dealCard}
+              onPress={() =>
+                router.push({
+                  pathname: '/modal',
+                  params: {
+                    title: deal.brand,
+                    message: `${deal.amount} · ${deal.stage}\n${deal.probability}% likely to close\nExpected ${deal.expectedDate}`,
+                    icon: 'trending-up',
+                    accent: palette.primary,
+                  },
+                })
+              }>
               <View style={s.dealHeader}>
                 <View style={s.brandRow}>
                   <View style={[s.brandAvatar, { backgroundColor: alpha(palette.primary, 0.1) }]}><Text style={s.brandAvatarText}>{deal.brand.charAt(0)}</Text></View>

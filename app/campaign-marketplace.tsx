@@ -85,7 +85,11 @@ export default function CampaignMarketplace() {
         {/* Briefs */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
           {filtered.map(brief => (
-            <TouchableOpacity key={brief.id} style={[s.briefCard, brief.status === 'closing_soon' && s.briefCardClosing]} activeOpacity={0.7}>
+            <TouchableOpacity
+              key={brief.id}
+              style={[s.briefCard, brief.status === 'closing_soon' && s.briefCardClosing]}
+              activeOpacity={0.7}
+              onPress={() => router.push({ pathname: '/campaign-detail', params: { id: brief.id } })}>
               {brief.status === 'closing_soon' && (
                 <View style={s.closingBadge}><Text style={s.closingText}>⏰ Closing Soon</Text></View>
               )}

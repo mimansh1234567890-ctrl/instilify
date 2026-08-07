@@ -46,6 +46,7 @@ function ContractCard({ contract }: { contract: Contract }) {
     <TouchableOpacity
       activeOpacity={0.7}
       style={s.card}
+      onPress={() => router.push({ pathname: '/contract-detail', params: { id: contract.id } })}
     >
       <View style={s.cardHeader}>
         <View style={{ flex: 1 }}>

@@ -108,7 +108,11 @@ export default function ContactsScreen() {
         {/* Contacts */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {sorted.map(contact => (
-            <TouchableOpacity key={contact.id} style={s.contactCard} activeOpacity={0.7}>
+            <TouchableOpacity
+              key={contact.id}
+              style={s.contactCard}
+              activeOpacity={0.7}
+              onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
               <View style={s.contactTop}>
                 <View style={[s.contactAvatar, { backgroundColor: alpha(palette.primary, 0.15) }]}>
                   <Text style={s.contactAvatarText}>{contact.avatar}</Text>

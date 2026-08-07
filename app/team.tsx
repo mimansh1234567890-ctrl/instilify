@@ -134,7 +134,21 @@ export default function TeamScreen() {
             const isActive = member.status === 'active';
             const isInvited = member.status === 'invited';
             return (
-              <TouchableOpacity key={member.id} style={s.memberCard} activeOpacity={0.7}>
+              <TouchableOpacity
+                key={member.id}
+                style={s.memberCard}
+                activeOpacity={0.7}
+                onPress={() =>
+                  router.push({
+                    pathname: '/modal',
+                    params: {
+                      title: member.name,
+                      message: `${member.email}\nRole: ${member.role}${isInvited ? '\nInvite pending' : ''}`,
+                      icon: 'person-circle',
+                      accent: color,
+                    },
+                  })
+                }>
                 <View style={s.memberLeft}>
                   <View style={[s.memberAvatar, { borderColor: alpha(color, 0.4) }]}>
                     <Text style={[s.memberAvatarText, { color }]}>{member.avatar}</Text>
