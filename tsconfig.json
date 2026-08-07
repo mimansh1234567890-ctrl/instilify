@@ -25,6 +25,7 @@
     "android",
     "ios",
     "server",
-    "web"
+    "web",
+    "docs"
   ]
 }
