@@ -25,7 +25,7 @@ export default function GroupChatScreen() {
           <Text style={s.headerTitle}>Nike Summer Campaign</Text>
           <Text style={s.headerSubtitle}>3 participants</Text>
         </View>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="information-circle-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => notReady('Details')} style={s.backBtn}><Ionicons name="information-circle-outline" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>

@@ -168,7 +168,7 @@ export default function SearchScreen() {
           <View style={s.resultsSection}>
             <Text style={s.resultsCount}>{results.length} result{results.length !== 1 ? 's' : ''}</Text>
             {results.map(item => (
-              <TouchableOpacity key={item.id} style={s.resultCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Result')} key={item.id} style={s.resultCard} activeOpacity={0.7}>
                 <View style={[s.resultIcon, { backgroundColor: alpha(item.color, 0.12) }]}>
                   <Ionicons name={item.icon as any} size={18} color={item.color} />
                 </View>

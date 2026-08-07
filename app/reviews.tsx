@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -121,7 +122,7 @@ export default function ReviewsScreen() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity style={s.helpfulBtn}>
+                <TouchableOpacity onPress={() => notReady('Mark helpful')} style={s.helpfulBtn}>
                   <Ionicons name="thumbs-up-outline" size={12} color={palette.textDim} />
                   <Text style={s.helpfulText}>{review.helpful}</Text>
                 </TouchableOpacity>

@@ -148,7 +148,7 @@ export default function BrandDetailScreen() {
         {activeTab === 'campaigns' && (
           <View style={s.tabContent}>
             {brand.campaigns.map((camp, i) => (
-              <TouchableOpacity key={i} style={s.campCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Campaign details')} key={i} style={s.campCard} activeOpacity={0.7}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.campName}>{camp.name}</Text>
                   <Text style={s.campBudget}>{camp.budget} · {camp.creators} creators</Text>
@@ -167,7 +167,7 @@ export default function BrandDetailScreen() {
         {activeTab === 'creators' && (
           <View style={s.tabContent}>
             {brand.topCreators.map((creator, i) => (
-              <TouchableOpacity key={i} style={s.creatorCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Creator profile')} key={i} style={s.creatorCard} activeOpacity={0.7}>
                 <View style={s.creatorAvatar}>
                   <Text style={s.creatorAvatarText}>{creator.name[0]}</Text>
                 </View>

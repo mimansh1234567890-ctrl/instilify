@@ -103,7 +103,7 @@ export default function PortfolioScreen() {
         {view === 'grid' ? (
           <View style={s.grid}>
             {filtered.map(item => (
-              <TouchableOpacity key={item.id} style={s.gridItem} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
                 {/* Placeholder thumbnail */}
                 <View style={[s.gridThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
                   <Ionicons name="play-circle" size={32} color={alpha(item.color, 0.6)} />
@@ -127,7 +127,7 @@ export default function PortfolioScreen() {
         ) : (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
             {filtered.map(item => (
-              <TouchableOpacity key={item.id} style={s.listItem} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.listItem} activeOpacity={0.7}>
                 <View style={[s.listThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
                   <Ionicons name="play-circle" size={24} color={alpha(item.color, 0.6)} />
                 </View>

@@ -54,7 +54,7 @@ export default function EscrowScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Escrow</Text>
-        <TouchableOpacity style={s.backBtn}>
+        <TouchableOpacity onPress={() => router.push('/help-center')} style={s.backBtn}>
           <Ionicons name="help-circle-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>

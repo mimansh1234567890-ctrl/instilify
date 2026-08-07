@@ -59,7 +59,7 @@ function MessageBubble({ message }: { message: Message }) {
         {message.actions ? (
           <View style={s.actionRow}>
             {message.actions.map((action, i) => (
-              <TouchableOpacity key={i} style={s.actionChip}>
+              <TouchableOpacity onPress={() => notReady('Quick action')} key={i} style={s.actionChip}>
                 <Ionicons name={action.icon as any} size={14} color={palette.primary} />
                 <Text style={s.actionChipText}>{action.label}</Text>
               </TouchableOpacity>

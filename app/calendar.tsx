@@ -177,7 +177,7 @@ export default function CalendarScreen() {
             </View>
           ) : (
             selectedEvents.map((ev) => (
-              <TouchableOpacity key={ev.id} style={s.eventCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Event details')} key={ev.id} style={s.eventCard} activeOpacity={0.7}>
                 <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
                 <View style={s.eventContent}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -199,7 +199,7 @@ export default function CalendarScreen() {
             <View key={date}>
               <Text style={s.upcomingDate}>{date.split('-').reverse().join('/')}</Text>
               {evts.map(ev => (
-                <TouchableOpacity key={ev.id} style={s.eventCard} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => notReady('Event details')} key={ev.id} style={s.eventCard} activeOpacity={0.7}>
                   <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
                   <View style={s.eventContent}>
                     <Text style={s.eventTime}>{ev.time}</Text>

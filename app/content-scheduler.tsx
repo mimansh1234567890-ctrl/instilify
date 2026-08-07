@@ -36,7 +36,7 @@ export default function ContentSchedulerScreen() {
       {/* Calendar Strip */}
       <View style={s.calendarStrip}>
         {days.map((d, i) => (
-          <TouchableOpacity key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
+          <TouchableOpacity onPress={() => notReady('Day')} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
             <Text style={[s.dayName, d.active && s.dayTextActive]}>{d.day}</Text>
             <Text style={[s.dayDate, d.active && s.dayTextActive]}>{d.date}</Text>
           </TouchableOpacity>

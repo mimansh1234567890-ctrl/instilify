@@ -120,7 +120,7 @@ export default function ContentLibraryScreen() {
             {filtered.map(item => {
               const ti = typeIcons[item.type];
               return (
-                <TouchableOpacity key={item.id} style={s.gridItem} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
                   <View style={[s.gridThumb, { backgroundColor: alpha(ti.color, 0.1) }]}>
                     <Text style={{ fontSize: 28 }}>{item.thumbnail}</Text>
                     <View style={[s.gridStatusDot, { backgroundColor: statusColors[item.status] }]} />
@@ -136,7 +136,7 @@ export default function ContentLibraryScreen() {
             {filtered.map(item => {
               const ti = typeIcons[item.type];
               return (
-                <TouchableOpacity key={item.id} style={s.listItem} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.listItem} activeOpacity={0.7}>
                   <View style={[s.listIcon, { backgroundColor: alpha(ti.color, 0.12) }]}>
                     <Ionicons name={ti.icon as any} size={20} color={ti.color} />
                   </View>

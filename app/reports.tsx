@@ -124,7 +124,7 @@ export default function ReportsScreen() {
             { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
             { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
           ].map((report, i) => (
-            <TouchableOpacity key={i} style={s.reportRow} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => notReady('Report')} key={i} style={s.reportRow} activeOpacity={0.7}>
               <View style={s.reportIcon}>
                 <Ionicons name={report.icon as any} size={18} color={palette.primary} />
               </View>

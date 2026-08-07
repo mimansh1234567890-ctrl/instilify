@@ -134,7 +134,7 @@ export default function DocumentsScreen() {
             const type = typeConfig[doc.type];
             const status = statusConfig[doc.status];
             return (
-              <TouchableOpacity key={doc.id} style={s.docCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Document')} key={doc.id} style={s.docCard} activeOpacity={0.7}>
                 <View style={[s.docIcon, { backgroundColor: alpha(type.color, 0.12) }]}>
                   <Ionicons name={type.icon as any} size={20} color={type.color} />
                 </View>

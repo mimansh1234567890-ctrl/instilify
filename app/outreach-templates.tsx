@@ -41,7 +41,7 @@ export default function OutreachTemplatesScreen() {
         {/* Templates List */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Saved Templates</Text>
-          <TouchableOpacity><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => notReady('Create template')}><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>

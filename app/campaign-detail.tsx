@@ -202,7 +202,7 @@ export default function CampaignDetailScreen() {
         {activeTab === 'creators' && (
           <View style={s.tabContent}>
             {MOCK_CREATORS.map(creator => (
-              <TouchableOpacity key={creator.id} activeOpacity={0.7} style={s.creatorRow}>
+              <TouchableOpacity onPress={() => notReady('Creator profile')} key={creator.id} activeOpacity={0.7} style={s.creatorRow}>
                 <View style={s.creatorAvatar}>
                   <Text style={s.creatorAvatarText}>{creator.name[0]}</Text>
                 </View>

@@ -43,12 +43,12 @@ export default function TagsSegmentsScreen() {
         {/* Tags Section */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Tags</Text>
-          <TouchableOpacity><Text style={s.addText}>+ Add New</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => notReady('Add tag')}><Text style={s.addText}>+ Add New</Text></TouchableOpacity>
         </View>
         
         <View style={s.tagsGrid}>
           {TAGS.map(tag => (
-            <TouchableOpacity key={tag.id} style={s.tagCard}>
+            <TouchableOpacity onPress={() => notReady('Tag')} key={tag.id} style={s.tagCard}>
               <View style={[s.tagDot, { backgroundColor: tag.color }]} />
               <Text style={s.tagName}>{tag.name}</Text>
               <View style={s.tagCountBadge}>
@@ -61,12 +61,12 @@ export default function TagsSegmentsScreen() {
         {/* Segments Section */}
         <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
           <Text style={s.sectionTitle}>Smart Segments</Text>
-          <TouchableOpacity><Text style={s.addText}>+ Create Segment</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => notReady('Create segment')}><Text style={s.addText}>+ Create Segment</Text></TouchableOpacity>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {SEGMENTS.map(seg => (
-            <TouchableOpacity key={seg.id} style={s.segmentCard}>
+            <TouchableOpacity onPress={() => notReady('Segment')} key={seg.id} style={s.segmentCard}>
               <View style={s.segTop}>
                 <View style={s.segIconWrap}>
                   <Ionicons name="funnel-outline" size={16} color={palette.primary} />

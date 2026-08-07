@@ -100,7 +100,7 @@ export default function PayoutsScreen() {
           {filtered.map(payout => {
             const cfg = statusConfig[payout.status];
             return (
-              <TouchableOpacity key={payout.id} style={s.payoutCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => notReady('Payout details')} key={payout.id} style={s.payoutCard} activeOpacity={0.7}>
                 <View style={s.payoutHeader}>
                   <View style={[s.payoutIcon, { backgroundColor: alpha(cfg.color, 0.12) }]}>
                     <Ionicons name={cfg.icon as any} size={18} color={cfg.color} />

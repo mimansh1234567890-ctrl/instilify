@@ -48,11 +48,11 @@ export default function MediaKitEditorScreen() {
             <View style={{ gap: spacing.md, marginTop: spacing.md }}>
               {blocks.map((b, i) => (
                 <View key={b.id} style={s.blockCard}>
-                  <TouchableOpacity style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></TouchableOpacity>
+                  <TouchableOpacity onPress={() => notReady('Reorder')} style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></TouchableOpacity>
                   <Text style={s.blockName}>{b.type}</Text>
                   <View style={s.blockActions}>
                     {!b.locked && (
-                      <TouchableOpacity>
+                      <TouchableOpacity onPress={() => notReady('Show / hide block')}>
                         <Ionicons name={b.visible ? "eye-outline" : "eye-off-outline"} size={20} color={b.visible ? palette.text : palette.textGhost} />
                       </TouchableOpacity>
                     )}

@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { shareText } from '@/lib/actions';
+import { notReady, shareText } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -141,7 +141,7 @@ export default function RateCardScreen() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity style={s.bookBtn}>
+                <TouchableOpacity onPress={() => notReady('Book this package')} style={s.bookBtn}>
                   <LinearGradient colors={i === 1 ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bookBtnGrad}>
                     <Text style={[s.bookBtnText, i !== 1 && { color: palette.textDim }]}>{pkg.price === 'Custom' ? 'Contact' : 'Book Now'}</Text>
                   </LinearGradient>

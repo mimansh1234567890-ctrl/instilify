@@ -53,7 +53,7 @@ export default function BioLinkScreen() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {links.map((link, i) => (
             <View key={link.id} style={[s.linkCard, !link.active && s.linkCardInactive]}>
-              <TouchableOpacity style={s.dragHandle}><Ionicons name="reorder-three" size={18} color={palette.textGhost} /></TouchableOpacity>
+              <TouchableOpacity onPress={() => notReady('Reorder')} style={s.dragHandle}><Ionicons name="reorder-three" size={18} color={palette.textGhost} /></TouchableOpacity>
               <View style={[s.linkIcon, { backgroundColor: alpha(palette.primary, 0.1) }]}>
                 <Ionicons name={link.icon as any} size={16} color={link.active ? palette.primary : palette.textGhost} />
               </View>
@@ -83,7 +83,7 @@ export default function BioLinkScreen() {
         <Text style={s.sectionTitle}>Appearance</Text>
         <View style={s.card}>
           {['Dark', 'Light', 'Gradient', 'Custom'].map((theme, i) => (
-            <TouchableOpacity key={i} style={[s.themeOption, i === 0 && s.themeOptionActive]}>
+            <TouchableOpacity onPress={() => notReady('Theme')} key={i} style={[s.themeOption, i === 0 && s.themeOptionActive]}>
               <Text style={[s.themeText, i === 0 && { color: palette.primary }]}>{theme}</Text>
               {i === 0 && <Ionicons name="checkmark-circle" size={16} color={palette.primary} />}
             </TouchableOpacity>

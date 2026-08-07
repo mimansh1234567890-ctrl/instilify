@@ -64,7 +64,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Frequently Asked</Text>
         <View style={s.faqList}>
           {faqs.map((faq, i) => (
-            <TouchableOpacity key={i} style={s.faqItem}>
+            <TouchableOpacity onPress={() => notReady('Answer')} key={i} style={s.faqItem}>
               <Text style={s.faqText}>{faq}</Text>
               <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
             </TouchableOpacity>

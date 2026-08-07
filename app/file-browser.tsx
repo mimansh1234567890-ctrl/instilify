@@ -53,7 +53,7 @@ export default function FileBrowserScreen() {
         <Text style={s.sectionTitle}>Folders</Text>
         <View style={s.foldersGrid}>
           {FOLDERS.map((f, i) => (
-            <TouchableOpacity key={i} style={s.folderCard}>
+            <TouchableOpacity onPress={() => notReady('Folder')} key={i} style={s.folderCard}>
               <View style={[s.folderIconWrap, { backgroundColor: alpha(f.color, 0.1) }]}>
                 <Ionicons name={f.icon as any} size={24} color={f.color} />
               </View>
@@ -69,7 +69,7 @@ export default function FileBrowserScreen() {
           {RECENT_FILES.map((file, i) => {
             const icon = getFileIcon(file.type);
             return (
-              <TouchableOpacity key={i} style={s.fileRow}>
+              <TouchableOpacity onPress={() => notReady('File')} key={i} style={s.fileRow}>
                 <View style={[s.fileIconWrap, { backgroundColor: alpha(icon.color, 0.1) }]}>
                   <Ionicons name={icon.name as any} size={20} color={icon.color} />
                 </View>

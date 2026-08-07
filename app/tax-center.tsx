@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { notReady } from '@/lib/actions';
 
 export default function TaxCenterScreen() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function TaxCenterScreen() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Tax Center</Text>
-        <TouchableOpacity style={s.backBtn}><Ionicons name="help-circle-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push('/help-center')} style={s.backBtn}><Ionicons name="help-circle-outline" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -76,7 +77,7 @@ export default function TaxCenterScreen() {
         <Text style={s.sectionTitle}>Documents & Certificates</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {documents.map((doc, i) => (
-            <TouchableOpacity key={i} style={s.docCard}>
+            <TouchableOpacity onPress={() => notReady('Document')} key={i} style={s.docCard}>
               <View style={[s.docIcon, { backgroundColor: alpha(statusColors[doc.status], 0.1) }]}>
                 <Ionicons name={doc.icon as any} size={18} color={statusColors[doc.status]} />
               </View>
