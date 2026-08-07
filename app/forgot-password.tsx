@@ -68,7 +68,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      await api.request('/auth/forgot-password', { method: 'POST', body: { email: trimmed } });
+      await api.forgotPassword(trimmed);
       setStep('otp');
       setResendCooldown(60);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -92,7 +92,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      await api.request('/auth/verify-otp', { method: 'POST', body: { email: email.trim(), otp: code } });
+      await api.verifyOtp(email.trim(), code);
       setStep('password');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('success', 'Code verified!', 'Now set your new password');
@@ -116,10 +116,7 @@ export default function ForgotPasswordScreen() {
     setError(null);
     setLoading(true);
     try {
-      await api.request('/auth/reset-password', {
-        method: 'POST',
-        body: { email: email.trim(), otp: otp.join(''), newPassword: password },
-      });
+      await api.resetPassword(email.trim(), otp.join(''), password);
       setStep('done');
     } catch (err: any) {
       setError(err.message || 'Could not reset password. Please try again.');

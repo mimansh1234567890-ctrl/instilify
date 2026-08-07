@@ -139,6 +139,19 @@ class ApiClient {
     return data;
   }
 
+  // ── Password reset ──
+
+  forgotPassword(email: string) {
+    return this.request('/auth/forgot-password', { method: 'POST', body: { email } });
+  }
+  /** OTP is exactly 6 characters server-side. */
+  verifyOtp(email: string, otp: string) {
+    return this.request<{ valid: boolean }>('/auth/verify-otp', { method: 'POST', body: { email, otp } });
+  }
+  resetPassword(email: string, otp: string, newPassword: string) {
+    return this.request('/auth/reset-password', { method: 'POST', body: { email, otp, newPassword } });
+  }
+
   async logout() {
     if (this.refreshToken) {
       await this.request('/auth/logout', {
@@ -185,8 +198,17 @@ class ApiClient {
 
   getBalance() { return this.request('/wallet/balance'); }
   getTransactions(page?: number) { return this.request(`/wallet/transactions${page ? `?page=${page}` : ''}`); }
-  fundEscrow(campaignId: string, amount: number) {
-    return this.request('/wallet/escrow/fund', { method: 'POST', body: { campaignId, amount } });
+  fundEscrow(campaignId: string, creatorUserId: string, amount: number) {
+    return this.request('/wallet/escrow/fund', {
+      method: 'POST',
+      body: { campaignId, creatorUserId, amount },
+    });
+  }
+  releaseEscrow(escrowId: string, creatorUserId: string, amount: number) {
+    return this.request('/wallet/escrow/release', {
+      method: 'POST',
+      body: { escrowId, creatorUserId, amount },
+    });
   }
   requestPayout(amount: number) {
     return this.request('/wallet/payout', { method: 'POST', body: { amount } });

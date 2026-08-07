@@ -98,8 +98,9 @@ export default function LoginScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    // Server enforces MinLength(8); telling the user 6 was wrong guidance.
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }

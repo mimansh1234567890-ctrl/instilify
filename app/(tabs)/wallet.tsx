@@ -7,6 +7,8 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { showToast } from '@/components/Toast';
 
 import { alpha, gradients, palette } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -36,6 +38,14 @@ const transactions: Tx[] = [
 export default function WalletScreen() {
   const router = useRouter();
   const [range, setRange] = useState<Range>('This month');
+
+  // Real balance when the API is up; the seed figures otherwise, labelled so
+  // demo numbers are never mistaken for a real wallet.
+  const { data: balance, source } = useServerData(
+    () => api.getBalance() as Promise<{ available: number; pending: number; escrow: number }>,
+    { available: 45820, pending: 12500, escrow: 28000 }
+  );
+  const money = (n: number) => '$' + n.toLocaleString('en-US');
   const [rangeOpen, setRangeOpen] = useState(false);
 
   // "All time" is cumulative, so it shows everything rather than only the
@@ -82,15 +92,20 @@ export default function WalletScreen() {
           <View style={[s.deco, { top: -30, right: -20, width: 120, height: 120, backgroundColor: alpha(palette.primary, 0.08) }]} />
           <View style={[s.deco, { bottom: -40, left: 30, width: 100, height: 100, backgroundColor: alpha(palette.mint, 0.06) }]} />
 
-          <Text style={s.balLabel}>Available Balance</Text>
-          <Text style={s.balValue}>$45,820</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={s.balLabel}>Available Balance</Text>
+            {source === 'offline' && (
+              <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
+            )}
+          </View>
+          <Text style={s.balValue}>{money(balance.available)}</Text>
 
           <View style={s.balRow}>
             <View style={s.balStat}>
               <View style={[s.balDot, { backgroundColor: palette.amber }]} />
               <View>
                 <Text style={s.balStatLabel}>Pending</Text>
-                <Text style={s.balStatValue}>$12,500</Text>
+                <Text style={s.balStatValue}>{money(balance.pending)}</Text>
               </View>
             </View>
             <View style={s.balDivider} />
@@ -98,7 +113,7 @@ export default function WalletScreen() {
               <View style={[s.balDot, { backgroundColor: palette.primary }]} />
               <View>
                 <Text style={s.balStatLabel}>Escrow</Text>
-                <Text style={s.balStatValue}>$28,000</Text>
+                <Text style={s.balStatValue}>{money(balance.escrow)}</Text>
               </View>
             </View>
           </View>
@@ -194,6 +209,13 @@ const s = StyleSheet.create({
     borderColor: alpha(palette.primary, 0.1),
   },
   deco: { position: 'absolute', borderRadius: 999 },
+  demoTag: {
+    backgroundColor: alpha(palette.amber, 0.14),
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  demoTagText: { color: palette.amber, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
   balLabel: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
   balValue: { color: palette.text, fontSize: 48, fontWeight: '800', letterSpacing: -2, marginVertical: 8 },
   balRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 },

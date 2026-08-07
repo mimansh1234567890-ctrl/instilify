@@ -9,6 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -38,15 +40,26 @@ export default function WithdrawScreen() {
   const numericAmount = parseInt(amount.replace(/[^0-9]/g, '') || '0');
   const isValid = numericAmount >= 100 && numericAmount <= balance;
 
-  const handleWithdraw = () => {
+  const handleWithdraw = async () => {
     if (!isValid) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setProcessing(true);
-    setTimeout(() => {
-      setProcessing(false);
-      setSuccess(true);
+    try {
+      // Real payout. Previously this was a 2s setTimeout that always
+      // "succeeded", so a failing payout still showed the success screen.
+      await api.requestPayout(numericAmount);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }, 2000);
+      setSuccess(true);
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast(
+        'error',
+        'Withdrawal failed',
+        err instanceof Error ? err.message : 'Could not reach the server. Try again.'
+      );
+    } finally {
+      setProcessing(false);
+    }
   };
 
   if (success) {
