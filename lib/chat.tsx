@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
   conversations as conversationSeed,
@@ -7,6 +7,7 @@ import {
   type Conversation,
   type Message,
 } from '@/constants/mockData';
+import { api } from './api';
 import { useAuth } from './auth';
 import { scopedKey, usePersistedState } from './usePersistedState';
 
@@ -16,6 +17,46 @@ const THREADS_KEY = 'instilify.threads';
 /** Cap per thread — the native store is the keychain, not a database. */
 const MAX_STORED_MESSAGES = 50;
 
+type ServerConversation = {
+  id: string;
+  members: { userId: string; user: { id: string; name: string; avatarUrl?: string | null } }[];
+  messages: { text?: string | null; content?: string | null; createdAt: string }[];
+  unreadCount: number;
+  updatedAt: string;
+};
+
+/** Short relative time — "2m", "3h", "1d" — matching the seed data's format. */
+function ago(iso: string): string {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
+}
+
+/**
+ * Maps an API conversation onto the row shape the list already renders.
+ * A conversation is named after the *other* member, not the whole member list.
+ */
+function conversationFromServer(c: ServerConversation, myUserId: string | undefined, i: number): Conversation {
+  const other = c.members.find((m) => m.userId !== myUserId)?.user;
+  const last = c.messages?.[0];
+  const palettes: Conversation['colors'][] = [
+    ['#7c5cfc', '#a78bfa'], ['#30e8bd', '#22d3ee'], ['#f0a8d0', '#fca5a5'],
+    ['#ffb347', '#fcd34d'], ['#3b82f6', '#818cf8'], ['#30e8bd', '#7c5cfc'],
+  ];
+  return {
+    id: c.id,
+    name: other?.name ?? 'Conversation',
+    msg: last?.text ?? last?.content ?? 'No messages yet',
+    time: ago(c.updatedAt),
+    unread: c.unreadCount ?? 0,
+    online: false,
+    colors: palettes[i % palettes.length],
+  };
+}
+
 type ChatState = {
   conversations: Conversation[];
   /** Messages for a thread, seeded on first access. */
@@ -23,6 +64,7 @@ type ChatState = {
   sendMessage: (id: string, text: string) => void;
   markRead: (id: string) => void;
   totalUnread: number;
+  source: 'loading' | 'server' | 'offline';
 };
 
 const ChatContext = createContext<ChatState | null>(null);
@@ -44,6 +86,25 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     scopedKey(THREADS_KEY, user?.email),
     threadSeed
   );
+  const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+
+  // Real conversations when the API answers; the persisted list otherwise.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = (await api.getConversations()) as ServerConversation[];
+        if (cancelled) return;
+        setConversations(list.map((c, i) => conversationFromServer(c, user?.id, i)));
+        setSource('server');
+      } catch {
+        if (!cancelled) setSource('offline');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.email]);
 
   const threadFor = useCallback((id: string) => threads[id] ?? defaultThread, [threads]);
 
@@ -72,8 +133,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const totalUnread = useMemo(() => conversations.reduce((sum, c) => sum + c.unread, 0), [conversations]);
 
   const value = useMemo<ChatState>(
-    () => ({ conversations, threadFor, sendMessage, markRead, totalUnread }),
-    [conversations, threadFor, sendMessage, markRead, totalUnread]
+    () => ({ conversations, threadFor, sendMessage, markRead, totalUnread, source }),
+    [conversations, threadFor, sendMessage, markRead, totalUnread, source]
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

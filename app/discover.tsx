@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 
-import { creatorCategories, creators, initials, type Creator } from '@/constants/mockData';
+import { creatorCategories, creators as seedCreators, initials, type Creator } from '@/constants/mockData';
+import { api } from '@/lib/api';
 import { alpha, gradients, palette } from '@/constants/theme';
 
 const { width } = Dimensions.get('window');
@@ -16,6 +17,44 @@ const CARD_W = (width - 52) / 2;
 /** "4.8%" -> 4.8, for the AI-match sort. */
 function engagementValue(c: Creator): number {
   return parseFloat(c.engagement) || 0;
+}
+
+type ServerCreator = {
+  userId: string;
+  user?: { id: string; name: string; handle?: string | null; verified?: boolean } | null;
+  niche?: string | null;
+  category?: string | null;
+  totalFollowers?: number | null;
+  avgEngagement?: number | null;
+  ratePerPost?: number | null;
+};
+
+const GRADIENTS: Creator['colors'][] = [
+  ['#7c5cfc', '#a78bfa'], ['#30e8bd', '#22d3ee'], ['#f0a8d0', '#fca5a5'],
+  ['#ffb347', '#fcd34d'], ['#7c5cfc', '#f0a8d0'], ['#3b82f6', '#818cf8'],
+];
+
+/** 2400000 -> "2.4M", 890000 -> "890K" */
+function compact(n: number): string {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (n >= 1_000) return Math.round(n / 1_000) + 'K';
+  return String(n);
+}
+
+function creatorFromServer(c: ServerCreator, i: number): Creator {
+  return {
+    id: c.user?.id ?? c.userId,
+    name: c.user?.name ?? 'Creator',
+    handle: c.user?.handle ? `@${c.user.handle}` : '@creator',
+    followers: compact(c.totalFollowers ?? 0),
+    engagement: `${(c.avgEngagement ?? 0).toFixed(1)}%`,
+    // Server stores rate in cents.
+    rate: `$${Math.round((c.ratePerPost ?? 0) / 100).toLocaleString('en-US')}`,
+    niche: c.niche ?? 'General',
+    category: c.category ?? 'All',
+    colors: GRADIENTS[i % GRADIENTS.length],
+    verified: !!c.user?.verified,
+  };
 }
 
 export default function DiscoverScreen() {
@@ -27,6 +66,30 @@ export default function DiscoverScreen() {
   const [activeCat, setActiveCat] = useState<string>('All');
   const [aiMatch, setAiMatch] = useState(params.ai === '1');
   const [refreshing, setRefreshing] = useState(false);
+  const [creators, setCreators] = useState<Creator[]>(seedCreators);
+  const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+
+  // Server-side search: the query goes to the API so results are not limited
+  // to the six seeded creators. Falls back to the seed list when offline.
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = (await api.searchCreators({ q: query.trim() || undefined })) as {
+          creators?: ServerCreator[];
+        };
+        if (cancelled) return;
+        setCreators((res?.creators ?? []).map(creatorFromServer));
+        setSource('server');
+      } catch {
+        if (!cancelled) setSource('offline');
+      }
+    }, 300); // debounce — one request per pause, not per keystroke
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
 
   const onRefresh = async () => {
     setRefreshing(true);
