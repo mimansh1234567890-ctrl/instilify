@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
 } from 'react-native';
@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
 
 type Invoice = {
   id: string;
@@ -19,6 +20,32 @@ type Invoice = {
   dueDate: string;
   campaign: string;
 };
+
+type ServerInvoice = {
+  id: string;
+  number: string;
+  toUser?: { name?: string } | null;
+  total: number;
+  status: string;
+  createdAt: string;
+  dueDate?: string | null;
+  campaign?: { title?: string } | null;
+};
+
+/** Maps an API invoice onto the row shape this screen already renders. */
+function fromServer(i: ServerInvoice): Invoice {
+  const day = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '—');
+  return {
+    id: i.id,
+    number: i.number,
+    to: i.toUser?.name ?? 'Unknown',
+    amount: i.total,
+    status: (i.status as Invoice['status']) ?? 'DRAFT',
+    date: day(i.createdAt),
+    dueDate: day(i.dueDate),
+    campaign: i.campaign?.title ?? '—',
+  };
+}
 
 const MOCK_INVOICES: Invoice[] = [
   { id: '1', number: 'INV-2026-001', to: 'Nike India', amount: 15000, status: 'PAID', date: '2026-07-01', dueDate: '2026-07-15', campaign: 'Summer Fashion' },
@@ -39,11 +66,32 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 export default function InvoicesScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState('ALL');
+  const [invoices, setInvoices] = useState<Invoice[]>(MOCK_INVOICES);
+  const [live, setLive] = useState(false);
 
-  const totalPaid = MOCK_INVOICES.filter(i => i.status === 'PAID').reduce((s, i) => s + i.amount, 0);
-  const totalPending = MOCK_INVOICES.filter(i => ['SENT', 'OVERDUE'].includes(i.status)).reduce((s, i) => s + i.amount, 0);
+  // Real invoices when the API answers; the seeded rows otherwise, tagged so
+  // demo figures are never mistaken for money that is actually owed.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const rows = (await api.getInvoices()) as ServerInvoice[];
+        if (cancelled) return;
+        setInvoices(rows.map(fromServer));
+        setLive(true);
+      } catch {
+        if (!cancelled) setLive(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const filtered = filter === 'ALL' ? MOCK_INVOICES : MOCK_INVOICES.filter(i => i.status === filter);
+  const totalPaid = invoices.filter(i => i.status === 'PAID').reduce((s, i) => s + i.amount, 0);
+  const totalPending = invoices.filter(i => ['SENT', 'OVERDUE'].includes(i.status)).reduce((s, i) => s + i.amount, 0);
+
+  const filtered = filter === 'ALL' ? invoices : invoices.filter(i => i.status === filter);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>

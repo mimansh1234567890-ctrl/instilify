@@ -236,6 +236,27 @@ class ApiClient {
     return this.request('/wallet/payout', { method: 'POST', body: { amount } });
   }
 
+  // ── Invoices ──
+
+  getInvoices(status?: string) {
+    return this.request(`/invoices${status ? `?status=${status}` : ''}`);
+  }
+  getInvoice(id: string) { return this.request(`/invoices/${id}`); }
+  createInvoice(data: {
+    toUserId: string;
+    campaignId?: string;
+    lineItems: { description: string; qty: number; rate: number }[];
+    taxRate?: number;
+    discount?: number;
+    dueDate?: string;
+    notes?: string;
+  }) {
+    return this.request('/invoices', { method: 'POST', body: data });
+  }
+  updateInvoiceStatus(id: string, status: string) {
+    return this.request(`/invoices/${id}/status`, { method: 'PUT', body: { status } });
+  }
+
   // ── Notifications ──
 
   getNotifications(type?: string, page?: number) {
