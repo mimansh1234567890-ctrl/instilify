@@ -22,6 +22,7 @@ const OTHER = 'someone-else';
 function makeService(overrides: {
   escrow?: unknown;
   wallet?: unknown;
+  ledgerBalance?: number;
 } = {}) {
   const prisma = {
     escrow: {
@@ -34,6 +35,7 @@ function makeService(overrides: {
       update: jest.fn(),
     },
     transaction: { create: jest.fn(), createMany: jest.fn() },
+    withdrawal: { create: jest.fn().mockResolvedValue({ id: 'wd-1' }) },
     $transaction: jest.fn().mockResolvedValue([]),
   };
   const stripe = {
@@ -45,6 +47,12 @@ function makeService(overrides: {
   const ledger = {
     accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
     post: jest.fn().mockResolvedValue({ id: 'post-1' }),
+    // Mirrors the real behaviour: refuses when the balance cannot cover it.
+    postIfSufficient: jest.fn().mockImplementation(({ required }) => {
+      const balance = BigInt(overrides.ledgerBalance ?? 5_000_000);
+      if (balance < required) return Promise.reject(new BadRequestException('Insufficient balance'));
+      return Promise.resolve({ id: 'post-1' });
+    }),
   };
   const service = new WalletService(prisma as never, stripe as never, ledger as never);
   return { service, prisma, stripe, ledger };
@@ -151,9 +159,32 @@ describe('releaseEscrow', () => {
 
 describe('requestPayout', () => {
   it('refuses a payout larger than the balance', async () => {
-    // Without this the wallet went negative: the write is a decrement.
-    const { service } = makeService({ wallet: { id: 'w1', balance: 1000, stripeAccountId: 'acct_1' } });
-    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(BadRequestException);
+    // The balance now comes from the ledger, checked under a row lock.
+    const { service } = makeService({
+      wallet: { id: 'w1', balance: 1000, stripeAccountId: 'acct_1' },
+      ledgerBalance: 1000,
+    });
+    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/Insufficient balance/);
+  });
+
+  it('checks the balance and debits it in one locked posting', async () => {
+    // Read-then-write let two concurrent payouts both pass the check and
+    // spend the same money.
+    const { service, ledger } = makeService({
+      wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
+    });
+    await service.requestPayout(CREATOR, 5000);
+    expect(ledger.postIfSufficient).toHaveBeenCalled();
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('keys the posting by the withdrawal, so a retry cannot pay twice', async () => {
+    // The key used to include Date.now(), so every retry looked new.
+    const { service, ledger } = makeService({
+      wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
+    });
+    await service.requestPayout(CREATOR, 5000);
+    expect(ledger.postIfSufficient.mock.calls[0][0].idempotencyKey).toBe('withdrawal:wd-1');
   });
 
   it('refuses zero, negative and non-finite amounts', async () => {
@@ -164,11 +195,9 @@ describe('requestPayout', () => {
     }
   });
 
-  it('checks the balance before the Stripe rail', async () => {
-    // Behind the Stripe check, the balance guard never ran for anyone who had
-    // not connected an account — so the overdraft case went untested in practice.
+  it('still requires a connected payout account', async () => {
     const { service } = makeService({ wallet: { id: 'w1', balance: 100, stripeAccountId: null } });
-    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/Insufficient balance/);
+    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/not connected/);
   });
 
   it('404s when the user has no wallet', async () => {

@@ -233,33 +233,42 @@ export class WalletService {
 
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
     if (!wallet) throw new NotFoundException('Wallet not found');
-
-    // Balance before payout rails: it is the cheaper check and the one that
-    // actually protects the ledger. Behind the Stripe check it never ran for
-    // anyone who had not connected an account yet.
-    if (wallet.balance < amount) {
-      throw new BadRequestException('Insufficient balance');
-    }
-
     if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
 
-    // Reserve against the ledger before calling the provider. If the transfer
-    // then fails, the webhook reverses it — the opposite order would let a
-    // successful transfer go unrecorded if the process died mid-call.
     const available = await this.ledger.accountFor({
       type: LedgerAccountType.USER_AVAILABLE,
       userId,
     });
     const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH });
+    const minor = BigInt(Math.round(amount));
 
-    await this.ledger.post({
-      idempotencyKey: `payout-request:${userId}:${amount}:${Date.now()}`,
+    // Persist the intent first, so its id can be the idempotency key. The key
+    // used to include Date.now(), which defeated the point entirely: a retried
+    // request got a fresh key and posted a second time.
+    const withdrawal = await this.prisma.withdrawal.create({
+      data: {
+        userId,
+        walletId: wallet.id,
+        amount,
+        netAmount: amount,
+        provider: 'STRIPE',
+        status: TransactionStatus.PENDING,
+      },
+    });
+
+    // Balance is checked and debited inside one locked transaction. Reading
+    // the balance and then posting let two concurrent payouts both pass the
+    // check and both spend the same money.
+    await this.ledger.postIfSufficient({
+      accountId: available,
+      required: minor,
+      idempotencyKey: `withdrawal:${withdrawal.id}`,
       description: 'Payout requested',
-      refType: 'payout',
-      refId: userId,
+      refType: 'withdrawal',
+      refId: withdrawal.id,
       legs: [
-        { accountId: available, direction: LedgerDirection.DEBIT, amount: BigInt(Math.round(amount)) },
-        { accountId: cash, direction: LedgerDirection.CREDIT, amount: BigInt(Math.round(amount)) },
+        { accountId: available, direction: LedgerDirection.DEBIT, amount: minor },
+        { accountId: cash, direction: LedgerDirection.CREDIT, amount: minor },
       ],
     });
 

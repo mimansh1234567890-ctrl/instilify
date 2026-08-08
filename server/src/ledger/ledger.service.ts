@@ -123,6 +123,70 @@ export class LedgerService {
   }
 
   /**
+   * Posts only if the debited account can cover it, atomically.
+   *
+   * A read-then-write balance check is a double-spend: two concurrent payouts
+   * both read the same balance, both pass, and both post. The row lock makes
+   * the second request wait for the first to commit, so it sees the reduced
+   * balance and is refused.
+   */
+  async postIfSufficient(params: {
+    accountId: string;
+    required: bigint;
+    idempotencyKey: string;
+    description?: string;
+    refType?: string;
+    refId?: string;
+    legs: PostingLeg[];
+    currency?: string;
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      // Lock the account row for the duration of the transaction. Any other
+      // posting against it queues behind this one.
+      await tx.$queryRaw`SELECT id FROM "LedgerAccount" WHERE id = ${params.accountId} FOR UPDATE`;
+
+      const rows = await tx.ledgerEntry.groupBy({
+        by: ['direction'],
+        where: { accountId: params.accountId },
+        _sum: { amount: true },
+      });
+      let balance = 0n;
+      for (const row of rows) {
+        const sum = row._sum.amount ?? 0n;
+        balance += row.direction === LedgerDirection.CREDIT ? sum : -sum;
+      }
+
+      if (balance < params.required) {
+        throw new BadRequestException('Insufficient balance');
+      }
+
+      const already = await tx.ledgerPosting.findUnique({
+        where: { idempotencyKey: params.idempotencyKey },
+        include: { entries: true },
+      });
+      if (already) return already;
+
+      return tx.ledgerPosting.create({
+        data: {
+          idempotencyKey: params.idempotencyKey,
+          description: params.description ?? '',
+          refType: params.refType,
+          refId: params.refId,
+          entries: {
+            create: params.legs.map((leg) => ({
+              accountId: leg.accountId,
+              direction: leg.direction,
+              amount: leg.amount,
+              currency: params.currency ?? 'INR',
+            })),
+          },
+        },
+        include: { entries: true },
+      });
+    });
+  }
+
+  /**
    * Balance of an account, in minor units.
    *
    * Credits increase it, debits decrease it. Summed from entries every time —
