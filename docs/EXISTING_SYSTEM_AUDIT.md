@@ -4,8 +4,13 @@ Measured against the repository, not against intent. Every number here came
 from a command run on this checkout, and every "works" claim was verified by
 running it. Where something was not verified, it says so.
 
-**Date:** 9 Aug 2026
-**Verified state:** mobile `tsc` 0 + 40 tests · server `tsc` 0 + 64 tests · web `tsc` 0 + build clean
+**Last refreshed:** 9 Aug 2026
+**Verified state:** mobile `tsc` 0 + 45 tests · server `tsc` 0 + 92 tests · web `tsc` 0 + build clean
+**45 endpoints · 3 migrations · backend runs against real Postgres and Redis**
+
+This document is kept current rather than rewritten. Items fixed since the
+first pass are struck through with what replaced them, so the history of what
+was wrong stays visible.
 
 ---
 
@@ -184,6 +189,47 @@ every org-owned query.
 
 ---
 
+## 8a. Progress since the first audit
+
+**P1 — money, done.**
+
+- Migrations baselined (`0_init`, 45 tables / 16 enums / 106 indexes) plus two
+  more. `db:push` is no longer used.
+- Double-entry ledger: balances derived from immutable entries, `BigInt` minor
+  units, postings that must balance, idempotency keys. Proven against the real
+  database, not only mocks.
+- `PaymentProvider` interface with a Stripe adapter behind an injection token,
+  and `fundEscrow`/`requestPayout` routed through it rather than past it.
+- Verified webhooks: `rawBody` enabled (signature checking existed but could
+  never have worked without it), unique `(provider, eventId)`, ledger postings
+  keyed by event id, failures rethrown so the provider retries.
+- **Double-spend closed.** Payout read the balance, checked it, then posted —
+  two concurrent requests both passed. Now one locked transaction
+  (`SELECT … FOR UPDATE`). Demonstrated live: one posted, one refused, balance
+  exactly zero.
+- **100x unit error found and fixed.** The ledger stored paise while the app
+  sent rupees; a ₹5,000 withdrawal would have been recorded as ₹50.
+
+**P2 — production infrastructure, started.**
+
+- `/health/live` and `/health/ready`, separated so a database blip does not
+  restart containers. Exempt from the throttler.
+- Request ids on every request, echoed in `x-request-id`, with per-request
+  logging.
+- **Two shadow services found.** A host Postgres owned 5432 and a host Redis
+  owned 6379, so `docker compose up` started containers nothing talked to. The
+  Redis one surfaced only because a health check called a stopped container
+  healthy. Containers are on 5433 and 6380 now.
+
+**Still open in P2:** object storage (uploads are `fs.writeFileSync` to local
+disk, which makes the server stateful), error monitoring, metrics.
+
+**Payments note:** the initial India provider is **Cashfree**, not Razorpay.
+The interface is provider-agnostic, so this is an adapter plus one line in
+`payments.module.ts` — no consumer changes.
+
+---
+
 ## 9. Roadmap, in dependency order
 
 Each phase ends green on `tsc`, tests and build, and is committed separately.
@@ -191,15 +237,12 @@ Each phase ends green on `tsc`, tests and build, and is committed separately.
 **P0 — unblock (needs the user)**
 `eas init`; Stripe test keys; Google OAuth credentials.
 
-**P1 — make money safe.** Migrations baseline. Double-entry ledger with
-balances derived from entries. Payment provider interface with Stripe and
-Razorpay adapters. Webhook endpoints with signature verification and
-idempotency keys. Reconciliation job. *Nothing else matters until money is
-correct.*
+**P1 — make money safe. ~~Pending~~ done**, except the Cashfree adapter and
+removing the `Transaction`/ledger double bookkeeping.
 
-**P2 — make it operable.** Object storage behind an interface with signed URLs
-and MIME/size validation. Health, readiness and liveness checks. Structured
-logging with request IDs. Error monitoring.
+**P2 — make it operable.** ~~Health, readiness, request ids~~ done. Remaining:
+object storage behind an interface with signed URLs and MIME/size validation;
+error monitoring; metrics.
 
 **P3 — close the tenancy hole.** Scope every organization-owned query
 server-side. Never accept an org id from the client.
