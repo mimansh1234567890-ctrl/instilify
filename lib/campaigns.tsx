@@ -18,7 +18,8 @@ export type NewCampaign = {
 
 type CampaignsState = {
   campaigns: Campaign[];
-  addCampaign: (input: NewCampaign) => Campaign;
+  /** Persists to the server when reachable; always updates locally. */
+  addCampaign: (input: NewCampaign) => Promise<Campaign>;
   /** 'server' when the list came from the API, 'offline' when it is seed data. */
   source: 'loading' | 'server' | 'offline';
   reload: () => void;
@@ -106,21 +107,43 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
-  const addCampaign = useCallback((input: NewCampaign): Campaign => {
-    const slots = Math.max(1, parseInt(input.slots, 10) || 1);
-    const created: Campaign = {
-      id: `c_${Date.now()}`,
-      title: input.title.trim(),
-      brand: input.brand.trim(),
-      status: input.status,
-      budget: formatBudget(input.budget),
-      creators: `0/${slots}`,
-      progress: 0,
-      accent: ACCENTS[Math.floor(Math.random() * ACCENTS.length)],
-    };
-    setCampaigns((prev) => [created, ...prev]);
-    return created;
-  }, []);
+  const addCampaign = useCallback(
+    async (input: NewCampaign): Promise<Campaign> => {
+      const slots = Math.max(1, parseInt(input.slots, 10) || 1);
+      const budgetTotal = Number(input.budget.replace(/[^0-9.]/g, '')) || 0;
+
+      const local: Campaign = {
+        id: `c_${Date.now()}`,
+        title: input.title.trim(),
+        brand: input.brand.trim(),
+        status: input.status,
+        budget: formatBudget(input.budget),
+        creators: `0/${slots}`,
+        progress: 0,
+        accent: ACCENTS[Math.floor(Math.random() * ACCENTS.length)],
+      };
+
+      // Show it immediately, then reconcile with whatever the server returns —
+      // the created row carries the real id that detail screens need.
+      setCampaigns((prev) => [local, ...prev]);
+
+      try {
+        const saved = (await api.createCampaign({
+          title: local.title,
+          description: local.brand,
+          budgetTotal,
+          maxCreators: slots,
+        })) as ServerCampaign;
+        const mapped = fromServer(saved);
+        setCampaigns((prev) => prev.map((c) => (c.id === local.id ? mapped : c)));
+        return mapped;
+      } catch {
+        // Offline: the optimistic row stays, and persists locally.
+        return local;
+      }
+    },
+    [setCampaigns]
+  );
 
   const value = useMemo<CampaignsState>(
     () => ({ campaigns, addCampaign, source, reload }),

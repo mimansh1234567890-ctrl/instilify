@@ -30,7 +30,7 @@ export default function ConversationScreen() {
   const name = params.name ?? 'Conversation';
   const isOnline = params.online !== '0';
 
-  const { threadFor, sendMessage, markRead } = useChat();
+  const { threadFor, sendMessage, markRead, loadThread } = useChat();
   const messages = threadFor(id);
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
@@ -39,6 +39,11 @@ export default function ConversationScreen() {
   useEffect(() => {
     markRead(id);
   }, [id, markRead]);
+
+  // Pull the real history; falls back to the cached thread when offline.
+  useEffect(() => {
+    loadThread(id);
+  }, [id, loadThread]);
 
   const send = useCallback(() => {
     if (!draft.trim()) return;

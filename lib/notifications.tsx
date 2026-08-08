@@ -1,16 +1,61 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { notifications as seed, type Notification } from '@/constants/mockData';
+import { notifications as seed, type NotifType, type Notification } from '@/constants/mockData';
+import { api } from './api';
 import { useAuth } from './auth';
 import { scopedKey, usePersistedState } from './usePersistedState';
 
 const STORAGE_KEY = 'instilify.notifications';
+
+type ServerNotification = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+};
+
+/** Prisma's nine NotificationType values onto the five filter chips. */
+const TYPE_MAP: Record<string, NotifType> = {
+  PAYMENT: 'payment',
+  ESCROW: 'payment',
+  CAMPAIGN: 'campaign',
+  MILESTONE: 'campaign',
+  CONTRACT: 'campaign',
+  APPLICATION: 'social',
+  MESSAGE: 'social',
+  REVIEW: 'social',
+  SYSTEM: 'system',
+};
+
+function ago(iso: string): string {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs > 1 ? 's' : ''} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days > 1 ? 's' : ''} ago`;
+}
+
+function fromServer(n: ServerNotification): Notification {
+  return {
+    id: n.id,
+    type: TYPE_MAP[n.type] ?? 'system',
+    title: n.title,
+    body: n.body,
+    time: ago(n.createdAt),
+    read: n.read,
+  };
+}
 
 type NotificationsState = {
   notifications: Notification[];
   unreadCount: number;
   markRead: (id: string) => void;
   markAllRead: () => void;
+  source: 'loading' | 'server' | 'offline';
 };
 
 const NotificationsContext = createContext<NotificationsState | null>(null);
@@ -23,6 +68,25 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     scopedKey(STORAGE_KEY, user?.email),
     seed
   );
+  const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = (await api.getNotifications()) as { notifications?: ServerNotification[] } | ServerNotification[];
+        if (cancelled) return;
+        const list = Array.isArray(res) ? res : (res?.notifications ?? []);
+        setNotifications(list.map(fromServer));
+        setSource('server');
+      } catch {
+        if (!cancelled) setSource('offline');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
 
   const markRead = useCallback(
     (id: string) => {
@@ -30,19 +94,23 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         if (!prev.some((n) => n.id === id && !n.read)) return prev;
         return prev.map((n) => (n.id === id ? { ...n, read: true } : n));
       });
+      // Optimistic locally; the server call is best-effort so an offline tap
+      // still clears the dot instead of appearing to do nothing.
+      api.markNotificationRead(id).catch(() => {});
     },
     [setNotifications]
   );
 
   const markAllRead = useCallback(() => {
     setNotifications((prev) => (prev.every((n) => n.read) ? prev : prev.map((n) => ({ ...n, read: true }))));
+    api.markAllNotificationsRead().catch(() => {});
   }, [setNotifications]);
 
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const value = useMemo<NotificationsState>(
-    () => ({ notifications, unreadCount, markRead, markAllRead }),
-    [notifications, unreadCount, markRead, markAllRead]
+    () => ({ notifications, unreadCount, markRead, markAllRead, source }),
+    [notifications, unreadCount, markRead, markAllRead, source]
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

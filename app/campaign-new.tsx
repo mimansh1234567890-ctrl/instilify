@@ -36,7 +36,7 @@ export default function NewCampaignScreen() {
     if (error) setError(null);
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!form.title.trim()) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); return setError('Give the campaign a title.'); }
     if (!form.brand.trim()) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); return setError('Which brand is this campaign for?'); }
 
@@ -47,7 +47,9 @@ export default function NewCampaignScreen() {
     if (!slots || slots <= 0) { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); return setError('Enter how many creator slots you need.'); }
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    addCampaign({ ...form, status });
+    // addCampaign inserts optimistically, then reconciles with the server.
+    // Awaiting it means the toast reflects what actually happened.
+    await addCampaign({ ...form, status });
     showToast('success', 'Campaign created! 🚀', `"${form.title}" is now ${status.toLowerCase()}`);
     router.back();
   };

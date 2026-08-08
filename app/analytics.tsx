@@ -2,11 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alpha, gradients, palette } from '@/constants/theme';
+import { api } from '@/lib/api';
 
 type Period = '7 days' | '30 days' | '12 months';
 
@@ -50,13 +51,66 @@ const topCreators = [
   { name: 'Priya S.', roi: '310%', color: palette.pink },
 ];
 
+type Dashboard = {
+  spend: number;
+  earned: number;
+  roi: number;
+  activeCampaigns: number;
+  totalCampaigns: number;
+  totalCreators: number;
+};
+
+/** 86200 -> "$86.2K", 742000 -> "$742K" */
+function money(n: number): string {
+  if (n >= 1_000_000) return '$' + (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (n >= 1_000) return '$' + (n / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
+  return '$' + Math.round(n);
+}
+
 export default function AnalyticsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [period, setPeriod] = useState<Period>('30 days');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [dash, setDash] = useState<Dashboard | null>(null);
+  const [bars, setBars] = useState<number[] | null>(null);
 
-  const data = seriesFor[period];
+  // Live KPIs and revenue series; the seeded series stays as the fallback so
+  // the chart still renders when the API is down.
+  useEffect(() => {
+    let cancelled = false;
+    const months = period === '12 months' ? 12 : period === '30 days' ? 1 : 1;
+    (async () => {
+      try {
+        const [d, rev] = await Promise.all([
+          api.getDashboard() as Promise<Dashboard>,
+          api.getMonthlyRevenue(months) as Promise<{ revenue?: number[] } | number[]>,
+        ]);
+        if (cancelled) return;
+        setDash(d);
+        const series = Array.isArray(rev) ? rev : rev?.revenue;
+        if (series?.length) setBars(series);
+      } catch {
+        if (!cancelled) {
+          setDash(null);
+          setBars(null);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [period]);
+
+  const seeded = seriesFor[period];
+  const data = {
+    ...seeded,
+    bars: bars ?? seeded.bars,
+    labels: bars ? bars.map((_, i) => String(i + 1)) : seeded.labels,
+    spend: dash ? money(dash.spend) : seeded.spend,
+    roi: dash ? `${dash.roi}%` : seeded.roi,
+  };
+  const isLive = dash !== null;
   const peak = Math.max(...data.bars);
 
   return (
@@ -75,6 +129,9 @@ export default function AnalyticsScreen() {
           <Ionicons name="chevron-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Analytics</Text>
+        {!isLive && (
+          <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
+        )}
         {/* The period chip used to be a dead dropdown affordance. */}
         <TouchableOpacity style={s.periodBtn} onPress={() => setPickerOpen((v) => !v)} activeOpacity={0.7}>
           <Text style={s.periodText}>{period}</Text>
@@ -230,6 +287,14 @@ const s = StyleSheet.create({
   },
   backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  demoTag: {
+    backgroundColor: alpha(palette.amber, 0.14),
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginRight: 8,
+  },
+  demoTagText: { color: palette.amber, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
   periodBtn: {
     flexDirection: 'row',
     alignItems: 'center',

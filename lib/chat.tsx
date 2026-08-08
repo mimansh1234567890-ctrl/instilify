@@ -17,6 +17,24 @@ const THREADS_KEY = 'instilify.threads';
 /** Cap per thread — the native store is the keychain, not a database. */
 const MAX_STORED_MESSAGES = 50;
 
+type ServerMessage = {
+  id: string;
+  senderId: string;
+  content?: string | null;
+  text?: string | null;
+  createdAt: string;
+};
+
+/** Maps an API message onto the bubble shape, from the current user's side. */
+function messageFromServer(m: ServerMessage, myUserId: string | undefined): Message {
+  return {
+    id: m.id,
+    from: m.senderId === myUserId ? 'me' : 'them',
+    text: m.content ?? m.text ?? '',
+    time: new Date(m.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+  };
+}
+
 type ServerConversation = {
   id: string;
   members: { userId: string; user: { id: string; name: string; avatarUrl?: string | null } }[];
@@ -65,6 +83,8 @@ type ChatState = {
   markRead: (id: string) => void;
   totalUnread: number;
   source: 'loading' | 'server' | 'offline';
+  /** Pulls a thread's real history; no-op when the API is unreachable. */
+  loadThread: (id: string) => Promise<void>;
 };
 
 const ChatContext = createContext<ChatState | null>(null);
@@ -108,6 +128,25 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const threadFor = useCallback((id: string) => threads[id] ?? defaultThread, [threads]);
 
+  const loadThread = useCallback(
+    async (id: string) => {
+      try {
+        const res = (await api.getMessages(id)) as ServerMessage[] | { messages?: ServerMessage[] };
+        const list = Array.isArray(res) ? res : (res?.messages ?? []);
+        // Only replace on a real answer — an empty array from a failed call
+        // would otherwise wipe a thread the user can still read offline.
+        if (list.length === 0) return;
+        setThreads((prev) => ({
+          ...prev,
+          [id]: list.map((m) => messageFromServer(m, user?.id)).slice(-MAX_STORED_MESSAGES),
+        }));
+      } catch {
+        // Offline: keep whatever is already cached for this thread.
+      }
+    },
+    [setThreads, user?.id]
+  );
+
   const sendMessage = useCallback((id: string, text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -133,8 +172,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const totalUnread = useMemo(() => conversations.reduce((sum, c) => sum + c.unread, 0), [conversations]);
 
   const value = useMemo<ChatState>(
-    () => ({ conversations, threadFor, sendMessage, markRead, totalUnread, source }),
-    [conversations, threadFor, sendMessage, markRead, totalUnread, source]
+    () => ({ conversations, threadFor, sendMessage, markRead, totalUnread, source, loadThread }),
+    [conversations, threadFor, sendMessage, markRead, totalUnread, source, loadThread]
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
