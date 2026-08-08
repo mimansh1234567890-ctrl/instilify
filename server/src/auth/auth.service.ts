@@ -18,7 +18,7 @@ export type TokenPair = {
 
 @Injectable()
 export class AuthService {
-  private googleClient: OAuth2Client;
+  private googleClient?: OAuth2Client;
 
   constructor(
     private prisma: PrismaService,
@@ -26,9 +26,22 @@ export class AuthService {
     private jwt: JwtService,
     private config: ConfigService,
     private emailService: EmailService,
-  ) {
-    const clientId = this.config.get('GOOGLE_CLIENT_ID');
-    this.googleClient = new OAuth2Client(clientId);
+  ) {}
+
+  /**
+   * Built on first use rather than at boot.
+   *
+   * GOOGLE_CLIENT_ID is currently empty, and constructing the client anyway
+   * meant Google sign-in failed deep inside the library with an opaque error
+   * instead of saying it was never configured.
+   */
+  private getGoogleClient(): OAuth2Client {
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    if (!clientId) {
+      throw new BadRequestException('Google sign-in is not configured on this server');
+    }
+    this.googleClient ??= new OAuth2Client(clientId);
+    return this.googleClient;
   }
 
   // ── Email/Password Registration ──
@@ -77,11 +90,26 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<TokenPair> {
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) throw new UnauthorizedException('No user found with this email');
-    if (!user.passwordHash) throw new UnauthorizedException('This account uses Google sign-in. Please use Google to log in.');
+
+    // One message for both "no such account" and "wrong password". Saying
+    // which it was turns login into a way to test whether an email is
+    // registered — the same leak forgotPassword had.
+    const INVALID = 'Incorrect email or password';
+
+    if (!user || !user.passwordHash) {
+      if (user && !user.passwordHash) {
+        // Google-only accounts are worth naming: the user has no password to
+        // get wrong, and this reveals nothing they did not already know.
+        throw new UnauthorizedException('This account uses Google sign-in. Please use Google to log in.');
+      }
+      // Hash anyway so a missing account does not return measurably faster
+      // than a wrong password.
+      await bcrypt.compare(password, '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin');
+      throw new UnauthorizedException(INVALID);
+    }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
-    if (!valid) throw new UnauthorizedException('Invalid password');
+    if (!valid) throw new UnauthorizedException(INVALID);
 
     return this.issueTokens(user.id, user.email, user.role);
   }
@@ -89,7 +117,7 @@ export class AuthService {
   // ── Google OAuth ──
 
   async googleAuth(idToken: string): Promise<TokenPair & { isNew: boolean }> {
-    const ticket = await this.googleClient.verifyIdToken({
+    const ticket = await this.getGoogleClient().verifyIdToken({
       idToken,
       audience: this.config.get('GOOGLE_CLIENT_ID'),
     });
