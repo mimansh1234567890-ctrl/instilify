@@ -38,9 +38,14 @@ function makeService(overrides: {
     withdrawal: { create: jest.fn().mockResolvedValue({ id: 'wd-1' }) },
     $transaction: jest.fn().mockResolvedValue([]),
   };
+  // The interface, not the Stripe SDK — which is the point of the change.
   const stripe = {
-    createTransfer: jest.fn().mockResolvedValue({ id: 'tr_1' }),
-    createPaymentIntent: jest.fn().mockResolvedValue({ client_secret: 'cs_1' }),
+    createTransfer: jest.fn().mockResolvedValue({ providerRef: 'tr_1', status: 'pending' }),
+    createIntent: jest.fn().mockResolvedValue({ providerRef: 'pi_1', clientSecret: 'cs_1', status: 'processing' }),
+    refund: jest.fn(),
+    verifyWebhook: jest.fn(),
+    isConfigured: () => true,
+    name: 'stripe',
   };
   // The ledger is stubbed: these tests assert the wallet's decisions. The
   // ledger's own rules are pinned in ledger.service.spec.
@@ -210,6 +215,8 @@ describe('requestPayout', () => {
       wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
     });
     await service.requestPayout(CREATOR, 5000);
-    expect(stripe.createTransfer).toHaveBeenCalledWith(5000, 'acct_1', expect.any(String));
+    expect(stripe.createTransfer).toHaveBeenCalledWith(
+      expect.objectContaining({ destinationAccountId: 'acct_1', idempotencyKey: 'withdrawal:wd-1' }),
+    );
   });
 });

@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { StripeService } from './stripe.service';
+import { Inject } from '@nestjs/common';
+import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
 import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
@@ -9,7 +10,9 @@ import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client
 export class WalletService {
   constructor(
     private prisma: PrismaService,
-    private stripe: StripeService,
+    // Typed as the interface: the wallet should not know which provider is
+    // behind it, so a second one can be added without touching this file.
+    @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
     private ledger: LedgerService,
   ) {}
 
@@ -75,10 +78,15 @@ export class WalletService {
     const creatorAmount = amount - platformFee;
 
     // Create Stripe PaymentIntent
-    const paymentIntent = await this.stripe.createPaymentIntent(amount, 'inr', {
-      campaignId,
-      userId: brandUserId,
-      type: 'escrow',
+    const paymentIntent = await this.payments.createIntent({
+      money: { amount: BigInt(Math.round(amount)), currency: 'INR' },
+      idempotencyKey: `escrow-fund:${campaignId}:${creatorUserId}:${amount}`,
+      metadata: {
+        campaignId,
+        userId: brandUserId,
+        creatorUserId,
+        type: 'escrow',
+      },
     });
 
     // Get or create wallets
@@ -117,7 +125,7 @@ export class WalletService {
       },
     });
 
-    return { escrow, clientSecret: paymentIntent.client_secret };
+    return { escrow, clientSecret: paymentIntent.clientSecret };
   }
 
   /** Release escrow to creator (milestone completion). */
@@ -272,7 +280,13 @@ export class WalletService {
       ],
     });
 
-    const transfer = await this.stripe.createTransfer(amount, wallet.stripeAccountId, `Payout to user`);
+    const transfer = await this.payments.createTransfer({
+      money: { amount: minor, currency: 'INR' },
+      destinationAccountId: wallet.stripeAccountId,
+      description: 'Creator payout',
+      // Same key as the ledger posting, so a retry cannot transfer twice.
+      idempotencyKey: `withdrawal:${withdrawal.id}`,
+    });
 
     await this.prisma.$transaction([
       this.prisma.transaction.create({
@@ -286,7 +300,7 @@ export class WalletService {
           netAmount: -amount,
           description: `Payout to bank account`,
           provider: 'STRIPE',
-          providerTxId: transfer.id,
+          providerTxId: transfer.providerRef,
         },
       }),
       this.prisma.wallet.update({
@@ -298,6 +312,6 @@ export class WalletService {
       }),
     ]);
 
-    return { transferId: transfer.id, amount: amount / 100 };
+    return { transferId: transfer.providerRef, amount: amount / 100 };
   }
 }

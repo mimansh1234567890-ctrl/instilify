@@ -89,3 +89,10 @@ export class ProviderNotConfiguredError extends Error {
     this.name = 'ProviderNotConfiguredError';
   }
 }
+
+/**
+ * Injection token. Consumers ask for the interface, and the module decides
+ * which adapter satisfies it — that decision belongs in one place, not spread
+ * across every service that moves money.
+ */
+export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
