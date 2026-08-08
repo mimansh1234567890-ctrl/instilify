@@ -7,7 +7,10 @@ services:
       POSTGRES_PASSWORD: instilify_dev_2026
       POSTGRES_DB: instilify
     ports:
-      - "5432:5432"
+      # 5433, not 5432: a stray host Postgres commonly owns 5432 and wins the
+      # localhost binding, so `docker compose up` would appear to work while
+      # every query silently went somewhere else.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

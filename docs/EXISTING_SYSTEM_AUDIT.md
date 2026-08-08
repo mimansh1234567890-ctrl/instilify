@@ -68,9 +68,14 @@ itself, which beats a dead button, but the feature behind it does not exist.
 
 ## 4. What is broken or missing
 
-**No migrations.** `prisma/migrations/` does not exist. The schema has only
-ever been applied with `db:push`. There is no migration history, so there is no
-safe path to change production schema and no rollback.
+**~~No migrations~~ — fixed.** `prisma/migrations/0_init` now exists (45
+tables, 16 enums, 106 indexes) and both databases are baselined. Schema changes
+go through `migrate deploy` from here.
+
+Fixing it surfaced a worse problem: a **host Postgres was shadowing the
+container**. Both listened on 5432, the host binding won `localhost`, so the
+app had been talking to a stray host database while `docker compose ps` showed
+a healthy container nobody was using. The container is now on 5433.
 
 **File storage is local disk.** `uploads.service` does `fs.writeFileSync` into
 a local directory. No S3, no signed URLs, no expiry, no MIME validation, no

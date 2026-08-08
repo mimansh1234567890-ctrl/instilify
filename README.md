@@ -23,9 +23,10 @@ npm start                 # then press i / a, or scan the QR
 # API server
 cd server
 npm install
-cp .env.example .env      # fill DATABASE_URL, REDIS_URL, JWT_SECRET
+cp .env.example .env      # fill JWT_SECRET; the DB URLs already match compose
+docker compose up -d      # Postgres on 5433, Redis on 6379
 npx prisma generate
-npm run db:push
+npx prisma migrate deploy # schema comes from prisma/migrations, not db:push
 npm run db:seed
 npm run dev
 
@@ -137,6 +138,19 @@ Removed.
 Store links live in `web/src/lib/site.ts`. Flip `PUBLISHED` to true once the
 apps are live; until then the store buttons say "coming soon" rather than
 pretending to be downloads that go nowhere.
+
+## Database
+
+Schema changes go through migrations — `prisma/migrations/` is the source of
+truth. Use `prisma migrate dev --name <what-changed>` locally and
+`prisma migrate deploy` everywhere else. Do not use `db:push`: it mutates the
+schema with no history and no way back.
+
+Postgres is on **5433**, not the default 5432. A stray host Postgres commonly
+owns 5432 and wins the `localhost` binding, so `docker compose up` would appear
+to work while every query silently went to a different database — which is
+exactly what happened here, and cost an hour of confusion. The non-default port
+makes the container the only thing `DATABASE_URL` can reach.
 
 ## Secrets
 
