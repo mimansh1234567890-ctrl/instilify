@@ -1,0 +1,161 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { EscrowStatus } from '@prisma/client';
+
+import { WalletService } from '../wallet.service';
+
+/**
+ * Guards the money paths.
+ *
+ * Every case here is a bug that was live: escrow could be released by anyone
+ * to anyone, payouts could overdraw a wallet, and a negative amount would have
+ * *credited* the wallet because the write is a `decrement`. None of it was
+ * covered, so a refactor could quietly put any of it back.
+ *
+ * Prisma and Stripe are stubbed — these assert the decisions the service
+ * makes, not the database.
+ */
+
+const BRAND = 'brand-1';
+const CREATOR = 'creator-1';
+const OTHER = 'someone-else';
+
+function makeService(overrides: {
+  escrow?: unknown;
+  wallet?: unknown;
+} = {}) {
+  const prisma = {
+    escrow: {
+      findUnique: jest.fn().mockResolvedValue(overrides.escrow ?? null),
+      update: jest.fn(),
+    },
+    wallet: {
+      findUnique: jest.fn().mockResolvedValue(overrides.wallet ?? null),
+      upsert: jest.fn().mockResolvedValue({ id: 'w1' }),
+      update: jest.fn(),
+    },
+    transaction: { create: jest.fn(), createMany: jest.fn() },
+    $transaction: jest.fn().mockResolvedValue([]),
+  };
+  const stripe = {
+    createTransfer: jest.fn().mockResolvedValue({ id: 'tr_1' }),
+    createPaymentIntent: jest.fn().mockResolvedValue({ client_secret: 'cs_1' }),
+  };
+  const service = new WalletService(prisma as never, stripe as never);
+  return { service, prisma, stripe };
+}
+
+const heldEscrow = {
+  id: 'esc-1',
+  brandId: BRAND,
+  creatorId: CREATOR,
+  creatorAmount: 10000,
+  status: EscrowStatus.FUNDED,
+  campaign: { id: 'c1' },
+};
+
+describe('releaseEscrow', () => {
+  it('refuses a release from anyone but the brand that funded it', async () => {
+    const { service } = makeService({ escrow: heldEscrow });
+    await expect(service.releaseEscrow(OTHER, 'esc-1', CREATOR, 5000)).rejects.toThrow(
+      ForbiddenException
+    );
+  });
+
+  it('refuses to redirect the payout to a different creator', async () => {
+    // The payee is fixed at funding time; it used to be read from the body.
+    const { service } = makeService({ escrow: heldEscrow });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', OTHER, 5000)).rejects.toThrow(
+      BadRequestException
+    );
+  });
+
+  it('refuses to release more than is held', async () => {
+    const { service } = makeService({ escrow: heldEscrow });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10001)).rejects.toThrow(
+      BadRequestException
+    );
+  });
+
+  it('refuses zero, negative and non-finite amounts', async () => {
+    const { service } = makeService({ escrow: heldEscrow });
+    for (const bad of [0, -5000, NaN, Infinity]) {
+      await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, bad)).rejects.toThrow(
+        BadRequestException
+      );
+    }
+  });
+
+  it('refuses an escrow that is already settled', async () => {
+    for (const status of [EscrowStatus.RELEASED, EscrowStatus.REFUNDED]) {
+      const { service } = makeService({ escrow: { ...heldEscrow, status } });
+      await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000)).rejects.toThrow(
+        BadRequestException
+      );
+    }
+  });
+
+  it('404s on a missing escrow rather than throwing a raw error', async () => {
+    const { service } = makeService({ escrow: null });
+    await expect(service.releaseEscrow(BRAND, 'nope', CREATOR, 5000)).rejects.toThrow(
+      NotFoundException
+    );
+  });
+
+  it('releases when the brand, payee, amount and status all line up', async () => {
+    const { service, prisma } = makeService({ escrow: heldEscrow });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('takes the 5% platform fee out of the release, not on top of it', async () => {
+    const { service, prisma } = makeService({ escrow: heldEscrow });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+
+    // $transaction receives Prisma promises, so read the data off the calls
+    // that produced them.
+    const credit = prisma.transaction.create.mock.calls[0][0].data;
+    expect(credit.amount).toBe(9500);
+    expect(credit.fee).toBe(500);
+    // Creator payout plus fee equals what was held — never more.
+    expect(credit.amount + credit.fee).toBe(10000);
+
+    const walletWrite = prisma.wallet.update.mock.calls[0][0].data;
+    expect(walletWrite.balance).toEqual({ increment: 9500 });
+  });
+});
+
+describe('requestPayout', () => {
+  it('refuses a payout larger than the balance', async () => {
+    // Without this the wallet went negative: the write is a decrement.
+    const { service } = makeService({ wallet: { id: 'w1', balance: 1000, stripeAccountId: 'acct_1' } });
+    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(BadRequestException);
+  });
+
+  it('refuses zero, negative and non-finite amounts', async () => {
+    // A negative payout would have *credited* the wallet.
+    const { service } = makeService({ wallet: { id: 'w1', balance: 10000, stripeAccountId: 'acct_1' } });
+    for (const bad of [0, -1000, NaN, Infinity]) {
+      await expect(service.requestPayout(CREATOR, bad)).rejects.toThrow(BadRequestException);
+    }
+  });
+
+  it('checks the balance before the Stripe rail', async () => {
+    // Behind the Stripe check, the balance guard never ran for anyone who had
+    // not connected an account — so the overdraft case went untested in practice.
+    const { service } = makeService({ wallet: { id: 'w1', balance: 100, stripeAccountId: null } });
+    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/Insufficient balance/);
+  });
+
+  it('404s when the user has no wallet', async () => {
+    const { service } = makeService({ wallet: null });
+    await expect(service.requestPayout(CREATOR, 100)).rejects.toThrow(NotFoundException);
+  });
+
+  it('pays out when the balance covers it', async () => {
+    const { service, stripe } = makeService({
+      wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
+    });
+    await service.requestPayout(CREATOR, 5000);
+    expect(stripe.createTransfer).toHaveBeenCalledWith(5000, 'acct_1', expect.any(String));
+  });
+});

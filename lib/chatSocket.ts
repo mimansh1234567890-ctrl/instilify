@@ -22,11 +22,11 @@ class ChatSocket {
     });
 
     this.socket.on('connect', () => {
-      console.log('🟢 Chat connected');
+      if (__DEV__) console.log('Chat connected');
     });
 
     this.socket.on('disconnect', (reason) => {
-      console.log('🔴 Chat disconnected:', reason);
+      if (__DEV__) console.log('Chat disconnected:', reason);
     });
 
     this.socket.on('newMessage', (message) => {

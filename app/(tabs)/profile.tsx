@@ -30,16 +30,25 @@ export default function ProfileScreen() {
       Animated.spring(slideAnim, { toValue: 0, tension: 50, friction: 10, useNativeDriver: true }),
     ]).start();
 
-    // Check biometric state
+    // Check biometric state. Three awaits before the first setState, so
+    // leaving the screen mid-check would set state on an unmounted component.
+    let cancelled = false;
     (async () => {
       const available = await isBiometricAvailable();
+      if (cancelled) return;
       if (available) {
         const type = await getBiometricType();
+        if (cancelled) return;
         setBiometricTypeState(type);
         const enabled = await isBiometricEnabled();
+        if (cancelled) return;
         setBiometricOn(enabled);
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const name = user?.name ?? 'Instilify user';
