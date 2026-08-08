@@ -41,9 +41,9 @@ All three are green. Run them before pushing — CI runs the same three jobs.
 
 ```bash
 npm run typecheck                       # mobile app
-npm test                                # 28 tests
+npm test                                # 40 tests
 
-cd server && npx tsc -p tsconfig.json --noEmit && npm run build
+cd server && npm run typecheck && npm test && npm run build
 cd web    && npx tsc -p tsconfig.json --noEmit && npm run build
 ```
 
@@ -91,9 +91,9 @@ the keychain, which is not meant for bulk data.
 
 ### Auth
 
-`lib/auth.tsx` mints sessions locally — the mobile app is not wired to `server/`
-yet. To connect it, replace the bodies of `signIn` / `signUp`. Nothing else needs
-to change: every screen reads from `useAuth()`.
+`lib/auth.tsx` talks to `server/`'s `/auth` endpoints and keeps tokens in
+`lib/api.ts`, which refreshes them on a 401 — once per burst, not once per
+request.
 
 The redirect guard in `app/_layout.tsx`:
 
@@ -167,13 +167,33 @@ gh repo create instilify --private --source=. --remote=origin --push
 
 ---
 
-## Not built yet
+## Two sides, enforced
 
-- Mobile app talks to `lib/` mocks, not `server/` — no client is wired up
-- Google OAuth, password reset
-- Payments: deposit, payout, transfer, invoices
-- Push delivery, connected social accounts, 2FA
+Brands run campaigns; creators apply to them. `RolesGuard` enforces it server-side
+— BRAND for campaign create/update, milestones, application decisions, escrow fund
+and release; CREATOR for applying and payouts. Admins pass every check.
 
-`app.json` declares Android `CAMERA` and `READ_EXTERNAL_STORAGE` plus the matching iOS
-usage strings, but no screen uses the camera or photo library. Drop them before store
-submission, or add the media features first — review flags permissions an app never uses.
+The app asks `lib/useRole` for the capability rather than re-deriving the rule, so
+a creator is shown "Find Work" where a brand is shown "New Campaign". A button that
+is guaranteed to return 403 is worse than no button.
+
+## Money
+
+Everything is INR, formatted through `lib/money.ts` with lakh and crore units.
+Do not reintroduce `$` or `toLocaleString('en-US')` — 118000 reads as ₹1,18,000
+here, not 118,000.
+
+Amounts crossing the API are numbers. `parseMoney` exists so display strings never
+reach an endpoint; `"₹1,18,000"` would otherwise arrive as `NaN`.
+
+## Still to build
+
+- **The backend has never been run.** Everything type-checks and the mappers are
+  written against the Prisma schema, but no real request has been made. Start there:
+  `cd server && npm run db:push && npm run db:seed && npm run dev`.
+- ~80 secondary screens still render seed data. The core — campaigns, chat,
+  discover, wallet, notifications, analytics — reads from the API.
+- Google OAuth: `/auth/google` and `api.googleAuth()` both exist; it needs
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`.
+- Deposits, invoices and transfers. Payout and escrow release are wired.
+- Controls calling `notReady()` answer the tap but their feature does not exist yet.
