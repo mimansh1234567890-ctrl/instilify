@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  ActivityIndicator, View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -8,6 +8,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
+import { money } from '@/lib/money';
+import { useRole } from '@/lib/useRole';
+import { showToast } from '@/components/Toast';
+import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
 
@@ -52,6 +57,25 @@ export default function CampaignDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const [activeTab, setActiveTab] = useState<'overview' | 'milestones' | 'creators'>('overview');
+  const { canRunCampaigns } = useRole();
+  const [releasingId, setReleasingId] = useState<string | null>(null);
+
+  const release = async (m: Milestone) => {
+    setReleasingId(m.id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      // The server verifies the caller funded this escrow and that the payee
+      // matches the creator fixed at funding time.
+      await api.releaseEscrow(m.id, '', m.amount);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('success', 'Escrow released', `${money(m.amount)} is on its way to the creator`);
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast('error', 'Could not release', err instanceof Error ? err.message : 'Try again in a moment.');
+    } finally {
+      setReleasingId(null);
+    }
+  };
 
   const campaign = {
     title: 'Summer Fashion Campaign',
@@ -190,8 +214,27 @@ export default function CampaignDetailScreen() {
                     <Text style={s.milestoneTitle}>{m.title}</Text>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
                       <Text style={s.milestoneMeta}>Due: {m.dueDate}</Text>
-                      <Text style={[s.milestoneAmount, { color: mConfig.color }]}>${m.amount.toLocaleString()}</Text>
+                      <Text style={[s.milestoneAmount, { color: mConfig.color }]}>{money(m.amount)}</Text>
                     </View>
+
+                    {/* Releasing escrow is the brand's decision and the step
+                        that actually pays the creator. It was missing entirely. */}
+                    {canRunCampaigns && m.status === 'SUBMITTED' && (
+                      <TouchableOpacity
+                        onPress={() => release(m)}
+                        disabled={releasingId === m.id}
+                        activeOpacity={0.85}
+                        style={s.releaseBtn}>
+                        {releasingId === m.id ? (
+                          <ActivityIndicator size="small" color={palette.mint} />
+                        ) : (
+                          <>
+                            <Ionicons name="lock-open-outline" size={14} color={palette.mint} />
+                            <Text style={s.releaseText}>Approve &amp; release {money(m.amount)}</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
               );
@@ -318,6 +361,20 @@ const s = StyleSheet.create({
   milestoneTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   milestoneMeta: { fontSize: 11, color: palette.textDim },
   milestoneAmount: { fontSize: 13, fontWeight: '700' },
+  releaseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: alpha(palette.mint, 0.1),
+    borderWidth: 1,
+    borderColor: alpha(palette.mint, 0.22),
+    minHeight: 38,
+  },
+  releaseText: { color: palette.mint, fontSize: 12.5, fontWeight: '700' },
   creatorRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,

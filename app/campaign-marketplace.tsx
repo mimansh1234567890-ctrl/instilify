@@ -126,7 +126,14 @@ export default function CampaignMarketplace() {
               </View>
 
               <View style={s.briefActions}>
-                <TouchableOpacity onPress={() => notReady('Apply Now')} style={s.applyBtn}>
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push({
+                      pathname: '/campaign-apply',
+                      params: { id: brief.id, title: brief.title, brand: brief.brand, budget: brief.budget },
+                    })
+                  }
+                  style={s.applyBtn}>
                   <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.applyBtnGrad}>
                     <Text style={s.applyBtnText}>Apply Now</Text>
                     <Ionicons name="arrow-forward" size={14} color="#fff" />

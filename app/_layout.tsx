@@ -131,6 +131,7 @@ function RootLayoutNav() {
         <Stack.Screen name="analytics" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="campaign-new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="campaign-apply" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="campaign-detail" />
         <Stack.Screen name="creator-detail" />
         <Stack.Screen name="contracts" />

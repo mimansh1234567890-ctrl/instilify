@@ -48,3 +48,13 @@ export const comingSoon = [
 export function isComingSoon(label: string): boolean {
   return (comingSoon as readonly string[]).includes(label);
 }
+
+/**
+ * Pre-launch interest goes to an inbox rather than a form posting nowhere.
+ * A mailto is honest about what happens and needs no backend — swap it for a
+ * real signup once there is somewhere to store the address.
+ */
+export const earlyAccessMail =
+  'mailto:hello@instilify.com' +
+  '?subject=' + encodeURIComponent('Early access to Instilify') +
+  '&body=' + encodeURIComponent("Hi — I'd like to know when Instilify launches.\n\nI am a (creator / brand):\n");

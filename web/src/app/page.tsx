@@ -7,7 +7,7 @@ import {
   Lock, MessageSquare, Wallet, Target, Award, ChevronDown, Play, Apple,
 } from "lucide-react";
 import { useState } from "react";
-import { PUBLISHED, contact, social, store } from "@/lib/site";
+import { PUBLISHED, contact, earlyAccessMail, social, store } from "@/lib/site";
 
 /* ─── Custom Logo SVG ─── */
 const InstilifyLogo = ({ size = 32, className = "" }: { size?: number; className?: string }) => (
@@ -161,7 +161,7 @@ export default function Home() {
           <motion.div variants={fadeUp} custom={3} className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <a href="#download" className="group inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-[#00d4ff] to-[#a855f7] text-base font-bold text-white hover:shadow-lg hover:shadow-[#00d4ff]/20 transition-all">
               <Download className="w-5 h-5" />
-              Download for Free
+              {PUBLISHED ? "Download for Free" : "Get Early Access"}
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </a>
             <a href="#features" className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl border border-white/[0.08] text-base font-semibold text-white/70 hover:text-white hover:border-white/[0.15] hover:bg-white/[0.03] transition-all">
@@ -353,10 +353,12 @@ export default function Home() {
                 <InstilifyLogo size={48} />
               </motion.div>
               <motion.h2 variants={fadeUp} custom={1} className="text-4xl md:text-5xl font-black tracking-tight mb-4">
-                Download <InstilifyWordmark className="text-4xl md:text-5xl" />
+                {PUBLISHED ? "Download" : "Coming soon to"} <InstilifyWordmark className="text-4xl md:text-5xl" />
               </motion.h2>
               <motion.p variants={fadeUp} custom={2} className="text-white/35 max-w-lg mx-auto mb-10 font-light">
-                Join 50,000+ creators and brands. Start for free — no credit card required.
+                {PUBLISHED
+                  ? "Free to start — no credit card required."
+                  : "Instilify is launching on iOS and Android. Tell us where to send your invite and you will be among the first in."}
               </motion.p>
 
               <motion.div variants={fadeUp} custom={3} className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -383,6 +385,20 @@ export default function Home() {
                   </div>
                 </a>
               </motion.div>
+
+              {!PUBLISHED && (
+                <motion.div variants={fadeUp} custom={4} className="mt-8">
+                  <a
+                    href={earlyAccessMail}
+                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#00d4ff] to-[#a855f7] text-sm font-bold text-white hover:shadow-lg hover:shadow-[#00d4ff]/20 transition-all">
+                    <Smartphone className="w-4 h-4" />
+                    Email me at launch
+                  </a>
+                  <p className="mt-3 text-xs text-white/25">
+                    Opens your mail app — no form, no tracking.
+                  </p>
+                </motion.div>
+              )}
             </div>
           </motion.div>
         </div>
