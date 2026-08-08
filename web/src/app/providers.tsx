@@ -1,26 +1,19 @@
 "use client";
 
 import { ThemeProvider } from "next-themes";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
 
+/**
+ * The site is a marketing page for the Instilify app — it has no signed-in
+ * state and fetches nothing, so the only provider it needs is the theme.
+ *
+ * A QueryClientProvider used to sit here for a web dashboard that duplicated
+ * the mobile app. That dashboard is gone; the product itself lives on iOS and
+ * Android, and this page's job is to explain it and send people to the stores.
+ */
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 60 * 1000,
-            retry: 1,
-            refetchOnWindowFocus: false,
-          },
-        },
-      })
-  );
-
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+      {children}
     </ThemeProvider>
   );
 }

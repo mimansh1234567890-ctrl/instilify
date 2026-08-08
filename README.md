@@ -7,7 +7,7 @@ Three projects in one repo.
 |---|---|---|
 | **Mobile app** (repo root) | Expo SDK 57 · Expo Router · React Native 0.86 | iOS · Android · web |
 | **`server/`** | NestJS · Prisma · PostgreSQL · Redis | `:3000` |
-| **`web/`** | Next.js · Tailwind · Framer Motion | `:3001` |
+| **`web/`** | Next.js · Tailwind · Framer Motion — marketing site only | `:3001` |
 
 ---
 
@@ -122,6 +122,21 @@ There is a published design system covering every token and component, including
 the places where the code still diverges from it.
 
 ---
+
+## The website is not a second app
+
+`web/` is the marketing site — one static route that explains Instilify and
+points at the app stores. It has no auth, no dashboard and no API client.
+
+It briefly had all three: login and register pages, a dashboard with hardcoded
+figures, a sidebar mirroring the mobile tabs, and a second API client with 10
+methods against the mobile client's 41 — already diverging. That is a second
+front end to keep in sync forever, for a product that ships on iOS and Android.
+Removed.
+
+Store links live in `web/src/lib/site.ts`. Flip `PUBLISHED` to true once the
+apps are live; until then the store buttons say "coming soon" rather than
+pretending to be downloads that go nowhere.
 
 ## Secrets
 
