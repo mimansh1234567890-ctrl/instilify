@@ -311,6 +311,7 @@ model User {
   @@index([handle])
   @@index([role])
   @@index([orgId])
+  ledgerAccounts    LedgerAccount[]
 }
 
 model OrgMember {
@@ -1347,4 +1348,76 @@ model SystemConfig {
   value       Json
   description String   @default("")
   updatedAt   DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Double-entry ledger
+//
+// Balances are derived by summing immutable entries, never read from a
+// mutable column. Wallet.balance stays for now as a cache, but the ledger is
+// the source of truth and the two are reconciled.
+//
+// Amounts are integers in the currency's minor unit (paise, cents). Money in
+// a Float is a real bug, not a style preference: 0.1 + 0.2 !== 0.3, and the
+// error compounds across a ledger.
+// ─────────────────────────────────────────────────────────────────────────
+
+enum LedgerAccountType {
+  USER_AVAILABLE // spendable by the user
+  USER_PENDING   // earned, not yet released
+  ESCROW_HELD    // funded by a brand, held against a campaign
+  PLATFORM_FEE   // platform revenue
+  PLATFORM_CASH  // money sitting at the payment provider
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+model LedgerAccount {
+  id        String            @id @default(uuid())
+  type      LedgerAccountType
+  userId    String?
+  user      User?             @relation(fields: [userId], references: [id])
+  currency  String            @default("INR")
+  createdAt DateTime          @default(now())
+
+  entries   LedgerEntry[]
+
+  // One account per (type, user, currency). Platform accounts have no user.
+  @@unique([type, userId, currency])
+  @@index([userId])
+}
+
+/// One balanced set of entries. Debits must equal credits.
+model LedgerPosting {
+  id             String   @id @default(uuid())
+  /// Replaying the same provider event must not post twice.
+  idempotencyKey String   @unique
+  description    String   @default("")
+  refType        String?
+  refId          String?
+  createdAt      DateTime @default(now())
+
+  entries        LedgerEntry[]
+
+  @@index([refType, refId])
+}
+
+/// Immutable. Never updated, never deleted — corrections are new postings.
+model LedgerEntry {
+  id        String          @id @default(uuid())
+  postingId String
+  posting   LedgerPosting   @relation(fields: [postingId], references: [id])
+  accountId String
+  account   LedgerAccount   @relation(fields: [accountId], references: [id])
+  direction LedgerDirection
+  /// Always positive; direction carries the sign. Minor units.
+  amount    BigInt
+  currency  String          @default("INR")
+  createdAt DateTime        @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([postingId])
 }

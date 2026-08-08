@@ -10,6 +10,7 @@ import { WalletModule } from './wallet/wallet.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DiscoverModule } from './discover/discover.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { LedgerModule } from './ledger/ledger.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PrismaModule } from './common/prisma.module';
@@ -34,6 +35,7 @@ import { RedisModule } from './common/redis.module';
     AnalyticsModule,
     UploadsModule,
     InvoicesModule,
+    LedgerModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

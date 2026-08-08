@@ -1,0 +1,183 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { LedgerAccountType, LedgerDirection } from '@prisma/client';
+
+import { PrismaService } from '../common/prisma.service';
+
+/**
+ * Double-entry ledger.
+ *
+ * Two rules, and everything else follows from them:
+ *
+ *   1. Every posting balances. Debits equal credits, always.
+ *   2. Entries are immutable. A mistake is corrected by a new posting, never
+ *      by editing or deleting an old one.
+ *
+ * Balances are therefore derived by summing entries, not read from a column
+ * that something might have forgotten to update. That is what makes the money
+ * reconcilable: you can always ask "why is this balance what it is" and get a
+ * list of events that add up to it.
+ *
+ * Amounts are integers in the currency's minor unit — paise, cents. Money in a
+ * Float is a real defect: 0.1 + 0.2 !== 0.3, and across a ledger that error
+ * compounds silently until the books do not balance.
+ */
+
+export type PostingLeg = {
+  accountId: string;
+  direction: LedgerDirection;
+  /** Positive minor units; `direction` carries the sign. */
+  amount: bigint;
+};
+
+export type AccountRef = {
+  type: LedgerAccountType;
+  /** Omitted for platform accounts, which belong to nobody. */
+  userId?: string | null;
+  currency?: string;
+};
+
+@Injectable()
+export class LedgerService {
+  constructor(private prisma: PrismaService) {}
+
+  /** Finds or creates the account for a (type, user, currency) triple. */
+  async accountFor(ref: AccountRef): Promise<string> {
+    const currency = ref.currency ?? 'INR';
+    const userId = ref.userId ?? null;
+
+    const existing = await this.prisma.ledgerAccount.findFirst({
+      where: { type: ref.type, userId, currency },
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+
+    const created = await this.prisma.ledgerAccount.create({
+      data: { type: ref.type, userId, currency },
+      select: { id: true },
+    });
+    return created.id;
+  }
+
+  /**
+   * Writes one balanced posting, atomically.
+   *
+   * `idempotencyKey` is what makes a replayed provider webhook safe: the
+   * second attempt returns the original posting rather than moving the money
+   * twice.
+   */
+  async post(params: {
+    idempotencyKey: string;
+    description?: string;
+    refType?: string;
+    refId?: string;
+    legs: PostingLeg[];
+    currency?: string;
+  }) {
+    const { idempotencyKey, legs } = params;
+    const currency = params.currency ?? 'INR';
+
+    if (legs.length < 2) {
+      throw new BadRequestException('A posting needs at least two legs');
+    }
+
+    let debits = 0n;
+    let credits = 0n;
+    for (const leg of legs) {
+      if (leg.amount <= 0n) {
+        throw new BadRequestException('Leg amounts must be positive; direction carries the sign');
+      }
+      if (leg.direction === LedgerDirection.DEBIT) debits += leg.amount;
+      else credits += leg.amount;
+    }
+    if (debits !== credits) {
+      // Refusing here is the whole point: an unbalanced posting is a bug that
+      // would otherwise become a silent discrepancy nobody can trace later.
+      throw new BadRequestException(
+        `Posting does not balance: debits ${debits} vs credits ${credits}`,
+      );
+    }
+
+    const already = await this.prisma.ledgerPosting.findUnique({
+      where: { idempotencyKey },
+      include: { entries: true },
+    });
+    if (already) return already;
+
+    return this.prisma.ledgerPosting.create({
+      data: {
+        idempotencyKey,
+        description: params.description ?? '',
+        refType: params.refType,
+        refId: params.refId,
+        entries: {
+          create: legs.map((leg) => ({
+            accountId: leg.accountId,
+            direction: leg.direction,
+            amount: leg.amount,
+            currency,
+          })),
+        },
+      },
+      include: { entries: true },
+    });
+  }
+
+  /**
+   * Balance of an account, in minor units.
+   *
+   * Credits increase it, debits decrease it. Summed from entries every time —
+   * there is no cached number that can drift.
+   */
+  async balanceOf(accountId: string): Promise<bigint> {
+    const rows = await this.prisma.ledgerEntry.groupBy({
+      by: ['direction'],
+      where: { accountId },
+      _sum: { amount: true },
+    });
+
+    let balance = 0n;
+    for (const row of rows) {
+      const sum = row._sum.amount ?? 0n;
+      balance += row.direction === LedgerDirection.CREDIT ? sum : -sum;
+    }
+    return balance;
+  }
+
+  /** Convenience: the spendable balance for a user. */
+  async availableBalance(userId: string, currency = 'INR'): Promise<bigint> {
+    const accountId = await this.accountFor({ type: LedgerAccountType.USER_AVAILABLE, userId, currency });
+    return this.balanceOf(accountId);
+  }
+
+  /**
+   * Every entry behind a balance, newest first — the answer to "why is this
+   * number what it is".
+   */
+  async statement(accountId: string, take = 100) {
+    return this.prisma.ledgerEntry.findMany({
+      where: { accountId },
+      include: { posting: { select: { description: true, refType: true, refId: true, createdAt: true } } },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+  }
+
+  /**
+   * The books balance when every posting balances, so the sum of *all* entries
+   * across every account is zero. A non-zero result means something wrote
+   * entries outside `post()`.
+   */
+  async reconcile(): Promise<{ balanced: boolean; difference: bigint }> {
+    const rows = await this.prisma.ledgerEntry.groupBy({
+      by: ['direction'],
+      _sum: { amount: true },
+    });
+
+    let difference = 0n;
+    for (const row of rows) {
+      const sum = row._sum.amount ?? 0n;
+      difference += row.direction === LedgerDirection.CREDIT ? sum : -sum;
+    }
+    return { balanced: difference === 0n, difference };
+  }
+}
