@@ -45,3 +45,24 @@ export function parseMoney(input: string): number {
   if (/k(?!\w)/i.test(cleaned)) return num * 1_000;
   return num;
 }
+
+/**
+ * Rupees ⇄ paise.
+ *
+ * Everything server-side — the ledger, the API, the payment providers — works
+ * in minor units, because money in a Float loses cents. The UI works in
+ * rupees, because that is what people type and read. These two functions are
+ * the only places that boundary is crossed.
+ *
+ * Getting this wrong is a 100x error in a balance, so cross the boundary here
+ * and nowhere else.
+ */
+export function toMinor(rupees: number): number {
+  if (!Number.isFinite(rupees)) return 0;
+  return Math.round(rupees * 100);
+}
+
+export function fromMinor(paise: number): number {
+  if (!Number.isFinite(paise)) return 0;
+  return paise / 100;
+}

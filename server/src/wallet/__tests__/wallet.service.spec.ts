@@ -40,8 +40,14 @@ function makeService(overrides: {
     createTransfer: jest.fn().mockResolvedValue({ id: 'tr_1' }),
     createPaymentIntent: jest.fn().mockResolvedValue({ client_secret: 'cs_1' }),
   };
-  const service = new WalletService(prisma as never, stripe as never);
-  return { service, prisma, stripe };
+  // The ledger is stubbed: these tests assert the wallet's decisions. The
+  // ledger's own rules are pinned in ledger.service.spec.
+  const ledger = {
+    accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
+    post: jest.fn().mockResolvedValue({ id: 'post-1' }),
+  };
+  const service = new WalletService(prisma as never, stripe as never, ledger as never);
+  return { service, prisma, stripe, ledger };
 }
 
 const heldEscrow = {
@@ -105,6 +111,25 @@ describe('releaseEscrow', () => {
     const { service, prisma } = makeService({ escrow: heldEscrow });
     await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
     expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('posts the release to the ledger, balanced', async () => {
+    const { service, ledger } = makeService({ escrow: heldEscrow });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+
+    const posting = ledger.post.mock.calls[0][0];
+    const debits = posting.legs.filter((l: any) => l.direction === 'DEBIT')
+      .reduce((s: bigint, l: any) => s + l.amount, 0n);
+    const credits = posting.legs.filter((l: any) => l.direction === 'CREDIT')
+      .reduce((s: bigint, l: any) => s + l.amount, 0n);
+    expect(debits).toBe(credits);
+    expect(debits).toBe(10000n);
+  });
+
+  it('keys the ledger posting so a retried release cannot post twice', async () => {
+    const { service, ledger } = makeService({ escrow: heldEscrow });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('escrow-release:esc-1:10000');
   });
 
   it('takes the 5% platform fee out of the release, not on top of it', async () => {

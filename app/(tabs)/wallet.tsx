@@ -9,7 +9,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
-import { money } from '@/lib/money';
+import { fromMinor, money } from '@/lib/money';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -44,7 +44,7 @@ export default function WalletScreen() {
   // demo numbers are never mistaken for a real wallet.
   const { data: balance, source } = useServerData(
     () => api.getBalance() as Promise<{ available: number; pending: number; escrow: number }>,
-    { available: 45820, pending: 12500, escrow: 28000 }
+    { available: 4582000, pending: 1250000, escrow: 2800000 } // paise, matching the API
   );
 
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -99,14 +99,14 @@ export default function WalletScreen() {
               <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
             )}
           </View>
-          <Text style={s.balValue}>{money(balance.available)}</Text>
+          <Text style={s.balValue}>{money(fromMinor(balance.available))}</Text>
 
           <View style={s.balRow}>
             <View style={s.balStat}>
               <View style={[s.balDot, { backgroundColor: palette.amber }]} />
               <View>
                 <Text style={s.balStatLabel}>Pending</Text>
-                <Text style={s.balStatValue}>{money(balance.pending)}</Text>
+                <Text style={s.balStatValue}>{money(fromMinor(balance.pending))}</Text>
               </View>
             </View>
             <View style={s.balDivider} />
@@ -114,7 +114,7 @@ export default function WalletScreen() {
               <View style={[s.balDot, { backgroundColor: palette.primary }]} />
               <View>
                 <Text style={s.balStatLabel}>Escrow</Text>
-                <Text style={s.balStatValue}>{money(balance.escrow)}</Text>
+                <Text style={s.balStatValue}>{money(fromMinor(balance.escrow))}</Text>
               </View>
             </View>
           </View>

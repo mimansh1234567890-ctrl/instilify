@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { StripeService } from './stripe.service';
+import { LedgerService } from '../ledger/ledger.service';
+import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
 
 @Injectable()
@@ -8,6 +10,7 @@ export class WalletService {
   constructor(
     private prisma: PrismaService,
     private stripe: StripeService,
+    private ledger: LedgerService,
   ) {}
 
   /** Get wallet balance for a user. */
@@ -32,12 +35,22 @@ export class WalletService {
       _sum: { amount: true, creatorAmount: true },
     });
 
+    // The ledger is the authority: it is derived from immutable entries, so a
+    // missed write shows up as a mismatch rather than as a wrong number nobody
+    // can explain. wallet.balance is still maintained as a cache, and both are
+    // returned during the changeover so drift is visible instead of silent.
+    const ledgerAvailable = Number(await this.ledger.availableBalance(userId));
+    const drift = ledgerAvailable - wallet.balance;
+
     return {
-      available: wallet.balance,
+      available: ledgerAvailable,
       pending: pending._sum.netAmount || 0,
       escrow: (escrowTotal._sum.amount || 0) - (escrowTotal._sum.creatorAmount || 0),
       totalEarned: wallet.totalEarned,
       totalWithdrawn: wallet.totalWithdrawn,
+      /** Diagnostics for the cutover; drops out once the column is removed. */
+      _cachedBalance: wallet.balance,
+      _drift: drift,
     };
   }
 
@@ -150,6 +163,28 @@ export class WalletService {
       update: {},
     });
 
+    // Post to the ledger as well as the wallet column. The ledger is the
+    // record that can be reconciled; the column is a cache being phased out.
+    // Keyed by escrow and amount so a retried release cannot post twice.
+    const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
+    const creatorAcct = await this.ledger.accountFor({
+      type: LedgerAccountType.USER_AVAILABLE,
+      userId: creatorUserId,
+    });
+    const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE });
+
+    await this.ledger.post({
+      idempotencyKey: `escrow-release:${escrowId}:${amount}`,
+      description: 'Escrow released to creator',
+      refType: 'escrow',
+      refId: escrowId,
+      legs: [
+        { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: BigInt(Math.round(amount)) },
+        { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: BigInt(Math.round(creatorPayout)) },
+        { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: BigInt(Math.round(platformFee)) },
+      ],
+    });
+
     await this.prisma.$transaction([
       // Update escrow
       this.prisma.escrow.update({
@@ -207,6 +242,26 @@ export class WalletService {
     }
 
     if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
+
+    // Reserve against the ledger before calling the provider. If the transfer
+    // then fails, the webhook reverses it — the opposite order would let a
+    // successful transfer go unrecorded if the process died mid-call.
+    const available = await this.ledger.accountFor({
+      type: LedgerAccountType.USER_AVAILABLE,
+      userId,
+    });
+    const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH });
+
+    await this.ledger.post({
+      idempotencyKey: `payout-request:${userId}:${amount}:${Date.now()}`,
+      description: 'Payout requested',
+      refType: 'payout',
+      refId: userId,
+      legs: [
+        { accountId: available, direction: LedgerDirection.DEBIT, amount: BigInt(Math.round(amount)) },
+        { accountId: cash, direction: LedgerDirection.CREDIT, amount: BigInt(Math.round(amount)) },
+      ],
+    });
 
     const transfer = await this.stripe.createTransfer(amount, wallet.stripeAccountId, `Payout to user`);
 

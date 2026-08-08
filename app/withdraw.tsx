@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
+import { toMinor } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -47,7 +48,8 @@ export default function WithdrawScreen() {
     try {
       // Real payout. Previously this was a 2s setTimeout that always
       // "succeeded", so a failing payout still showed the success screen.
-      await api.requestPayout(numericAmount);
+      // The user typed rupees; the API and ledger work in paise.
+      await api.requestPayout(toMinor(numericAmount));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSuccess(true);
     } catch (err) {
