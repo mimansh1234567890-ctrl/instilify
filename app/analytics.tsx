@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { moneyShort as money } from '@/lib/money';
 
 type Period = '7 days' | '30 days' | '12 months';
 
@@ -60,12 +61,7 @@ type Dashboard = {
   totalCreators: number;
 };
 
-/** 86200 -> "$86.2K", 742000 -> "$742K" */
-function money(n: number): string {
-  if (n >= 1_000_000) return '$' + (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (n >= 1_000) return '$' + (n / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
-  return '$' + Math.round(n);
-}
+
 
 export default function AnalyticsScreen() {
   const router = useRouter();

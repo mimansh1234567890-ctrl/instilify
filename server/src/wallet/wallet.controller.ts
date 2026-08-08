@@ -26,8 +26,13 @@ export class WalletController {
   }
 
   @Post('escrow/release')
-  async releaseEscrow(@Body() body: { escrowId: string; creatorUserId: string; amount: number }) {
-    return this.walletService.releaseEscrow(body.escrowId, body.creatorUserId, body.amount);
+  async releaseEscrow(
+    @Req() req: any,
+    @Body() body: { escrowId: string; creatorUserId: string; amount: number },
+  ) {
+    // The caller is now passed through so the service can verify they own the
+    // campaign this escrow belongs to.
+    return this.walletService.releaseEscrow(req.user.id, body.escrowId, body.creatorUserId, body.amount);
   }
 
   @Post('payout')

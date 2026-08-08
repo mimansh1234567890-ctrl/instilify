@@ -1,0 +1,62 @@
+import { money, moneyShort, parseMoney } from '../money';
+
+describe('money', () => {
+  it('groups digits the Indian way, not the Western way', () => {
+    // 118000 is 1,18,000 in India — not 118,000.
+    expect(money(118000)).toBe('₹1,18,000');
+    expect(money(12500000)).toBe('₹1,25,00,000');
+  });
+
+  it('rounds to whole rupees', () => {
+    expect(money(1234.6)).toBe('₹1,235');
+  });
+
+  it('returns ₹0 for junk rather than ₹NaN', () => {
+    expect(money(NaN)).toBe('₹0');
+    expect(money(Infinity)).toBe('₹0');
+  });
+});
+
+describe('moneyShort', () => {
+  it('uses lakh and crore above their thresholds', () => {
+    expect(moneyShort(118000)).toBe('₹1.18L');
+    expect(moneyShort(12500000)).toBe('₹1.25Cr');
+  });
+
+  it('uses K below a lakh', () => {
+    expect(moneyShort(45820)).toBe('₹45.82K');
+    expect(moneyShort(15000)).toBe('₹15K');
+  });
+
+  it('leaves small amounts alone', () => {
+    expect(moneyShort(999)).toBe('₹999');
+    expect(moneyShort(0)).toBe('₹0');
+  });
+
+  it('keeps the sign on negatives', () => {
+    expect(moneyShort(-5000)).toBe('-₹5K');
+  });
+
+  it('drops trailing zeros rather than showing ₹15.00K', () => {
+    expect(moneyShort(15000)).toBe('₹15K');
+    expect(moneyShort(1500000)).toBe('₹15L');
+  });
+});
+
+describe('parseMoney', () => {
+  it('strips symbols and separators', () => {
+    expect(parseMoney('₹1,18,000')).toBe(118000);
+    expect(parseMoney('  35000 ')).toBe(35000);
+  });
+
+  it('understands the units it prints, so round-trips hold', () => {
+    expect(parseMoney('₹1.18L')).toBe(118000);
+    expect(parseMoney('₹1.25Cr')).toBe(12500000);
+    expect(parseMoney('₹15K')).toBe(15000);
+  });
+
+  it('returns 0 for junk', () => {
+    expect(parseMoney('')).toBe(0);
+    expect(parseMoney('abc')).toBe(0);
+  });
+});

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { campaigns as seed, type Campaign, type CampaignStatus } from '@/constants/mockData';
 import { palette } from '@/constants/theme';
+import { moneyShort, parseMoney } from './money';
 import { api } from './api';
 import { useAuth } from './auth';
 import { scopedKey, usePersistedState } from './usePersistedState';
@@ -65,15 +66,9 @@ export function fromServer(c: ServerCampaign, i = 0): Campaign {
   };
 }
 
-/** "15000" / "$15,000" / "15k" -> "$15K" for the card's budget chip. */
+/** "15000" / "₹15,000" / "15k" -> "₹15K" for the card's budget chip. */
 export function formatBudget(raw: string): string {
-  const numeric = Number(raw.replace(/[^0-9.]/g, ''));
-  if (!Number.isFinite(numeric) || numeric <= 0) return '$0';
-  if (numeric >= 1000) {
-    const k = numeric / 1000;
-    return `$${Number.isInteger(k) ? k : k.toFixed(1)}K`;
-  }
-  return `$${numeric}`;
+  return moneyShort(parseMoney(raw));
 }
 
 export function CampaignsProvider({ children }: { children: ReactNode }) {

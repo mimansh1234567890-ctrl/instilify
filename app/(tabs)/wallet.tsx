@@ -9,6 +9,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
+import { money } from '@/lib/money';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -45,7 +46,7 @@ export default function WalletScreen() {
     () => api.getBalance() as Promise<{ available: number; pending: number; escrow: number }>,
     { available: 45820, pending: 12500, escrow: 28000 }
   );
-  const money = (n: number) => '$' + n.toLocaleString('en-US');
+
   const [rangeOpen, setRangeOpen] = useState(false);
 
   // "All time" is cumulative, so it shows everything rather than only the

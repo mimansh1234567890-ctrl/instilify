@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { StripeService } from './stripe.service';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
@@ -62,7 +62,7 @@ export class WalletService {
     const creatorAmount = amount - platformFee;
 
     // Create Stripe PaymentIntent
-    const paymentIntent = await this.stripe.createPaymentIntent(amount, 'usd', {
+    const paymentIntent = await this.stripe.createPaymentIntent(amount, 'inr', {
       campaignId,
       userId: brandUserId,
       type: 'escrow',
@@ -108,12 +108,37 @@ export class WalletService {
   }
 
   /** Release escrow to creator (milestone completion). */
-  async releaseEscrow(escrowId: string, creatorUserId: string, amount: number) {
+  async releaseEscrow(callerUserId: string, escrowId: string, creatorUserId: string, amount: number) {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new BadRequestException('Amount must be greater than zero');
+    }
+
     const escrow = await this.prisma.escrow.findUnique({
       where: { id: escrowId },
       include: { campaign: true },
     });
-    if (!escrow) throw new Error('Escrow not found');
+    if (!escrow) throw new NotFoundException('Escrow not found');
+
+    // Only the brand that funded this escrow may release it. Without this,
+    // any authenticated user could move any escrow to any account.
+    if (escrow.brandId !== callerUserId) {
+      throw new ForbiddenException('Only the brand that funded this escrow can release it');
+    }
+
+    // The payee is fixed at funding time. Taking it from the request body
+    // would let a brand redirect a release to an unrelated account.
+    if (escrow.creatorId !== creatorUserId) {
+      throw new BadRequestException('This escrow is held for a different creator');
+    }
+
+    if (escrow.status === EscrowStatus.RELEASED || escrow.status === EscrowStatus.REFUNDED) {
+      throw new BadRequestException('This escrow has already been settled');
+    }
+
+    // Never release more than is actually held.
+    if (amount > escrow.creatorAmount) {
+      throw new BadRequestException(`Only ${escrow.creatorAmount} is held in this escrow`);
+    }
 
     const platformFee = Math.round(amount * 0.05);
     const creatorPayout = amount - platformFee;
@@ -166,9 +191,20 @@ export class WalletService {
 
   /** Creator requests payout to their bank. */
   async requestPayout(userId: string, amount: number) {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      // A negative amount would have *credited* the wallet via `decrement`.
+      throw new BadRequestException('Amount must be greater than zero');
+    }
+
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
-    if (!wallet) throw new Error('Wallet not found');
-    if (!wallet.stripeAccountId) throw new Error('Stripe account not connected');
+    if (!wallet) throw new NotFoundException('Wallet not found');
+    if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
+
+    // The balance was never checked, so a payout could overdraw the wallet
+    // into a negative balance.
+    if (wallet.balance < amount) {
+      throw new BadRequestException('Insufficient balance');
+    }
 
     const transfer = await this.stripe.createTransfer(amount, wallet.stripeAccountId, `Payout to user`);
 

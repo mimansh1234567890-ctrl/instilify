@@ -522,7 +522,7 @@ model Campaign {
   budgetTotal         Float
   budgetPerCreator    Float?
   budgetSpent         Float           @default(0)
-  currency            String          @default("USD")
+  currency            String          @default("INR")
   status              CampaignStatus  @default(DRAFT)
   visibility          String          @default("public") // public, invite_only, private
   platforms           ContentPlatform[] @default([])
@@ -649,7 +649,7 @@ model Contract {
   terms             Json           @default("{}")
   status            ContractStatus @default(DRAFT)
   totalAmount       Float
-  currency          String         @default("USD")
+  currency          String         @default("INR")
   startDate         DateTime?
   endDate           DateTime?
   brandSignedAt     DateTime?
@@ -703,7 +703,7 @@ model Wallet {
   pending                 Float    @default(0)
   totalEarned             Float    @default(0)
   totalWithdrawn          Float    @default(0)
-  currency                String   @default("USD")
+  currency                String   @default("INR")
   stripeAccountId         String?
   stripeOnboarded         Boolean  @default(false)
   razorpayAccountId       String?
@@ -730,7 +730,7 @@ model Escrow {
   amount          Float
   platformFee     Float        @default(0)
   creatorAmount   Float
-  currency        String       @default("USD")
+  currency        String       @default("INR")
   status          EscrowStatus @default(FUNDED)
   fundedAt        DateTime     @default(now())
   releasedAt      DateTime?
@@ -759,7 +759,7 @@ model Transaction {
   amount          Float
   fee             Float             @default(0)
   netAmount       Float
-  currency        String            @default("USD")
+  currency        String            @default("INR")
   description     String            @default("")
   referenceType   String?           // campaign, escrow, invoice, subscription
   referenceId     String?
@@ -792,7 +792,7 @@ model Invoice {
   taxAmount       Float         @default(0)
   discount        Float         @default(0)
   total           Float
-  currency        String        @default("USD")
+  currency        String        @default("INR")
   dueDate         DateTime?
   paidAt          DateTime?
   notes           String        @default("")
@@ -817,7 +817,7 @@ model Withdrawal {
   amount          Float
   fee             Float             @default(0)
   netAmount       Float
-  currency        String            @default("USD")
+  currency        String            @default("INR")
   provider        PaymentProvider
   status          TransactionStatus @default(PENDING)
   providerTxId    String?
@@ -941,7 +941,7 @@ model CrmDeal {
   campaignId      String?
   title           String
   value           Float         @default(0)
-  currency        String        @default("USD")
+  currency        String        @default("INR")
   stage           String        @default("prospect") // prospect, proposal, negotiation, won, lost
   pipeline        String        @default("default")
   probability     Int           @default(50)

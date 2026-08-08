@@ -49,10 +49,15 @@ export class StripeService {
   }
 
   /** Transfer funds from platform to connected account (creator payout). */
-  async createTransfer(amount: number, destinationAccountId: string, description: string) {
+  async createTransfer(
+    amount: number,
+    destinationAccountId: string,
+    description: string,
+    currency = 'inr',
+  ) {
     return this.requireStripe().transfers.create({
       amount,
-      currency: 'usd',
+      currency,
       destination: destinationAccountId,
       description,
     });
