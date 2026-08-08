@@ -24,7 +24,7 @@ npm start                 # then press i / a, or scan the QR
 cd server
 npm install
 cp .env.example .env      # fill JWT_SECRET; the DB URLs already match compose
-docker compose up -d      # Postgres on 5433, Redis on 6379
+docker compose up -d      # Postgres on 5433, Redis on 6380
 npx prisma generate
 npx prisma migrate deploy # schema comes from prisma/migrations, not db:push
 npm run db:seed
@@ -146,11 +146,21 @@ truth. Use `prisma migrate dev --name <what-changed>` locally and
 `prisma migrate deploy` everywhere else. Do not use `db:push`: it mutates the
 schema with no history and no way back.
 
-Postgres is on **5433**, not the default 5432. A stray host Postgres commonly
+Postgres is on **5433** and Redis on **6380**, not their defaults. A stray host Postgres commonly
 owns 5432 and wins the `localhost` binding, so `docker compose up` would appear
 to work while every query silently went to a different database — which is
 exactly what happened here, and cost an hour of confusion. The non-default port
-makes the container the only thing `DATABASE_URL` can reach.
+makes the container the only thing `DATABASE_URL` can reach. Redis had the
+same problem and it went unnoticed until a health check reported a stopped
+container as healthy — it was reading a host `redis-server` nobody knew was
+there.
+
+## Health
+
+`/api/health/live` answers whether the process is up and checks nothing else;
+`/api/health/ready` checks Postgres and Redis and returns 503 when either is
+down. They are separate because failing liveness restarts the container, which
+does not help when the problem is the database — it makes the outage worse.
 
 ## Secrets
 

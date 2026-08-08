@@ -23,7 +23,10 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      # 6380 for the same reason Postgres is on 5433: a host redis-server
+      # commonly owns 6379, and stopping this container then changes nothing
+      # because the app was never talking to it.
+      - "6380:6379"
     volumes:
       - redisdata:/data
     healthcheck:
