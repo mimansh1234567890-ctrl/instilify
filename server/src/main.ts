@@ -3,13 +3,18 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+  const isProd = config.get('NODE_ENV') === 'production';
 
-  // Global validation
+  // Security headers. contentSecurityPolicy is off because this process serves
+  // JSON, not HTML — the only HTML is Swagger, which the default CSP breaks.
+  app.use(helmet({ contentSecurityPolicy: false }));
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -19,32 +24,46 @@ async function bootstrap() {
     }),
   );
 
-  // CORS
+  // CORS: a comma-separated allowlist rather than a single origin, since the
+  // marketing site and the app are served from different hosts.
+  const origins = config
+    .get<string>('CORS_ORIGIN', 'http://localhost:8081')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   app.enableCors({
-    origin: config.get('CORS_ORIGIN', 'http://localhost:8081'),
+    // Native apps send no Origin header at all — allow those through.
+    origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) =>
+      cb(null, !origin || origins.includes(origin)),
     credentials: true,
   });
 
-  // WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
 
-  // Swagger API docs
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Instilify API')
-    .setDescription('Creator Commerce Operating System — REST API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const doc = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, doc);
-
-  // Global prefix
+  // The prefix has to be set before the Swagger document is generated,
+  // otherwise every path in the docs is missing /api and none of the examples
+  // work against the running server.
   app.setGlobalPrefix('api');
+
+  // Docs describe every endpoint and payload — useful locally, an inventory
+  // for anyone else in production.
+  if (!isProd) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Instilify API')
+      .setDescription('Creator Commerce Operating System — REST API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  }
+
+  // Lets Prisma close its pool on SIGTERM instead of dropping connections.
+  app.enableShutdownHooks();
 
   const port = config.get('PORT', 3001);
   await app.listen(port);
-  console.log(`🚀 Instilify API running on http://localhost:${port}`);
-  console.log(`📚 Swagger docs at http://localhost:${port}/api/docs`);
+  console.log(`Instilify API running on http://localhost:${port}/api`);
+  if (!isProd) console.log(`Swagger docs at http://localhost:${port}/api/docs`);
 }
 
 bootstrap();

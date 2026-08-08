@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { CampaignStatus, ApplicationStatus, ContentPlatform } from '@prisma/client';
 
@@ -105,6 +105,33 @@ export class CampaignsService {
   }
 
   async apply(campaignId: string, creatorId: string, pitch: string, proposedRate?: number) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { id: true, status: true, maxCreators: true, acceptedCount: true },
+    });
+    // Without this the missing row surfaced as a foreign-key violation, i.e. a
+    // 500 where the answer is plainly "no such campaign".
+    if (!campaign) throw new NotFoundException('Campaign not found');
+
+    // A draft, finished or cancelled campaign is not taking applications.
+    const open: CampaignStatus[] = [CampaignStatus.ACTIVE, CampaignStatus.REVIEW];
+    if (!open.includes(campaign.status)) {
+      throw new BadRequestException('This campaign is not accepting applications');
+    }
+
+    if (campaign.acceptedCount >= campaign.maxCreators) {
+      throw new BadRequestException('This campaign has filled all its creator slots');
+    }
+
+    // The (campaignId, creatorId) unique index already stops duplicates, but
+    // it surfaced as a raw P2002 — a 500 for a case the creator should simply
+    // be told about.
+    const existing = await this.prisma.campaignApplication.findUnique({
+      where: { campaignId_creatorId: { campaignId, creatorId } },
+      select: { id: true },
+    });
+    if (existing) throw new BadRequestException('You have already applied to this campaign');
+
     return this.prisma.campaignApplication.create({
       data: { campaignId, creatorId, pitch, proposedRate },
     });

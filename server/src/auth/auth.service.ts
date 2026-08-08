@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { randomInt } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
 import { OAuth2Client } from 'google-auth-library';
@@ -125,24 +126,31 @@ export class AuthService {
   // ── Forgot Password ──
 
   async forgotPassword(email: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) throw new NotFoundException('No account found with this email');
-    if (!user.passwordHash) throw new BadRequestException('This account uses Google sign-in and cannot reset password');
-
-    // Generate 6-digit OTP
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-
-    // Store in Redis with 10-minute TTL
-    const key = `otp:reset:${email}`;
-    await this.redis.set(key, otp, 'EX', 600);
-
-    // Rate limit: max 3 OTPs per hour
+    // Rate limit first. Doing it after storing meant a limited request still
+    // rotated the stored OTP, invalidating a code the user had already been
+    // sent — a way to break someone else's reset.
     const rateKey = `otp:rate:${email}`;
     const attempts = await this.redis.incr(rateKey);
     if (attempts === 1) await this.redis.expire(rateKey, 3600);
-    if (attempts > 3) throw new BadRequestException('Too many reset attempts. Please try again in an hour.');
+    if (attempts > 3) {
+      throw new BadRequestException('Too many reset attempts. Please try again in an hour.');
+    }
 
-    // Send OTP email
+    const user = await this.prisma.user.findUnique({ where: { email } });
+
+    // Answer identically whether or not the account exists. Saying "no account
+    // found" turns this endpoint into a way to test which emails are
+    // registered.
+    if (!user || !user.passwordHash) return;
+
+    // crypto.randomInt, not Math.random: Math.random is a predictable PRNG and
+    // this is the only thing standing between an attacker and an account.
+    const otp = String(randomInt(100000, 1000000));
+
+    await this.redis.set(`otp:reset:${email}`, otp, 'EX', 600);
+    // Fresh code, fresh attempt budget.
+    await this.redis.del(`otp:tries:${email}`);
+
     await this.emailService.sendOTP(email, otp, user.name);
   }
 
@@ -153,7 +161,19 @@ export class AuthService {
     const stored = await this.redis.get(key);
 
     if (!stored) throw new BadRequestException('OTP expired. Please request a new one.');
+
+    // A 6-digit code is a million guesses, and nothing capped how many could
+    // be tried inside the 10-minute window. Five wrong answers burns the code.
+    const triesKey = `otp:tries:${email}`;
+    const tries = await this.redis.incr(triesKey);
+    if (tries === 1) await this.redis.expire(triesKey, 600);
+    if (tries > 5) {
+      await this.redis.del(key);
+      throw new BadRequestException('Too many incorrect codes. Request a new one.');
+    }
+
     if (stored !== otp) throw new BadRequestException('Invalid code. Please check and try again.');
+    await this.redis.del(triesKey);
 
     // Mark OTP as verified (don't delete yet — needed for reset)
     await this.redis.set(`otp:verified:${email}`, 'true', 'EX', 300); // 5 min to complete reset
