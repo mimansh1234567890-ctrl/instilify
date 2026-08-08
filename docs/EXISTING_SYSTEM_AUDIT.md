@@ -92,9 +92,15 @@ callback has nowhere to land.
 are derived from a mutable column, not from immutable entries. There is no
 reconciliation path.
 
-**Multi-tenancy is schema-only.** `Organization` exists and `orgId` appears 25
-times in the schema, but **zero service queries scope by it**. Tenant isolation
-is currently not enforced anywhere.
+**Multi-tenancy is dormant, not broken.** `Organization` exists and `orgId`
+appears 25 times in the schema, and no service query scopes by it — but
+`orgId` is never set either, there is no `OrganizationMember` model, and there
+are no organization endpoints. Everything is scoped by `userId` (85 places) and
+`brandId` (15), and those checks are enforced.
+
+An earlier draft of this audit called it a tenant-isolation hole. That
+overstated it: there are no tenants yet. It is a feature to build for agencies,
+not a leak to plug.
 
 **No admin panel.** No admin module server-side, no admin screens in the app.
 
