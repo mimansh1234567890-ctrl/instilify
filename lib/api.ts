@@ -11,6 +11,26 @@ const WS_BASE = __DEV__
 const TOKEN_KEY = 'instilify.accessToken';
 const REFRESH_KEY = 'instilify.refreshToken';
 
+/**
+ * Carries the HTTP status so callers can tell an expired session (401) from a
+ * dead network (status 0). Treating those the same is what silently signed
+ * users out whenever the app opened offline.
+ */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+
+  /** The server rejected the session, as opposed to never being reached. */
+  get isAuthFailure() {
+    return this.status === 401 || this.status === 403;
+  }
+}
+
 type RequestOptions = {
   method?: string;
   body?: any;
@@ -80,13 +100,15 @@ class ApiClient {
         reqHeaders['Authorization'] = `Bearer ${this.accessToken}`;
       }
 
-      const res = await fetch(`${API_BASE}${path}`, {
-        method,
-        headers: reqHeaders,
-        ...(body && { body: JSON.stringify(body) }),
-      });
-
-      return res;
+      try {
+        return await fetch(`${API_BASE}${path}`, {
+          method,
+          headers: reqHeaders,
+          ...(body && { body: JSON.stringify(body) }),
+        });
+      } catch {
+        throw new ApiError(0, 'Cannot reach the server. Check your connection.');
+      }
     };
 
     let res = await doFetch();
@@ -104,7 +126,7 @@ class ApiClient {
 
     if (!res.ok) {
       const error = await res.json().catch(() => ({ message: res.statusText }));
-      throw new Error(error.message || `API error ${res.status}`);
+      throw new ApiError(res.status, error.message || `API error ${res.status}`);
     }
 
     return res.json();

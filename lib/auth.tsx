@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api } from './api';
+import { ApiError, api } from './api';
 import { getItem, setItem, removeItem } from './storage';
 
 export type Role = 'CREATOR' | 'BRAND';
@@ -111,16 +111,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await setItem(USER_CACHE_KEY, JSON.stringify(freshUser));
             if (complete) await setItem(PROFILE_KEY, 'true');
           }
-        } catch {
-          // Token invalid — try refresh happened inside api.request
-          // If still fails, clear everything
-          if (!cancelled) {
+        } catch (err) {
+          // Only a rejected session should sign the user out. A network
+          // failure means we could not ask — opening the app on a train, or
+          // with the backend down, used to log people out silently and make
+          // them type their password again.
+          const rejected = err instanceof ApiError ? err.isAuthFailure : false;
+          if (!cancelled && rejected) {
             setUser(null);
             setHasProfile(false);
             await api.clearTokens();
             await removeItem(USER_CACHE_KEY);
             await removeItem(PROFILE_KEY);
           }
+          // Otherwise keep the cached user already restored above; the next
+          // request will refresh or fail properly once there is a connection.
         }
       }
 

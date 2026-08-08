@@ -242,7 +242,14 @@ export default function HomeScreen() {
         </Animated.View>
 
         {/* ═══ QUICK ACTIONS ═══ */}
-        <Animated.View style={[s.quickRow, { opacity: quickOpacity }]}>
+        {/* 14 actions in a fixed row squeezed every tile to ~20px and the
+            labels overlapped into gibberish. It scrolls now, with each tile
+            wide enough to read. */}
+        <Animated.View style={{ opacity: quickOpacity }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.quickRow}>
           {quickActions.map((a) => (
             <TouchableOpacity key={a.label} style={s.quickBtn} activeOpacity={0.7} onPress={a.onPress}>
               <View style={[s.quickIcon, { backgroundColor: alpha(a.color, 0.1) }]}>
@@ -250,7 +257,8 @@ export default function HomeScreen() {
               </View>
               <Text style={s.quickLabel}>{a.label}</Text>
             </TouchableOpacity>
-          ))}
+            ))}
+          </ScrollView>
         </Animated.View>
 
         {/* ═══ METRICS GRID ═══ */}
@@ -359,10 +367,10 @@ const s = StyleSheet.create({
   heroDot: { width: 6, height: 6, borderRadius: 3 },
   heroStatText: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
 
-  quickRow: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 28, gap: 10 },
-  quickBtn: { flex: 1, alignItems: 'center', gap: 8 },
+  quickRow: { flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 28, gap: 14 },
+  quickBtn: { width: 64, alignItems: 'center', gap: 8 },
   quickIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { color: palette.textDim, fontSize: 11, fontWeight: '600' },
+  quickLabel: { color: palette.textDim, fontSize: 11, fontWeight: '600', textAlign: 'center' },
 
   section: { paddingHorizontal: 20, marginBottom: 24 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
