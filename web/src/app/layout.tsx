@@ -15,6 +15,10 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport = {
+  themeColor: "#12100F",
+};
+
 export const metadata: Metadata = {
   title: {
     default: "Instilify — Creator Commerce OS",

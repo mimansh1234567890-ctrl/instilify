@@ -8,11 +8,11 @@
 
 @theme {
   /* ── Brand Colors ── */
-  --color-cyan-400: #00d4ff;
+  --color-cyan-400: #E0402F;
   --color-cyan-500: #00b8db;
-  --color-purple-400: #a855f7;
+  --color-purple-400: #E9A13B;
   --color-purple-500: #9333ea;
-  --color-amber-400: #f59e0b;
+  --color-amber-400: #B8452E;
   --color-amber-500: #d97706;
 
   /* ── Surfaces ── */
@@ -24,7 +24,7 @@
 
   /* ── Semantic ── */
   --color-success: #10b981;
-  --color-warning: #f59e0b;
+  --color-warning: #B8452E;
   --color-error: #ef4444;
   --color-info: #3b82f6;
 
@@ -68,9 +68,23 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ── Palette ──
+   Vermilion and turmeric on warm ink. The ground is #12100F rather than pure
+   black or the cold navy every SaaS page uses: against a warm ink the seal red
+   reads as pressed into the page instead of glowing on top of it. Headings sit
+   on a warm paper white, not #fff, for the same reason. */
+:root {
+  --ink: #12100F;
+  --ink-raised: #1B1715;
+  --seal: #E0402F;
+  --seal-deep: #B8452E;
+  --turmeric: #E9A13B;
+  --paper: #F2EAE0;
+}
+
 body {
-  background: #000000;
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--paper);
   font-family: var(--font-sans);
 }
 
@@ -83,22 +97,22 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(242, 234, 224, 0.10);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(242, 234, 224, 0.18);
 }
 
 /* ── Selection ── */
 ::selection {
-  background: rgb(0 212 255 / 0.2);
+  background: rgb(224 64 47 / 0.25);
   color: inherit;
 }
 
 /* ── Focus ── */
 :focus-visible {
-  outline: 2px solid #00d4ff;
+  outline: 2px solid var(--seal);
   outline-offset: 2px;
 }
 
@@ -107,7 +121,7 @@ body {
    ═══════════════════════════════════════════ */
 
 .gradient-brand-text {
-  background: linear-gradient(135deg, #00d4ff 0%, #a855f7 50%, #f59e0b 100%);
+  background: linear-gradient(135deg, var(--seal) 0%, var(--turmeric) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
