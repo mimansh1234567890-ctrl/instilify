@@ -88,20 +88,20 @@ export const defaultThread: Message[] = [
 export const creatorCategories = ['All', '🎬 Video', '📸 Photo', '✍️ Blog', '🎙️ Podcast', '🎮 Gaming'] as const;
 
 export const creators: Creator[] = [
-  { id: '1', name: 'Sarah Chen', handle: '@sarahcreates', followers: '2.4M', engagement: '4.8%', rate: '$2,500', niche: 'Lifestyle', category: '🎬 Video', colors: gradients.primary, verified: true },
-  { id: '2', name: 'Alex Rivera', handle: '@alexrivera', followers: '890K', engagement: '6.2%', rate: '$1,200', niche: 'Tech', category: '🎙️ Podcast', colors: gradients.mint, verified: true },
-  { id: '3', name: 'Priya Sharma', handle: '@priyastyle', followers: '1.8M', engagement: '5.1%', rate: '$3,000', niche: 'Fashion', category: '📸 Photo', colors: gradients.blush, verified: false },
-  { id: '4', name: 'Marcus Johnson', handle: '@marcusfits', followers: '560K', engagement: '7.8%', rate: '$800', niche: 'Fitness', category: '🎬 Video', colors: gradients.gold, verified: true },
-  { id: '5', name: 'Yuki Tanaka', handle: '@yukieats', followers: '1.2M', engagement: '5.5%', rate: '$1,800', niche: 'Food', category: '✍️ Blog', colors: gradients.sunset, verified: false },
-  { id: '6', name: 'David Kim', handle: '@davidfilms', followers: '3.1M', engagement: '3.9%', rate: '$5,000', niche: 'Film', category: '🎮 Gaming', colors: gradients.ocean, verified: true },
+  { id: '1', name: 'Sarah Chen', handle: '@sarahcreates', followers: '2.4M', engagement: '4.8%', rate: '₹2.5K', niche: 'Lifestyle', category: '🎬 Video', colors: gradients.primary, verified: true },
+  { id: '2', name: 'Alex Rivera', handle: '@alexrivera', followers: '890K', engagement: '6.2%', rate: '₹1.2K', niche: 'Tech', category: '🎙️ Podcast', colors: gradients.mint, verified: true },
+  { id: '3', name: 'Priya Sharma', handle: '@priyastyle', followers: '1.8M', engagement: '5.1%', rate: '₹3K', niche: 'Fashion', category: '📸 Photo', colors: gradients.blush, verified: false },
+  { id: '4', name: 'Marcus Johnson', handle: '@marcusfits', followers: '560K', engagement: '7.8%', rate: '₹800', niche: 'Fitness', category: '🎬 Video', colors: gradients.gold, verified: true },
+  { id: '5', name: 'Yuki Tanaka', handle: '@yukieats', followers: '1.2M', engagement: '5.5%', rate: '₹1.8K', niche: 'Food', category: '✍️ Blog', colors: gradients.sunset, verified: false },
+  { id: '6', name: 'David Kim', handle: '@davidfilms', followers: '3.1M', engagement: '3.9%', rate: '₹5K', niche: 'Film', category: '🎮 Gaming', colors: gradients.ocean, verified: true },
 ];
 
 export const campaigns: Campaign[] = [
-  { id: '1', title: 'Summer Vibes Collection', brand: 'Nike', status: 'Active', budget: '$15K', creators: '12/20', progress: 0.75, accent: '#30e8bd' },
-  { id: '2', title: 'Tech Unboxing Series', brand: 'Samsung', status: 'Active', budget: '$28K', creators: '8/10', progress: 0.42, accent: '#7c5cfc' },
-  { id: '3', title: 'Fitness Challenge 2026', brand: 'Adidas', status: 'Open', budget: '$12.5K', creators: '0/20', progress: 0, accent: '#ffb347' },
-  { id: '4', title: 'Beauty Essentials Launch', brand: "L'Oréal", status: 'Draft', budget: '$35K', creators: '0/15', progress: 0, accent: '#f0a8d0' },
-  { id: '5', title: 'Sustainable Fashion Week', brand: 'Patagonia', status: 'Done', budget: '$18K', creators: '15/15', progress: 1, accent: '#30e8bd' },
+  { id: '1', title: 'Summer Vibes Collection', brand: 'Nike', status: 'Active', budget: '₹15K', creators: '12/20', progress: 0.75, accent: '#30e8bd' },
+  { id: '2', title: 'Tech Unboxing Series', brand: 'Samsung', status: 'Active', budget: '₹28K', creators: '8/10', progress: 0.42, accent: '#7c5cfc' },
+  { id: '3', title: 'Fitness Challenge 2026', brand: 'Adidas', status: 'Open', budget: '₹12.5K', creators: '0/20', progress: 0, accent: '#ffb347' },
+  { id: '4', title: 'Beauty Essentials Launch', brand: "L'Oréal", status: 'Draft', budget: '₹35K', creators: '0/15', progress: 0, accent: '#f0a8d0' },
+  { id: '5', title: 'Sustainable Fashion Week', brand: 'Patagonia', status: 'Done', budget: '₹18K', creators: '15/15', progress: 1, accent: '#30e8bd' },
 ];
 
 export type NotifType = 'payment' | 'campaign' | 'social' | 'system' | 'ai';
@@ -126,11 +126,11 @@ export const notifFilters: Record<string, NotifType[] | null> = {
 };
 
 export const notifications: Notification[] = [
-  { id: '1', type: 'payment', title: 'Escrow Released', body: 'Nike campaign — $2,500 has been credited to your wallet.', time: '2 min ago', read: false },
+  { id: '1', type: 'payment', title: 'Escrow Released', body: 'Nike campaign — ₹2,50,000 has been credited to your wallet.', time: '2 min ago', read: false },
   { id: '2', type: 'social', title: 'New Application', body: 'Sarah Chen applied to your Summer Vibes campaign.', time: '15 min ago', read: false },
   { id: '3', type: 'ai', title: 'AI Match Found', body: '5 new creators match your Adidas Fitness campaign criteria.', time: '1 hour ago', read: false },
   { id: '4', type: 'campaign', title: 'Milestone Completed', body: 'Alex Rivera submitted Reel #2 for Samsung Tech Series.', time: '3 hours ago', read: true },
-  { id: '5', type: 'payment', title: 'Invoice Paid', body: 'Samsung paid invoice #INV-2026-089 — $1,800.', time: '5 hours ago', read: true },
+  { id: '5', type: 'payment', title: 'Invoice Paid', body: 'Samsung paid invoice #INV-2026-089 — ₹1,80,000.', time: '5 hours ago', read: true },
   { id: '6', type: 'system', title: 'Profile Verified', body: 'Your identity verification has been approved ✅', time: '1 day ago', read: true },
   { id: '7', type: 'campaign', title: 'Campaign Published', body: 'Fitness Challenge 2026 is now live and accepting applications.', time: '2 days ago', read: true },
   { id: '8', type: 'social', title: 'Contract Signed', body: 'Priya Sharma signed the contract for Beauty Essentials.', time: '3 days ago', read: true },

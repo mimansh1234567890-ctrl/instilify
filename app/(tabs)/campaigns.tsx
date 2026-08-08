@@ -9,6 +9,7 @@ import { showToast } from '@/components/Toast';
 import { type CampaignStatus } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useCampaigns } from '@/lib/campaigns';
+import { useRole } from '@/lib/useRole';
 
 const FILTERS = ['All', 'Active', 'Open', 'Draft', 'Done'] as const;
 
@@ -22,6 +23,7 @@ const statusStyle: Record<CampaignStatus, { bg: string; text: string }> = {
 export default function CampaignsScreen() {
   const router = useRouter();
   const { campaigns } = useCampaigns();
+  const { canRunCampaigns } = useRole();
   const [active, setActive] = useState<string>('All');
   const [query, setQuery] = useState('');
 
@@ -95,10 +97,14 @@ export default function CampaignsScreen() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/campaign-new')}>
+          // Brands run campaigns; creators browse and apply. The server
+          // returns 403 for the other case, so the button is not offered.
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push(canRunCampaigns ? '/campaign-new' : '/campaign-marketplace')}>
             <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.createBtn}>
-              <Ionicons name="add" size={22} color="#fff" />
-              <Text style={s.createText}>New Campaign</Text>
+              <Ionicons name={canRunCampaigns ? 'add' : 'search'} size={22} color="#fff" />
+              <Text style={s.createText}>{canRunCampaigns ? 'New Campaign' : 'Find Campaigns'}</Text>
             </LinearGradient>
           </TouchableOpacity>
         }

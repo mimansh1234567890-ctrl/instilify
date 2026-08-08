@@ -10,19 +10,20 @@ import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
+import { useRole } from '@/lib/useRole';
 
 const { width } = Dimensions.get('window');
 const CARD_W = (width - 52) / 2;
 
 const metrics = [
-  { label: 'Revenue', value: '$124.5K', change: '+12.5%', icon: 'wallet' as const, color: palette.mint },
+  { label: 'Revenue', value: '₹1.24Cr', change: '+12.5%', icon: 'wallet' as const, color: palette.mint },
   { label: 'Campaigns', value: '23', change: '+3 new', icon: 'rocket' as const, color: palette.primary },
   { label: 'Creators', value: '1,284', change: '+89', icon: 'people' as const, color: palette.pink },
   { label: 'Avg ROI', value: '340%', change: '+52%', icon: 'trending-up' as const, color: palette.amber },
 ];
 
 const activity = [
-  { icon: 'checkmark-circle' as const, text: 'Nike escrow released', sub: '$2,500 credited', accent: palette.mint, time: '2m' },
+  { icon: 'checkmark-circle' as const, text: 'Nike escrow released', sub: '₹2,500 credited', accent: palette.mint, time: '2m' },
   { icon: 'person-add' as const, text: 'Sarah Chen applied', sub: 'Summer Vibes campaign', accent: palette.primary, time: '15m' },
   { icon: 'create' as const, text: 'Contract signed', sub: 'Alex Rivera • Samsung', accent: palette.pink, time: '1h' },
   { icon: 'card' as const, text: 'Invoice paid', sub: 'Samsung Tech Series', accent: palette.mint, time: '3h' },
@@ -39,6 +40,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const { canRunCampaigns } = useRole();
   const { unreadCount } = useNotifications();
 
   const name = user?.name ?? 'there';
@@ -84,10 +86,15 @@ export default function HomeScreen() {
 
   const quickActions = [
     {
-      icon: 'add-circle' as const,
-      label: 'Campaign',
+      // Brands create campaigns; creators look for them. Same slot, different
+      // job — the server 403s the other way round.
+      icon: (canRunCampaigns ? 'add-circle' : 'briefcase') as keyof typeof Ionicons.glyphMap,
+      label: canRunCampaigns ? 'Campaign' : 'Find Work',
       color: palette.primary,
-      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/campaign-new'); },
+      onPress: () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push(canRunCampaigns ? '/campaign-new' : '/campaign-marketplace');
+      },
     },
     { icon: 'search' as const, label: 'Discover', color: palette.mint, onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
     {
@@ -219,15 +226,15 @@ export default function HomeScreen() {
                   <Text style={s.heroBadgeText}>+24.5%</Text>
                 </View>
               </View>
-              <Text style={s.heroValue}>$124,580</Text>
+              <Text style={s.heroValue}>₹1.25L</Text>
               <View style={s.heroBottomRow}>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
-                  <Text style={s.heroStatText}>$45.8K available</Text>
+                  <Text style={s.heroStatText}>₹45.8K available</Text>
                 </View>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
-                  <Text style={s.heroStatText}>$28K in escrow</Text>
+                  <Text style={s.heroStatText}>₹28K in escrow</Text>
                 </View>
               </View>
             </LinearGradient>

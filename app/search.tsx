@@ -35,13 +35,13 @@ const ALL_ITEMS: SearchResult[] = [
   { id: '1', type: 'creator', title: 'Priya Sharma', subtitle: '@priya_creates · 1.2M followers', icon: 'person', color: palette.pink },
   { id: '2', type: 'creator', title: 'Rahul Tech', subtitle: '@tech_rahul · 890K followers', icon: 'person', color: palette.blue },
   { id: '3', type: 'creator', title: 'Aisha Beauty', subtitle: '@beauty_aisha · 650K followers', icon: 'person', color: palette.mint },
-  { id: '4', type: 'campaign', title: 'Summer Fashion Campaign', subtitle: 'Nike India · Active · $15K', icon: 'rocket', color: palette.primary },
-  { id: '5', type: 'campaign', title: 'Tech Review Series', subtitle: 'Samsung · Draft · $25K', icon: 'rocket', color: palette.amber },
+  { id: '4', type: 'campaign', title: 'Summer Fashion Campaign', subtitle: 'Nike India · Active · ₹15K', icon: 'rocket', color: palette.primary },
+  { id: '5', type: 'campaign', title: 'Tech Review Series', subtitle: 'Samsung · Draft · ₹25K', icon: 'rocket', color: palette.amber },
   { id: '6', type: 'brand', title: 'Nike India', subtitle: 'Brand · 12 campaigns', icon: 'business', color: palette.mint },
-  { id: '7', type: 'contract', title: 'INV-2026-001', subtitle: 'Nike India · $15,000 · Paid', icon: 'document-text', color: palette.indigo },
+  { id: '7', type: 'contract', title: 'INV-2026-001', subtitle: 'Nike India · ₹15K· Paid', icon: 'document-text', color: palette.indigo },
   { id: '8', type: 'message', title: 'Priya Sharma', subtitle: '"Sounds great! Let me check the brief..."', icon: 'chatbubble', color: palette.cyan },
   { id: '9', type: 'creator', title: 'Neha Foodie', subtitle: '@foodie_neha · 420K followers', icon: 'person', color: palette.amber },
-  { id: '10', type: 'campaign', title: 'Gaming Launch', subtitle: 'Riot Games · Planning · $50K', icon: 'rocket', color: palette.danger },
+  { id: '10', type: 'campaign', title: 'Gaming Launch', subtitle: 'Riot Games · Planning · ₹50K', icon: 'rocket', color: palette.danger },
 ];
 
 const typeLabels: Record<string, string> = {

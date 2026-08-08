@@ -26,14 +26,14 @@ type Tx = {
 };
 
 const transactions: Tx[] = [
-  { id: 't1', desc: 'Nike escrow released', amount: '+$2,500', type: 'in', time: '2m ago', icon: 'arrow-down', range: 'This month' },
-  { id: 't2', desc: 'Payout to ****4521', amount: '-$5,000', type: 'out', time: '1d ago', icon: 'arrow-up', range: 'This month' },
-  { id: 't3', desc: 'Samsung invoice', amount: '+$1,800', type: 'in', time: '2d ago', icon: 'arrow-down', range: 'This month' },
-  { id: 't4', desc: 'Platform fee (5%)', amount: '-$125', type: 'out', time: '2d ago', icon: 'remove', range: 'This month' },
-  { id: 't5', desc: 'Adidas milestone', amount: '+$4,000', type: 'in', time: '5d ago', icon: 'arrow-down', range: 'This month' },
-  { id: 't6', desc: 'Creator payout', amount: '-$3,200', type: 'out', time: '1w ago', icon: 'arrow-up', range: 'Last month' },
-  { id: 't7', desc: "L'Oréal deposit", amount: '+$8,000', type: 'in', time: '3w ago', icon: 'arrow-down', range: 'Last month' },
-  { id: 't8', desc: 'Patagonia campaign settled', amount: '+$18,000', type: 'in', time: '2mo ago', icon: 'arrow-down', range: 'All time' },
+  { id: 't1', desc: 'Nike escrow released', amount: '+₹2.5K', type: 'in', time: '2m ago', icon: 'arrow-down', range: 'This month' },
+  { id: 't2', desc: 'Payout to ****4521', amount: '-₹5K', type: 'out', time: '1d ago', icon: 'arrow-up', range: 'This month' },
+  { id: 't3', desc: 'Samsung invoice', amount: '+₹1.8K', type: 'in', time: '2d ago', icon: 'arrow-down', range: 'This month' },
+  { id: 't4', desc: 'Platform fee (5%)', amount: '-₹125', type: 'out', time: '2d ago', icon: 'remove', range: 'This month' },
+  { id: 't5', desc: 'Adidas milestone', amount: '+₹4K', type: 'in', time: '5d ago', icon: 'arrow-down', range: 'This month' },
+  { id: 't6', desc: 'Creator payout', amount: '-₹3.2K', type: 'out', time: '1w ago', icon: 'arrow-up', range: 'Last month' },
+  { id: 't7', desc: "L'Oréal deposit", amount: '+₹8K', type: 'in', time: '3w ago', icon: 'arrow-down', range: 'Last month' },
+  { id: 't8', desc: 'Patagonia campaign settled', amount: '+₹18K', type: 'in', time: '2mo ago', icon: 'arrow-down', range: 'All time' },
 ];
 
 export default function WalletScreen() {

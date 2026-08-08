@@ -25,7 +25,7 @@ type Achievement = {
 const ACHIEVEMENTS: Achievement[] = [
   { id: '1', icon: '🚀', title: 'First Campaign', description: 'Complete your first campaign', progress: 1, total: 1, unlocked: true, color: palette.mint },
   { id: '2', icon: '⭐', title: 'Rising Star', description: 'Get rated 5 stars on 5 campaigns', progress: 3, total: 5, unlocked: false, color: palette.amber },
-  { id: '3', icon: '💎', title: 'Diamond Creator', description: 'Earn $50K in total revenue', progress: 28500, total: 50000, unlocked: false, color: palette.cyan },
+  { id: '3', icon: '💎', title: 'Diamond Creator', description: 'Earn ₹50K in total revenue', progress: 28500, total: 50000, unlocked: false, color: palette.cyan },
   { id: '4', icon: '🔥', title: 'Streak Master', description: 'Complete 10 campaigns in a row', progress: 7, total: 10, unlocked: false, color: palette.danger },
   { id: '5', icon: '🏆', title: 'Top 1%', description: 'Reach top 1% engagement rate', progress: 1, total: 1, unlocked: true, color: palette.primary },
   { id: '6', icon: '🤝', title: 'Networker', description: 'Refer 10 creators to Instilify', progress: 4, total: 10, unlocked: false, color: palette.pink },

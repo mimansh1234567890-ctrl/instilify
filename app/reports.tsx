@@ -46,7 +46,7 @@ export default function ReportsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* KPI Cards */}
         <View style={s.kpiRow}>
-          <StatCard label="Revenue" value="$124.5K" change="+12.5%" changePositive sparkData={[20, 35, 28, 45, 38, 52, 48]} color={palette.mint} />
+          <StatCard label="Revenue" value="₹1.25L" change="+12.5%" changePositive sparkData={[20, 35, 28, 45, 38, 52, 48]} color={palette.mint} />
           <StatCard label="Campaigns" value="23" change="+3" changePositive sparkData={[5, 8, 6, 12, 10, 15, 18]} color={palette.primary} />
         </View>
         <View style={s.kpiRow}>
@@ -70,10 +70,10 @@ export default function ReportsScreen() {
         <Text style={s.sectionTitle}>Campaign Performance</Text>
         <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
           {[
-            { name: 'Summer Fashion', brand: 'Nike', roi: '420%', reach: '2.1M', spend: '$15K', color: palette.mint },
-            { name: 'Tech Review', brand: 'Samsung', roi: '310%', reach: '1.8M', spend: '$25K', color: palette.blue },
-            { name: 'Beauty Series', brand: "L'Oréal", roi: '280%', reach: '950K', spend: '$12K', color: palette.pink },
-            { name: 'Gaming Launch', brand: 'Riot', roi: '180%', reach: '3.2M', spend: '$50K', color: palette.amber },
+            { name: 'Summer Fashion', brand: 'Nike', roi: '420%', reach: '2.1M', spend: '₹15K', color: palette.mint },
+            { name: 'Tech Review', brand: 'Samsung', roi: '310%', reach: '1.8M', spend: '₹25K', color: palette.blue },
+            { name: 'Beauty Series', brand: "L'Oréal", roi: '280%', reach: '950K', spend: '₹12K', color: palette.pink },
+            { name: 'Gaming Launch', brand: 'Riot', roi: '180%', reach: '3.2M', spend: '₹50K', color: palette.amber },
           ].map((camp, i) => (
             <View key={i} style={s.campRow}>
               <View style={[s.campRank, { backgroundColor: alpha(camp.color, 0.12) }]}>
@@ -95,10 +95,10 @@ export default function ReportsScreen() {
         <Text style={s.sectionTitle}>Top Performing Creators</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {[
-            { name: 'Priya S.', handle: '@priya_creates', engagement: '4.8%', earned: '$8.5K', color: palette.pink },
-            { name: 'Rahul T.', handle: '@tech_rahul', engagement: '5.2%', earned: '$6.2K', color: palette.blue },
-            { name: 'Aisha B.', handle: '@beauty_aisha', engagement: '6.1%', earned: '$4.8K', color: palette.mint },
-            { name: 'Arjun G.', handle: '@gamer_arjun', engagement: '3.9%', earned: '$12K', color: palette.amber },
+            { name: 'Priya S.', handle: '@priya_creates', engagement: '4.8%', earned: '₹8.5K', color: palette.pink },
+            { name: 'Rahul T.', handle: '@tech_rahul', engagement: '5.2%', earned: '₹6.2K', color: palette.blue },
+            { name: 'Aisha B.', handle: '@beauty_aisha', engagement: '6.1%', earned: '₹4.8K', color: palette.mint },
+            { name: 'Arjun G.', handle: '@gamer_arjun', engagement: '3.9%', earned: '₹12K', color: palette.amber },
           ].map((creator, i) => (
             <View key={i} style={s.creatorCard}>
               <View style={[s.creatorAvatar, { borderColor: alpha(creator.color, 0.4) }]}>

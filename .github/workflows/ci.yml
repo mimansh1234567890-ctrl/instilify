@@ -47,6 +47,8 @@ jobs:
         run: npx prisma generate
       - name: Type-check
         run: npx tsc -p tsconfig.json --noEmit
+      - name: Test
+        run: npm test
       - name: Build
         run: npm run build
 
