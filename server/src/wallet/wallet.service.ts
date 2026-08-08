@@ -198,13 +198,15 @@ export class WalletService {
 
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
     if (!wallet) throw new NotFoundException('Wallet not found');
-    if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
 
-    // The balance was never checked, so a payout could overdraw the wallet
-    // into a negative balance.
+    // Balance before payout rails: it is the cheaper check and the one that
+    // actually protects the ledger. Behind the Stripe check it never ran for
+    // anyone who had not connected an account yet.
     if (wallet.balance < amount) {
       throw new BadRequestException('Insufficient balance');
     }
+
+    if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
 
     const transfer = await this.stripe.createTransfer(amount, wallet.stripeAccountId, `Payout to user`);
 

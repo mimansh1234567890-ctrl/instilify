@@ -1,4 +1,4 @@
-import { PrismaClient, Role, AuthProvider, CampaignStatus, NotificationType } from '@prisma/client';
+import { PrismaClient, UserRole, AuthProvider, CampaignStatus, NotificationType, ContentPlatform } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -18,7 +18,7 @@ async function main() {
       name: 'Nike Marketing',
       handle: 'nike_team',
       bio: 'Global sportswear brand connecting with top creators',
-      role: Role.BRAND,
+      role: UserRole.BRAND,
       provider: AuthProvider.EMAIL,
       verified: true,
     },
@@ -56,7 +56,7 @@ async function main() {
         name: c.name,
         handle: c.handle,
         bio: `${c.niche} creator on Instilify ✨`,
-        role: Role.CREATOR,
+        role: UserRole.CREATOR,
         provider: AuthProvider.EMAIL,
         verified: c.followers > 1000000,
       },
@@ -69,11 +69,12 @@ async function main() {
         userId: user.id,
         niche: c.niche,
         category: 'Video',
-        followers: c.followers,
-        engagement: c.engagement,
+        totalFollowers: c.followers,
+        avgEngagement: c.engagement,
         ratePerPost: c.rate,
-        platforms: ['instagram', 'tiktok', 'youtube'],
-        location: 'United States',
+        platforms: [ContentPlatform.INSTAGRAM, ContentPlatform.TIKTOK, ContentPlatform.YOUTUBE],
+        locationCountry: 'India',
+        locationCity: 'Mumbai',
         trustScore: 75 + Math.floor(Math.random() * 25),
       },
     });
@@ -85,7 +86,7 @@ async function main() {
   const campaigns = [
     { title: 'Summer Vibes Collection', status: CampaignStatus.ACTIVE, budget: 1500000, niche: 'Lifestyle' },
     { title: 'Tech Unboxing Series', status: CampaignStatus.ACTIVE, budget: 2800000, niche: 'Tech' },
-    { title: 'Fitness Challenge 2026', status: CampaignStatus.OPEN, budget: 1250000, niche: 'Fitness' },
+    { title: 'Fitness Challenge 2026', status: CampaignStatus.REVIEW, budget: 1250000, niche: 'Fitness' },
     { title: 'Beauty Essentials Launch', status: CampaignStatus.DRAFT, budget: 3500000, niche: 'Fashion' },
     { title: 'Sustainable Fashion Week', status: CampaignStatus.COMPLETED, budget: 1800000, niche: 'Fashion' },
   ];
@@ -93,15 +94,15 @@ async function main() {
   for (const c of campaigns) {
     const campaign = await prisma.campaign.create({
       data: {
-        ownerId: brand.id,
+        brandId: brand.id,
         title: c.title,
         description: `${c.title} — a premium brand campaign by Nike`,
         brief: `Create engaging content around ${c.title.toLowerCase()}. Must include brand mentions and product shots.`,
         status: c.status,
-        budget: c.budget,
+        budgetTotal: c.budget,
         maxCreators: 20,
         niche: c.niche,
-        platforms: ['instagram', 'tiktok'],
+        platforms: [ContentPlatform.INSTAGRAM, ContentPlatform.TIKTOK],
         startDate: new Date(),
         endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
       },
@@ -136,7 +137,7 @@ async function main() {
   for (let i = 0; i < 3; i++) {
     const convo = await prisma.conversation.create({
       data: {
-        users: {
+        members: {
           createMany: {
             data: [{ userId: brand.id }, { userId: creators[i].id }],
           },
@@ -146,31 +147,40 @@ async function main() {
 
     await prisma.message.createMany({
       data: [
-        { conversationId: convo.id, senderId: creators[i].id, text: `Hey! I loved the brief for the campaign 🔥` },
-        { conversationId: convo.id, senderId: brand.id, text: `Thanks! Let me know if you have any questions.` },
-        { conversationId: convo.id, senderId: creators[i].id, text: `Sure, I can deliver by Friday! 🎬` },
+        { conversationId: convo.id, senderId: creators[i].id, content: `Hey! I loved the brief for the campaign 🔥` },
+        { conversationId: convo.id, senderId: brand.id, content: `Thanks! Let me know if you have any questions.` },
+        { conversationId: convo.id, senderId: creators[i].id, content: `Sure, I can deliver by Friday! 🎬` },
       ],
     });
   }
 
   // ── Demo Transactions ──
+  // Every transaction belongs to a wallet and carries a net amount, so the
+  // wallets have to exist first.
+  const walletFor = async (userId: string) =>
+    prisma.wallet.upsert({ where: { userId }, create: { userId }, update: {} });
+
+  const brandWallet = await walletFor(brand.id);
+  const c0Wallet = await walletFor(creators[0].id);
+  const c1Wallet = await walletFor(creators[1].id);
+
   await prisma.transaction.createMany({
     data: [
-      { userId: brand.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -250000, description: 'Escrow funded — Summer Vibes' },
-      { userId: creators[0].id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 237500, description: 'Payment — Summer Vibes milestone 1' },
-      { userId: creators[0].id, type: 'PLATFORM_FEE', status: 'COMPLETED', amount: -12500, description: 'Platform fee (5%)' },
-      { userId: creators[1].id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 180000, description: 'Payment — Tech Unboxing milestone 1' },
-      { userId: brand.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -280000, description: 'Escrow funded — Tech Unboxing' },
+      { userId: brand.id, walletId: brandWallet.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -250000, netAmount: -250000, description: 'Escrow funded — Summer Vibes' },
+      { userId: creators[0].id, walletId: c0Wallet.id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 237500, netAmount: 237500, description: 'Payment — Summer Vibes milestone 1' },
+      { userId: creators[0].id, walletId: c0Wallet.id, type: 'PLATFORM_FEE', status: 'COMPLETED', amount: -12500, netAmount: -12500, description: 'Platform fee (5%)' },
+      { userId: creators[1].id, walletId: c1Wallet.id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 180000, netAmount: 180000, description: 'Payment — Tech Unboxing milestone 1' },
+      { userId: brand.id, walletId: brandWallet.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -280000, netAmount: -280000, description: 'Escrow funded — Tech Unboxing' },
     ],
   });
 
   // ── Demo Notifications ──
   await prisma.notification.createMany({
     data: [
-      { userId: creators[0].id, type: NotificationType.PAYMENT, title: 'Escrow Released', body: 'Nike campaign — $2,375 has been credited to your wallet.' },
+      { userId: creators[0].id, type: NotificationType.PAYMENT, title: 'Escrow Released', body: 'Nike campaign — ₹2,375 has been credited to your wallet.' },
       { userId: creators[0].id, type: NotificationType.CAMPAIGN, title: 'Milestone Completed', body: 'Summer Vibes — First Draft approved!' },
-      { userId: brand.id, type: NotificationType.SOCIAL, title: 'New Application', body: 'Sarah Chen applied to Summer Vibes campaign.' },
-      { userId: brand.id, type: NotificationType.AI, title: 'AI Match Found', body: '5 new creators match your Fitness Challenge criteria.' },
+      { userId: brand.id, type: NotificationType.APPLICATION, title: 'New Application', body: 'Sarah Chen applied to Summer Vibes campaign.' },
+      { userId: brand.id, type: NotificationType.SYSTEM, title: 'AI Match Found', body: '5 new creators match your Fitness Challenge criteria.' },
       { userId: brand.id, type: NotificationType.SYSTEM, title: 'Profile Verified', body: 'Your brand identity verification is approved ✅' },
     ],
   });
