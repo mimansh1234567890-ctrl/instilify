@@ -69,7 +69,9 @@ describe('login', () => {
     expect(unknown).toBeInstanceOf(UnauthorizedException);
     expect(wrongPw).toBeInstanceOf(UnauthorizedException);
     expect(unknown.message).toBe(wrongPw.message);
-  });
+    // Two real bcrypt comparisons at cost 12, and bcryptjs is pure JS rather
+    // than the native binding — comfortably past jest's 5s default.
+  }, 30_000);
 
   it('still names the Google-only case, which reveals nothing new', async () => {
     const { service } = makeService({ user: { id: 'u1', email: EMAIL, passwordHash: null, role: 'CREATOR' } });

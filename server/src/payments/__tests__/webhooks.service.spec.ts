@@ -1,0 +1,151 @@
+import { LedgerAccountType, LedgerDirection } from '@prisma/client';
+
+import { WebhooksService } from '../webhooks.service';
+import type { NormalisedEvent } from '../payment-provider.interface';
+
+/**
+ * Providers retry on any non-2xx and deliver out of order, so a repeated event
+ * is routine rather than an edge case. These pin that a redelivery cannot pay
+ * anyone twice, and that an event we do not model is recorded rather than
+ * guessed at.
+ */
+
+function makeService(opts: { existing?: unknown; postThrows?: boolean } = {}) {
+  const prisma = {
+    webhookEvent: {
+      findUnique: jest.fn().mockResolvedValue(opts.existing ?? null),
+      create: jest.fn().mockResolvedValue({}),
+      update: jest.fn().mockResolvedValue({}),
+    },
+  };
+  const ledger = {
+    accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
+    post: opts.postThrows
+      ? jest.fn().mockRejectedValue(new Error('ledger refused'))
+      : jest.fn().mockResolvedValue({ id: 'post-1' }),
+  };
+  return { service: new WebhooksService(prisma as never, ledger as never), prisma, ledger };
+}
+
+const paymentSucceeded: NormalisedEvent = {
+  id: 'evt_1',
+  type: 'payment.succeeded',
+  providerRef: 'pi_1',
+  money: { amount: 1000000n, currency: 'INR' },
+  metadata: { campaignId: 'camp-1' },
+  raw: {},
+};
+
+describe('handle', () => {
+  it('posts a funding event to the ledger', async () => {
+    const { service, ledger } = makeService();
+    const out = await service.handle('stripe', paymentSucceeded);
+
+    expect(out.status).toBe('processed');
+    const posted = ledger.post.mock.calls[0][0];
+    expect(posted.legs).toHaveLength(2);
+    // Money leaves the provider's cash account and is held against the campaign.
+    expect(posted.legs[0].direction).toBe(LedgerDirection.DEBIT);
+    expect(posted.legs[1].direction).toBe(LedgerDirection.CREDIT);
+    expect(posted.legs[0].amount).toBe(1000000n);
+  });
+
+  it('keys the ledger posting by the provider event id', async () => {
+    // This is the second line of defence: even if two deliveries race past the
+    // WebhookEvent check, the ledger can only post once for this key.
+    const { service, ledger } = makeService();
+    await service.handle('stripe', paymentSucceeded);
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('stripe:evt_1');
+  });
+
+  it('does nothing the second time the same event arrives', async () => {
+    const { service, ledger } = makeService({ existing: { status: 'PROCESSED' } });
+    const out = await service.handle('stripe', paymentSucceeded);
+
+    expect(out.status).toBe('duplicate');
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('records the event before acting on it', async () => {
+    // If processing throws, the row is the evidence it arrived.
+    const { service, prisma } = makeService();
+    await service.handle('stripe', paymentSucceeded);
+    expect(prisma.webhookEvent.create).toHaveBeenCalled();
+  });
+
+  it('marks a failure and rethrows, so the provider retries', async () => {
+    // Swallowing the error would tell the provider it was handled, and the
+    // money movement would be lost with no retry.
+    const { service, prisma } = makeService({ postThrows: true });
+    await expect(service.handle('stripe', paymentSucceeded)).rejects.toThrow('ledger refused');
+
+    const update = prisma.webhookEvent.update.mock.calls[0][0];
+    expect(update.data.status).toBe('FAILED');
+    expect(update.data.error).toContain('ledger refused');
+  });
+
+  it('moves a settled payout out of the creator balance', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('stripe', {
+      id: 'evt_2',
+      type: 'payout.paid',
+      providerRef: 'tr_1',
+      money: { amount: 500000n, currency: 'INR' },
+      metadata: { userId: 'creator-1' },
+      raw: {},
+    });
+
+    const legs = ledger.post.mock.calls[0][0].legs;
+    expect(legs[0].direction).toBe(LedgerDirection.DEBIT); // creator available
+    expect(ledger.accountFor).toHaveBeenCalledWith(
+      expect.objectContaining({ type: LedgerAccountType.USER_AVAILABLE, userId: 'creator-1' }),
+    );
+  });
+
+  it('reverses escrow on a refund', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('stripe', {
+      id: 'evt_3',
+      type: 'refund.succeeded',
+      providerRef: 're_1',
+      money: { amount: 250000n, currency: 'INR' },
+      metadata: {},
+      raw: {},
+    });
+    expect(ledger.post.mock.calls[0][0].description).toBe('Refund to brand');
+  });
+
+  it('records failed payments without posting — nothing moved', async () => {
+    const { service, ledger } = makeService();
+    const out = await service.handle('stripe', {
+      id: 'evt_4',
+      type: 'payment.failed',
+      metadata: {},
+      raw: {},
+    });
+    expect(out.status).toBe('ignored');
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('stores an unmodelled event rather than guessing at money movement', async () => {
+    const { service, ledger, prisma } = makeService();
+    const out = await service.handle('stripe', { id: 'evt_5', type: 'unknown', metadata: {}, raw: {} });
+
+    expect(out.status).toBe('ignored');
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(prisma.webhookEvent.create).toHaveBeenCalled();
+  });
+
+  it('ignores a payout with no user attached rather than crediting nobody', async () => {
+    const { service, ledger } = makeService();
+    const out = await service.handle('stripe', {
+      id: 'evt_6',
+      type: 'payout.paid',
+      money: { amount: 100n, currency: 'INR' },
+      metadata: {},
+      raw: {},
+    });
+    expect(out.status).toBe('ignored');
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+});

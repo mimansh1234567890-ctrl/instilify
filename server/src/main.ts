@@ -7,7 +7,10 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody keeps the exact bytes the provider signed. Without it Nest hands
+  // the controller a parsed object and every webhook signature check fails —
+  // which is why the verification code that already existed could never work.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
   const isProd = config.get('NODE_ENV') === 'production';
 
