@@ -20,6 +20,8 @@ import { PrismaModule } from './common/prisma.module';
 import { RedisModule } from './common/redis.module';
 import { StorageModule } from './storage/storage.module';
 import { ObservabilityModule } from './observability/observability.module';
+import { AuditModule } from './audit/audit.module';
+import { ContractsModule } from './contracts/contracts.module';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { ObservabilityModule } from './observability/observability.module';
     PrismaModule,
     RedisModule,
     StorageModule,
+    AuditModule,
     AuthModule,
     UsersModule,
     CampaignsModule,
@@ -43,6 +46,7 @@ import { ObservabilityModule } from './observability/observability.module';
     AnalyticsModule,
     UploadsModule,
     InvoicesModule,
+    ContractsModule,
     LedgerModule,
     PaymentsModule,
     HealthModule,
