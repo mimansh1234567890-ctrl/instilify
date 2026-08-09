@@ -1,5 +1,6 @@
 import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 
+import { MetricsService } from '../../observability/metrics.service';
 import { WebhooksService } from '../webhooks.service';
 import type { NormalisedEvent } from '../payment-provider.interface';
 
@@ -24,7 +25,7 @@ function makeService(opts: { existing?: unknown; postThrows?: boolean } = {}) {
       ? jest.fn().mockRejectedValue(new Error('ledger refused'))
       : jest.fn().mockResolvedValue({ id: 'post-1' }),
   };
-  return { service: new WebhooksService(prisma as never, ledger as never), prisma, ledger };
+  return { service: new WebhooksService(prisma as never, ledger as never, new MetricsService()), prisma, ledger };
 }
 
 const paymentSucceeded: NormalisedEvent = {

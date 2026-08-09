@@ -1,0 +1,163 @@
+import { BadRequestException, ForbiddenException, HttpStatus, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import { AllExceptionsFilter } from '../all-exceptions.filter';
+import { redact } from '../error-reporter.interface';
+import { MetricsController } from '../metrics.controller';
+import { MetricsService } from '../metrics.service';
+
+/**
+ * What a client is told when something breaks, and what is kept back.
+ */
+
+function makeHost(req: Record<string, unknown> = {}) {
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis(), setHeader: jest.fn(), send: jest.fn() };
+  const request = { method: 'POST', originalUrl: '/api/wallet/payout', requestId: 'req-1', ...req };
+  return {
+    host: { switchToHttp: () => ({ getResponse: () => res, getRequest: () => request }) },
+    res,
+  };
+}
+
+function makeFilter() {
+  const reporter = { name: 'test', captureException: jest.fn(), captureMessage: jest.fn() };
+  return { filter: new AllExceptionsFilter(reporter as never), reporter };
+}
+
+const body = (res: { json: jest.Mock }) => res.json.mock.calls[0][0];
+
+describe('AllExceptionsFilter', () => {
+  it('keeps the status and message of an expected failure', () => {
+    const { filter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(new BadRequestException('Insufficient balance'), host as never);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(body(res).message).toBe('Insufficient balance');
+  });
+
+  it('does not report 4xx, which is the caller’s problem', () => {
+    const { filter, reporter } = makeFilter();
+    const { host } = makeHost();
+    filter.catch(new NotFoundException('No such campaign'), host as never);
+    expect(reporter.captureException).not.toHaveBeenCalled();
+  });
+
+  it('reports an unexpected throw and tells the client nothing about it', () => {
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(new Error('connect ECONNREFUSED 10.0.0.4:5432'), host as never);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    // The internal address stays internal.
+    expect(body(res).message).toBe('Something went wrong on our end');
+    expect(JSON.stringify(body(res))).not.toContain('10.0.0.4');
+    expect(reporter.captureException).toHaveBeenCalled();
+  });
+
+  it('returns the request id so a user can quote it', () => {
+    const { filter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(new Error('boom'), host as never);
+    expect(body(res).requestId).toBe('req-1');
+    expect(body(res).statusCode).toBe(500);
+  });
+
+  it('passes the request id and user to the reporter', () => {
+    const { filter, reporter } = makeFilter();
+    const { host } = makeHost({ user: { id: 'user-9' } });
+    filter.catch(new Error('boom'), host as never);
+    expect(reporter.captureException.mock.calls[0][1]).toMatchObject({
+      requestId: 'req-1',
+      userId: 'user-9',
+      method: 'POST',
+      path: '/api/wallet/payout',
+    });
+  });
+
+  it('turns a unique-constraint violation into a 409 without naming the column', () => {
+    const { filter } = makeFilter();
+    const { host, res } = makeHost();
+    const e = new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`email`)', {
+      code: 'P2002',
+      clientVersion: '6.19.3',
+    });
+    filter.catch(e, host as never);
+
+    expect(res.status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    // Prisma's own message names the table and column, which maps the schema.
+    expect(JSON.stringify(body(res))).not.toContain('email');
+  });
+
+  it('reports an unreachable database as 503, not 500', () => {
+    const { filter } = makeFilter();
+    const { host, res } = makeHost();
+    const e = new Prisma.PrismaClientKnownRequestError('Can’t reach database server', {
+      code: 'P1001',
+      clientVersion: '6.19.3',
+    });
+    filter.catch(e, host as never);
+    // 503 tells a load balancer this instance is unwell; 500 does not.
+    expect(res.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
+  });
+});
+
+describe('redact', () => {
+  it('removes credentials before anything is sent off the machine', () => {
+    const out = redact({
+      email: 'a@b.com',
+      password: 'hunter2',
+      nested: { refreshToken: 'rt_live_123', keep: 'yes' },
+    }) as Record<string, any>;
+
+    expect(out.email).toBe('a@b.com');
+    expect(out.password).toBe('[redacted]');
+    expect(out.nested.refreshToken).toBe('[redacted]');
+    expect(out.nested.keep).toBe('yes');
+  });
+
+  it('drops the value whole rather than truncating it', () => {
+    const out = redact({ accessToken: 'eyJhbGciOi.longtoken' }) as Record<string, string>;
+    // Half a token is still half a token.
+    expect(out.accessToken).not.toContain('eyJ');
+  });
+
+  it('survives cycles and deep nesting without hanging', () => {
+    const a: Record<string, unknown> = { name: 'x' };
+    a.self = a;
+    expect(() => redact(a)).not.toThrow();
+  });
+});
+
+describe('MetricsController', () => {
+  const res = () => ({ setHeader: jest.fn(), send: jest.fn() });
+  const controller = (env: Record<string, string>) =>
+    new MetricsController(new MetricsService(), { get: (k: string, d?: unknown) => env[k] ?? d } as never);
+
+  it('refuses to publish metrics in production without a token', async () => {
+    // Failing closed matters: forgetting the token would otherwise expose
+    // request volumes and route names to anyone.
+    await expect(controller({ NODE_ENV: 'production' }).scrape(undefined, res() as never)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('rejects a wrong token', async () => {
+    await expect(
+      controller({ METRICS_TOKEN: 'secret-token' }).scrape('Bearer wrong-token', res() as never),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('serves the scrape with the right token', async () => {
+    const r = res();
+    await controller({ METRICS_TOKEN: 'secret-token' }).scrape('Bearer secret-token', r as never);
+    expect(r.send).toHaveBeenCalled();
+    expect(r.send.mock.calls[0][0]).toContain('http_requests_total');
+  });
+
+  it('works without a token on a development server', async () => {
+    const r = res();
+    await controller({ NODE_ENV: 'development' }).scrape(undefined, r as never);
+    expect(r.send).toHaveBeenCalled();
+  });
+});

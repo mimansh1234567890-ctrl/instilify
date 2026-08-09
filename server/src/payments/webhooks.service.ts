@@ -3,6 +3,7 @@ import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
 import { LedgerService } from '../ledger/ledger.service';
+import { MetricsService } from '../observability/metrics.service';
 import type { NormalisedEvent } from './payment-provider.interface';
 
 /**
@@ -27,7 +28,15 @@ export class WebhooksService {
   constructor(
     private prisma: PrismaService,
     private ledger: LedgerService,
+    private metrics: MetricsService,
   ) {}
+
+  /** Counted by outcome: a rise in `failed` is money not moving. */
+  private count(provider: string, event: NormalisedEvent, outcome: string) {
+    // event.type is a fixed set, so it is safe as a label. The event *id*
+    // never is — that would be one series per webhook.
+    this.metrics.webhooksReceived.inc({ provider, type: event.type, outcome });
+  }
 
   async handle(provider: string, event: NormalisedEvent): Promise<{ status: string }> {
     // Record first. If processing throws, the row is the evidence that it
@@ -37,6 +46,7 @@ export class WebhooksService {
     });
 
     if (existing?.status === 'PROCESSED' || existing?.status === 'IGNORED') {
+      this.count(provider, event, 'duplicate');
       return { status: 'duplicate' };
     }
 
@@ -53,12 +63,14 @@ export class WebhooksService {
 
     try {
       const outcome = await this.apply(provider, event);
+      this.count(provider, event, outcome.toLowerCase());
       await this.prisma.webhookEvent.update({
         where: { provider_eventId: { provider, eventId: event.id } },
         data: { status: outcome, processedAt: new Date() },
       });
       return { status: outcome.toLowerCase() };
     } catch (err) {
+      this.count(provider, event, 'failed');
       const message = err instanceof Error ? err.message : String(err);
       await this.prisma.webhookEvent.update({
         where: { provider_eventId: { provider, eventId: event.id } },

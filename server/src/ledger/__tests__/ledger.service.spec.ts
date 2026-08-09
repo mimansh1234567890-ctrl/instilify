@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 
+import { MetricsService } from '../../observability/metrics.service';
 import { LedgerService } from '../ledger.service';
 
 /**
@@ -27,7 +28,7 @@ function makeService(opts: { existingPosting?: unknown; groupBy?: unknown[]; acc
       findMany: jest.fn().mockResolvedValue([]),
     },
   };
-  return { service: new LedgerService(prisma as never), prisma };
+  return { service: new LedgerService(prisma as never, new MetricsService()), prisma };
 }
 
 const legs = (debit: bigint, credit: bigint) => [

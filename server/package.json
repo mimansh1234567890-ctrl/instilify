@@ -28,6 +28,7 @@
     "@nestjs/throttler": "^6.5.0",
     "@nestjs/websockets": "^11.0.0",
     "@prisma/client": "^6.0.0",
+    "@sentry/node": "^10.69.0",
     "bcryptjs": "^2.4.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
@@ -39,6 +40,7 @@
     "openai": "^4.70.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "prom-client": "^15.1.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "stripe": "^17.0.0",
@@ -72,12 +74,7 @@
       "json"
     ],
     "transform": {
-      "^.+\\.ts$": [
-        "ts-jest",
-        {
-          "isolatedModules": true
-        }
-      ]
+      "^.+\\.ts$": "ts-jest"
     },
     "maxWorkers": "50%"
   }

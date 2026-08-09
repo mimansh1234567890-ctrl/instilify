@@ -234,7 +234,21 @@ every org-owned query.
   URLs and per-owner access checks. The existing `File` model already had the
   right columns, so no schema change was needed. 26 tests.
 
-**Still open in P2:** error monitoring, metrics.
+- **Error monitoring.** There was no exception filter at all, so an unexpected
+  throw became a bare 500 that nothing recorded, and a Prisma error returned
+  its own message — which names tables and columns. Now a global filter keeps
+  the status and message of expected failures, returns a generic message plus
+  a request id for everything else, and sends the real error to an
+  `ErrorReporter` (console in development, Sentry when `SENTRY_DSN` is set).
+  Credentials are redacted before anything leaves the process.
+- **Metrics.** A Prometheus endpoint at `GET /api/metrics`, covering request
+  count and duration, ledger postings by outcome, and webhooks by outcome —
+  the last two because a refused payout is a well-handled 400 and therefore
+  invisible in HTTP status codes. Routes are labelled by path *template*, so
+  ids never become one series each. The endpoint requires `METRICS_TOKEN` and
+  refuses to answer in production without it.
+
+**P2 is complete.**
 
 One deliberate non-change: the upload path ignores the client's declared
 `Content-Type` entirely rather than rejecting when it disagrees with the bytes.
@@ -258,9 +272,9 @@ Each phase ends green on `tsc`, tests and build, and is committed separately.
 **P1 — make money safe. ~~Pending~~ done**, except the Cashfree adapter and
 removing the `Transaction`/ledger double bookkeeping.
 
-**P2 — make it operable.** ~~Health, readiness, request ids~~ done. ~~Object
-storage behind an interface with signed URLs and MIME/size validation~~ done.
-Remaining: error monitoring; metrics.
+**P2 — make it operable. ~~Pending~~ done.** Health, readiness, request ids;
+object storage behind an interface with signed URLs and MIME/size validation;
+error monitoring; metrics.
 
 **P3 — close the tenancy hole.** Scope every organization-owned query
 server-side. Never accept an org id from the client.

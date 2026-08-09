@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
+import { MetricsService } from '../observability/metrics.service';
 
 /**
  * Double-entry ledger.
@@ -38,7 +39,22 @@ export type AccountRef = {
 
 @Injectable()
 export class LedgerService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private metrics: MetricsService,
+  ) {}
+
+  /**
+   * Counted by outcome, because the interesting failures here are invisible in
+   * HTTP status codes — a refused payout is a well-handled 400, and a rise in
+   * `insufficient` or `unbalanced` is the thing worth alerting on.
+   *
+   * `refType` is a small fixed set (campaign, payout, refund, withdrawal), so
+   * it is safe as a label; an id never would be.
+   */
+  private count(refType: string | undefined, outcome: string) {
+    this.metrics.ledgerPostings.inc({ kind: refType ?? 'other', outcome });
+  }
 
   /** Finds or creates the account for a (type, user, currency) triple. */
   async accountFor(ref: AccountRef): Promise<string> {
@@ -92,6 +108,7 @@ export class LedgerService {
     if (debits !== credits) {
       // Refusing here is the whole point: an unbalanced posting is a bug that
       // would otherwise become a silent discrepancy nobody can trace later.
+      this.count(params.refType, 'unbalanced');
       throw new BadRequestException(
         `Posting does not balance: debits ${debits} vs credits ${credits}`,
       );
@@ -101,8 +118,12 @@ export class LedgerService {
       where: { idempotencyKey },
       include: { entries: true },
     });
-    if (already) return already;
+    if (already) {
+      this.count(params.refType, 'duplicate');
+      return already;
+    }
 
+    this.count(params.refType, 'posted');
     return this.prisma.ledgerPosting.create({
       data: {
         idempotencyKey,
@@ -157,6 +178,7 @@ export class LedgerService {
       }
 
       if (balance < params.required) {
+        this.count(params.refType, 'insufficient');
         throw new BadRequestException('Insufficient balance');
       }
 
@@ -164,8 +186,12 @@ export class LedgerService {
         where: { idempotencyKey: params.idempotencyKey },
         include: { entries: true },
       });
-      if (already) return already;
+      if (already) {
+        this.count(params.refType, 'duplicate');
+        return already;
+      }
 
+      this.count(params.refType, 'posted');
       return tx.ledgerPosting.create({
         data: {
           idempotencyKey: params.idempotencyKey,

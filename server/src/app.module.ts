@@ -19,6 +19,7 @@ import { UploadsModule } from './uploads/uploads.module';
 import { PrismaModule } from './common/prisma.module';
 import { RedisModule } from './common/redis.module';
 import { StorageModule } from './storage/storage.module';
+import { ObservabilityModule } from './observability/observability.module';
 
 @Module({
   imports: [
@@ -27,6 +28,8 @@ import { StorageModule } from './storage/storage.module';
     // could be hammered. 120/min is generous for real use and still caps a
     // brute-force attempt.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    // First, so its filter and interceptor wrap everything below it.
+    ObservabilityModule,
     PrismaModule,
     RedisModule,
     StorageModule,
