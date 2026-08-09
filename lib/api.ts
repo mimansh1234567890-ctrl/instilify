@@ -31,6 +31,18 @@ export class ApiError extends Error {
   }
 }
 
+export type UploadedFile = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  folder: string;
+  /** Time-limited. Do not persist it — call refreshFileUrl when it expires. */
+  url: string;
+  expiresIn: number;
+  createdAt: string;
+};
+
 type RequestOptions = {
   method?: string;
   body?: any;
@@ -288,20 +300,53 @@ class ApiClient {
 
   // ── Uploads ──
 
-  async uploadFile(uri: string, type: string = 'image/jpeg') {
+  /**
+   * Uploads a file and returns it with a signed URL.
+   *
+   * `type` is only a hint for the multipart part — the server reads the real
+   * type from the file's own bytes, so a wrong guess here is harmless.
+   */
+  async uploadFile(uri: string, type: string = 'image/jpeg'): Promise<UploadedFile> {
     const formData = new FormData();
-    formData.append('file', { uri, type, name: `upload.${type.split('/')[1]}` } as any);
+    formData.append('file', { uri, type, name: uri.split('/').pop() || 'upload' } as any);
 
     const res = await fetch(`${API_BASE}/uploads`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-      },
+      // Content-Type is left unset on purpose: fetch has to add the multipart
+      // boundary itself, and setting it by hand produces a body the server
+      // cannot parse.
+      headers: { Authorization: `Bearer ${this.accessToken}` },
       body: formData,
     });
 
-    if (!res.ok) throw new Error('Upload failed');
+    if (!res.ok) {
+      // The server explains *why* — file too large, type not allowed. Throwing
+      // a flat 'Upload failed' would hide the one detail the user can act on.
+      const message = await res
+        .json()
+        .then((b: any) => b?.message ?? 'Upload failed')
+        .catch(() => 'Upload failed');
+      throw new ApiError(res.status, Array.isArray(message) ? message[0] : message);
+    }
     return res.json();
+  }
+
+  listFiles(folder?: string): Promise<UploadedFile[]> {
+    return this.request(`/uploads${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`);
+  }
+
+  /**
+   * A fresh link for a file already uploaded.
+   *
+   * Signed URLs expire, so a stored one eventually stops loading. Call this
+   * instead of caching the URL.
+   */
+  refreshFileUrl(id: string): Promise<UploadedFile> {
+    return this.request(`/uploads/${id}/url`);
+  }
+
+  deleteFile(id: string) {
+    return this.request(`/uploads/${id}`, { method: 'DELETE' });
   }
 }
 

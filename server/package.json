@@ -1,7 +1,7 @@
 {
   "name": "instilify-server",
   "version": "1.0.0",
-  "description": "Instilify — Creator Commerce API",
+  "description": "Instilify \u2014 Creator Commerce API",
   "scripts": {
     "dev": "nest start --watch",
     "start": "node dist/main",
@@ -15,6 +15,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1106.0",
+    "@aws-sdk/s3-request-presigner": "^3.1106.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",
@@ -68,6 +70,15 @@
       "ts",
       "js",
       "json"
-    ]
+    ],
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "isolatedModules": true
+        }
+      ]
+    },
+    "maxWorkers": "50%"
   }
 }

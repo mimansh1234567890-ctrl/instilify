@@ -1,7 +1,20 @@
-import { Controller, Post, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { MAX_BYTES } from '../storage/storage.interface';
 import { UploadsService } from './uploads.service';
 
 @ApiTags('uploads')
@@ -13,9 +26,27 @@ export class UploadsController {
 
   @Post()
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 50 * 1024 * 1024 } }))
-  async upload(@UploadedFile() file: Express.Multer.File) {
-    const url = await this.uploadsService.saveFile(file);
-    return { url };
+  // memoryStorage: the buffer has to be in hand to read its magic bytes before
+  // deciding whether to keep it. Bounded by MAX_BYTES so a large upload is
+  // rejected at the edge rather than after it is all in memory.
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
+  async upload(@Req() req: any, @UploadedFile() file: Express.Multer.File, @Query('folder') folder?: string) {
+    return this.uploadsService.upload(req.user.id, file, folder || '/');
+  }
+
+  @Get()
+  async list(@Req() req: any, @Query('folder') folder?: string) {
+    return this.uploadsService.list(req.user.id, folder);
+  }
+
+  /** Re-signs an expired link for a file the caller owns. */
+  @Get(':id/url')
+  async url(@Req() req: any, @Param('id') id: string) {
+    return this.uploadsService.signedUrlFor(req.user.id, id);
+  }
+
+  @Delete(':id')
+  async remove(@Req() req: any, @Param('id') id: string) {
+    return this.uploadsService.remove(req.user.id, id);
   }
 }

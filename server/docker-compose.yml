@@ -44,6 +44,16 @@ services:
       - "3001:3001"
     env_file:
       - .env
+    environment:
+      # `.env` is written for a developer on the host, where Postgres is
+      # published on 5433 and Redis on 6380. Inside the network neither is
+      # true: `localhost` is this container, and the containers listen on
+      # their real ports. Without these two lines the API crash-looped on
+      # `Can't reach database server at localhost:5432` — the env_file won,
+      # and compose brought up a database nothing could reach.
+      # `environment` overrides `env_file`, which is what makes this work.
+      DATABASE_URL: postgresql://instilify:instilify_dev_2026@postgres:5432/instilify
+      REDIS_URL: redis://redis:6379
     depends_on:
       postgres:
         condition: service_healthy

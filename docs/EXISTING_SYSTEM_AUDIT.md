@@ -82,10 +82,17 @@ container**. Both listened on 5432, the host binding won `localhost`, so the
 app had been talking to a stray host database while `docker compose ps` showed
 a healthy container nobody was using. The container is now on 5433.
 
-**File storage is local disk.** `uploads.service` does `fs.writeFileSync` into
+~~**File storage is local disk.** `uploads.service` does `fs.writeFileSync` into
 a local directory. No S3, no signed URLs, no expiry, no MIME validation, no
 size limit enforcement, no malware scanning. Files are served directly. This
-does not survive a container restart and cannot scale past one instance.
+does not survive a container restart and cannot scale past one instance.~~
+**Fixed.** Uploads now go through a `StorageProvider` interface — S3 (or any
+S3-compatible bucket) when configured, local disk otherwise, with the app
+unaware of which. The type is read from the file's own magic bytes against an
+allowlist, so an executable renamed `.jpg` is refused; keys are generated, not
+built from the client's filename; and reads go through signed URLs that expire.
+Ownership is checked on every re-sign and delete. A production boot without S3
+logs an error rather than failing quietly.
 
 **No webhooks, no idempotency.** Zero webhook endpoints and zero idempotency
 handling. Payment state can therefore only be set by the client path — the
@@ -150,9 +157,10 @@ system and the least ready.
 **Data.** No migrations means no safe schema change. No backups configured. No
 soft delete on most models.
 
-**Operational.** Local-disk uploads make the server stateful — it cannot run
+**Operational.** ~~Local-disk uploads make the server stateful — it cannot run
 more than one instance. No health checks means no orchestrator can tell whether
-it is alive.
+it is alive.~~ Both fixed: storage is behind an interface with an S3 adapter,
+and `/health/live` and `/health/ready` are separate.
 
 **Compliance.** GST fields exist on Invoice, but tax rules are hardcoded at
 18%. No data export, no account deletion, no consent records.
@@ -221,8 +229,18 @@ every org-owned query.
   Redis one surfaced only because a health check called a stopped container
   healthy. Containers are on 5433 and 6380 now.
 
-**Still open in P2:** object storage (uploads are `fs.writeFileSync` to local
-disk, which makes the server stateful), error monitoring, metrics.
+- **Object storage.** Uploads moved behind `StorageProvider` (local + S3),
+  with magic-byte type sniffing, a 50MB cap, generated keys, expiring signed
+  URLs and per-owner access checks. The existing `File` model already had the
+  right columns, so no schema change was needed. 26 tests.
+
+**Still open in P2:** error monitoring, metrics.
+
+One deliberate non-change: the upload path ignores the client's declared
+`Content-Type` entirely rather than rejecting when it disagrees with the bytes.
+Rejecting sounds stricter but only breaks honest clients — the mobile app
+labels every pick `image/jpeg` — and adds nothing, since the sniffed type is
+what gets stored and served either way.
 
 **Payments note:** the initial India provider is **Cashfree**, not Razorpay.
 The interface is provider-agnostic, so this is an adapter plus one line in
@@ -240,9 +258,9 @@ Each phase ends green on `tsc`, tests and build, and is committed separately.
 **P1 — make money safe. ~~Pending~~ done**, except the Cashfree adapter and
 removing the `Transaction`/ledger double bookkeeping.
 
-**P2 — make it operable.** ~~Health, readiness, request ids~~ done. Remaining:
-object storage behind an interface with signed URLs and MIME/size validation;
-error monitoring; metrics.
+**P2 — make it operable.** ~~Health, readiness, request ids~~ done. ~~Object
+storage behind an interface with signed URLs and MIME/size validation~~ done.
+Remaining: error monitoring; metrics.
 
 **P3 — close the tenancy hole.** Scope every organization-owned query
 server-side. Never accept an org id from the client.

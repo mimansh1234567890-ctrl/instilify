@@ -56,3 +56,8 @@ web/build/
 
 # test output
 coverage/
+
+# Locally stored uploads. User content, never source — and in production these
+# live in a bucket, not on disk.
+server/uploads/
+uploads/
