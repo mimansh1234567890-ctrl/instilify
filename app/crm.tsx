@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { money, moneyShort } from '../lib/money';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
@@ -54,7 +55,7 @@ function Pipeline() {
             <View style={[s.pipeIndicator, { backgroundColor: config.color }]} />
             <Text style={[s.pipeLabel, { color: config.color }]}>{config.label}</Text>
             <Text style={s.pipeCount}>{count}</Text>
-            <Text style={s.pipeValue}>${(value / 1000).toFixed(0)}K</Text>
+            <Text style={s.pipeValue}>{moneyShort(value)}</Text>
           </View>
         );
       })}
@@ -95,7 +96,7 @@ function ContactRow({ contact }: { contact: Contact }) {
 
       {/* Value */}
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={s.contactValue}>${contact.value.toLocaleString()}</Text>
+        <Text style={s.contactValue}>{money(contact.value)}</Text>
         <Text style={s.contactTime}>{contact.lastContact}</Text>
       </View>
     </TouchableOpacity>
@@ -131,7 +132,7 @@ export default function CRMScreen() {
       {/* Pipeline Total */}
       <View style={s.pipelineHeader}>
         <Text style={s.sectionLabel}>Sales Pipeline</Text>
-        <Text style={s.pipelineTotal}>${(totalPipeline / 1000).toFixed(0)}K in pipeline</Text>
+        <Text style={s.pipelineTotal}>{moneyShort(totalPipeline)} in pipeline</Text>
       </View>
 
       {/* Pipeline View */}

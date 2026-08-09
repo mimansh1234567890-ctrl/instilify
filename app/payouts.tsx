@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
 import { notReady } from '@/lib/actions';
+import { moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -64,7 +65,7 @@ export default function PayoutsScreen() {
         {/* Summary */}
         <View style={s.summaryRow}>
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.mint }]}>₹{(totalPaid / 100000).toFixed(1)}L</Text>
+            <Text style={[s.summaryValue, { color: palette.mint }]}>{moneyShort(totalPaid)}</Text>
             <Text style={s.summaryLabel}>Total Paid</Text>
           </View>
           <View style={s.summaryCard}>

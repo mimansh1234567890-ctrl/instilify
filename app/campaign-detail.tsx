@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
-import { money } from '@/lib/money';
+import { money, moneyShort } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
 import { showToast } from '@/components/Toast';
 import * as Haptics from 'expo-haptics';
@@ -120,7 +120,7 @@ export default function CampaignDetailScreen() {
 
               <View style={s.heroStats}>
                 <View style={s.heroStat}>
-                  <Text style={s.heroStatValue}>${(campaign.budget / 1000).toFixed(0)}K</Text>
+                  <Text style={s.heroStatValue}>{moneyShort(campaign.budget)}</Text>
                   <Text style={s.heroStatLabel}>Budget</Text>
                 </View>
                 <View style={s.heroStatDivider} />
@@ -149,8 +149,8 @@ export default function CampaignDetailScreen() {
               style={[s.progressFill, { width: `${progress}%` as any }]} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={s.budgetSub}>${campaign.spent.toLocaleString()} spent</Text>
-            <Text style={s.budgetSub}>${campaign.budget.toLocaleString()} total</Text>
+            <Text style={s.budgetSub}>{money(campaign.spent)} spent</Text>
+            <Text style={s.budgetSub}>{money(campaign.budget)} total</Text>
           </View>
         </View>
 

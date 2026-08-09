@@ -1,0 +1,74 @@
+/**
+ * The rupee ⇄ paise boundary, server side.
+ *
+ * Every monetary column is BigInt in minor units. These are the only functions
+ * that should ever multiply or divide by 100 — an ad-hoc `/ 100` somewhere in
+ * a service is how ₹9,500 once rendered as ₹9,50,000.
+ *
+ * Mirrors `lib/money.ts` in the app, deliberately: the same names on both
+ * sides make a mismatched unit obvious in review.
+ */
+
+/** Minor units per major unit. INR and USD both use 100. */
+const MINOR = 100n;
+
+/**
+ * Rupees (as typed by a human) → paise.
+ *
+ * Rejects anything finer than a paisa. That is not pedantry: 1.005 has no
+ * exact binary representation, so the nearest double is 1.00499999999999989,
+ * and rounding it silently yields 100 paise when the caller meant 101. There
+ * is no way to recover the intent from the double, so the honest response is
+ * to refuse rather than to guess and be wrong half the time.
+ */
+export function toMinor(major: number): bigint {
+  if (!Number.isFinite(major)) throw new Error('Amount must be a finite number');
+
+  const scaled = major * 100;
+  const rounded = Math.round(scaled);
+  // A tolerance, not an equality check: 19.99 * 100 is 1998.9999999999998,
+  // which is a representation artefact rather than sub-paisa precision.
+  if (Math.abs(scaled - rounded) > 1e-6) {
+    throw new Error(`Amount ${major} is finer than a paisa`);
+  }
+  return BigInt(rounded);
+}
+
+/**
+ * Paise → rupees, for display only.
+ *
+ * Returns a Number, which is correct at the edge and wrong anywhere else — do
+ * not feed the result back into a calculation.
+ */
+export function fromMinor(minor: bigint | number): number {
+  return Number(minor) / 100;
+}
+
+/** Absolute value. `Math.abs` does not accept a BigInt. */
+export function absMinor(value: bigint): bigint {
+  return value < 0n ? -value : value;
+}
+
+/**
+ * A ratio between two amounts, as a Number.
+ *
+ * BigInt division truncates — `7n / 2n` is `3n` — so a percentage computed in
+ * BigInt space silently loses its fraction. Converting first is right here
+ * precisely because the result is not money.
+ */
+export function ratio(numerator: bigint, denominator: bigint): number {
+  if (denominator === 0n) return 0;
+  return Number(numerator) / Number(denominator);
+}
+
+/**
+ * Splits an amount by a percentage without losing a paisa.
+ *
+ * The remainder goes to the larger part rather than disappearing: a 5% fee on
+ * ₹99.99 is 499.95 paise, and the half-paisa has to land somewhere. Rounding
+ * both parts independently is what makes fee + net stop equalling the total.
+ */
+export function splitByPercent(total: bigint, percent: number): { fee: bigint; net: bigint } {
+  const fee = (total * BigInt(Math.round(percent * 100))) / 10000n;
+  return { fee, net: total - fee };
+}

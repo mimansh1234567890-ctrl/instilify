@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -74,7 +75,7 @@ export default function CreatorDetailScreen() {
           {[
             { value: creator.totalFollowers, label: 'Followers', color: palette.primary },
             { value: creator.avgEngagement, label: 'Engagement', color: palette.mint },
-            { value: `$${(creator.ratePerPost / 1000).toFixed(0)}K`, label: 'Per Post', color: palette.amber },
+            { value: moneyShort(creator.ratePerPost), label: 'Per Post', color: palette.amber },
             { value: String(creator.stats.rating), label: 'Rating', color: palette.pink },
           ].map((stat, i) => (
             <View key={i} style={s.statCard}>

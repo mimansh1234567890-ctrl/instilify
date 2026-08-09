@@ -65,20 +65,30 @@ export class InvoicesService {
 
     for (const item of data.lineItems) {
       if (!item.description?.trim()) throw new BadRequestException('Every line item needs a description');
-      if (!Number.isFinite(item.qty) || item.qty <= 0) throw new BadRequestException('Quantity must be greater than zero');
-      if (!Number.isFinite(item.rate) || item.rate < 0) throw new BadRequestException('Rate cannot be negative');
+      if (!Number.isInteger(item.qty) || item.qty <= 0) throw new BadRequestException('Quantity must be a whole number greater than zero');
+      // Rates arrive in paise, so a fraction is not a smaller amount — it is a
+      // caller that has sent rupees by mistake, and accepting it would bill
+      // them a hundredth of what they meant.
+      if (!Number.isInteger(item.rate) || item.rate < 0) {
+        throw new BadRequestException('Rate must be a whole number of paise, not rupees');
+      }
     }
 
     const recipient = await this.prisma.user.findUnique({ where: { id: data.toUserId }, select: { id: true } });
     if (!recipient) throw new NotFoundException('That recipient does not exist');
 
-    const subtotal = data.lineItems.reduce((sum, i) => sum + i.qty * i.rate, 0);
-    const discount = Math.max(0, data.discount ?? 0);
+    // BigInt from here down. Every amount is paise, matching the columns and
+    // the rest of the API — nothing on the wire is in rupees.
+    const subtotal = data.lineItems.reduce((sum, i) => sum + BigInt(i.qty) * BigInt(i.rate), 0n);
+    const discount = BigInt(Math.max(0, Math.round(data.discount ?? 0)));
     if (discount > subtotal) throw new BadRequestException('Discount cannot exceed the subtotal');
 
     const taxRate = data.taxRate ?? DEFAULT_TAX_RATE;
     const taxable = subtotal - discount;
-    const taxAmount = Math.round(taxable * (taxRate / 100));
+    // taxRate is a percentage and genuinely fractional, so it is scaled to
+    // basis points to keep the multiplication in integer space. Dividing last
+    // means an 18% tax on 1 paisa rounds once, at the end, rather than twice.
+    const taxAmount = (taxable * BigInt(Math.round(taxRate * 100))) / 10000n;
     const total = taxable + taxAmount;
 
     return this.prisma.invoice.create({

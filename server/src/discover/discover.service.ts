@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fromMinor } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import OpenAI from 'openai';
@@ -89,7 +90,7 @@ export class DiscoverService {
 
     // Use OpenAI to rank creators
     const creatorsText = allCreators.map((c, i) =>
-      `${i + 1}. ${c.user.name} (@${c.user.handle}) — ${c.niche}, ${c.totalFollowers} followers, ${c.avgEngagement}% engagement, $${c.ratePerPost / 100}/post`
+      `${i + 1}. ${c.user.name} (@${c.user.handle}) — ${c.niche}, ${c.totalFollowers} followers, ${c.avgEngagement}% engagement, ₹${fromMinor(c.ratePerPost)}/post`
     ).join('\n');
 
     try {

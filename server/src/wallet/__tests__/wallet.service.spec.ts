@@ -152,13 +152,13 @@ describe('releaseEscrow', () => {
     // $transaction receives Prisma promises, so read the data off the calls
     // that produced them.
     const credit = prisma.transaction.create.mock.calls[0][0].data;
-    expect(credit.amount).toBe(9500);
-    expect(credit.fee).toBe(500);
+    expect(credit.amount).toBe(9500n);
+    expect(credit.fee).toBe(500n);
     // Creator payout plus fee equals what was held — never more.
-    expect(credit.amount + credit.fee).toBe(10000);
+    expect(credit.amount + credit.fee).toBe(10000n);
 
     const walletWrite = prisma.wallet.update.mock.calls[0][0].data;
-    expect(walletWrite.balance).toEqual({ increment: 9500 });
+    expect(walletWrite.balance).toEqual({ increment: 9500n });
   });
 });
 

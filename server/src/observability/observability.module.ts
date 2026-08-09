@@ -2,6 +2,7 @@ import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 
+import { BigIntSerializerInterceptor } from '../common/bigint-serializer.interceptor';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { ConsoleErrorReporter } from './console.reporter';
 import { ERROR_REPORTER } from './error-reporter.interface';
@@ -39,6 +40,9 @@ import { SentryErrorReporter } from './sentry.reporter';
     },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
+    // After the metrics interceptor, so it is the last thing to touch the
+    // response before serialization.
+    { provide: APP_INTERCEPTOR, useClass: BigIntSerializerInterceptor },
   ],
   exports: [ERROR_REPORTER, MetricsService],
 })

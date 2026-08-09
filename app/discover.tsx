@@ -10,6 +10,7 @@ import { showToast } from '@/components/Toast';
 import { creatorCategories, creators as seedCreators, initials, type Creator } from '@/constants/mockData';
 import { api } from '@/lib/api';
 import { alpha, gradients, palette } from '@/constants/theme';
+import { money, fromMinor } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 const CARD_W = (width - 52) / 2;
@@ -49,7 +50,7 @@ function creatorFromServer(c: ServerCreator, i: number): Creator {
     followers: compact(c.totalFollowers ?? 0),
     engagement: `${(c.avgEngagement ?? 0).toFixed(1)}%`,
     // Server stores rate in cents.
-    rate: `$${Math.round((c.ratePerPost ?? 0) / 100).toLocaleString('en-US')}`,
+    rate: money(fromMinor(c.ratePerPost ?? 0)),
     niche: c.niche ?? 'General',
     category: c.category ?? 'All',
     colors: GRADIENTS[i % GRADIENTS.length],

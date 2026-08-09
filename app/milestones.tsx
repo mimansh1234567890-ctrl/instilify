@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -88,11 +89,11 @@ export default function MilestonesScreen() {
           </View>
           <View style={s.campaignStats}>
             <View style={s.campaignStat}>
-              <Text style={[s.campaignStatValue, { color: palette.mint }]}>₹{(completedAmount / 1000).toFixed(0)}K</Text>
+              <Text style={[s.campaignStatValue, { color: palette.mint }]}>{moneyShort(completedAmount)}</Text>
               <Text style={s.campaignStatLabel}>Released</Text>
             </View>
             <View style={s.campaignStat}>
-              <Text style={[s.campaignStatValue, { color: palette.amber }]}>₹{(totalAmount / 1000).toFixed(0)}K</Text>
+              <Text style={[s.campaignStatValue, { color: palette.amber }]}>{moneyShort(totalAmount)}</Text>
               <Text style={s.campaignStatLabel}>Total</Text>
             </View>
             <View style={s.campaignStat}>

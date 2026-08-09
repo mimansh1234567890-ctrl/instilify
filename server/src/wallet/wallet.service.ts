@@ -1,10 +1,17 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { fromMinor, splitByPercent } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
 import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
+
+/**
+ * Instilify's cut. One constant, because the two places that charged it had
+ * the rate written out separately and could drift apart.
+ */
+const PLATFORM_FEE_PERCENT = 5;
 
 @Injectable()
 export class WalletService {
@@ -42,13 +49,16 @@ export class WalletService {
     // missed write shows up as a mismatch rather than as a wrong number nobody
     // can explain. wallet.balance is still maintained as a cache, and both are
     // returned during the changeover so drift is visible instead of silent.
-    const ledgerAvailable = Number(await this.ledger.availableBalance(userId));
+    // Kept as BigInt throughout. Converting to Number to subtract would put
+    // the drift check itself in floating point, which is the thing it exists
+    // to detect.
+    const ledgerAvailable = await this.ledger.availableBalance(userId);
     const drift = ledgerAvailable - wallet.balance;
 
     return {
       available: ledgerAvailable,
-      pending: pending._sum.netAmount || 0,
-      escrow: (escrowTotal._sum.amount || 0) - (escrowTotal._sum.creatorAmount || 0),
+      pending: pending._sum.netAmount ?? 0n,
+      escrow: (escrowTotal._sum.amount ?? 0n) - (escrowTotal._sum.creatorAmount ?? 0n),
       totalEarned: wallet.totalEarned,
       totalWithdrawn: wallet.totalWithdrawn,
       /** Diagnostics for the cutover; drops out once the column is removed. */
@@ -74,12 +84,12 @@ export class WalletService {
 
   /** Fund a campaign escrow. */
   async fundEscrow(campaignId: string, brandUserId: string, creatorUserId: string, amount: number) {
-    const platformFee = Math.round(amount * 0.05);
-    const creatorAmount = amount - platformFee;
+    const minor = BigInt(Math.round(amount));
+    const { fee: platformFee, net: creatorAmount } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
 
     // Create Stripe PaymentIntent
     const paymentIntent = await this.payments.createIntent({
-      money: { amount: BigInt(Math.round(amount)), currency: 'INR' },
+      money: { amount: minor, currency: 'INR' },
       idempotencyKey: `escrow-fund:${campaignId}:${creatorUserId}:${amount}`,
       metadata: {
         campaignId,
@@ -102,7 +112,7 @@ export class WalletService {
         campaignId,
         brandId: brandUserId,
         creatorId: creatorUserId,
-        amount,
+        amount: minor,
         platformFee,
         creatorAmount,
         status: EscrowStatus.FUNDED,
@@ -116,9 +126,9 @@ export class WalletService {
         walletId: brandWallet.id,
         type: TransactionType.ESCROW_FUND,
         status: TransactionStatus.COMPLETED,
-        amount: -amount,
-        fee: 0,
-        netAmount: -amount,
+        amount: -minor,
+        fee: 0n,
+        netAmount: -minor,
         description: `Escrow funded for campaign`,
         referenceType: 'escrow',
         referenceId: escrow.id,
@@ -156,13 +166,17 @@ export class WalletService {
       throw new BadRequestException('This escrow has already been settled');
     }
 
+    const minor = BigInt(Math.round(amount));
+
     // Never release more than is actually held.
-    if (amount > escrow.creatorAmount) {
-      throw new BadRequestException(`Only ${escrow.creatorAmount} is held in this escrow`);
+    if (minor > escrow.creatorAmount) {
+      throw new BadRequestException(`Only ${fromMinor(escrow.creatorAmount)} is held in this escrow`);
     }
 
-    const platformFee = Math.round(amount * 0.05);
-    const creatorPayout = amount - platformFee;
+    // Split in integer space so the parts always add back to the whole. Two
+    // independent roundings are what makes fee + payout stop equalling the
+    // amount, and that gap lands in nobody's account.
+    const { fee: platformFee, net: creatorPayout } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
 
     // Get or create creator wallet
     const creatorWallet = await this.prisma.wallet.upsert({
@@ -182,14 +196,14 @@ export class WalletService {
     const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE });
 
     await this.ledger.post({
-      idempotencyKey: `escrow-release:${escrowId}:${amount}`,
+      idempotencyKey: `escrow-release:${escrowId}:${minor}`,
       description: 'Escrow released to creator',
       refType: 'escrow',
       refId: escrowId,
       legs: [
-        { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: BigInt(Math.round(amount)) },
-        { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: BigInt(Math.round(creatorPayout)) },
-        { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: BigInt(Math.round(platformFee)) },
+        { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: minor },
+        { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: creatorPayout },
+        { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: platformFee },
       ],
     });
 
@@ -229,7 +243,11 @@ export class WalletService {
       }),
     ]);
 
-    return { released: creatorPayout / 100, fee: platformFee / 100 };
+    // Paise, like every other amount this API returns. Dividing by 100 here
+    // made this one response speak rupees while `getBalance` next to it spoke
+    // paise — the app then had to know which was which, and that is exactly
+    // how a hundredfold error gets in.
+    return { released: creatorPayout, fee: platformFee };
   }
 
   /** Creator requests payout to their bank. */

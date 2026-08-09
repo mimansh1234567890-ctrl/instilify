@@ -24,6 +24,7 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
 import { setBiometricEnabled, isBiometricAvailable, getBiometricType } from '@/lib/biometric';
+import { SYMBOL, parseMoney, toMinor } from '../lib/money';
 
 const NICHES = [
   { label: 'Lifestyle', icon: '✨' }, { label: 'Tech', icon: '💻' },
@@ -156,7 +157,9 @@ export default function ProfileSetupScreen() {
           niche,
           category,
           platforms: selectedPlatforms.map(p => p.toLowerCase()),
-          ratePerPost: rate ? Math.round(parseFloat(rate) * 100) : 0,
+          // Through toMinor, not a hand-rolled * 100: one boundary, one
+          // place to be wrong.
+          ratePerPost: rate ? toMinor(parseMoney(rate)) : 0,
         });
       }
 
@@ -321,7 +324,7 @@ export default function ProfileSetupScreen() {
 
             <Text style={[s.label, { marginTop: 20 }]}>Rate per post (optional)</Text>
             <View style={s.inputWrap}>
-              <Text style={s.atSign}>$</Text>
+              <Text style={s.atSign}>{SYMBOL}</Text>
               <TextInput
                 value={rate}
                 onChangeText={setRate}

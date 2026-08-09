@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { absMinor, ratio } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { TransactionStatus, CampaignStatus } from '@prisma/client';
 
@@ -35,13 +36,16 @@ export class AnalyticsService {
       }),
     ]);
 
-    const spend = Math.abs(totalSpend._sum.amount || 0);
-    const earned = totalEarned._sum.amount || 0;
+    // Sums come back as BigInt now, so Math.abs does not apply.
+    const spend = absMinor(totalSpend._sum.amount ?? 0n);
+    const earned = totalEarned._sum.amount ?? 0n;
 
     return {
       spend,
       earned,
-      roi: spend > 0 ? Math.round((earned / spend) * 100) : 0,
+      // Through `ratio`, because BigInt division truncates — `7n / 2n` is
+      // `3n`, so an ROI computed in BigInt space quietly loses its fraction.
+      roi: Math.round(ratio(earned, spend) * 100),
       activeCampaigns,
       totalCampaigns,
       totalCreators,
@@ -59,18 +63,18 @@ export class AnalyticsService {
     });
 
     // Group by month
-    const monthly = new Map<string, number>();
+    const monthly = new Map<string, bigint>();
     for (let i = 0; i < months; i++) {
       const d = new Date();
       d.setMonth(d.getMonth() - i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      monthly.set(key, 0);
+      monthly.set(key, 0n);
     }
 
     for (const tx of transactions) {
       const key = `${tx.createdAt.getFullYear()}-${String(tx.createdAt.getMonth() + 1).padStart(2, '0')}`;
       if (monthly.has(key)) {
-        monthly.set(key, (monthly.get(key) || 0) + Math.abs(tx.amount));
+        monthly.set(key, (monthly.get(key) ?? 0n) + absMinor(tx.amount));
       }
     }
 

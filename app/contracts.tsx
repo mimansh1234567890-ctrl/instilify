@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { money, moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -62,7 +63,7 @@ function ContractCard({ contract }: { contract: Contract }) {
       <View style={s.cardFooter}>
         <View style={s.cardStat}>
           <Ionicons name="cash-outline" size={14} color={palette.textDim} />
-          <Text style={s.cardStatText}>${contract.amount.toLocaleString()}</Text>
+          <Text style={s.cardStatText}>{money(contract.amount)}</Text>
         </View>
         <View style={s.cardStat}>
           <Ionicons name="calendar-outline" size={14} color={palette.textDim} />
@@ -142,7 +143,7 @@ export default function ContractsScreen() {
         {[
           { label: 'Active', value: MOCK_CONTRACTS.filter(c => c.status === 'ACTIVE').length, color: palette.mint },
           { label: 'Pending', value: MOCK_CONTRACTS.filter(c => c.status === 'PENDING_SIGNATURE').length, color: palette.amber },
-          { label: 'Total Value', value: `$${(MOCK_CONTRACTS.reduce((s, c) => s + c.amount, 0) / 1000).toFixed(0)}K`, color: palette.primary },
+          { label: 'Total Value', value: moneyShort(MOCK_CONTRACTS.reduce((s, c) => s + c.amount, 0)), color: palette.primary },
         ].map((stat, i) => (
           <View key={i} style={s.statCard}>
             <Text style={[s.statValue, { color: stat.color }]}>{stat.value}</Text>

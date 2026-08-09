@@ -177,141 +177,160 @@ enum DisputeStatus {
 // CORE: Organizations & Users
 // ═══════════════════════════════════════════
 
+// ═══════════════════════════════════════════════════════════════
+// MONEY
+//
+// Every monetary column is BigInt in the currency's MINOR unit —
+// paise for INR, cents for USD. ₹9,500 is stored as 950000.
+//
+// Not a style preference. In a Float, 0.1 + 0.2 !== 0.3, and across a
+// ledger that error compounds silently until the books stop balancing.
+// The columns below were Float until this migration.
+//
+// The unit boundary is at the edges only: `toMinor`/`fromMinor` in
+// server/src/common/money.ts and lib/money.ts. Nothing in between should
+// ever divide by 100 — that is how ₹9,500 once displayed as ₹9,50,000.
+//
+// Percentages, ratings and scores stay Float on purpose: taxRate,
+// commissionRate, completionRate, avgEngagement, avgRating, aiMatchScore,
+// roi. Those are genuinely fractional and are not money.
+// ═══════════════════════════════════════════════════════════════
+
 model Organization {
-  id                String    @id @default(uuid())
-  name              String
-  slug              String    @unique
-  logoUrl           String?
-  industry          String?
-  size              String?
-  website           String?
-  tier              SubscriptionTier @default(FREE)
-  stripeCustomerId  String?
-  settings          Json      @default("{}")
-  metadata          Json      @default("{}")
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  deletedAt         DateTime?
+  id               String           @id @default(uuid())
+  name             String
+  slug             String           @unique
+  logoUrl          String?
+  industry         String?
+  size             String?
+  website          String?
+  tier             SubscriptionTier @default(FREE)
+  stripeCustomerId String?
+  settings         Json             @default("{}")
+  metadata         Json             @default("{}")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
 
   // Relations
-  members           OrgMember[]
-  users             User[]
-  campaigns         Campaign[]
-  brandProfiles     BrandProfile[]
-  subscriptions     Subscription[]
-  crmContacts       CrmContact[]
-  crmDeals          CrmDeal[]
-  automations       Automation[]
-  auditLogs         AuditLog[]
+  members       OrgMember[]
+  users         User[]
+  campaigns     Campaign[]
+  brandProfiles BrandProfile[]
+  subscriptions Subscription[]
+  crmContacts   CrmContact[]
+  crmDeals      CrmDeal[]
+  automations   Automation[]
+  auditLogs     AuditLog[]
 
   @@index([slug])
   @@index([tier])
 }
 
 model User {
-  id                String       @id @default(uuid())
-  orgId             String?
-  org               Organization? @relation(fields: [orgId], references: [id])
-  email             String       @unique
-  passwordHash      String?
-  name              String
-  handle            String       @unique
-  avatarUrl         String?
-  bannerUrl         String?
-  bio               String       @default("")
-  role              UserRole     @default(CREATOR)
-  provider          AuthProvider @default(EMAIL)
-  providerId        String?
-  verified          Boolean      @default(false)
-  onboarded         Boolean      @default(false)
-  timezone          String       @default("UTC")
-  locale            String       @default("en")
-  pushToken         String?
-  lastSeenAt        DateTime?
-  metadata          Json         @default("{}")
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  deletedAt         DateTime?
+  id           String        @id @default(uuid())
+  orgId        String?
+  org          Organization? @relation(fields: [orgId], references: [id])
+  email        String        @unique
+  passwordHash String?
+  name         String
+  handle       String        @unique
+  avatarUrl    String?
+  bannerUrl    String?
+  bio          String        @default("")
+  role         UserRole      @default(CREATOR)
+  provider     AuthProvider  @default(EMAIL)
+  providerId   String?
+  verified     Boolean       @default(false)
+  onboarded    Boolean       @default(false)
+  timezone     String        @default("UTC")
+  locale       String        @default("en")
+  pushToken    String?
+  lastSeenAt   DateTime?
+  metadata     Json          @default("{}")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
 
   // Relations
-  orgMemberships    OrgMember[]
-  sessions          Session[]
-  passkeys          Passkey[]
-  twoFactor         TwoFactor?
-  creatorProfile    CreatorProfile?
-  brandProfile      BrandProfile?
-  portfolioItems    PortfolioItem[]
+  orgMemberships OrgMember[]
+  sessions       Session[]
+  passkeys       Passkey[]
+  twoFactor      TwoFactor?
+  creatorProfile CreatorProfile?
+  brandProfile   BrandProfile?
+  portfolioItems PortfolioItem[]
 
   // Campaign
-  campaigns         Campaign[]       @relation("campaignOwner")
+  campaigns         Campaign[]            @relation("campaignOwner")
   applications      CampaignApplication[]
-  creatorMilestones Milestone[]      @relation("milestoneCreator")
+  creatorMilestones Milestone[]           @relation("milestoneCreator")
 
   // Finance
-  wallet            Wallet?
-  transactions      Transaction[]
-  invoicesSent      Invoice[]        @relation("invoiceFrom")
-  invoicesReceived  Invoice[]        @relation("invoiceTo")
-  withdrawals       Withdrawal[]
-  brandEscrows      Escrow[]         @relation("escrowBrand")
-  creatorEscrows    Escrow[]         @relation("escrowCreator")
+  wallet           Wallet?
+  transactions     Transaction[]
+  invoicesSent     Invoice[]     @relation("invoiceFrom")
+  invoicesReceived Invoice[]     @relation("invoiceTo")
+  withdrawals      Withdrawal[]
+  brandEscrows     Escrow[]      @relation("escrowBrand")
+  creatorEscrows   Escrow[]      @relation("escrowCreator")
 
   // Contracts
-  brandContracts    Contract[]       @relation("contractBrand")
-  creatorContracts  Contract[]       @relation("contractCreator")
+  brandContracts   Contract[] @relation("contractBrand")
+  creatorContracts Contract[] @relation("contractCreator")
 
   // Communication
-  sentMessages      Message[]        @relation("messageSender")
+  sentMessages        Message[]            @relation("messageSender")
   conversationMembers ConversationMember[]
-  notifications     Notification[]
+  notifications       Notification[]
 
   // Reviews
-  reviewsGiven      Review[]         @relation("reviewer")
-  reviewsReceived   Review[]         @relation("reviewee")
-  badges            UserBadge[]
+  reviewsGiven    Review[]    @relation("reviewer")
+  reviewsReceived Review[]    @relation("reviewee")
+  badges          UserBadge[]
 
   // CRM
-  crmContacts       CrmContact[]     @relation("contactOwner")
-  crmDeals          CrmDeal[]        @relation("dealOwner")
-  crmActivities     CrmActivity[]
+  crmContacts   CrmContact[]  @relation("contactOwner")
+  crmDeals      CrmDeal[]     @relation("dealOwner")
+  crmActivities CrmActivity[]
 
   // Calendar
-  calendarEvents    CalendarEvent[]
+  calendarEvents CalendarEvent[]
 
   // Referrals
-  referralCodes     ReferralCode[]
-  referralsMade     Referral[]       @relation("referrer")
-  referredBy        Referral?        @relation("referred")
+  referralCodes ReferralCode[]
+  referralsMade Referral[]     @relation("referrer")
+  referredBy    Referral?      @relation("referred")
 
   // AI
-  aiJobs            AiJob[]
-  automations       Automation[]
+  aiJobs      AiJob[]
+  automations Automation[]
 
   // Disputes
-  disputesFiled     Dispute[]        @relation("disputeFiler")
-  disputesAgainst   Dispute[]        @relation("disputeTarget")
-  disputesResolved  Dispute[]        @relation("disputeResolver")
+  disputesFiled    Dispute[] @relation("disputeFiler")
+  disputesAgainst  Dispute[] @relation("disputeTarget")
+  disputesResolved Dispute[] @relation("disputeResolver")
 
   // Files
-  files             File[]
+  files File[]
 
   // Audit
-  auditLogs         AuditLog[]
+  auditLogs AuditLog[]
 
   // Data exports
-  dataExports       DataExport[]
+  dataExports DataExport[]
 
   // Saved reports
-  savedReports      SavedReport[]
+  savedReports SavedReport[]
 
   // Refresh tokens (legacy compat)
-  refreshTokens     RefreshToken[]
+  refreshTokens  RefreshToken[]
+  ledgerAccounts LedgerAccount[]
 
   @@index([email])
   @@index([handle])
   @@index([role])
   @@index([orgId])
-  ledgerAccounts    LedgerAccount[]
 }
 
 model OrgMember {
@@ -363,14 +382,14 @@ model RefreshToken {
 }
 
 model Passkey {
-  id            String   @id @default(uuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  credentialId  String   @unique
-  publicKey     String
-  counter       BigInt   @default(0)
-  deviceName    String?
-  createdAt     DateTime @default(now())
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String   @unique
+  publicKey    String
+  counter      BigInt   @default(0)
+  deviceName   String?
+  createdAt    DateTime @default(now())
 
   @@index([userId])
 }
@@ -402,55 +421,55 @@ model MagicLink {
 // ═══════════════════════════════════════════
 
 model CreatorProfile {
-  id                  String     @id @default(uuid())
-  userId              String     @unique
-  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  niche               String     @default("")
-  category            String     @default("")
-  subCategories       String[]   @default([])
-  totalFollowers      Int        @default(0)
-  avgEngagement       Float      @default(0)
-  ratePerPost         Float      @default(0)
-  ratePerStory        Float      @default(0)
-  ratePerReel         Float      @default(0)
-  ratePerVideo        Float      @default(0)
-  minimumBudget       Float      @default(0)
-  platforms           ContentPlatform[] @default([])
-  locationCountry     String     @default("")
-  locationCity        String     @default("")
-  languages           String[]   @default([])
-  trustScore          Int        @default(50)
-  completionRate      Float      @default(100)
-  avgResponseTime     Int        @default(0) // minutes
-  totalCampaigns      Int        @default(0)
-  totalEarnings       Float      @default(0)
+  niche           String            @default("")
+  category        String            @default("")
+  subCategories   String[]          @default([])
+  totalFollowers  Int               @default(0)
+  avgEngagement   Float             @default(0)
+  ratePerPost     BigInt            @default(0)
+  ratePerStory    BigInt            @default(0)
+  ratePerReel     BigInt            @default(0)
+  ratePerVideo    BigInt            @default(0)
+  minimumBudget   BigInt            @default(0)
+  platforms       ContentPlatform[] @default([])
+  locationCountry String            @default("")
+  locationCity    String            @default("")
+  languages       String[]          @default([])
+  trustScore      Int               @default(50)
+  completionRate  Float             @default(100)
+  avgResponseTime Int               @default(0) // minutes
+  totalCampaigns  Int               @default(0)
+  totalEarnings   BigInt            @default(0)
 
   // Social handles
-  instagramHandle     String?
-  instagramFollowers  Int        @default(0)
-  tiktokHandle        String?
-  tiktokFollowers     Int        @default(0)
-  youtubeHandle       String?
-  youtubeSubscribers  Int        @default(0)
-  twitterHandle       String?
-  twitterFollowers    Int        @default(0)
-  linkedinUrl         String?
+  instagramHandle    String?
+  instagramFollowers Int     @default(0)
+  tiktokHandle       String?
+  tiktokFollowers    Int     @default(0)
+  youtubeHandle      String?
+  youtubeSubscribers Int     @default(0)
+  twitterHandle      String?
+  twitterFollowers   Int     @default(0)
+  linkedinUrl        String?
 
   // Audience demographics
-  audienceData        Json       @default("{}")
+  audienceData Json @default("{}")
 
   // Availability
-  available           Boolean    @default(true)
-  availableFrom       DateTime?
-  availableUntil      DateTime?
+  available      Boolean   @default(true)
+  availableFrom  DateTime?
+  availableUntil DateTime?
 
   // Media Kit
-  mediaKitUrl         String?
-  mediaKitData        Json       @default("{}")
+  mediaKitUrl  String?
+  mediaKitData Json    @default("{}")
 
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([niche])
   @@index([totalFollowers(sort: Desc)])
@@ -459,48 +478,48 @@ model CreatorProfile {
 }
 
 model BrandProfile {
-  id                  String       @id @default(uuid())
-  userId              String       @unique
-  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orgId               String?
-  org                 Organization? @relation(fields: [orgId], references: [id])
+  id     String        @id @default(uuid())
+  userId String        @unique
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orgId  String?
+  org    Organization? @relation(fields: [orgId], references: [id])
 
-  companyName         String       @default("")
-  industry            String       @default("")
-  companySize         String       @default("")
-  website             String       @default("")
-  description         String       @default("")
-  logoUrl             String?
-  targetAudience      Json         @default("{}")
-  preferredPlatforms  ContentPlatform[] @default([])
-  budgetRangeMin      Float        @default(0)
-  budgetRangeMax      Float        @default(0)
-  totalCampaigns      Int          @default(0)
-  totalSpent          Float        @default(0)
-  avgRating           Float        @default(0)
-  verified            Boolean      @default(false)
+  companyName        String            @default("")
+  industry           String            @default("")
+  companySize        String            @default("")
+  website            String            @default("")
+  description        String            @default("")
+  logoUrl            String?
+  targetAudience     Json              @default("{}")
+  preferredPlatforms ContentPlatform[] @default([])
+  budgetRangeMin     BigInt            @default(0)
+  budgetRangeMax     BigInt            @default(0)
+  totalCampaigns     Int               @default(0)
+  totalSpent         BigInt            @default(0)
+  avgRating          Float             @default(0)
+  verified           Boolean           @default(false)
 
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([industry])
 }
 
 model PortfolioItem {
-  id            String          @id @default(uuid())
-  userId        String
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title         String
-  description   String          @default("")
-  mediaUrl      String
-  mediaType     String          @default("image") // image, video, link
-  thumbnailUrl  String?
-  platform      ContentPlatform?
-  metrics       Json            @default("{}") // { views, likes, comments, shares }
-  campaignId    String?
-  campaign      Campaign?       @relation(fields: [campaignId], references: [id])
-  sortOrder     Int             @default(0)
-  createdAt     DateTime        @default(now())
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  description  String           @default("")
+  mediaUrl     String
+  mediaType    String           @default("image") // image, video, link
+  thumbnailUrl String?
+  platform     ContentPlatform?
+  metrics      Json             @default("{}") // { views, likes, comments, shares }
+  campaignId   String?
+  campaign     Campaign?        @relation(fields: [campaignId], references: [id])
+  sortOrder    Int              @default(0)
+  createdAt    DateTime         @default(now())
 
   @@index([userId])
 }
@@ -510,63 +529,63 @@ model PortfolioItem {
 // ═══════════════════════════════════════════
 
 model Campaign {
-  id                  String          @id @default(uuid())
+  id                  String            @id @default(uuid())
   orgId               String?
-  org                 Organization?   @relation(fields: [orgId], references: [id])
+  org                 Organization?     @relation(fields: [orgId], references: [id])
   brandId             String
-  brand               User            @relation("campaignOwner", fields: [brandId], references: [id])
+  brand               User              @relation("campaignOwner", fields: [brandId], references: [id])
   title               String
-  slug                String?         @unique
+  slug                String?           @unique
   description         String
-  brief               String          @default("")
-  requirements        String          @default("")
-  budgetTotal         Float
-  budgetPerCreator    Float?
-  budgetSpent         Float           @default(0)
-  currency            String          @default("INR")
-  status              CampaignStatus  @default(DRAFT)
-  visibility          String          @default("public") // public, invite_only, private
+  brief               String            @default("")
+  requirements        String            @default("")
+  budgetTotal         BigInt
+  budgetPerCreator    BigInt?
+  budgetSpent         BigInt            @default(0)
+  currency            String            @default("INR")
+  status              CampaignStatus    @default(DRAFT)
+  visibility          String            @default("public") // public, invite_only, private
   platforms           ContentPlatform[] @default([])
-  niche               String          @default("")
-  category            String          @default("")
-  targetAudience      Json            @default("{}")
-  deliverables        Json            @default("[]")
-  contentTypes        String[]        @default([])
-  hashtags            String[]        @default([])
-  dos                 String[]        @default([])
-  donts               String[]        @default([])
-  maxCreators         Int             @default(10)
-  acceptedCount       Int             @default(0)
-  applicationCount    Int             @default(0)
+  niche               String            @default("")
+  category            String            @default("")
+  targetAudience      Json              @default("{}")
+  deliverables        Json              @default("[]")
+  contentTypes        String[]          @default([])
+  hashtags            String[]          @default([])
+  dos                 String[]          @default([])
+  donts               String[]          @default([])
+  maxCreators         Int               @default(10)
+  acceptedCount       Int               @default(0)
+  applicationCount    Int               @default(0)
   startDate           DateTime?
   endDate             DateTime?
   applicationDeadline DateTime?
 
   // Tracking
-  featured            Boolean         @default(false)
-  featuredUntil       DateTime?
-  views               Int             @default(0)
+  featured      Boolean   @default(false)
+  featuredUntil DateTime?
+  views         Int       @default(0)
 
   // Meta
-  metadata            Json            @default("{}")
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
-  publishedAt         DateTime?
-  completedAt         DateTime?
-  deletedAt           DateTime?
+  metadata    Json      @default("{}")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+  completedAt DateTime?
+  deletedAt   DateTime?
 
   // Relations
-  applications        CampaignApplication[]
-  milestones          Milestone[]
-  contracts           Contract[]
-  escrows             Escrow[]
-  metrics             CampaignMetric[]
-  reviews             Review[]
-  conversations       Conversation[]
-  portfolioItems      PortfolioItem[]
-  invoices            Invoice[]
-  disputes            Dispute[]
-  calendarEvents      CalendarEvent[]
+  applications   CampaignApplication[]
+  milestones     Milestone[]
+  contracts      Contract[]
+  escrows        Escrow[]
+  metrics        CampaignMetric[]
+  reviews        Review[]
+  conversations  Conversation[]
+  portfolioItems PortfolioItem[]
+  invoices       Invoice[]
+  disputes       Dispute[]
+  calendarEvents CalendarEvent[]
 
   @@index([brandId])
   @@index([status])
@@ -576,23 +595,23 @@ model Campaign {
 }
 
 model CampaignApplication {
-  id                String            @id @default(uuid())
-  campaignId        String
-  campaign          Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  creatorId         String
-  creator           User              @relation(fields: [creatorId], references: [id])
-  status            ApplicationStatus @default(PENDING)
-  pitch             String            @default("")
-  proposedRate      Float?
-  proposedTimeline  String            @default("")
-  portfolioItemIds  String[]          @default([])
-  aiMatchScore      Float?
-  brandNotes        String            @default("")
-  rejectionReason   String            @default("")
-  metadata          Json              @default("{}")
-  appliedAt         DateTime          @default(now())
-  reviewedAt        DateTime?
-  updatedAt         DateTime          @updatedAt
+  id               String            @id @default(uuid())
+  campaignId       String
+  campaign         Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorId        String
+  creator          User              @relation(fields: [creatorId], references: [id])
+  status           ApplicationStatus @default(PENDING)
+  pitch            String            @default("")
+  proposedRate     BigInt?
+  proposedTimeline String            @default("")
+  portfolioItemIds String[]          @default([])
+  aiMatchScore     Float?
+  brandNotes       String            @default("")
+  rejectionReason  String            @default("")
+  metadata         Json              @default("{}")
+  appliedAt        DateTime          @default(now())
+  reviewedAt       DateTime?
+  updatedAt        DateTime          @updatedAt
 
   @@unique([campaignId, creatorId])
   @@index([campaignId])
@@ -601,30 +620,30 @@ model CampaignApplication {
 }
 
 model Milestone {
-  id              String          @id @default(uuid())
-  campaignId      String
-  campaign        Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  creatorId       String?
-  creator         User?           @relation("milestoneCreator", fields: [creatorId], references: [id])
-  title           String
-  description     String          @default("")
-  amount          Float
-  status          MilestoneStatus @default(PENDING)
-  sortOrder       Int             @default(0)
-  dueDate         DateTime?
-  submittedAt     DateTime?
-  approvedAt      DateTime?
-  paidAt          DateTime?
-  revisionCount   Int             @default(0)
-  revisionNotes   String          @default("")
-  deliverableUrl  String?
-  metadata        Json            @default("{}")
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  id             String          @id @default(uuid())
+  campaignId     String
+  campaign       Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorId      String?
+  creator        User?           @relation("milestoneCreator", fields: [creatorId], references: [id])
+  title          String
+  description    String          @default("")
+  amount         BigInt
+  status         MilestoneStatus @default(PENDING)
+  sortOrder      Int             @default(0)
+  dueDate        DateTime?
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  paidAt         DateTime?
+  revisionCount  Int             @default(0)
+  revisionNotes  String          @default("")
+  deliverableUrl String?
+  metadata       Json            @default("{}")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   // Relations
-  escrows         Escrow[]
-  calendarEvents  CalendarEvent[]
+  escrows        Escrow[]
+  calendarEvents CalendarEvent[]
 
   @@index([campaignId])
   @@index([creatorId])
@@ -636,39 +655,39 @@ model Milestone {
 // ═══════════════════════════════════════════
 
 model Contract {
-  id                String         @id @default(uuid())
-  campaignId        String?
-  campaign          Campaign?      @relation(fields: [campaignId], references: [id])
-  brandId           String
-  brand             User           @relation("contractBrand", fields: [brandId], references: [id])
-  creatorId         String
-  creator           User           @relation("contractCreator", fields: [creatorId], references: [id])
-  templateId        String?
-  template          ContractTemplate? @relation(fields: [templateId], references: [id])
-  title             String
-  content           String         // Markdown/HTML contract body
-  terms             Json           @default("{}")
-  status            ContractStatus @default(DRAFT)
-  totalAmount       Float
-  currency          String         @default("INR")
-  startDate         DateTime?
-  endDate           DateTime?
-  brandSignedAt     DateTime?
-  creatorSignedAt   DateTime?
-  brandSignature    String?
-  creatorSignature  String?
-  ipBrand           String?
-  ipCreator         String?
-  version           Int            @default(1)
-  parentId          String?
-  parent            Contract?      @relation("contractVersions", fields: [parentId], references: [id])
-  versions          Contract[]     @relation("contractVersions")
-  metadata          Json           @default("{}")
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  id               String            @id @default(uuid())
+  campaignId       String?
+  campaign         Campaign?         @relation(fields: [campaignId], references: [id])
+  brandId          String
+  brand            User              @relation("contractBrand", fields: [brandId], references: [id])
+  creatorId        String
+  creator          User              @relation("contractCreator", fields: [creatorId], references: [id])
+  templateId       String?
+  template         ContractTemplate? @relation(fields: [templateId], references: [id])
+  title            String
+  content          String // Markdown/HTML contract body
+  terms            Json              @default("{}")
+  status           ContractStatus    @default(DRAFT)
+  totalAmount      BigInt
+  currency         String            @default("INR")
+  startDate        DateTime?
+  endDate          DateTime?
+  brandSignedAt    DateTime?
+  creatorSignedAt  DateTime?
+  brandSignature   String?
+  creatorSignature String?
+  ipBrand          String?
+  ipCreator        String?
+  version          Int               @default(1)
+  parentId         String?
+  parent           Contract?         @relation("contractVersions", fields: [parentId], references: [id])
+  versions         Contract[]        @relation("contractVersions")
+  metadata         Json              @default("{}")
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   // Relations
-  invoices          Invoice[]
+  invoices Invoice[]
 
   @@index([campaignId])
   @@index([brandId])
@@ -689,7 +708,7 @@ model ContractTemplate {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  contracts   Contract[]
+  contracts Contract[]
 }
 
 // ═══════════════════════════════════════════
@@ -697,25 +716,25 @@ model ContractTemplate {
 // ═══════════════════════════════════════════
 
 model Wallet {
-  id                      String   @id @default(uuid())
-  userId                  String   @unique
-  user                    User     @relation(fields: [userId], references: [id])
-  balance                 Float    @default(0)
-  pending                 Float    @default(0)
-  totalEarned             Float    @default(0)
-  totalWithdrawn          Float    @default(0)
-  currency                String   @default("INR")
-  stripeAccountId         String?
-  stripeOnboarded         Boolean  @default(false)
-  razorpayAccountId       String?
-  payoutMethod            PaymentProvider @default(STRIPE)
-  autoWithdraw            Boolean  @default(false)
-  autoWithdrawThreshold   Float    @default(500)
-  createdAt               DateTime @default(now())
-  updatedAt               DateTime @updatedAt
+  id                    String          @id @default(uuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id])
+  balance               BigInt          @default(0)
+  pending               BigInt          @default(0)
+  totalEarned           BigInt          @default(0)
+  totalWithdrawn        BigInt          @default(0)
+  currency              String          @default("INR")
+  stripeAccountId       String?
+  stripeOnboarded       Boolean         @default(false)
+  razorpayAccountId     String?
+  payoutMethod          PaymentProvider @default(STRIPE)
+  autoWithdraw          Boolean         @default(false)
+  autoWithdrawThreshold BigInt          @default(50000)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
 
-  transactions            Transaction[]
-  withdrawals             Withdrawal[]
+  transactions Transaction[]
+  withdrawals  Withdrawal[]
 }
 
 model Escrow {
@@ -728,9 +747,9 @@ model Escrow {
   brand           User         @relation("escrowBrand", fields: [brandId], references: [id])
   creatorId       String
   creator         User         @relation("escrowCreator", fields: [creatorId], references: [id])
-  amount          Float
-  platformFee     Float        @default(0)
-  creatorAmount   Float
+  amount          BigInt
+  platformFee     BigInt       @default(0)
+  creatorAmount   BigInt
   currency        String       @default("INR")
   status          EscrowStatus @default(FUNDED)
   fundedAt        DateTime     @default(now())
@@ -741,7 +760,7 @@ model Escrow {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  disputes        Dispute[]
+  disputes Dispute[]
 
   @@index([campaignId])
   @@index([brandId])
@@ -750,25 +769,25 @@ model Escrow {
 }
 
 model Transaction {
-  id              String            @id @default(uuid())
-  userId          String
-  user            User              @relation(fields: [userId], references: [id])
-  walletId        String
-  wallet          Wallet            @relation(fields: [walletId], references: [id])
-  type            TransactionType
-  status          TransactionStatus @default(PENDING)
-  amount          Float
-  fee             Float             @default(0)
-  netAmount       Float
-  currency        String            @default("INR")
-  description     String            @default("")
-  referenceType   String?           // campaign, escrow, invoice, subscription
-  referenceId     String?
-  provider        PaymentProvider?
-  providerTxId    String?
-  metadata        Json              @default("{}")
-  createdAt       DateTime          @default(now())
-  completedAt     DateTime?
+  id            String            @id @default(uuid())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id])
+  walletId      String
+  wallet        Wallet            @relation(fields: [walletId], references: [id])
+  type          TransactionType
+  status        TransactionStatus @default(PENDING)
+  amount        BigInt
+  fee           BigInt            @default(0)
+  netAmount     BigInt
+  currency      String            @default("INR")
+  description   String            @default("")
+  referenceType String? // campaign, escrow, invoice, subscription
+  referenceId   String?
+  provider      PaymentProvider?
+  providerTxId  String?
+  metadata      Json              @default("{}")
+  createdAt     DateTime          @default(now())
+  completedAt   DateTime?
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([walletId])
@@ -777,32 +796,32 @@ model Transaction {
 }
 
 model Invoice {
-  id              String        @id @default(uuid())
-  number          String        @unique // INV-2026-0001
-  fromUserId      String
-  fromUser        User          @relation("invoiceFrom", fields: [fromUserId], references: [id])
-  toUserId        String
-  toUser          User          @relation("invoiceTo", fields: [toUserId], references: [id])
-  campaignId      String?
-  campaign        Campaign?     @relation(fields: [campaignId], references: [id])
-  contractId      String?
-  contract        Contract?     @relation(fields: [contractId], references: [id])
-  status          InvoiceStatus @default(DRAFT)
-  subtotal        Float
-  taxRate         Float         @default(0)
-  taxAmount       Float         @default(0)
-  discount        Float         @default(0)
-  total           Float
-  currency        String        @default("INR")
-  dueDate         DateTime?
-  paidAt          DateTime?
-  notes           String        @default("")
-  lineItems       Json          @default("[]") // [{ description, qty, rate, amount }]
-  taxInfo         Json          @default("{}") // { gstin, pan, vat_id }
-  pdfUrl          String?
-  metadata        Json          @default("{}")
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id         String        @id @default(uuid())
+  number     String        @unique // INV-2026-0001
+  fromUserId String
+  fromUser   User          @relation("invoiceFrom", fields: [fromUserId], references: [id])
+  toUserId   String
+  toUser     User          @relation("invoiceTo", fields: [toUserId], references: [id])
+  campaignId String?
+  campaign   Campaign?     @relation(fields: [campaignId], references: [id])
+  contractId String?
+  contract   Contract?     @relation(fields: [contractId], references: [id])
+  status     InvoiceStatus @default(DRAFT)
+  subtotal   BigInt
+  taxRate    Float         @default(0)
+  taxAmount  BigInt        @default(0)
+  discount   BigInt        @default(0)
+  total      BigInt
+  currency   String        @default("INR")
+  dueDate    DateTime?
+  paidAt     DateTime?
+  notes      String        @default("")
+  lineItems  Json          @default("[]") // [{ description, qty, rate, amount }]
+  taxInfo    Json          @default("{}") // { gstin, pan, vat_id }
+  pdfUrl     String?
+  metadata   Json          @default("{}")
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
 
   @@index([fromUserId])
   @@index([toUserId])
@@ -810,23 +829,23 @@ model Invoice {
 }
 
 model Withdrawal {
-  id              String            @id @default(uuid())
-  userId          String
-  user            User              @relation(fields: [userId], references: [id])
-  walletId        String
-  wallet          Wallet            @relation(fields: [walletId], references: [id])
-  amount          Float
-  fee             Float             @default(0)
-  netAmount       Float
-  currency        String            @default("INR")
-  provider        PaymentProvider
-  status          TransactionStatus @default(PENDING)
-  providerTxId    String?
-  bankInfo        Json              @default("{}")
-  requestedAt     DateTime          @default(now())
-  processedAt     DateTime?
-  completedAt     DateTime?
-  failedReason    String            @default("")
+  id           String            @id @default(uuid())
+  userId       String
+  user         User              @relation(fields: [userId], references: [id])
+  walletId     String
+  wallet       Wallet            @relation(fields: [walletId], references: [id])
+  amount       BigInt
+  fee          BigInt            @default(0)
+  netAmount    BigInt
+  currency     String            @default("INR")
+  provider     PaymentProvider
+  status       TransactionStatus @default(PENDING)
+  providerTxId String?
+  bankInfo     Json              @default("{}")
+  requestedAt  DateTime          @default(now())
+  processedAt  DateTime?
+  completedAt  DateTime?
+  failedReason String            @default("")
 
   @@index([userId])
   @@index([status])
@@ -837,60 +856,60 @@ model Withdrawal {
 // ═══════════════════════════════════════════
 
 model Conversation {
-  id              String     @id @default(uuid())
-  type            String     @default("direct") // direct, group, campaign
-  title           String?
-  campaignId      String?
-  campaign        Campaign?  @relation(fields: [campaignId], references: [id])
-  lastMessageAt   DateTime?
-  metadata        Json       @default("{}")
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  id            String    @id @default(uuid())
+  type          String    @default("direct") // direct, group, campaign
+  title         String?
+  campaignId    String?
+  campaign      Campaign? @relation(fields: [campaignId], references: [id])
+  lastMessageAt DateTime?
+  metadata      Json      @default("{}")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  members         ConversationMember[]
-  messages        Message[]
+  members  ConversationMember[]
+  messages Message[]
 
   @@index([campaignId])
 }
 
 model ConversationMember {
-  id              String       @id @default(uuid())
-  conversationId  String
-  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  userId          String
-  user            User         @relation(fields: [userId], references: [id])
-  role            String       @default("member") // admin, member
-  unreadCount     Int          @default(0)
-  muted           Boolean      @default(false)
-  lastReadAt      DateTime?
-  joinedAt        DateTime     @default(now())
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  role           String       @default("member") // admin, member
+  unreadCount    Int          @default(0)
+  muted          Boolean      @default(false)
+  lastReadAt     DateTime?
+  joinedAt       DateTime     @default(now())
 
   @@unique([conversationId, userId])
   @@index([userId])
 }
 
 model Message {
-  id              String       @id @default(uuid())
-  conversationId  String
-  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  senderId        String
-  sender          User         @relation("messageSender", fields: [senderId], references: [id])
-  type            MessageType  @default(TEXT)
-  content         String       @default("")
-  mediaUrl        String?
-  mediaType       String?
-  fileName        String?
-  fileSize        BigInt?
-  replyToId       String?
-  replyTo         Message?     @relation("messageReplies", fields: [replyToId], references: [id])
-  replies         Message[]    @relation("messageReplies")
-  mentions        String[]     @default([])
-  reactions       Json         @default("{}") // { "👍": ["userId1"], "❤️": ["userId2"] }
-  edited          Boolean      @default(false)
-  metadata        Json         @default("{}")
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  deletedAt       DateTime?
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("messageSender", fields: [senderId], references: [id])
+  type           MessageType  @default(TEXT)
+  content        String       @default("")
+  mediaUrl       String?
+  mediaType      String?
+  fileName       String?
+  fileSize       BigInt?
+  replyToId      String?
+  replyTo        Message?     @relation("messageReplies", fields: [replyToId], references: [id])
+  replies        Message[]    @relation("messageReplies")
+  mentions       String[]     @default([])
+  reactions      Json         @default("{}") // { "👍": ["userId1"], "❤️": ["userId2"] }
+  edited         Boolean      @default(false)
+  metadata       Json         @default("{}")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
 
   @@index([conversationId, createdAt(sort: Desc)])
   @@index([senderId])
@@ -901,30 +920,30 @@ model Message {
 // ═══════════════════════════════════════════
 
 model CrmContact {
-  id              String        @id @default(uuid())
-  ownerId         String
-  owner           User          @relation("contactOwner", fields: [ownerId], references: [id])
-  orgId           String?
-  org             Organization? @relation(fields: [orgId], references: [id])
-  linkedUserId    String?       // linked Instilify user
-  name            String
-  email           String?
-  phone           String?
-  company         String?
-  title           String?
-  avatarUrl       String?
-  source          String        @default("manual") // manual, campaign, import, referral
-  stage           String        @default("lead")   // lead, contacted, negotiating, active, churned
-  tags            String[]      @default([])
-  customFields    Json          @default("{}")
-  notes           String        @default("")
-  lastContacted   DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  deletedAt       DateTime?
+  id            String        @id @default(uuid())
+  ownerId       String
+  owner         User          @relation("contactOwner", fields: [ownerId], references: [id])
+  orgId         String?
+  org           Organization? @relation(fields: [orgId], references: [id])
+  linkedUserId  String? // linked Instilify user
+  name          String
+  email         String?
+  phone         String?
+  company       String?
+  title         String?
+  avatarUrl     String?
+  source        String        @default("manual") // manual, campaign, import, referral
+  stage         String        @default("lead") // lead, contacted, negotiating, active, churned
+  tags          String[]      @default([])
+  customFields  Json          @default("{}")
+  notes         String        @default("")
+  lastContacted DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
 
-  deals           CrmDeal[]
-  activities      CrmActivity[]
+  deals      CrmDeal[]
+  activities CrmActivity[]
 
   @@index([ownerId])
   @@index([orgId])
@@ -932,29 +951,29 @@ model CrmContact {
 }
 
 model CrmDeal {
-  id              String        @id @default(uuid())
-  ownerId         String
-  owner           User          @relation("dealOwner", fields: [ownerId], references: [id])
-  orgId           String?
-  org             Organization? @relation(fields: [orgId], references: [id])
-  contactId       String?
-  contact         CrmContact?   @relation(fields: [contactId], references: [id])
-  campaignId      String?
-  title           String
-  value           Float         @default(0)
-  currency        String        @default("INR")
-  stage           String        @default("prospect") // prospect, proposal, negotiation, won, lost
-  pipeline        String        @default("default")
-  probability     Int           @default(50)
-  closeDate       DateTime?
-  wonAt           DateTime?
-  lostAt          DateTime?
-  lostReason      String        @default("")
-  metadata        Json          @default("{}")
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id          String        @id @default(uuid())
+  ownerId     String
+  owner       User          @relation("dealOwner", fields: [ownerId], references: [id])
+  orgId       String?
+  org         Organization? @relation(fields: [orgId], references: [id])
+  contactId   String?
+  contact     CrmContact?   @relation(fields: [contactId], references: [id])
+  campaignId  String?
+  title       String
+  value       BigInt        @default(0)
+  currency    String        @default("INR")
+  stage       String        @default("prospect") // prospect, proposal, negotiation, won, lost
+  pipeline    String        @default("default")
+  probability Int           @default(50)
+  closeDate   DateTime?
+  wonAt       DateTime?
+  lostAt      DateTime?
+  lostReason  String        @default("")
+  metadata    Json          @default("{}")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
 
-  activities      CrmActivity[]
+  activities CrmActivity[]
 
   @@index([ownerId])
   @@index([stage])
@@ -962,21 +981,21 @@ model CrmDeal {
 }
 
 model CrmActivity {
-  id              String      @id @default(uuid())
-  ownerId         String
-  owner           User        @relation(fields: [ownerId], references: [id])
-  contactId       String?
-  contact         CrmContact? @relation(fields: [contactId], references: [id])
-  dealId          String?
-  deal            CrmDeal?    @relation(fields: [dealId], references: [id])
-  type            String      // note, email, call, meeting, task
-  title           String
-  description     String      @default("")
-  dueDate         DateTime?
-  completed       Boolean     @default(false)
-  completedAt     DateTime?
-  metadata        Json        @default("{}")
-  createdAt       DateTime    @default(now())
+  id          String      @id @default(uuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id])
+  contactId   String?
+  contact     CrmContact? @relation(fields: [contactId], references: [id])
+  dealId      String?
+  deal        CrmDeal?    @relation(fields: [dealId], references: [id])
+  type        String // note, email, call, meeting, task
+  title       String
+  description String      @default("")
+  dueDate     DateTime?
+  completed   Boolean     @default(false)
+  completedAt DateTime?
+  metadata    Json        @default("{}")
+  createdAt   DateTime    @default(now())
 
   @@index([contactId])
   @@index([dealId])
@@ -987,19 +1006,19 @@ model CrmActivity {
 // ═══════════════════════════════════════════
 
 model Notification {
-  id          String           @id @default(uuid())
-  userId      String
-  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type        NotificationType
-  title       String
-  body        String           @default("")
-  data        Json             @default("{}")
-  actionUrl   String           @default("")
-  read        Boolean          @default(false)
-  readAt      DateTime?
-  sentPush    Boolean          @default(false)
-  sentEmail   Boolean          @default(false)
-  createdAt   DateTime         @default(now())
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String           @default("")
+  data      Json             @default("{}")
+  actionUrl String           @default("")
+  read      Boolean          @default(false)
+  readAt    DateTime?
+  sentPush  Boolean          @default(false)
+  sentEmail Boolean          @default(false)
+  createdAt DateTime         @default(now())
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, read])
@@ -1010,39 +1029,39 @@ model Notification {
 // ═══════════════════════════════════════════
 
 model Review {
-  id              String   @id @default(uuid())
+  id              String    @id @default(uuid())
   campaignId      String
-  campaign        Campaign @relation(fields: [campaignId], references: [id])
+  campaign        Campaign  @relation(fields: [campaignId], references: [id])
   reviewerId      String
-  reviewer        User     @relation("reviewer", fields: [reviewerId], references: [id])
+  reviewer        User      @relation("reviewer", fields: [reviewerId], references: [id])
   revieweeId      String
-  reviewee        User     @relation("reviewee", fields: [revieweeId], references: [id])
-  rating          Int      // 1-5
-  title           String   @default("")
-  comment         String   @default("")
-  communication   Int?     // 1-5
-  quality         Int?     // 1-5
-  timeliness      Int?     // 1-5
-  professionalism Int?     // 1-5
-  visible         Boolean  @default(true)
-  response        String   @default("")
+  reviewee        User      @relation("reviewee", fields: [revieweeId], references: [id])
+  rating          Int // 1-5
+  title           String    @default("")
+  comment         String    @default("")
+  communication   Int? // 1-5
+  quality         Int? // 1-5
+  timeliness      Int? // 1-5
+  professionalism Int? // 1-5
+  visible         Boolean   @default(true)
+  response        String    @default("")
   respondedAt     DateTime?
-  createdAt       DateTime @default(now())
+  createdAt       DateTime  @default(now())
 
   @@unique([campaignId, reviewerId, revieweeId])
   @@index([revieweeId])
 }
 
 model Badge {
-  id          String      @id @default(uuid())
-  name        String      @unique
-  description String      @default("")
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String   @default("")
   iconUrl     String?
-  category    String      @default("achievement")
-  criteria    Json        @default("{}")
-  createdAt   DateTime    @default(now())
+  category    String   @default("achievement")
+  criteria    Json     @default("{}")
+  createdAt   DateTime @default(now())
 
-  userBadges  UserBadge[]
+  userBadges UserBadge[]
 }
 
 model UserBadge {
@@ -1061,23 +1080,23 @@ model UserBadge {
 // ═══════════════════════════════════════════
 
 model Subscription {
-  id                  String           @id @default(uuid())
-  userId              String?
-  orgId               String?
-  org                 Organization?    @relation(fields: [orgId], references: [id])
-  tier                SubscriptionTier
-  status              String           @default("active") // active, past_due, cancelled, trialing
-  stripeSubId         String?
-  currentPeriodStart  DateTime?
-  currentPeriodEnd    DateTime?
-  cancelAt            DateTime?
-  cancelledAt         DateTime?
-  trialEnd            DateTime?
-  seatsUsed           Int              @default(1)
-  seatsLimit          Int              @default(1)
-  metadata            Json             @default("{}")
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  id                 String           @id @default(uuid())
+  userId             String?
+  orgId              String?
+  org                Organization?    @relation(fields: [orgId], references: [id])
+  tier               SubscriptionTier
+  status             String           @default("active") // active, past_due, cancelled, trialing
+  stripeSubId        String?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAt           DateTime?
+  cancelledAt        DateTime?
+  trialEnd           DateTime?
+  seatsUsed          Int              @default(1)
+  seatsLimit         Int              @default(1)
+  metadata           Json             @default("{}")
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   @@index([userId])
   @@index([orgId])
@@ -1088,26 +1107,26 @@ model Subscription {
 // ═══════════════════════════════════════════
 
 model Dispute {
-  id          String        @id @default(uuid())
-  campaignId  String
-  campaign    Campaign      @relation(fields: [campaignId], references: [id])
-  escrowId    String
-  escrow      Escrow        @relation(fields: [escrowId], references: [id])
-  filedBy     String
-  filer       User          @relation("disputeFiler", fields: [filedBy], references: [id])
-  against     String
-  target      User          @relation("disputeTarget", fields: [against], references: [id])
-  status      DisputeStatus @default(OPEN)
-  reason      String
-  evidence    Json          @default("[]") // [{ type, url, description }]
-  resolution  String        @default("")
-  resolvedBy  String?
-  resolver    User?         @relation("disputeResolver", fields: [resolvedBy], references: [id])
-  amountBrand Float?
-  amountCreator Float?
-  createdAt   DateTime      @default(now())
-  resolvedAt  DateTime?
-  updatedAt   DateTime      @updatedAt
+  id            String        @id @default(uuid())
+  campaignId    String
+  campaign      Campaign      @relation(fields: [campaignId], references: [id])
+  escrowId      String
+  escrow        Escrow        @relation(fields: [escrowId], references: [id])
+  filedBy       String
+  filer         User          @relation("disputeFiler", fields: [filedBy], references: [id])
+  against       String
+  target        User          @relation("disputeTarget", fields: [against], references: [id])
+  status        DisputeStatus @default(OPEN)
+  reason        String
+  evidence      Json          @default("[]") // [{ type, url, description }]
+  resolution    String        @default("")
+  resolvedBy    String?
+  resolver      User?         @relation("disputeResolver", fields: [resolvedBy], references: [id])
+  amountBrand   BigInt?
+  amountCreator BigInt?
+  createdAt     DateTime      @default(now())
+  resolvedAt    DateTime?
+  updatedAt     DateTime      @updatedAt
 
   @@index([campaignId])
   @@index([status])
@@ -1127,8 +1146,8 @@ model CampaignMetric {
   engagement  BigInt   @default(0)
   clicks      BigInt   @default(0)
   conversions Int      @default(0)
-  spend       Float    @default(0)
-  revenue     Float    @default(0)
+  spend       BigInt   @default(0)
+  revenue     BigInt   @default(0)
   roi         Float    @default(0)
   metadata    Json     @default("{}")
 
@@ -1137,20 +1156,20 @@ model CampaignMetric {
 }
 
 model SavedReport {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  orgId       String?
-  name        String
-  type        String   // campaign, revenue, audience, creator, custom
-  filters     Json     @default("{}")
-  columns     Json     @default("[]")
-  schedule    String?  // daily, weekly, monthly
-  recipients  String[] @default([])
-  lastRunAt   DateTime?
-  pdfUrl      String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  orgId      String?
+  name       String
+  type       String // campaign, revenue, audience, creator, custom
+  filters    Json      @default("{}")
+  columns    Json      @default("[]")
+  schedule   String? // daily, weekly, monthly
+  recipients String[]  @default([])
+  lastRunAt  DateTime?
+  pdfUrl     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   @@index([userId])
 }
@@ -1160,34 +1179,34 @@ model SavedReport {
 // ═══════════════════════════════════════════
 
 model ReferralCode {
-  id              String     @id @default(uuid())
-  userId          String
-  user            User       @relation(fields: [userId], references: [id])
-  code            String     @unique
-  commissionRate  Float      @default(20) // percentage
-  totalReferrals  Int        @default(0)
-  totalEarned     Float      @default(0)
-  active          Boolean    @default(true)
-  createdAt       DateTime   @default(now())
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  code           String   @unique
+  commissionRate Float    @default(20) // percentage
+  totalReferrals Int      @default(0)
+  totalEarned    BigInt   @default(0)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
-  referrals       Referral[]
+  referrals Referral[]
 
   @@index([userId])
   @@index([code])
 }
 
 model Referral {
-  id          String       @id @default(uuid())
-  referrerId  String
-  referrer    User         @relation("referrer", fields: [referrerId], references: [id])
-  referredId  String       @unique
-  referred    User         @relation("referred", fields: [referredId], references: [id])
-  codeId      String
-  code        ReferralCode @relation(fields: [codeId], references: [id])
-  status      String       @default("pending") // pending, converted, expired
-  rewardAmount Float?
-  convertedAt DateTime?
-  createdAt   DateTime     @default(now())
+  id           String       @id @default(uuid())
+  referrerId   String
+  referrer     User         @relation("referrer", fields: [referrerId], references: [id])
+  referredId   String       @unique
+  referred     User         @relation("referred", fields: [referredId], references: [id])
+  codeId       String
+  code         ReferralCode @relation(fields: [codeId], references: [id])
+  status       String       @default("pending") // pending, converted, expired
+  rewardAmount BigInt?
+  convertedAt  DateTime?
+  createdAt    DateTime     @default(now())
 
   @@index([referrerId])
 }
@@ -1254,12 +1273,12 @@ model AiJob {
   id          String    @id @default(uuid())
   userId      String
   user        User      @relation(fields: [userId], references: [id])
-  type        String    // match, score, generate, detect
+  type        String // match, score, generate, detect
   input       Json
   output      Json?
   model       String?
   tokensUsed  Int       @default(0)
-  cost        Float     @default(0)
+  cost        BigInt    @default(0) // MICRO units (1e-6), not minor: AI spend is sub-cent, and rounding $0.0023 to cents loses it
   status      String    @default("pending") // pending, processing, completed, failed
   error       String?
   startedAt   DateTime?
@@ -1272,21 +1291,21 @@ model AiJob {
 }
 
 model Automation {
-  id              String        @id @default(uuid())
-  userId          String
-  user            User          @relation(fields: [userId], references: [id])
-  orgId           String?
-  org             Organization? @relation(fields: [orgId], references: [id])
-  name            String
-  description     String        @default("")
-  triggerType     String        // application.received, milestone.approved, etc.
-  triggerConfig   Json          @default("{}")
-  actions         Json          @default("[]") // [{ type, config }]
-  enabled         Boolean       @default(true)
-  runCount        Int           @default(0)
-  lastRunAt       DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id            String        @id @default(uuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
+  orgId         String?
+  org           Organization? @relation(fields: [orgId], references: [id])
+  name          String
+  description   String        @default("")
+  triggerType   String // application.received, milestone.approved, etc.
+  triggerConfig Json          @default("{}")
+  actions       Json          @default("[]") // [{ type, config }]
+  enabled       Boolean       @default(true)
+  runCount      Int           @default(0)
+  lastRunAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@index([userId])
   @@index([triggerType])
@@ -1297,19 +1316,19 @@ model Automation {
 // ═══════════════════════════════════════════
 
 model AuditLog {
-  id            String        @id @default(uuid())
-  userId        String?
-  user          User?         @relation(fields: [userId], references: [id])
-  orgId         String?
-  org           Organization? @relation(fields: [orgId], references: [id])
-  action        String        // user.login, campaign.create, escrow.fund
-  resourceType  String        // user, campaign, contract, escrow
-  resourceId    String?
-  changes       Json          @default("{}") // { before: {}, after: {} }
-  ipAddress     String?
-  userAgent     String?
-  metadata      Json          @default("{}")
-  createdAt     DateTime      @default(now())
+  id           String        @id @default(uuid())
+  userId       String?
+  user         User?         @relation(fields: [userId], references: [id])
+  orgId        String?
+  org          Organization? @relation(fields: [orgId], references: [id])
+  action       String // user.login, campaign.create, escrow.fund
+  resourceType String // user, campaign, contract, escrow
+  resourceId   String?
+  changes      Json          @default("{}") // { before: {}, after: {} }
+  ipAddress    String?
+  userAgent    String?
+  metadata     Json          @default("{}")
+  createdAt    DateTime      @default(now())
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([resourceType, resourceId])
@@ -1320,7 +1339,7 @@ model DataExport {
   id          String    @id @default(uuid())
   userId      String
   user        User      @relation(fields: [userId], references: [id])
-  type        String    // contacts, campaigns, transactions
+  type        String // contacts, campaigns, transactions
   status      String    @default("pending") // pending, processing, completed, failed
   fileUrl     String?
   filters     Json      @default("{}")
@@ -1364,10 +1383,10 @@ model SystemConfig {
 
 enum LedgerAccountType {
   USER_AVAILABLE // spendable by the user
-  USER_PENDING   // earned, not yet released
-  ESCROW_HELD    // funded by a brand, held against a campaign
-  PLATFORM_FEE   // platform revenue
-  PLATFORM_CASH  // money sitting at the payment provider
+  USER_PENDING // earned, not yet released
+  ESCROW_HELD // funded by a brand, held against a campaign
+  PLATFORM_FEE // platform revenue
+  PLATFORM_CASH // money sitting at the payment provider
 }
 
 enum LedgerDirection {
@@ -1383,7 +1402,7 @@ model LedgerAccount {
   currency  String            @default("INR")
   createdAt DateTime          @default(now())
 
-  entries   LedgerEntry[]
+  entries LedgerEntry[]
 
   // One account per (type, user, currency). Platform accounts have no user.
   @@unique([type, userId, currency])
@@ -1400,7 +1419,7 @@ model LedgerPosting {
   refId          String?
   createdAt      DateTime @default(now())
 
-  entries        LedgerEntry[]
+  entries LedgerEntry[]
 
   @@index([refType, refId])
 }
@@ -1427,15 +1446,15 @@ model LedgerEntry {
 /// Providers retry, and they deliver out of order. The unique (provider,
 /// eventId) is what makes a redelivery a no-op instead of a second payment.
 model WebhookEvent {
-  id           String    @id @default(uuid())
-  provider     String
-  eventId      String
-  type         String
-  status       String    @default("RECEIVED") // RECEIVED | PROCESSED | FAILED | IGNORED
-  payload      Json      @default("{}")
-  error        String?
-  receivedAt   DateTime  @default(now())
-  processedAt  DateTime?
+  id          String    @id @default(uuid())
+  provider    String
+  eventId     String
+  type        String
+  status      String    @default("RECEIVED") // RECEIVED | PROCESSED | FAILED | IGNORED
+  payload     Json      @default("{}")
+  error       String?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
 
   @@unique([provider, eventId])
   @@index([provider, type])

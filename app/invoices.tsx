@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
+import { money, moneyShort } from '../lib/money';
 
 type Invoice = {
   id: string;
@@ -112,11 +113,11 @@ export default function InvoicesScreen() {
       <View style={s.summaryRow}>
         <View style={[s.summaryCard, { borderLeftColor: palette.mint }]}>
           <Text style={s.summaryLabel}>Paid</Text>
-          <Text style={[s.summaryValue, { color: palette.mint }]}>${(totalPaid / 1000).toFixed(0)}K</Text>
+          <Text style={[s.summaryValue, { color: palette.mint }]}>{moneyShort(totalPaid)}</Text>
         </View>
         <View style={[s.summaryCard, { borderLeftColor: palette.amber }]}>
           <Text style={s.summaryLabel}>Pending</Text>
-          <Text style={[s.summaryValue, { color: palette.amber }]}>${(totalPending / 1000).toFixed(0)}K</Text>
+          <Text style={[s.summaryValue, { color: palette.amber }]}>{moneyShort(totalPending)}</Text>
         </View>
         <View style={[s.summaryCard, { borderLeftColor: palette.primary }]}>
           <Text style={s.summaryLabel}>Total</Text>
@@ -171,7 +172,7 @@ export default function InvoicesScreen() {
               </View>
 
               <View style={s.invoiceFooter}>
-                <Text style={s.invoiceAmount}>${inv.amount.toLocaleString()}</Text>
+                <Text style={s.invoiceAmount}>{money(inv.amount)}</Text>
                 <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
               </View>
             </TouchableOpacity>

@@ -30,6 +30,7 @@ function makeService(opts: { invoice?: unknown; recipientExists?: boolean; count
   return { service: new InvoicesService(prisma as never), prisma };
 }
 
+// Rates are paise: 25000 paise = ₹250.
 const items = [{ description: 'Reel production', qty: 2, rate: 25000 }];
 
 describe('create', () => {
@@ -37,17 +38,17 @@ describe('create', () => {
     const { service } = makeService();
     const inv = await service.create(ISSUER, { toUserId: RECIPIENT, lineItems: items });
     // 2 x 25000 = 50000, +18% GST = 59000
-    expect(inv.subtotal).toBe(50000);
-    expect(inv.taxAmount).toBe(9000);
-    expect(inv.total).toBe(59000);
+    expect(inv.subtotal).toBe(50000n);
+    expect(inv.taxAmount).toBe(9000n);
+    expect(inv.total).toBe(59000n);
   });
 
   it('applies the discount before tax, not after', async () => {
     const { service } = makeService();
     const inv = await service.create(ISSUER, { toUserId: RECIPIENT, lineItems: items, discount: 10000 });
     // (50000 - 10000) x 1.18 = 47200
-    expect(inv.taxAmount).toBe(7200);
-    expect(inv.total).toBe(47200);
+    expect(inv.taxAmount).toBe(7200n);
+    expect(inv.total).toBe(47200n);
   });
 
   it('refuses a discount larger than the subtotal', async () => {
@@ -154,5 +155,38 @@ describe('updateStatus', () => {
     const { service, prisma } = makeService({ invoice: sent });
     await service.updateStatus('inv-1', RECIPIENT, InvoiceStatus.PAID);
     expect(prisma.invoice.update.mock.calls[0][0].data.paidAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('units', () => {
+  it('refuses a rate in rupees, which would bill a hundredth of what was meant', async () => {
+    const { service } = makeService();
+    // ₹250.50 sent as rupees instead of 25050 paise. Silently accepting it
+    // and rounding to 251 paise is how an invoice ends up asking for ₹2.51.
+    await expect(
+      service.create(ISSUER, { toUserId: RECIPIENT, lineItems: [{ description: 'Reel', qty: 1, rate: 250.5 }] }),
+    ).rejects.toThrow('paise');
+  });
+
+  it('refuses a fractional quantity', async () => {
+    const { service } = makeService();
+    await expect(
+      service.create(ISSUER, { toUserId: RECIPIENT, lineItems: [{ description: 'Reel', qty: 1.5, rate: 25000 }] }),
+    ).rejects.toThrow('whole number');
+  });
+
+  it('keeps large invoices exact, where a Float would not', async () => {
+    const { service } = makeService();
+    // ₹1 crore in paise. Well inside BigInt, and the kind of figure where
+    // floating point starts costing paise.
+    const inv = await service.create(ISSUER, {
+      toUserId: RECIPIENT,
+      lineItems: [{ description: 'Annual retainer', qty: 12, rate: 1_00_00_00_000 }],
+    });
+    expect(inv.subtotal).toBe(1_200_00_00_000n);
+    expect(inv.taxAmount).toBe(216_00_00_000n);
+    expect(inv.total).toBe(1_416_00_00_000n);
+    // The invariant that matters: the parts add up to the whole, exactly.
+    expect(inv.subtotal - 0n + inv.taxAmount).toBe(inv.total);
   });
 });

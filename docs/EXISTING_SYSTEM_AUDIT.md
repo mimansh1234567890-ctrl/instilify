@@ -262,6 +262,48 @@ every org-owned query.
 
 **P2 is complete.**
 
+### Money is no longer stored in a Float
+
+41 monetary columns were `Float` — `Wallet.balance`, `Escrow.amount`,
+`Invoice.total`, `Campaign.budgetTotal` and the rest. They are now `BigInt` in
+minor units. Percentages, ratings and scores stayed `Float` on purpose:
+`taxRate`, `commissionRate`, `completionRate`, `avgEngagement`, `avgRating`,
+`aiMatchScore`, `roi` are genuinely fractional and are not money.
+
+**The migration was wrong the first time, and the mistake is worth recording.**
+The first version multiplied every value by 100, assuming the columns held
+rupees. They did not — they already held paise. The proof was sitting in the
+seed data: a transaction of `237500` has a notification beside it reading
+"₹2,375 has been credited", and the app writes `parseFloat(rate) * 100` on the
+way in and renders `/ 100` on the way out. The bad migration was applied to the
+development database, caught by checking the values afterwards rather than
+assuming, reverted in place without data loss, rewritten as a pure type change,
+and then verified twice: the dev data restored to its exact pre-migration
+checksums, and the full chain re-applied to a scratch database from empty.
+
+**Two hazards the compiler cannot see.** Worth knowing before touching money:
+
+- Prisma's input types accept `bigint | number` for a `BigInt` column, so
+  writing a plain rupee `number` compiles and silently stores a hundredth of
+  the intended amount. `tsc` only guards the read path. Write sites were
+  audited by hand.
+- `JSON.stringify` throws on a `BigInt`, so every endpoint returning money
+  would have become a 500. A global interceptor converts `BigInt` to `Number`
+  at the response boundary — safe here because 2^53 paise is about ₹90
+  trillion, and the reason ids are strings rather than numbers in this schema.
+
+Amounts stay in **minor units on the wire**. `toMinor`/`fromMinor` in
+`server/src/common/money.ts` and `lib/money.ts` are the only places the
+boundary is crossed. `toMinor` refuses anything finer than a paisa rather than
+guessing: `1.005` is really `1.00499999999999989` as a double, so rounding it
+gives 100 paise where the caller meant 101, and neither answer is recoverable.
+
+Alongside this, the app's money rendering was consolidated. Eleven screens
+formatted amounts by hand — `/1000` with a `K` suffix, `/100000` with an `L` —
+and six still printed `$` on an INR product. All of them now go through
+`money`/`moneyShort`, and the two screens that touch server amounts go through
+`fromMinor`/`toMinor`.
+
 One deliberate non-change: the upload path ignores the client's declared
 `Content-Type` entirely rather than rejecting when it disagrees with the bytes.
 Rejecting sounds stricter but only breaks honest clients — the mobile app

@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -75,12 +76,12 @@ export default function EscrowScreen() {
         <View style={s.summaryRow}>
           <View style={s.summaryCard}>
             <Ionicons name="lock-closed" size={18} color={palette.amber} />
-            <Text style={[s.summaryValue, { color: palette.amber }]}>₹{(totalHeld / 100000).toFixed(1)}L</Text>
+            <Text style={[s.summaryValue, { color: palette.amber }]}>{moneyShort(totalHeld)}</Text>
             <Text style={s.summaryLabel}>In Escrow</Text>
           </View>
           <View style={s.summaryCard}>
             <Ionicons name="checkmark-circle" size={18} color={palette.mint} />
-            <Text style={[s.summaryValue, { color: palette.mint }]}>₹{(totalReleased / 1000).toFixed(0)}K</Text>
+            <Text style={[s.summaryValue, { color: palette.mint }]}>{moneyShort(totalReleased)}</Text>
             <Text style={s.summaryLabel}>Released</Text>
           </View>
           <View style={s.summaryCard}>
