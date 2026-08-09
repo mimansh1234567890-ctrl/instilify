@@ -104,15 +104,27 @@ callback has nowhere to land.
 are derived from a mutable column, not from immutable entries. There is no
 reconciliation path.
 
-**Multi-tenancy is dormant, not broken.** `Organization` exists and `orgId`
-appears 25 times in the schema, and no service query scopes by it — but
-`orgId` is never set either, there is no `OrganizationMember` model, and there
-are no organization endpoints. Everything is scoped by `userId` (85 places) and
+**Multi-tenancy is dormant, not broken.** `Organization` and `OrgMember` both
+exist, and `orgId` appears 25 times in the schema — but **zero times anywhere
+in `server/src`**. Nothing sets it, nothing reads it, and there are no
+organization endpoints. Everything is scoped by `userId` (85 places) and
 `brandId` (15), and those checks are enforced.
 
-An earlier draft of this audit called it a tenant-isolation hole. That
-overstated it: there are no tenants yet. It is a feature to build for agencies,
-not a leak to plug.
+Two corrections to earlier drafts of this audit, both mine:
+
+- The first draft called this a tenant-isolation hole. That overstated it:
+  there are no tenants yet. It is a feature to build for agencies, not a leak
+  to plug.
+- The correction itself then claimed there was no membership model. There is —
+  it is called `OrgMember`, and I had grepped for `OrganizationMember`. The
+  conclusion is unchanged, because the model is as unused as the column.
+
+What the 25 dead columns actually are is a trap. They read as though tenancy is
+handled, so the first person to add an org feature will write queries that look
+consistent with the schema and leak across tenants — every one of those queries
+needs an `orgId` filter that no existing query models. Either tenancy gets
+built deliberately, with scoping enforced in one place, or the columns should
+go. Leaving them is the option that eventually causes the breach.
 
 **No admin panel.** No admin module server-side, no admin screens in the app.
 
@@ -276,8 +288,10 @@ removing the `Transaction`/ledger double bookkeeping.
 object storage behind an interface with signed URLs and MIME/size validation;
 error monitoring; metrics.
 
-**P3 — close the tenancy hole.** Scope every organization-owned query
-server-side. Never accept an org id from the client.
+**P3 — decide on tenancy.** There is no hole to close today. The work is to
+either build agency tenancy properly — org scoping enforced in one place, org
+id never accepted from the client — or drop the 25 unused `orgId` columns so
+the schema stops implying a guarantee no code provides.
 
 **P4 — finish the domain.** Contracts, Disputes, Reviews, Subscriptions APIs
 (models already exist). Full campaign state machine with server-side transition
