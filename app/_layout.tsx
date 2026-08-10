@@ -152,6 +152,7 @@ function RootLayoutNav() {
         <Stack.Screen name="portfolio" />
         <Stack.Screen name="withdraw" />
         <Stack.Screen name="escrow" />
+        <Stack.Screen name="disputes" />
         <Stack.Screen name="team" />
         <Stack.Screen name="brand-detail" />
         <Stack.Screen name="content-library" />

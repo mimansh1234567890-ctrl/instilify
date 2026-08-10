@@ -1,0 +1,164 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+import { alpha, palette, radius, spacing } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor, money } from '@/lib/money';
+import { showToast } from '@/components/Toast';
+
+/**
+ * Disputes, which you could open and then never see again.
+ *
+ * The escrow screen files one and the API has had six routes since the module
+ * landed, but there was no screen: after filing, the money was frozen and
+ * neither party had anywhere to look. That is the worst possible place for a
+ * dead end — somebody's payment is held and the product goes quiet.
+ */
+
+const statusConfig: Record<string, { label: string; color: string; icon: string }> = {
+  OPEN: { label: 'Open', color: palette.amber, icon: 'alert-circle' },
+  UNDER_REVIEW: { label: 'Under review', color: palette.blue, icon: 'eye' },
+  ESCALATED: { label: 'Escalated', color: palette.danger, icon: 'trending-up' },
+  RESOLVED_BRAND: { label: 'Resolved — brand', color: palette.mint, icon: 'checkmark-circle' },
+  RESOLVED_CREATOR: { label: 'Resolved — creator', color: palette.mint, icon: 'checkmark-circle' },
+  CLOSED: { label: 'Closed', color: palette.textDim, icon: 'lock-closed' },
+};
+
+/** The filer may withdraw while nobody has looked at it yet. */
+const WITHDRAWABLE = 'OPEN';
+
+export default function DisputesScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const { data: disputes, source, reload } = useServerData(
+    () => api.getDisputes() as Promise<any[]>,
+    [] as any[],
+  );
+
+  const withdraw = async (d: any) => {
+    setBusyId(d.id);
+    try {
+      await api.setDisputeStatus(d.id, 'CLOSED');
+      showToast('success', 'Dispute withdrawn', 'The escrow is available again.');
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not withdraw', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const list = disputes ?? [];
+
+  return (
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Disputes</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40, gap: spacing.sm }}>
+        {source === 'loading' && <ActivityIndicator size="small" color={palette.textDim} />}
+
+        {source !== 'loading' && list.length === 0 && (
+          <View style={s.empty}>
+            <Ionicons name="shield-checkmark-outline" size={44} color={palette.textGhost} />
+            <Text style={s.emptyText}>No disputes.</Text>
+            <Text style={s.emptySub}>
+              If a deal goes wrong, raise one from the escrow and the money stays put until it is settled.
+            </Text>
+          </View>
+        )}
+
+        {list.map((d: any) => {
+          const cfg = statusConfig[d.status] ?? statusConfig.OPEN;
+          const iFiled = d.filedBy === user?.id;
+          const other = iFiled ? d.target : d.filer;
+          const resolved = d.status.startsWith('RESOLVED');
+          return (
+            <View key={d.id} style={s.card}>
+              <View style={s.cardHead}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.campaign}>{d.campaign?.title ?? 'Campaign'}</Text>
+                  <Text style={s.parties}>
+                    {iFiled ? 'You raised this against ' : 'Raised against you by '}
+                    {other?.name ?? 'the other party'}
+                  </Text>
+                </View>
+                <View style={[s.badge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
+                  <Ionicons name={cfg.icon as any} size={12} color={cfg.color} />
+                  <Text style={[s.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
+                </View>
+              </View>
+
+              <Text style={s.reason}>{d.reason}</Text>
+
+              {resolved && (
+                <View style={s.outcome}>
+                  <Text style={s.outcomeLine}>
+                    {money(fromMinor(Number(d.amountCreator ?? 0)))} to the creator ·{' '}
+                    {money(fromMinor(Number(d.amountBrand ?? 0)))} back to the brand
+                  </Text>
+                  {!!d.resolution && <Text style={s.outcomeWhy}>{d.resolution}</Text>}
+                </View>
+              )}
+
+              {iFiled && d.status === WITHDRAWABLE && (
+                <TouchableOpacity
+                  onPress={() => withdraw(d)}
+                  disabled={busyId === d.id}
+                  activeOpacity={0.85}
+                  style={s.withdrawBtn}>
+                  <Text style={s.withdrawText}>
+                    {busyId === d.id ? 'Withdrawing…' : 'Withdraw — releases the escrow'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        })}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+  },
+  backBtn: {
+    width: 36, height: 36, borderRadius: radius.md,
+    backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  card: { backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  campaign: { fontSize: 15, fontWeight: '700', color: palette.text },
+  parties: { fontSize: 12, color: palette.textDim, marginTop: 2 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
+  badgeText: { fontSize: 10, fontWeight: '700' },
+  reason: { fontSize: 13, color: palette.text, lineHeight: 19 },
+  outcome: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, gap: 4 },
+  outcomeLine: { fontSize: 13, fontWeight: '600', color: palette.text },
+  outcomeWhy: { fontSize: 12, color: palette.textDim, lineHeight: 17 },
+  withdrawBtn: {
+    paddingVertical: 10, borderRadius: radius.md, alignItems: 'center',
+    backgroundColor: palette.surfaceRaised,
+  },
+  withdrawText: { fontSize: 13, fontWeight: '700', color: palette.textDim },
+  empty: { alignItems: 'center', paddingVertical: 60, gap: 8 },
+  emptyText: { fontSize: 15, fontWeight: '600', color: palette.textDim },
+  emptySub: { fontSize: 12, color: palette.textGhost, textAlign: 'center', paddingHorizontal: spacing.xl, lineHeight: 17 },
+});

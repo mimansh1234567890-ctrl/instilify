@@ -6,24 +6,79 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady, shareText } from '@/lib/actions';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor } from '@/lib/money';
+import { showToast } from '@/components/Toast';
 
 export default function InvoiceDetailScreen() {
   const router = useRouter();
 
+  const { id } = useLocalSearchParams();
+  const [busy, setBusy] = useState(false);
+
+  /**
+   * The real invoice.
+   *
+   * This rendered INV-2026-0047 to Nike India — with a GSTIN, three line
+   * items and a ₹1,18,000 total — no matter which invoice was opened. All the
+   * money columns are BigInt paise, so every figure crosses through
+   * `fromMinor` on the way out.
+   */
+  const { data: remote, reload } = useServerData(
+    () => api.getInvoice(String(id)) as Promise<any>,
+    null as any,
+  );
+
+  const day = (d?: string | null) =>
+    d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+
   const invoice = {
-    number: 'INV-2026-0047', status: 'paid' as const, date: 'Aug 1, 2026', dueDate: 'Aug 15, 2026', paidDate: 'Aug 12, 2026',
-    client: { name: 'Nike India', email: 'marketing@nike.com', gstin: '27AAACN0000A1Z5' },
-    items: [
-      { desc: 'Instagram Reel (30-60s)', qty: 2, rate: 25000, amount: 50000 },
-      { desc: 'Instagram Story (3 frames)', qty: 5, rate: 8000, amount: 40000 },
-      { desc: 'Usage Rights (6 months)', qty: 1, rate: 10000, amount: 10000 },
-    ],
-    subtotal: 100000, gst: 18000, total: 118000,
-    notes: 'Payment terms: Net 15. Late fee: 2% per month.',
-    campaign: 'Summer Fashion Challenge',
+    number: remote?.number ?? '',
+    status: (remote?.status ?? 'DRAFT') as string,
+    date: day(remote?.createdAt),
+    dueDate: day(remote?.dueDate),
+    paidDate: remote?.paidAt ? day(remote.paidAt) : null,
+    client: {
+      name: remote?.toUser?.name ?? '—',
+      email: remote?.toUser?.handle ? `@${remote.toUser.handle}` : '',
+      gstin: remote?.gstin ?? '',
+    },
+    items: (remote?.lineItems ?? []).map((li: any) => ({
+      desc: li.description ?? '',
+      qty: Number(li.qty ?? 1),
+      rate: fromMinor(Number(li.rate ?? 0)),
+      amount: fromMinor(Number(li.amount ?? 0)),
+    })),
+    subtotal: fromMinor(Number(remote?.subtotal ?? 0)),
+    gst: fromMinor(Number(remote?.taxAmount ?? 0)),
+    total: fromMinor(Number(remote?.total ?? 0)),
+    notes: remote?.notes ?? '',
+    campaign: remote?.campaign?.title ?? '—',
   };
 
-  const statusColors = { paid: palette.mint, pending: palette.amber, overdue: palette.danger, draft: palette.textDim };
+  /** Moves the invoice along. The server owns which transitions are legal. */
+  const setStatus = async (status: string, said: string) => {
+    setBusy(true);
+    try {
+      await api.updateInvoiceStatus(String(id), status);
+      showToast('success', said, invoice.number);
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not update', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusColors: Record<string, string> = {
+    PAID: palette.mint, SENT: palette.amber, VIEWED: palette.amber,
+    OVERDUE: palette.danger, DRAFT: palette.textDim,
+    CANCELLED: palette.textDim, DISPUTED: palette.danger,
+  };
+  const statusColor = statusColors[invoice.status] ?? palette.textDim;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -39,9 +94,9 @@ export default function InvoiceDetailScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Status Banner */}
-        <View style={[s.statusBanner, { backgroundColor: alpha(statusColors[invoice.status], 0.08), borderColor: alpha(statusColors[invoice.status], 0.2) }]}>
-          <View style={[s.statusDot, { backgroundColor: statusColors[invoice.status] }]} />
-          <Text style={[s.statusText, { color: statusColors[invoice.status] }]}>Paid on {invoice.paidDate}</Text>
+        <View style={[s.statusBanner, { backgroundColor: alpha(statusColor, 0.08), borderColor: alpha(statusColor, 0.2) }]}>
+          <View style={[s.statusDot, { backgroundColor: statusColor }]} />
+          <Text style={[s.statusText, { color: statusColor }]}>Paid on {invoice.paidDate}</Text>
         </View>
 
         {/* Invoice Header */}
@@ -70,7 +125,7 @@ export default function InvoiceDetailScreen() {
             <Text style={[s.tableHeaderText, { width: 60, textAlign: 'right' }]}>Rate</Text>
             <Text style={[s.tableHeaderText, { width: 70, textAlign: 'right' }]}>Amount</Text>
           </View>
-          {invoice.items.map((item, i) => (
+          {invoice.items.map((item: { desc: string; qty: number; rate: number; amount: number }, i: number) => (
             <View key={i} style={s.tableRow}>
               <Text style={[s.tableCell, { flex: 2 }]}>{item.desc}</Text>
               <Text style={[s.tableCell, { width: 30, textAlign: 'center' }]}>{item.qty}</Text>
@@ -94,6 +149,31 @@ export default function InvoiceDetailScreen() {
           <Text style={s.notesLabel}>Notes</Text>
           <Text style={s.notesText}>{invoice.notes}</Text>
         </View>
+
+        {/* The two transitions the API actually supports. Everything in the
+            row below is still export/duplicate work that has no endpoint. */}
+        {invoice.status === 'DRAFT' && (
+          <TouchableOpacity
+            onPress={() => setStatus('SENT', 'Invoice sent')}
+            disabled={busy}
+            activeOpacity={0.85}
+            style={s.statusBtn}>
+            <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
+            <Text style={s.statusBtnText}>{busy ? 'Sending…' : 'Send invoice'}</Text>
+          </TouchableOpacity>
+        )}
+        {['SENT', 'VIEWED', 'OVERDUE'].includes(invoice.status) && (
+          <TouchableOpacity
+            onPress={() => setStatus('PAID', 'Marked as paid')}
+            disabled={busy}
+            activeOpacity={0.85}
+            style={s.statusBtn}>
+            <Ionicons name="checkmark-circle-outline" size={16} color={palette.mint} />
+            <Text style={[s.statusBtnText, { color: palette.mint }]}>
+              {busy ? 'Updating…' : 'Mark as paid'}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Actions */}
         <View style={s.actionsRow}>
@@ -146,6 +226,13 @@ const s = StyleSheet.create({
   grandValue: { fontSize: 18, fontWeight: '800', color: palette.mint },
   notesLabel: { fontSize: 10, fontWeight: '700', color: palette.textGhost, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   notesText: { fontSize: 12, color: palette.textDim, lineHeight: 18 },
+  statusBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    marginHorizontal: spacing.lg, marginBottom: spacing.md,
+    paddingVertical: 12, borderRadius: radius.lg,
+    backgroundColor: palette.surfaceRaised,
+  },
+  statusBtnText: { fontSize: 14, fontWeight: '700', color: palette.primary },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   actionCard: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   actionText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
