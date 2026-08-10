@@ -60,7 +60,10 @@ export class EmailService {
     await this.transporter.sendMail({
       from: `"Instilify" <${this.config.get('SMTP_FROM', 'noreply@instilify.com')}>`,
       to: email,
-      subject: `${otp} — Your Instilify password reset code`,
+      // Not in the subject: notification previews render it on a locked
+      // screen, so anyone holding the phone can reset the password without
+      // unlocking it.
+      subject: 'Your Instilify password reset code',
       html,
     });
   }

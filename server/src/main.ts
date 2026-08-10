@@ -30,7 +30,7 @@ async function bootstrap() {
   // CORS: a comma-separated allowlist rather than a single origin, since the
   // marketing site and the app are served from different hosts.
   const origins = config
-    .get<string>('CORS_ORIGIN', 'http://localhost:8081')
+    .get<string>('CORS_ORIGIN', 'http://localhost:8081,http://localhost:3000')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);

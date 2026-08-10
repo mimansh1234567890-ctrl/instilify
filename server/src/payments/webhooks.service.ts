@@ -130,28 +130,23 @@ export class WebhooksService {
       }
 
       case 'payout.paid': {
-        // A creator's withdrawal actually left. Their available balance was
-        // reduced when they requested it; this confirms the cash side.
-        if (!money || !metadata.userId) return 'IGNORED';
-        const available = await this.ledger.accountFor({
-          type: LedgerAccountType.USER_AVAILABLE,
-          userId: metadata.userId,
-          currency: money.currency,
+        // A creator's withdrawal actually left.
+        //
+        // Nothing moves here. `requestPayout` already posted exactly these two
+        // legs when it reserved the money, keyed on the withdrawal — and this
+        // handler used to post them again under the event's key, which is a
+        // different key, so it was not deduplicated. The creator's available
+        // balance was debited twice for one payout. The comment above this
+        // block already said the balance had been reduced at request time; the
+        // code did it anyway.
+        //
+        // What is left to record is that the transfer settled.
+        if (!event.providerRef) return 'IGNORED';
+        const updated = await this.prisma.withdrawal.updateMany({
+          where: { providerTxId: event.providerRef, status: TransactionStatus.PENDING },
+          data: { status: TransactionStatus.COMPLETED, completedAt: new Date() },
         });
-        const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH, currency: money.currency });
-
-        await this.ledger.post({
-          idempotencyKey: `${provider}:${event.id}`,
-          description: 'Payout settled',
-          refType: 'payout',
-          refId: event.providerRef,
-          currency: money.currency,
-          legs: [
-            { accountId: available, direction: LedgerDirection.DEBIT, amount: money.amount },
-            { accountId: cash, direction: LedgerDirection.CREDIT, amount: money.amount },
-          ],
-        });
-        return 'PROCESSED';
+        return updated.count > 0 ? 'PROCESSED' : 'IGNORED';
       }
 
       case 'refund.succeeded': {

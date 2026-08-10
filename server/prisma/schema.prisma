@@ -375,14 +375,19 @@ model Session {
 
 model RefreshToken {
   id        String   @id @default(uuid())
-  token     String   @unique
+  /// SHA-256 of the token, never the token. Anyone who can read this table
+  /// otherwise holds a working session for every user in it.
+  tokenHash String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+  /// Rotated tokens are kept, not deleted, so presenting one again is
+  /// detectable — that is a stolen token being replayed.
+  revokedAt DateTime?
   createdAt DateTime @default(now())
 
   @@index([userId])
-  @@index([token])
+  @@index([tokenHash])
 }
 
 model Passkey {

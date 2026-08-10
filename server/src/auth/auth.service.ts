@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { randomInt } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
 import { OAuth2Client } from 'google-auth-library';
@@ -16,6 +16,17 @@ export type TokenPair = {
   refreshToken: string;
   expiresIn: number;
 };
+
+/**
+ * SHA-256, not bcrypt.
+ *
+ * The token is a random UUID, so there is nothing to brute-force and no
+ * reason to pay a work factor on every refresh. What matters is that the
+ * stored value cannot be presented as a credential.
+ */
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 @Injectable()
 export class AuthService {
@@ -253,24 +264,52 @@ export class AuthService {
 
   async refreshTokens(refreshToken: string): Promise<TokenPair> {
     const stored = await this.prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
+      where: { tokenHash: hashToken(refreshToken) },
       include: { user: true },
     });
 
-    if (!stored || stored.expiresAt < new Date()) {
-      if (stored) await this.prisma.refreshToken.delete({ where: { id: stored.id } });
+    if (!stored) throw new UnauthorizedException('Invalid or expired refresh token');
+
+    // A token that was already rotated is being presented again. The holder of
+    // the real one rotated it, so this is a copy — either the thief's or the
+    // victim's. There is no way to tell which, so every session for this user
+    // ends and both have to sign in again.
+    //
+    // Rotation used to delete the old row, which made this indistinguishable
+    // from an expired token: the theft looked like a stale login and the
+    // attacker's freshly rotated token kept working.
+    if (stored.revokedAt) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: stored.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    // Rotate: delete old, issue new
-    await this.prisma.refreshToken.delete({ where: { id: stored.id } });
+    if (stored.expiresAt < new Date()) {
+      await this.prisma.refreshToken.update({
+        where: { id: stored.id },
+        data: { revokedAt: new Date() },
+      });
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    // Rotate: mark the old one used rather than removing it, so replaying it
+    // is detectable above.
+    await this.prisma.refreshToken.update({
+      where: { id: stored.id },
+      data: { revokedAt: new Date() },
+    });
     return this.issueTokens(stored.user.id, stored.user.email, stored.user.role);
   }
 
   // ── Logout ──
 
   async logout(refreshToken: string): Promise<void> {
-    await this.prisma.refreshToken.deleteMany({ where: { token: refreshToken } });
+    await this.prisma.refreshToken.updateMany({
+      where: { tokenHash: hashToken(refreshToken), revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
   }
 
   // ── Helpers ──
@@ -284,7 +323,9 @@ export class AuthService {
 
     await this.prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        // Only the hash is stored; the token itself goes to the client and
+        // nowhere else.
+        tokenHash: hashToken(refreshToken),
         userId,
         expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
       },

@@ -6,8 +6,8 @@ Three projects in one repo.
 | | Stack | Runs on |
 |---|---|---|
 | **Mobile app** (repo root) | Expo SDK 57 · Expo Router · React Native 0.86 | iOS · Android · web |
-| **`server/`** | NestJS · Prisma · PostgreSQL · Redis | `:3000` |
-| **`web/`** | Next.js · Tailwind · Framer Motion — marketing site only | `:3001` |
+| **`server/`** | NestJS · Prisma · PostgreSQL · Redis | `:3001` |
+| **`web/`** | Next.js · Tailwind · Framer Motion — marketing site only | `:3000` |
 
 ---
 

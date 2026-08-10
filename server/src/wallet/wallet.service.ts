@@ -467,6 +467,14 @@ export class WalletService {
       throw err;
     }
 
+    // Stored so `payout.paid` can find this withdrawal and mark it settled.
+    // Without it the webhook has nothing to match on and the row stays PENDING
+    // for a payout that already landed.
+    await this.prisma.withdrawal.update({
+      where: { id: withdrawal.id },
+      data: { providerTxId: transfer.providerRef, processedAt: new Date() },
+    });
+
     await this.prisma.$transaction([
       this.prisma.transaction.create({
         data: {

@@ -1,4 +1,5 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 
 import { AuthService } from '../auth.service';
@@ -39,7 +40,14 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
       update: jest.fn().mockResolvedValue({}),
       create: jest.fn().mockResolvedValue({}),
     },
-    refreshToken: { create: jest.fn(), deleteMany: jest.fn(), findFirst: jest.fn() },
+    refreshToken: {
+      create: jest.fn(),
+      deleteMany: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
     creatorProfile: { create: jest.fn().mockResolvedValue({}) },
     brandProfile: { create: jest.fn().mockResolvedValue({}) },
   };
@@ -219,5 +227,70 @@ describe('register', () => {
     prisma.user.create.mockResolvedValue({ id: 'u-1', email: 'a@b.com', role });
     await service.register({ name: 'A', email: 'a@b.com', password: 'password123', role: role as never });
     expect(prisma.user.create.mock.calls[0][0].data.role).toBe(role);
+  });
+});
+
+describe('refresh tokens', () => {
+  const TOKEN = 'a-refresh-token';
+  const HASH = createHash('sha256').update(TOKEN).digest('hex');
+
+  function makeRefreshService(stored: unknown) {
+    const { service, prisma } = makeService();
+    (prisma.refreshToken as any).findUnique = jest.fn().mockResolvedValue(stored);
+    (prisma.refreshToken as any).update = jest.fn().mockResolvedValue({});
+    (prisma.refreshToken as any).updateMany = jest.fn().mockResolvedValue({ count: 2 });
+    return { service, prisma };
+  }
+
+  const live = {
+    id: 'rt-1',
+    userId: 'u-1',
+    revokedAt: null as Date | null,
+    expiresAt: new Date(Date.now() + 86_400_000),
+    user: { id: 'u-1', email: EMAIL, role: 'CREATOR' },
+  };
+
+  it('stores only the hash, never the token', async () => {
+    const { service, prisma } = makeService();
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockResolvedValue({ id: 'u-1', email: EMAIL, role: 'CREATOR' });
+    await service.register({ name: 'A', email: EMAIL, password: 'password123', role: 'CREATOR' as never });
+
+    const written = (prisma.refreshToken.create as jest.Mock).mock.calls[0][0].data;
+    expect(written.tokenHash).toHaveLength(64);
+    expect(written).not.toHaveProperty('token');
+  });
+
+  it('looks the token up by hash', async () => {
+    const { service, prisma } = makeRefreshService(live);
+    await service.refreshTokens(TOKEN);
+    expect(prisma.refreshToken.findUnique.mock.calls[0][0].where).toEqual({ tokenHash: HASH });
+  });
+
+  it('revokes rather than deletes on rotation, so a replay is visible', async () => {
+    const { service, prisma } = makeRefreshService(live);
+    await service.refreshTokens(TOKEN);
+    expect(prisma.refreshToken.update.mock.calls[0][0].data.revokedAt).toBeInstanceOf(Date);
+  });
+
+  it('kills every session when an already-rotated token comes back', async () => {
+    // Deleting on rotation made a stolen token indistinguishable from a stale
+    // one: the theft read as an expired login and the attacker kept going.
+    const { service, prisma } = makeRefreshService({ ...live, revokedAt: new Date() });
+    await expect(service.refreshTokens(TOKEN)).rejects.toThrow(UnauthorizedException);
+    expect(prisma.refreshToken.updateMany.mock.calls[0][0].where).toEqual({ userId: 'u-1', revokedAt: null });
+  });
+
+  it('refuses an expired token and retires it', async () => {
+    const expired = { ...live, expiresAt: new Date(Date.now() - 1000) };
+    const { service, prisma } = makeRefreshService(expired);
+    await expect(service.refreshTokens(TOKEN)).rejects.toThrow(UnauthorizedException);
+    expect(prisma.refreshToken.update).toHaveBeenCalled();
+  });
+
+  it('logging out revokes by hash', async () => {
+    const { service, prisma } = makeRefreshService(live);
+    await service.logout(TOKEN);
+    expect(prisma.refreshToken.updateMany.mock.calls[0][0].where).toEqual({ tokenHash: HASH, revokedAt: null });
   });
 });

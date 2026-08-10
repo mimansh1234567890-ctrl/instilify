@@ -5,7 +5,11 @@ import Redis from 'ioredis';
 @Injectable()
 export class RedisService extends Redis implements OnModuleDestroy {
   constructor(config: ConfigService) {
-    const url = config.get<string>('REDIS_URL', 'redis://localhost:6379');
+    // 6380, not 6379: the container publishes on 6380 precisely because a
+    // host redis-server commonly owns 6379. A 6379 fallback silently
+    // connects to that other Redis when REDIS_URL is unset, which is worse
+    // than failing — sessions and OTPs land somewhere nobody is looking.
+    const url = config.get<string>('REDIS_URL', 'redis://localhost:6380');
     super(url as string);
     this.on('connect', () => console.log('✅ Redis connected'));
     this.on('error', (err: Error) => console.error('❌ Redis error:', err.message));

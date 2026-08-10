@@ -11,13 +11,16 @@ import type { NormalisedEvent } from '../payment-provider.interface';
  * guessed at.
  */
 
-function makeService(opts: { existing?: unknown; postThrows?: boolean } = {}) {
+function makeService(opts: { existing?: unknown; postThrows?: boolean; withdrawals?: number } = {}) {
   const prisma = {
     webhookEvent: {
       findUnique: jest.fn().mockResolvedValue(opts.existing ?? null),
       create: jest.fn().mockResolvedValue({}),
       update: jest.fn().mockResolvedValue({}),
     },
+    withdrawal: { updateMany: jest.fn().mockResolvedValue({ count: opts.withdrawals ?? 1 }) },
+    escrow: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    transaction: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const ledger = {
     accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
@@ -85,9 +88,13 @@ describe('handle', () => {
     expect(update.data.error).toContain('ledger refused');
   });
 
-  it('moves a settled payout out of the creator balance', async () => {
-    const { service, ledger } = makeService();
-    await service.handle('stripe', {
+  it('records a settled payout without moving money a second time', async () => {
+    // requestPayout already posted these exact legs when it reserved the
+    // money, keyed on the withdrawal. This handler posted them again under the
+    // event's key — a different key, so not deduplicated — and the creator's
+    // available balance was debited twice for one payout.
+    const { service, ledger, prisma } = makeService();
+    const outcome = await service.handle('stripe', {
       id: 'evt_2',
       type: 'payout.paid',
       providerRef: 'tr_1',
@@ -96,11 +103,23 @@ describe('handle', () => {
       raw: {},
     });
 
-    const legs = ledger.post.mock.calls[0][0].legs;
-    expect(legs[0].direction).toBe(LedgerDirection.DEBIT); // creator available
-    expect(ledger.accountFor).toHaveBeenCalledWith(
-      expect.objectContaining({ type: LedgerAccountType.USER_AVAILABLE, userId: 'creator-1' }),
-    );
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(prisma.withdrawal.updateMany.mock.calls[0][0].where.providerTxId).toBe('tr_1');
+    expect(outcome.status).toBe('processed');
+  });
+
+  it('ignores a settled payout it cannot match to a pending withdrawal', async () => {
+    const { service, ledger } = makeService({ withdrawals: 0 });
+    const outcome = await service.handle('stripe', {
+      id: 'evt_2b',
+      type: 'payout.paid',
+      providerRef: 'tr_unknown',
+      money: { amount: 500000n, currency: 'INR' },
+      metadata: { userId: 'creator-1' },
+      raw: {},
+    });
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(outcome.status).toBe('ignored');
   });
 
   it('reverses escrow on a refund', async () => {
