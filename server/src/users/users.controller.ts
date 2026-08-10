@@ -1,7 +1,48 @@
-import { Controller, Get, Put, Body, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Put, Body, UseGuards, Req, Param } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import {
+  IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl,
+  Length, Max, Min,
+} from 'class-validator';
+import { ContentPlatform } from '@prisma/client';
+
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UsersService } from './users.service';
+
+/**
+ * Typed bodies, not `@Body() body: any`.
+ *
+ * The services already whitelist their fields, and that is what actually
+ * stops `role` or `passwordHash` being written. These add the second layer
+ * the ValidationPipe was configured for and could never apply: with no class
+ * metatype it skips the parameter entirely, so `whitelist` and
+ * `forbidNonWhitelisted` were inert on every one of these routes.
+ */
+class UpdateProfileDto {
+  @IsOptional() @IsString() @Length(1, 80) name?: string;
+  @IsOptional() @IsString() @Length(0, 500) bio?: string;
+  @IsOptional() @IsUrl() avatarUrl?: string;
+  @IsOptional() @IsString() @Length(2, 30) handle?: string;
+}
+
+class UpdateCreatorProfileDto {
+  @IsOptional() @IsString() @Length(0, 60) niche?: string;
+  @IsOptional() @IsString() @Length(0, 60) category?: string;
+  @IsOptional() @IsInt() @Min(0) totalFollowers?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(100) avgEngagement?: number;
+  /** Paise, like every other amount. */
+  @IsOptional() @IsInt() @Min(0) ratePerPost?: number;
+  @IsOptional() @IsArray() @IsIn(Object.values(ContentPlatform), { each: true }) platforms?: ContentPlatform[];
+  @IsOptional() @IsString() @Length(0, 60) locationCountry?: string;
+  @IsOptional() @IsString() @Length(0, 60) locationCity?: string;
+  @IsOptional() @IsString() @Length(0, 40) instagramHandle?: string;
+  @IsOptional() @IsString() @Length(0, 40) tiktokHandle?: string;
+  @IsOptional() @IsString() @Length(0, 40) youtubeHandle?: string;
+}
+
+class PushTokenDto {
+  @IsString() @Length(1, 300) pushToken: string;
+}
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -16,17 +57,25 @@ export class UsersController {
   }
 
   @Put('me')
-  async updateMe(@Req() req: any, @Body() body: any) {
-    return this.usersService.updateProfile(req.user.id, body);
+  async updateMe(@Req() req: any, @Body() body: UpdateProfileDto) {
+    return this.usersService.updateProfile(req.user.id, body as Record<string, unknown>);
   }
 
   @Put('me/creator-profile')
-  async updateCreatorProfile(@Req() req: any, @Body() body: any) {
-    return this.usersService.updateCreatorProfile(req.user.id, body);
+  async updateCreatorProfile(@Req() req: any, @Body() body: UpdateCreatorProfileDto) {
+    return this.usersService.updateCreatorProfile(req.user.id, body as Record<string, unknown>);
   }
 
   @Put('me/push-token')
-  async updatePushToken(@Req() req: any, @Body() body: { pushToken: string }) {
+  async updatePushToken(@Req() req: any, @Body() body: PushTokenDto) {
     return this.usersService.updatePushToken(req.user.id, body.pushToken);
+  }
+
+  // Declared last: `me` is a literal segment and Nest matches in declaration
+  // order, so `:id` would otherwise swallow every route above it.
+  @Get(':id')
+  @ApiOperation({ summary: "Somebody else's public profile" })
+  async findOne(@Param('id') id: string) {
+    return this.usersService.findPublicProfile(id);
   }
 }

@@ -14,6 +14,8 @@ export type Conversation = {
   time: string;
   unread: number;
   online: boolean;
+  /** Who the other party is, so live presence can be matched to them. */
+  otherUserId?: string | null;
   colors: Gradient;
 };
 

@@ -4,8 +4,56 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
+import {
+  IsArray, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Length, Min,
+} from 'class-validator';
 import { CampaignsService } from './campaigns.service';
-import { CampaignStatus, ApplicationStatus } from '@prisma/client';
+import { CampaignStatus, ApplicationStatus, ContentPlatform } from '@prisma/client';
+
+/**
+ * Typed bodies, not `@Body() body: any`.
+ *
+ * The service whitelists its fields — that is what stops `brandId` being
+ * reassigned — and these add the layer the ValidationPipe was configured for
+ * but could never apply: with no class metatype it skips the parameter, so
+ * `whitelist`/`forbidNonWhitelisted` were inert on these routes.
+ *
+ * Money is paise and integer-only, which is also where a rupee figure sent by
+ * a client now gets rejected rather than quietly stored a hundredth of size.
+ */
+class CampaignBodyDto {
+  @IsOptional() @IsString() @Length(1, 140) title?: string;
+  @IsOptional() @IsString() @Length(0, 5000) description?: string;
+  @IsOptional() @IsString() @Length(0, 5000) brief?: string;
+  @IsOptional() @IsInt() @Min(0) budgetTotal?: number;
+  @IsOptional() @IsEnum(CampaignStatus) status?: CampaignStatus;
+  @IsOptional() @IsInt() @Min(1) maxCreators?: number;
+  @IsOptional() @IsString() @Length(0, 60) niche?: string;
+  @IsOptional() @IsArray() @IsIn(Object.values(ContentPlatform), { each: true }) platforms?: ContentPlatform[];
+  @IsOptional() @IsDateString() startDate?: string;
+  @IsOptional() @IsDateString() endDate?: string;
+}
+
+class CreateCampaignDto extends CampaignBodyDto {
+  @IsString() @Length(1, 140) declare title: string;
+}
+
+class ApplyDto {
+  @IsString() @Length(1, 2000) pitch: string;
+  /** Paise. */
+  @IsOptional() @IsInt() @Min(0) proposedRate?: number;
+}
+
+class ApplicationStatusDto {
+  @IsEnum(ApplicationStatus) status: ApplicationStatus;
+}
+
+class MilestoneDto {
+  @IsString() @Length(1, 140) title: string;
+  /** Paise. */
+  @IsInt() @Min(0) amount: number;
+  @IsOptional() @IsDateString() dueDate?: string;
+}
 
 @ApiTags('campaigns')
 @ApiBearerAuth()
@@ -17,7 +65,7 @@ export class CampaignsController {
   // Only brands run campaigns.
   @Roles(UserRole.BRAND)
   @Post()
-  async create(@Req() req: any, @Body() body: any) {
+  async create(@Req() req: any, @Body() body: CreateCampaignDto) {
     return this.campaignsService.create(req.user.id, body);
   }
 
@@ -43,27 +91,27 @@ export class CampaignsController {
 
   @Roles(UserRole.BRAND)
   @Put(':id')
-  async update(@Param('id') id: string, @Req() req: any, @Body() body: any) {
+  async update(@Param('id') id: string, @Req() req: any, @Body() body: CampaignBodyDto) {
     return this.campaignsService.update(id, req.user.id, body);
   }
 
   // Only creators apply to campaigns.
   @Roles(UserRole.CREATOR)
   @Post(':id/apply')
-  async apply(@Param('id') id: string, @Req() req: any, @Body() body: { pitch: string; proposedRate?: number }) {
+  async apply(@Param('id') id: string, @Req() req: any, @Body() body: ApplyDto) {
     return this.campaignsService.apply(id, req.user.id, body.pitch, body.proposedRate);
   }
 
   // The brand accepts or rejects applications to its own campaign.
   @Roles(UserRole.BRAND)
   @Put('applications/:appId')
-  async updateApplication(@Param('appId') appId: string, @Req() req: any, @Body() body: { status: ApplicationStatus }) {
+  async updateApplication(@Param('appId') appId: string, @Req() req: any, @Body() body: ApplicationStatusDto) {
     return this.campaignsService.updateApplication(appId, req.user.id, body.status);
   }
 
   @Roles(UserRole.BRAND)
   @Post(':id/milestones')
-  async addMilestone(@Param('id') id: string, @Req() req: any, @Body() body: any) {
+  async addMilestone(@Param('id') id: string, @Req() req: any, @Body() body: MilestoneDto) {
     return this.campaignsService.addMilestone(id, req.user.id, body);
   }
 }

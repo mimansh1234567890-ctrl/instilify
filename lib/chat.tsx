@@ -72,7 +72,11 @@ function conversationFromServer(c: ServerConversation, myUserId: string | undefi
     msg: last?.text ?? last?.content ?? 'No messages yet',
     time: ago(c.updatedAt),
     unread: c.unreadCount ?? 0,
+    // Filled in from live presence below. Hardcoded false meant every
+    // conversation showed the other person as offline forever, including
+    // someone typing on the other side of the same socket.
     online: false,
+    otherUserId: other?.id ?? null,
     colors: palettes[i % palettes.length],
   };
 }
@@ -109,6 +113,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     threadSeed
   );
   const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
 
   /**
    * The websocket was fully written and never connected.
@@ -120,6 +125,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user?.id) return;
     chatSocket.connect();
+
+    const offOnline = chatSocket.on('userOnline', ({ userId }: { userId: string }) => {
+      setOnlineUsers((prev) => (prev.includes(userId) ? prev : [...prev, userId]));
+    });
+    const offOffline = chatSocket.on('userOffline', ({ userId }: { userId: string }) => {
+      setOnlineUsers((prev) => prev.filter((u) => u !== userId));
+    });
 
     const off = chatSocket.on('newMessage', (m: any) => {
       const conversationId = m?.conversationId;
@@ -152,6 +164,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     return () => {
       off?.();
+      offOnline?.();
+      offOffline?.();
       chatSocket.disconnect();
     };
   }, [user?.id, setThreads, setConversations]);
@@ -241,9 +255,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const totalUnread = useMemo(() => conversations.reduce((sum, c) => sum + c.unread, 0), [conversations]);
 
+  const withPresence = useMemo(
+    () => conversations.map((c) => ({
+      ...c,
+      online: c.otherUserId ? onlineUsers.includes(c.otherUserId) : false,
+    })),
+    [conversations, onlineUsers],
+  );
+
   const value = useMemo<ChatState>(
-    () => ({ conversations, threadFor, sendMessage, markRead, totalUnread, source, loadThread }),
-    [conversations, threadFor, sendMessage, markRead, totalUnread, source, loadThread]
+    () => ({ conversations: withPresence, threadFor, sendMessage, markRead, totalUnread, source, loadThread }),
+    [withPresence, threadFor, sendMessage, markRead, totalUnread, source, loadThread]
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

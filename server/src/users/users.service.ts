@@ -17,6 +17,45 @@ export class UsersService {
   }
 
   /**
+   * Somebody else's profile, as the rest of the product may see it.
+   *
+   * There was no way to fetch one at all — `findById` is only reachable
+   * through `/users/me` — so the creator and brand detail screens had nothing
+   * to render and showed a hardcoded person to everyone.
+   *
+   * Selected field by field rather than spread-minus-password. `findById`
+   * strips `passwordHash` and returns everything else, which is right for
+   * your own record and wrong for a stranger's: it would hand out email,
+   * push token and provider ids to any signed-in account.
+   */
+  async findPublicProfile(id: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        handle: true,
+        avatarUrl: true,
+        bannerUrl: true,
+        bio: true,
+        role: true,
+        verified: true,
+        createdAt: true,
+        creatorProfile: {
+          select: {
+            niche: true, category: true, totalFollowers: true, avgEngagement: true,
+            ratePerPost: true, platforms: true, locationCountry: true, locationCity: true,
+            instagramHandle: true, tiktokHandle: true, youtubeHandle: true,
+          },
+        },
+        brandProfile: { select: { companyName: true, industry: true, website: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
+  /**
    * The fields a user may change about themselves.
    *
    * Enforced at runtime, not by the parameter's type. The controller passed

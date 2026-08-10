@@ -4,6 +4,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor } from '@/lib/money';
+import { showToast } from '@/components/Toast';
+
+/** 1_200_000 -> "1.2M". Follower counts read badly with digit grouping. */
+function compactCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(n);
+}
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
@@ -16,28 +27,47 @@ export default function CreatorDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
 
+  /**
+   * The creator this screen was asked for.
+   *
+   * It ignored the route id and rendered Priya Sharma to everyone — the same
+   * shape of bug campaign detail had. Counts that the API cannot answer yet
+   * (campaigns run, completion rate, response time, rating) are left out
+   * rather than invented, so nothing here is a number nobody measured.
+   */
+  const { data: remote } = useServerData(
+    () => api.getUser(String(id)) as Promise<any>,
+    null as any,
+  );
+  const p = remote?.creatorProfile;
+
   const creator = {
-    name: 'Priya Sharma',
-    handle: '@priya_creates',
-    bio: 'Fashion & lifestyle creator from Mumbai. I help brands tell authentic stories through visually stunning content.',
-    verified: true,
-    totalFollowers: '1.2M',
-    avgEngagement: '4.8%',
-    ratePerPost: 5000,
-    location: 'Mumbai, India',
+    id: remote?.id ?? '',
+    name: remote?.name ?? '',
+    handle: remote?.handle ? `@${remote.handle}` : '',
+    bio: remote?.bio ?? '',
+    verified: Boolean(remote?.verified),
+    totalFollowers: p?.totalFollowers ? compactCount(p.totalFollowers) : '—',
+    avgEngagement: p?.avgEngagement != null ? `${p.avgEngagement}%` : '—',
+    ratePerPost: p?.ratePerPost != null ? fromMinor(Number(p.ratePerPost)) : 0,
+    location: [p?.locationCity, p?.locationCountry].filter(Boolean).join(', ') || '—',
     platforms: [
-      { name: 'Instagram', followers: '820K', icon: 'logo-instagram' },
-      { name: 'YouTube', followers: '350K', icon: 'logo-youtube' },
-      { name: 'TikTok', followers: '180K', icon: 'logo-tiktok' },
-    ],
-    categories: ['Fashion', 'Lifestyle', 'Beauty'],
-    pastBrands: ['Nike', 'Zara', "L'Oréal", 'Sephora', 'H&M'],
-    stats: {
-      campaigns: 24,
-      completionRate: '98%',
-      avgResponseTime: '2h',
-      rating: 4.9,
-    },
+      p?.instagramHandle && { name: 'Instagram', followers: p.instagramHandle, icon: 'logo-instagram' },
+      p?.youtubeHandle && { name: 'YouTube', followers: p.youtubeHandle, icon: 'logo-youtube' },
+      p?.tiktokHandle && { name: 'TikTok', followers: p.tiktokHandle, icon: 'logo-tiktok' },
+    ].filter(Boolean) as { name: string; followers: string; icon: string }[],
+    categories: [p?.niche, p?.category].filter(Boolean) as string[],
+  };
+
+  /** Opens a real conversation with this creator. */
+  const message = async () => {
+    if (!creator.id) return;
+    try {
+      const convo: any = await api.createConversation(creator.id);
+      router.push({ pathname: '/conversation', params: { id: convo.id, name: creator.name } });
+    } catch (err) {
+      showToast('error', 'Could not open chat', err instanceof Error ? err.message : 'Try again.');
+    }
   };
 
   return (
@@ -76,7 +106,6 @@ export default function CreatorDetailScreen() {
             { value: creator.totalFollowers, label: 'Followers', color: palette.primary },
             { value: creator.avgEngagement, label: 'Engagement', color: palette.mint },
             { value: moneyShort(creator.ratePerPost), label: 'Per Post', color: palette.amber },
-            { value: String(creator.stats.rating), label: 'Rating', color: palette.pink },
           ].map((stat, i) => (
             <View key={i} style={s.statCard}>
               <Text style={[s.statValue, { color: stat.color }]}>{stat.value}</Text>
@@ -93,7 +122,7 @@ export default function CreatorDetailScreen() {
               <Text style={s.primaryBtnText}>Send Proposal</Text>
             </LinearGradient>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => notReady('Message')} style={s.secondaryBtn}>
+          <TouchableOpacity onPress={message} style={s.secondaryBtn}>
             <Ionicons name="chatbubble-outline" size={18} color={palette.primary} />
           </TouchableOpacity>
         </View>
@@ -120,32 +149,11 @@ export default function CreatorDetailScreen() {
           ))}
         </View>
 
-        {/* Performance */}
-        <Text style={s.sectionTitle}>Performance</Text>
-        <View style={s.perfGrid}>
-          {[
-            { icon: 'rocket-outline', label: 'Campaigns', value: creator.stats.campaigns },
-            { icon: 'checkmark-done-outline', label: 'Completion', value: creator.stats.completionRate },
-            { icon: 'time-outline', label: 'Response', value: creator.stats.avgResponseTime },
-            { icon: 'star-outline', label: 'Rating', value: `${creator.stats.rating}/5` },
-          ].map((p, i) => (
-            <View key={i} style={s.perfItem}>
-              <Ionicons name={p.icon as any} size={18} color={palette.primary} />
-              <Text style={s.perfValue}>{p.value}</Text>
-              <Text style={s.perfLabel}>{p.label}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Past Brands */}
-        <Text style={s.sectionTitle}>Brands Worked With</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {creator.pastBrands.map(brand => (
-            <View key={brand} style={s.brandChip}>
-              <Text style={s.brandChipText}>{brand}</Text>
-            </View>
-          ))}
-        </ScrollView>
+        {/* Performance and "Brands Worked With" used to sit here as four
+            invented figures — 24 campaigns, 98% completion, 2h response, 4.9
+            rating — and five brand chips. Nothing measures any of them, so
+            they are gone rather than fabricated per creator. They come back
+            when campaign history and reviews have an API. */}
       </ScrollView>
     </SafeAreaView>
   );

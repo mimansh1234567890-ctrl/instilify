@@ -207,6 +207,8 @@ class ApiClient {
   // ── Users ──
 
   getMe() { return this.request('/users/me'); }
+  /** Somebody else's public profile — no email, push token or provider ids. */
+  getUser(id: string) { return this.request(`/users/${id}`); }
   updateMe(data: any) { return this.request('/users/me', { method: 'PUT', body: data }); }
   updateCreatorProfile(data: any) { return this.request('/users/me/creator-profile', { method: 'PUT', body: data }); }
   updatePushToken(pushToken: string) { return this.request('/users/me/push-token', { method: 'PUT', body: { pushToken } }); }

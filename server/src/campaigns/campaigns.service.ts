@@ -14,8 +14,10 @@ export class CampaignsService {
     maxCreators?: number;
     niche?: string;
     platforms?: ContentPlatform[];
-    startDate?: Date;
-    endDate?: Date;
+    // ISO strings: JSON has no Date, so the boundary converts rather than
+    // pretending the client can send one.
+    startDate?: string | Date;
+    endDate?: string | Date;
   }) {
     return this.prisma.campaign.create({
       data: {
@@ -27,8 +29,8 @@ export class CampaignsService {
         maxCreators: data.maxCreators,
         niche: data.niche,
         platforms: data.platforms,
-        startDate: data.startDate,
-        endDate: data.endDate,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
+        endDate: data.endDate ? new Date(data.endDate) : undefined,
       },
     });
   }
@@ -118,14 +120,18 @@ export class CampaignsService {
     'maxCreators', 'niche', 'platforms', 'startDate', 'endDate',
   ] as const;
 
-  async update(id: string, brandId: string, input: Record<string, unknown>) {
+  async update(id: string, brandId: string, input: Record<string, unknown> | object) {
     const campaign = await this.prisma.campaign.findUnique({ where: { id } });
     if (!campaign) throw new NotFoundException();
     if (campaign.brandId !== brandId) throw new ForbiddenException();
 
+    const source = (input ?? {}) as Record<string, unknown>;
     const data: Record<string, unknown> = {};
     for (const field of CampaignsService.EDITABLE_FIELDS) {
-      if (input?.[field] !== undefined) data[field] = input[field];
+      if (source[field] === undefined) continue;
+      data[field] = field === 'startDate' || field === 'endDate'
+        ? new Date(source[field] as string)
+        : source[field];
     }
     return this.prisma.campaign.update({ where: { id }, data });
   }
@@ -211,7 +217,7 @@ export class CampaignsService {
     title: string;
     description?: string;
     amount?: number;
-    dueDate?: Date;
+    dueDate?: string | Date;
   }) {
     const campaign = await this.prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException();
@@ -222,7 +228,7 @@ export class CampaignsService {
         title: data.title,
         description: data.description,
         amount: data.amount || 0,
-        dueDate: data.dueDate,
+        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       },
     });
   }
