@@ -37,8 +37,8 @@ export class CampaignsController {
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.campaignsService.findById(id);
+  async findOne(@Param('id') id: string, @Req() req: any) {
+    return this.campaignsService.findById(id, req.user.id);
   }
 
   @Roles(UserRole.BRAND)

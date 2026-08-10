@@ -21,7 +21,7 @@ export class AnalyticsController {
   }
 
   @Get('campaigns/:id')
-  async getCampaignAnalytics(@Param('id') id: string) {
-    return this.analyticsService.getCampaignAnalytics(id);
+  async getCampaignAnalytics(@Param('id') id: string, @Req() req: any) {
+    return this.analyticsService.getCampaignAnalytics(id, req.user.id);
   }
 }

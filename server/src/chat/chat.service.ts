@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { MessageType } from '@prisma/client';
 
@@ -63,7 +63,29 @@ export class ChatService {
     }));
   }
 
-  async getMessages(conversationId: string, cursor?: string, limit = 50) {
+  /**
+   * Everyone reading or writing a conversation must be in it.
+   *
+   * Neither read nor write checked this: the conversation id was taken from
+   * the request and used directly, so any authenticated user could page
+   * through anyone's messages, and post into them, by guessing or replaying an
+   * id. Brand/creator negotiations run through here, so that is deal terms and
+   * contact details.
+   *
+   * A non-member is told the conversation does not exist, matching how
+   * contracts, disputes and uploads answer — the status code should not
+   * confirm that an id is real.
+   */
+  private async assertMember(conversationId: string, userId: string) {
+    const member = await this.prisma.conversationMember.findFirst({
+      where: { conversationId, userId },
+      select: { id: true },
+    });
+    if (!member) throw new NotFoundException('Conversation not found');
+  }
+
+  async getMessages(conversationId: string, userId: string, cursor?: string, limit = 50) {
+    await this.assertMember(conversationId, userId);
     return this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { createdAt: 'asc' },
@@ -76,6 +98,7 @@ export class ChatService {
   }
 
   async sendMessage(conversationId: string, senderId: string, text: string, mediaUrl?: string) {
+    await this.assertMember(conversationId, senderId);
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({
         data: {

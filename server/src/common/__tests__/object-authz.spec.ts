@@ -1,0 +1,151 @@
+import { NotFoundException } from '@nestjs/common';
+
+import { AnalyticsService } from '../../analytics/analytics.service';
+import { CampaignsService } from '../../campaigns/campaigns.service';
+import { ChatService } from '../../chat/chat.service';
+import { UsersService } from '../../users/users.service';
+
+/**
+ * Object-level authorization, pinned in one place.
+ *
+ * Each case here was a live hole found by scanning the API for handlers that
+ * took an id from the request and never asked whether the caller was entitled
+ * to that object. They share a shape — the route guard proves *who you are*
+ * and nothing then checks *what you may touch* — so they are tested together.
+ */
+
+const OWNER = 'user-owner';
+const OUTSIDER = 'user-outsider';
+
+describe('chat is closed to non-members', () => {
+  function makeChat(member: unknown) {
+    const prisma = {
+      conversationMember: { findFirst: jest.fn().mockResolvedValue(member) },
+      message: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+      conversation: { update: jest.fn() },
+      $transaction: jest.fn().mockResolvedValue([{ id: 'm-1' }]),
+    };
+    return { service: new ChatService(prisma as never), prisma };
+  }
+
+  it('refuses to page through a conversation the caller is not in', async () => {
+    const { service, prisma } = makeChat(null);
+    await expect(service.getMessages('convo-1', OUTSIDER)).rejects.toThrow(NotFoundException);
+    expect(prisma.message.findMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses to post into one either', async () => {
+    const { service, prisma } = makeChat(null);
+    await expect(service.sendMessage('convo-1', OUTSIDER, 'hello')).rejects.toThrow(NotFoundException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('still lets a member read and write', async () => {
+    const { service } = makeChat({ id: 'cm-1' });
+    await expect(service.getMessages('convo-1', OWNER)).resolves.toEqual([]);
+    await expect(service.sendMessage('convo-1', OWNER, 'hello')).resolves.toBeTruthy();
+  });
+});
+
+describe('profile updates cannot set fields the user does not own', () => {
+  function makeUsers() {
+    const prisma = {
+      user: {
+        update: jest.fn().mockImplementation(({ data }) =>
+          Promise.resolve({ id: OWNER, passwordHash: 'secret-hash', ...data }),
+        ),
+      },
+      creatorProfile: { upsert: jest.fn().mockImplementation(({ update }) => Promise.resolve(update)) },
+    };
+    return { service: new UsersService(prisma as never), prisma };
+  }
+
+  it('drops role and passwordHash from a profile update', async () => {
+    const { service, prisma } = makeUsers();
+    await service.updateProfile(OWNER, {
+      name: 'Real Name',
+      role: 'ADMIN',
+      passwordHash: 'attacker-chosen',
+      email: 'attacker@example.com',
+    });
+    const written = prisma.user.update.mock.calls[0][0].data;
+    expect(written).toEqual({ name: 'Real Name' });
+  });
+
+  it('does not return the password hash it just read back', async () => {
+    const { service } = makeUsers();
+    const result = await service.updateProfile(OWNER, { name: 'Real Name' });
+    expect(result).not.toHaveProperty('passwordHash');
+  });
+
+  it('drops unlisted fields from a creator profile too', async () => {
+    const { service, prisma } = makeUsers();
+    await service.updateCreatorProfile(OWNER, { niche: 'fitness', verified: true, rating: 5 });
+    expect(prisma.creatorProfile.upsert.mock.calls[0][0].update).toEqual({ niche: 'fitness' });
+  });
+});
+
+describe('campaigns', () => {
+  const campaign = {
+    id: 'camp-1',
+    brandId: OWNER,
+    applications: [
+      { id: 'app-1', creatorId: 'creator-1' },
+      { id: 'app-2', creatorId: 'creator-2' },
+    ],
+    escrows: [{ id: 'esc-1', amount: 5000000n }],
+  };
+
+  function makeCampaigns() {
+    const prisma = {
+      campaign: {
+        findUnique: jest.fn().mockResolvedValue(campaign),
+        update: jest.fn().mockImplementation(({ data }) => Promise.resolve(data)),
+      },
+    };
+    return { service: new CampaignsService(prisma as never), prisma };
+  }
+
+  it('shows the owning brand everything', async () => {
+    const { service } = makeCampaigns();
+    const seen = await service.findById('camp-1', OWNER);
+    expect(seen.applications).toHaveLength(2);
+    expect(seen.escrows).toHaveLength(1);
+  });
+
+  it('hides other applicants and the escrow position from everyone else', async () => {
+    const { service } = makeCampaigns();
+    const seen = await service.findById('camp-1', 'creator-1');
+    expect(seen.applications.map((a: { id: string }) => a.id)).toEqual(['app-1']);
+    expect(seen.escrows).toEqual([]);
+  });
+
+  it('will not let an update reassign the campaign to another brand', async () => {
+    const { service, prisma } = makeCampaigns();
+    await service.update('camp-1', OWNER, { title: 'New title', brandId: OUTSIDER, acceptedCount: 99 });
+    expect(prisma.campaign.update.mock.calls[0][0].data).toEqual({ title: 'New title' });
+  });
+});
+
+describe('campaign analytics', () => {
+  function makeAnalytics() {
+    const prisma = {
+      campaign: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'camp-1',
+          brandId: OWNER,
+          applications: [],
+          milestones: [],
+          escrows: [],
+        }),
+      },
+    };
+    return { service: new AnalyticsService(prisma as never), prisma };
+  }
+
+  it('gives nothing to anyone but the owning brand', async () => {
+    const { service } = makeAnalytics();
+    await expect(service.getCampaignAnalytics('camp-1', OUTSIDER)).resolves.toBeNull();
+    await expect(service.getCampaignAnalytics('camp-1', OWNER)).resolves.toBeTruthy();
+  });
+});

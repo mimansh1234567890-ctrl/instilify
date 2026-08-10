@@ -83,7 +83,15 @@ export class AnalyticsService {
       .map(([month, amount]) => ({ month, amount }));
   }
 
-  async getCampaignAnalytics(campaignId: string) {
+  /**
+   * Analytics for one campaign — for the brand that owns it.
+   *
+   * The owner check is the point. This pulls in every application with the
+   * applicant's profile, plus milestones and escrows, and it used to take the
+   * id from the URL and nothing else: any logged-in account could read who
+   * applied to any campaign, at what rates, and how much was in escrow.
+   */
+  async getCampaignAnalytics(campaignId: string, userId: string) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
       include: {
@@ -94,6 +102,9 @@ export class AnalyticsService {
     });
 
     if (!campaign) return null;
+    // Same answer as a missing campaign, so the response cannot be used to
+    // test whether an id is real.
+    if (campaign.brandId !== userId) return null;
 
     const accepted = campaign.applications.filter((a: any) => a.status === 'ACCEPTED');
     const totalReach = accepted.reduce((sum: number, a: any) => sum + (a.creator.creatorProfile?.totalFollowers || 0), 0);

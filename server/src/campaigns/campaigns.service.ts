@@ -70,7 +70,19 @@ export class CampaignsService {
     return { campaigns, total, page, totalPages: Math.ceil(total / limit) };
   }
 
-  async findById(id: string) {
+  /**
+   * A campaign as the caller is entitled to see it.
+   *
+   * The listing itself is meant to be browsable — that is the marketplace. Its
+   * *applications* and *escrows* are not: they name every creator who pitched
+   * and how much money is held. This returned all of it to any authenticated
+   * user, so a competitor could read a brand's entire applicant list and
+   * budget position from the campaign id alone.
+   *
+   * The brand that owns it sees everything. A creator sees the listing plus
+   * their own application, because they need to know where their pitch stands.
+   */
+  async findById(id: string, userId?: string) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id },
       include: {
@@ -83,24 +95,38 @@ export class CampaignsService {
       },
     });
     if (!campaign) throw new NotFoundException('Campaign not found');
-    return campaign;
+
+    if (userId && campaign.brandId === userId) return campaign;
+    return {
+      ...campaign,
+      applications: campaign.applications.filter((a) => a.creatorId === userId),
+      escrows: [],
+    };
   }
 
-  async update(id: string, brandId: string, data: Partial<{
-    title: string;
-    description: string;
-    brief: string;
-    budgetTotal: number;
-    status: CampaignStatus;
-    maxCreators: number;
-    niche: string;
-    platforms: ContentPlatform[];
-    startDate: Date;
-    endDate: Date;
-  }>) {
+  /**
+   * What a brand may change about its own campaign.
+   *
+   * Whitelisted at runtime because the controller takes `@Body() body: any`
+   * and the type annotation here is erased before it can stop anything. The
+   * unfiltered version reached `prisma.campaign.update` with whatever was
+   * posted, so `brandId` was writable — one brand could hand another's
+   * campaign to itself — as were `acceptedCount` and the escrow relations.
+   */
+  private static readonly EDITABLE_FIELDS = [
+    'title', 'description', 'brief', 'budgetTotal', 'status',
+    'maxCreators', 'niche', 'platforms', 'startDate', 'endDate',
+  ] as const;
+
+  async update(id: string, brandId: string, input: Record<string, unknown>) {
     const campaign = await this.prisma.campaign.findUnique({ where: { id } });
     if (!campaign) throw new NotFoundException();
     if (campaign.brandId !== brandId) throw new ForbiddenException();
+
+    const data: Record<string, unknown> = {};
+    for (const field of CampaignsService.EDITABLE_FIELDS) {
+      if (input?.[field] !== undefined) data[field] = input[field];
+    }
     return this.prisma.campaign.update({ where: { id }, data });
   }
 

@@ -22,10 +22,11 @@ export class ChatController {
 
   @Get('conversations/:id/messages')
   async getMessages(
+    @Req() req: any,
     @Param('id') id: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: number,
   ) {
-    return this.chatService.getMessages(id, cursor, limit);
+    return this.chatService.getMessages(id, req.user.id, cursor, limit);
   }
 }
