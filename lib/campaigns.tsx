@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { campaigns as seed, type Campaign, type CampaignStatus } from '@/constants/mockData';
 import { palette } from '@/constants/theme';
-import { moneyShort, parseMoney } from './money';
+import { fromMinor, moneyShort, parseMoney, toMinor } from './money';
 import { api } from './api';
 import { useAuth } from './auth';
 import { scopedKey, usePersistedState } from './usePersistedState';
@@ -15,6 +15,7 @@ export type NewCampaign = {
   budget: string;
   slots: string;
   status: CampaignStatus;
+  description?: string;
 };
 
 type CampaignsState = {
@@ -59,7 +60,10 @@ export function fromServer(c: ServerCampaign, i = 0): Campaign {
     title: c.title,
     brand: c.brand?.name ?? 'Unknown brand',
     status: STATUS_MAP[c.status] ?? 'Draft',
-    budget: formatBudget(String(c.budgetTotal ?? 0)),
+    // budgetTotal arrives in paise. Formatting it as though it were rupees
+    // showed a ₹15,000 campaign as ₹15L — a hundredfold overstatement on
+    // every card in the list.
+    budget: moneyShort(fromMinor(Number(c.budgetTotal ?? 0))),
     creators: `${c.acceptedCount ?? 0}/${slots}`,
     progress: slots > 0 ? Math.min(1, (c.acceptedCount ?? 0) / slots) : 0,
     accent: ACCENTS[i % ACCENTS.length],
@@ -105,7 +109,11 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
   const addCampaign = useCallback(
     async (input: NewCampaign): Promise<Campaign> => {
       const slots = Math.max(1, parseInt(input.slots, 10) || 1);
-      const budgetTotal = Number(input.budget.replace(/[^0-9.]/g, '')) || 0;
+      // The field is typed in rupees and the API stores paise. Sending the raw
+      // number understated every budget by a factor of a hundred, so a ₹15,000
+      // campaign was created with ₹150 in it. `parseMoney` also accepts the
+      // "15k" and "₹15,000" forms the field allows.
+      const budgetTotal = toMinor(parseMoney(input.budget));
 
       const local: Campaign = {
         id: `c_${Date.now()}`,
@@ -125,7 +133,10 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
       try {
         const saved = (await api.createCampaign({
           title: local.title,
-          description: local.brand,
+          // The brand is taken from the authenticated session server-side, so
+          // putting its name here just wrote it into the campaign's public
+          // description.
+          description: input.description?.trim() || local.title,
           budgetTotal,
           maxCreators: slots,
         })) as ServerCampaign;

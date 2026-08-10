@@ -244,6 +244,14 @@ class ApiClient {
       body: { escrowId, creatorUserId, amount },
     });
   }
+  /** Whether the creator has a connected account payouts can reach. */
+  payoutStatus() { return this.request('/wallet/payout/status'); }
+
+  /** Starts or resumes Connect onboarding; returns a single-use Stripe URL. */
+  startPayoutOnboarding(returnUrl?: string) {
+    return this.request('/wallet/payout/onboarding', { method: 'POST', body: { returnUrl } });
+  }
+
   requestPayout(amount: number) {
     return this.request('/wallet/payout', { method: 'POST', body: { amount } });
   }

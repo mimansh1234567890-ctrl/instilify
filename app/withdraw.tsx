@@ -8,10 +8,11 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import * as Linking from 'expo-linking';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
-import { toMinor } from '@/lib/money';
+import { fromMinor, money, toMinor } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -30,8 +31,30 @@ export default function WithdrawScreen() {
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  const balance = 124500;
-  const formattedBalance = '₹1,24,500';
+  // The balance was hardcoded to ₹1,24,500, so the screen validated the
+  // amount against a number that had nothing to do with the creator's actual
+  // money — it would happily submit a withdrawal the ledger then refused.
+  const [balance, setBalance] = useState(0);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const formattedBalance = money(balance);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [wallet, payout] = await Promise.all([
+          api.getBalance() as Promise<any>,
+          api.payoutStatus() as Promise<any>,
+        ]);
+        if (cancelled) return;
+        setBalance(fromMinor(Number(wallet?.available ?? 0)));
+        setConnected(Boolean(payout?.connected));
+      } catch {
+        if (!cancelled) setConnected(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -39,7 +62,7 @@ export default function WithdrawScreen() {
   }, []);
 
   const numericAmount = parseInt(amount.replace(/[^0-9]/g, '') || '0');
-  const isValid = numericAmount >= 100 && numericAmount <= balance;
+  const isValid = numericAmount >= 100 && numericAmount <= balance && connected === true;
 
   const handleWithdraw = async () => {
     if (!isValid) return;
@@ -115,6 +138,31 @@ export default function WithdrawScreen() {
             <Text style={s.balanceValue}>{formattedBalance}</Text>
             <Text style={s.balanceSub}>Min withdrawal: ₹100</Text>
           </View>
+
+          {/* Payouts need a connected account. There was no way to create one,
+              so every withdrawal failed on "not connected" with nothing the
+              creator could do about it. */}
+          {connected === false && (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={async () => {
+                try {
+                  const res = (await api.startPayoutOnboarding()) as any;
+                  if (res?.onboardingUrl) await Linking.openURL(res.onboardingUrl);
+                } catch (err) {
+                  showToast('error', 'Could not start setup',
+                    err instanceof Error ? err.message : 'Try again in a moment.');
+                }
+              }}
+              style={s.connectCard}>
+              <Ionicons name="link-outline" size={18} color={palette.amber} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.connectTitle}>Set up payouts</Text>
+                <Text style={s.connectSub}>Connect a bank account before withdrawing.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={palette.textDim} />
+            </TouchableOpacity>
+          )}
 
           {/* Amount Input */}
           <Text style={s.sectionTitle}>Enter Amount</Text>
@@ -245,6 +293,15 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
+  connectCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    marginHorizontal: spacing.lg, marginBottom: spacing.lg,
+    padding: spacing.lg, borderRadius: radius.lg,
+    backgroundColor: alpha(palette.amber, 0.1),
+    borderWidth: 1, borderColor: alpha(palette.amber, 0.25),
+  },
+  connectTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
+  connectSub: { fontSize: 12, color: palette.textDim, marginTop: 2 },
   balanceCard: {
     marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl,
     padding: spacing.xl, alignItems: 'center', marginBottom: spacing.lg,

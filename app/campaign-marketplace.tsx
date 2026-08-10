@@ -6,6 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor, moneyShort } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -15,21 +18,55 @@ type Brief = {
   requirements: string[]; status: 'open' | 'closing_soon';
 };
 
-const BRIEFS: Brief[] = [
-  { id: '1', brand: 'Nike India', brandAvatar: 'N', title: 'Summer Fitness Challenge', platform: 'Instagram Reels', budget: '₹25K - ₹50K', niche: 'Fitness', deadline: '5 days left', applicants: 23, requirements: ['10K+ followers', 'Fitness niche', 'India based'], status: 'open' },
-  { id: '2', brand: "L'Oréal", brandAvatar: 'L', title: 'Monsoon Skincare Routine', platform: 'YouTube', budget: '₹40K - ₹80K', niche: 'Beauty', deadline: '3 days left', applicants: 45, requirements: ['25K+ followers', 'Beauty/Skincare', 'Female audience 60%+'], status: 'closing_soon' },
-  { id: '3', brand: 'Swiggy', brandAvatar: 'S', title: 'Weekend Food Haul', platform: 'Instagram + TikTok', budget: '₹15K - ₹30K', niche: 'Food', deadline: '10 days left', applicants: 12, requirements: ['5K+ followers', 'Food niche', 'Metro city'], status: 'open' },
-  { id: '4', brand: 'Samsung', brandAvatar: 'S', title: 'Galaxy S26 Unboxing', platform: 'YouTube', budget: '₹60K - ₹1.2L', niche: 'Tech', deadline: '7 days left', applicants: 67, requirements: ['50K+ subscribers', 'Tech niche', 'High production quality'], status: 'open' },
-  { id: '5', brand: 'Adidas', brandAvatar: 'A', title: 'Street Style Lookbook', platform: 'Instagram', budget: '₹20K - ₹40K', niche: 'Fashion', deadline: '2 days left', applicants: 38, requirements: ['15K+ followers', 'Fashion/Lifestyle', 'Age 18-30 audience'], status: 'closing_soon' },
-  { id: '6', brand: 'Spotify', brandAvatar: 'S', title: 'My Music My Vibe', platform: 'TikTok', budget: '₹10K - ₹25K', niche: 'Music', deadline: '14 days left', applicants: 8, requirements: ['3K+ followers', 'Music/Entertainment', 'Any region'], status: 'open' },
-];
+/**
+ * Real open campaigns.
+ *
+ * These were six hardcoded briefs with ids '1'…'6'. Tapping one opened a
+ * campaign detail for an id no campaign has, and applying posted those ids to
+ * an endpoint that expects a UUID, so every application from this screen
+ * failed.
+ */
+function toBrief(c: any): Brief {
+  const budget = fromMinor(Number(c.budgetTotal ?? 0));
+  const slots = c.maxCreators || 1;
+  const brand = c.brand?.name ?? 'Brand';
+  return {
+    id: c.id,
+    brand,
+    brandAvatar: brand[0]?.toUpperCase() ?? '?',
+    title: c.title,
+    platform: (c.platforms ?? []).join(' + ') || 'Any platform',
+    budget: moneyShort(budget),
+    niche: c.niche ?? 'General',
+    deadline: deadlineFor(c.endDate),
+    applicants: c.acceptedCount ?? 0,
+    requirements: [`${slots} slot${slots === 1 ? '' : 's'}`],
+    status: 'open',
+  };
+}
+
+function deadlineFor(endDate?: string): string {
+  if (!endDate) return 'No deadline';
+  const days = Math.ceil((new Date(endDate).getTime() - Date.now()) / 86_400_000);
+  if (!Number.isFinite(days)) return 'No deadline';
+  if (days < 0) return 'Closed';
+  if (days === 0) return 'Last day';
+  return `${days} day${days === 1 ? '' : 's'} left`;
+}
+
 
 export default function CampaignMarketplace() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
 
-  const filtered = BRIEFS.filter(b => {
+  const { data: page } = useServerData(
+    () => api.getCampaigns({ status: 'ACTIVE' }) as Promise<{ campaigns: any[] }>,
+    { campaigns: [] }
+  );
+  const briefs: Brief[] = (page?.campaigns ?? []).map(toBrief);
+
+  const filtered = briefs.filter(b => {
     const matchSearch = b.title.toLowerCase().includes(search.toLowerCase()) || b.brand.toLowerCase().includes(search.toLowerCase());
     const matchFilter = filter === 'all' || b.niche.toLowerCase() === filter;
     return matchSearch && matchFilter;
@@ -53,7 +90,7 @@ export default function CampaignMarketplace() {
         {/* Stats */}
         <View style={s.statsRow}>
           <View style={s.statCard}>
-            <Text style={[s.statValue, { color: palette.primary }]}>{BRIEFS.length}</Text>
+            <Text style={[s.statValue, { color: palette.primary }]}>{briefs.length}</Text>
             <Text style={s.statLabel}>Open Briefs</Text>
           </View>
           <View style={s.statCard}>

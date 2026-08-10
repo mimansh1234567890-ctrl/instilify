@@ -9,49 +9,21 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
-import { money, moneyShort } from '@/lib/money';
+import { money, moneyShort, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
 import { showToast } from '@/components/Toast';
 import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
 
-type Milestone = {
-  id: string;
-  title: string;
-  status: 'PENDING' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED';
-  amount: number;
-  dueDate: string;
+const escrowStatusConfig: Record<string, { color: string; icon: string }> = {
+  PENDING_PAYMENT: { color: palette.textDim, icon: 'time-outline' },
+  FUNDED: { color: palette.blue, icon: 'lock-closed-outline' },
+  PARTIAL_RELEASE: { color: palette.amber, icon: 'hourglass-outline' },
+  RELEASED: { color: palette.mint, icon: 'checkmark-circle' },
+  REFUNDED: { color: palette.textDim, icon: 'arrow-undo-outline' },
+  DISPUTED: { color: palette.danger, icon: 'alert-circle-outline' },
 };
-
-const MOCK_MILESTONES: Milestone[] = [
-  { id: '1', title: 'Content Brief Approval', status: 'APPROVED', amount: 5000, dueDate: '2026-07-10' },
-  { id: '2', title: 'Draft Submission', status: 'APPROVED', amount: 3000, dueDate: '2026-07-20' },
-  { id: '3', title: 'Final Content Delivery', status: 'IN_PROGRESS', amount: 4000, dueDate: '2026-08-01' },
-  { id: '4', title: 'Performance Report', status: 'PENDING', amount: 3000, dueDate: '2026-08-15' },
-];
-
-const milestoneStatusConfig: Record<string, { color: string; icon: string }> = {
-  PENDING: { color: palette.textDim, icon: 'time-outline' },
-  IN_PROGRESS: { color: palette.amber, icon: 'hourglass-outline' },
-  SUBMITTED: { color: palette.blue, icon: 'cloud-upload-outline' },
-  APPROVED: { color: palette.mint, icon: 'checkmark-circle' },
-};
-
-type Creator = {
-  id: string;
-  name: string;
-  handle: string;
-  status: 'APPLIED' | 'ACCEPTED' | 'REJECTED';
-  followers: string;
-  engagement: string;
-};
-
-const MOCK_CREATORS: Creator[] = [
-  { id: '1', name: 'Priya Sharma', handle: '@priya_creates', status: 'ACCEPTED', followers: '1.2M', engagement: '4.8%' },
-  { id: '2', name: 'Rahul Tech', handle: '@tech_rahul', status: 'ACCEPTED', followers: '890K', engagement: '5.2%' },
-  { id: '3', name: 'Aisha Beauty', handle: '@beauty_aisha', status: 'APPLIED', followers: '650K', engagement: '6.1%' },
-];
 
 export default function CampaignDetailScreen() {
   const router = useRouter();
@@ -60,15 +32,46 @@ export default function CampaignDetailScreen() {
   const { canRunCampaigns } = useRole();
   const [releasingId, setReleasingId] = useState<string | null>(null);
 
-  const release = async (m: Milestone) => {
-    setReleasingId(m.id);
+  const [remote, setRemote] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  // The route id used to be ignored entirely and this screen rendered a Nike
+  // campaign no matter which one you opened.
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!id) { setLoading(false); return; }
+      try {
+        const data = await api.getCampaign(String(id));
+        if (!cancelled) setRemote(data);
+      } catch {
+        // Leave `remote` null; the screen falls back to showing nothing rather
+        // than to someone else's campaign.
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [id]);
+
+  /**
+   * Release against an escrow, not a milestone.
+   *
+   * This used to pass the milestone's id as the escrow id, an empty string as
+   * the payee, and a rupee figure to an endpoint that reads paise — three
+   * different ways of being wrong on one line. The escrow carries both the id
+   * and the creator it was funded for, so both come from it.
+   */
+  const release = async (escrow: any) => {
+    setReleasingId(escrow.id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      // The server verifies the caller funded this escrow and that the payee
-      // matches the creator fixed at funding time.
-      await api.releaseEscrow(m.id, '', m.amount);
+      const remainingMinor = Number(escrow.creatorAmount) - Number(escrow.releasedAmount ?? 0);
+      await api.releaseEscrow(escrow.id, escrow.creatorId, remainingMinor);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', 'Escrow released', `${money(m.amount)} is on its way to the creator`);
+      showToast('success', 'Escrow released', `${money(fromMinor(remainingMinor))} is on its way to the creator`);
+      const refreshed = await api.getCampaign(String(id));
+      setRemote(refreshed);
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       showToast('error', 'Could not release', err instanceof Error ? err.message : 'Try again in a moment.');
@@ -77,21 +80,25 @@ export default function CampaignDetailScreen() {
     }
   };
 
+  // Amounts from the API are paise; everything below this line is rupees.
   const campaign = {
-    title: 'Summer Fashion Campaign',
-    brand: 'Nike India',
-    status: 'ACTIVE',
-    budget: 15000,
-    spent: 8000,
-    startDate: '2026-07-01',
-    endDate: '2026-08-31',
-    niche: 'Fashion',
-    platforms: ['Instagram', 'YouTube'],
-    description: 'Seeking fashion creators to showcase our Summer 2026 collection. Looking for authentic, lifestyle-focused content that resonates with Gen Z and Millennial audiences.',
-    brief: 'Create 3 Instagram Reels + 1 YouTube Short featuring Nike Summer Collection. Include product tags and campaign hashtag #NikeSummer26.',
+    title: remote?.title ?? '',
+    brand: remote?.brand?.name ?? '',
+    status: remote?.status ?? '',
+    budget: fromMinor(Number(remote?.budgetTotal ?? 0)),
+    spent: fromMinor(Number(remote?.budgetSpent ?? 0)),
+    startDate: remote?.startDate ?? '',
+    endDate: remote?.endDate ?? '',
+    niche: remote?.niche ?? '',
+    platforms: remote?.platforms ?? [],
+    description: remote?.description ?? '',
+    brief: remote?.brief ?? '',
   };
 
-  const progress = (campaign.spent / campaign.budget) * 100;
+  const escrows: any[] = remote?.escrows ?? [];
+  const applications: any[] = remote?.applications ?? [];
+
+  const progress = campaign.budget > 0 ? (campaign.spent / campaign.budget) * 100 : 0;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -125,12 +132,12 @@ export default function CampaignDetailScreen() {
                 </View>
                 <View style={s.heroStatDivider} />
                 <View style={s.heroStat}>
-                  <Text style={s.heroStatValue}>{MOCK_CREATORS.filter(c => c.status === 'ACCEPTED').length}</Text>
+                  <Text style={s.heroStatValue}>{applications.filter((a: any) => a.status === 'ACCEPTED').length}</Text>
                   <Text style={s.heroStatLabel}>Creators</Text>
                 </View>
                 <View style={s.heroStatDivider} />
                 <View style={s.heroStat}>
-                  <Text style={s.heroStatValue}>{MOCK_MILESTONES.filter(m => m.status === 'APPROVED').length}/{MOCK_MILESTONES.length}</Text>
+                  <Text style={s.heroStatValue}>{escrows.filter((e: any) => e.status === 'RELEASED').length}/{escrows.length}</Text>
                   <Text style={s.heroStatLabel}>Milestones</Text>
                 </View>
               </View>
@@ -198,39 +205,49 @@ export default function CampaignDetailScreen() {
           </View>
         )}
 
+        {/* Escrows, not milestones: releasing is an escrow operation, and the
+            brand needs to see what is actually held against this campaign.
+            The list was mock milestones, and the release button sent their ids
+            to an endpoint that expects an escrow. */}
         {activeTab === 'milestones' && (
           <View style={s.tabContent}>
-            {MOCK_MILESTONES.map((m, i) => {
-              const mConfig = milestoneStatusConfig[m.status];
+            {loading && <ActivityIndicator size="small" color={palette.textDim} style={{ marginTop: spacing.lg }} />}
+            {!loading && escrows.length === 0 && (
+              <Text style={s.milestoneMeta}>Nothing is held in escrow for this campaign yet.</Text>
+            )}
+            {escrows.map((e: any, i: number) => {
+              const eConfig = escrowStatusConfig[e.status] ?? escrowStatusConfig.FUNDED;
+              const held = Number(e.creatorAmount) - Number(e.releasedAmount ?? 0);
+              const canRelease = held > 0 && ['FUNDED', 'PARTIAL_RELEASE'].includes(e.status);
               return (
-                <View key={m.id} style={s.milestoneRow}>
+                <View key={e.id} style={s.milestoneRow}>
                   <View style={s.timelineCol}>
-                    <View style={[s.timelineDot, { backgroundColor: mConfig.color }]}>
-                      <Ionicons name={mConfig.icon as any} size={12} color="#fff" />
+                    <View style={[s.timelineDot, { backgroundColor: eConfig.color }]}>
+                      <Ionicons name={eConfig.icon as any} size={12} color="#fff" />
                     </View>
-                    {i < MOCK_MILESTONES.length - 1 && <View style={s.timelineLine} />}
+                    {i < escrows.length - 1 && <View style={s.timelineLine} />}
                   </View>
                   <View style={s.milestoneContent}>
-                    <Text style={s.milestoneTitle}>{m.title}</Text>
+                    <Text style={s.milestoneTitle}>{e.status.replace(/_/g, ' ')}</Text>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-                      <Text style={s.milestoneMeta}>Due: {m.dueDate}</Text>
-                      <Text style={[s.milestoneAmount, { color: mConfig.color }]}>{money(m.amount)}</Text>
+                      <Text style={s.milestoneMeta}>
+                        {money(fromMinor(Number(e.releasedAmount ?? 0)))} released of {money(fromMinor(Number(e.creatorAmount)))}
+                      </Text>
+                      <Text style={[s.milestoneAmount, { color: eConfig.color }]}>{money(fromMinor(held))}</Text>
                     </View>
 
-                    {/* Releasing escrow is the brand's decision and the step
-                        that actually pays the creator. It was missing entirely. */}
-                    {canRunCampaigns && m.status === 'SUBMITTED' && (
+                    {canRunCampaigns && canRelease && (
                       <TouchableOpacity
-                        onPress={() => release(m)}
-                        disabled={releasingId === m.id}
+                        onPress={() => release(e)}
+                        disabled={releasingId === e.id}
                         activeOpacity={0.85}
                         style={s.releaseBtn}>
-                        {releasingId === m.id ? (
+                        {releasingId === e.id ? (
                           <ActivityIndicator size="small" color={palette.mint} />
                         ) : (
                           <>
                             <Ionicons name="lock-open-outline" size={14} color={palette.mint} />
-                            <Text style={s.releaseText}>Approve &amp; release {money(m.amount)}</Text>
+                            <Text style={s.releaseText}>Approve &amp; release {money(fromMinor(held))}</Text>
                           </>
                         )}
                       </TouchableOpacity>
@@ -244,14 +261,19 @@ export default function CampaignDetailScreen() {
 
         {activeTab === 'creators' && (
           <View style={s.tabContent}>
-            {MOCK_CREATORS.map(creator => (
+            {!loading && applications.length === 0 && (
+              <Text style={s.creatorHandle}>No applications yet.</Text>
+            )}
+            {applications.map((app: any) => {
+              const creator = { id: app.id, name: app.creator?.name ?? 'Creator', handle: app.creator?.handle ?? '', status: app.status };
+              return (
               <TouchableOpacity onPress={() => notReady('Creator profile')} key={creator.id} activeOpacity={0.7} style={s.creatorRow}>
                 <View style={s.creatorAvatar}>
                   <Text style={s.creatorAvatarText}>{creator.name[0]}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.creatorName}>{creator.name}</Text>
-                  <Text style={s.creatorHandle}>{creator.handle} · {creator.followers} · {creator.engagement}</Text>
+                  <Text style={s.creatorHandle}>@{creator.handle}</Text>
                 </View>
                 <View style={[s.creatorBadge, {
                   backgroundColor: creator.status === 'ACCEPTED' ? alpha(palette.mint, 0.12) :
@@ -263,7 +285,7 @@ export default function CampaignDetailScreen() {
                   }]}>{creator.status}</Text>
                 </View>
               </TouchableOpacity>
-            ))}
+            );})}
           </View>
         )}
       </ScrollView>

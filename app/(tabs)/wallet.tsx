@@ -9,7 +9,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
-import { fromMinor, money } from '@/lib/money';
+import { fromMinor, money, moneyShort } from '@/lib/money';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -25,16 +25,51 @@ type Tx = {
   range: Range;
 };
 
-const transactions: Tx[] = [
-  { id: 't1', desc: 'Nike escrow released', amount: '+₹2.5K', type: 'in', time: '2m ago', icon: 'arrow-down', range: 'This month' },
-  { id: 't2', desc: 'Payout to ****4521', amount: '-₹5K', type: 'out', time: '1d ago', icon: 'arrow-up', range: 'This month' },
-  { id: 't3', desc: 'Samsung invoice', amount: '+₹1.8K', type: 'in', time: '2d ago', icon: 'arrow-down', range: 'This month' },
-  { id: 't4', desc: 'Platform fee (5%)', amount: '-₹125', type: 'out', time: '2d ago', icon: 'remove', range: 'This month' },
-  { id: 't5', desc: 'Adidas milestone', amount: '+₹4K', type: 'in', time: '5d ago', icon: 'arrow-down', range: 'This month' },
-  { id: 't6', desc: 'Creator payout', amount: '-₹3.2K', type: 'out', time: '1w ago', icon: 'arrow-up', range: 'Last month' },
-  { id: 't7', desc: "L'Oréal deposit", amount: '+₹8K', type: 'in', time: '3w ago', icon: 'arrow-down', range: 'Last month' },
-  { id: 't8', desc: 'Patagonia campaign settled', amount: '+₹18K', type: 'in', time: '2mo ago', icon: 'arrow-down', range: 'All time' },
-];
+/**
+ * Maps one API transaction onto the row shape this screen renders.
+ *
+ * The list was eight hardcoded rows — Nike, Samsung, Patagonia — shown beside
+ * a balance that could be real, so a creator with an empty wallet still saw a
+ * month of invented earnings. `getTransactions` existed and was never called.
+ */
+function toRow(t: any): Tx {
+  const minor = Number(t.netAmount ?? t.amount ?? 0);
+  const incoming = minor >= 0;
+  return {
+    id: t.id,
+    desc: t.description || t.type || 'Transaction',
+    amount: `${incoming ? '+' : '-'}${moneyShort(Math.abs(fromMinor(minor)))}`,
+    type: incoming ? 'in' : 'out',
+    time: relativeTime(t.createdAt),
+    icon: incoming ? 'arrow-down' : 'arrow-up',
+    range: bucketFor(t.createdAt),
+  };
+}
+
+function relativeTime(iso?: string): string {
+  if (!iso) return '';
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return '';
+  const mins = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  if (days < 30) return `${Math.round(days / 7)}w ago`;
+  return `${Math.round(days / 30)}mo ago`;
+}
+
+function bucketFor(iso?: string): Range {
+  if (!iso) return 'All time';
+  const then = new Date(iso);
+  const now = new Date();
+  const sameMonth = then.getFullYear() === now.getFullYear() && then.getMonth() === now.getMonth();
+  if (sameMonth) return 'This month';
+  const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  if (then.getFullYear() === last.getFullYear() && then.getMonth() === last.getMonth()) return 'Last month';
+  return 'All time';
+}
 
 export default function WalletScreen() {
   const router = useRouter();
@@ -48,6 +83,12 @@ export default function WalletScreen() {
   );
 
   const [rangeOpen, setRangeOpen] = useState(false);
+
+  const { data: txPage } = useServerData(
+    () => api.getTransactions() as Promise<{ transactions: any[] }>,
+    { transactions: [] }
+  );
+  const transactions: Tx[] = (txPage?.transactions ?? []).map(toRow);
 
   // "All time" is cumulative, so it shows everything rather than only the
   // rows tagged with that label.
