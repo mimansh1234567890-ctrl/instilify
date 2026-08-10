@@ -36,6 +36,35 @@ export default function DisputesScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [openHistory, setOpenHistory] = useState<string | null>(null);
+  const [history, setHistory] = useState<Record<string, any[]>>({});
+
+  /**
+   * The dispute's trail, fetched on demand.
+   *
+   * Resolution moves money, and the server records who did what inside the
+   * same transaction as the change. In an argument that record *is* the
+   * product's answer, so a party has to be able to read it.
+   */
+  const toggleHistory = async (id: string) => {
+    if (openHistory === id) { setOpenHistory(null); return; }
+    setOpenHistory(id);
+    if (history[id]) return;
+    try {
+      const rows = (await api.getDisputeHistory(id)) as any[];
+      setHistory((prev) => ({ ...prev, [id]: rows }));
+    } catch {
+      setHistory((prev) => ({ ...prev, [id]: [] }));
+    }
+  };
+
+  const actionLabels: Record<string, string> = {
+    'dispute.filed': 'Raised',
+    'dispute.under_review': 'Picked up for review',
+    'dispute.escalated': 'Escalated',
+    'dispute.withdrawn': 'Withdrawn',
+    'dispute.resolved': 'Resolved',
+  };
 
   const { data: disputes, source, reload } = useServerData(
     () => api.getDisputes() as Promise<any[]>,
@@ -113,6 +142,31 @@ export default function DisputesScreen() {
                 </View>
               )}
 
+              <TouchableOpacity onPress={() => toggleHistory(d.id)} activeOpacity={0.7} style={s.historyToggle}>
+                <Ionicons
+                  name={openHistory === d.id ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={palette.textDim}
+                />
+                <Text style={s.historyToggleText}>History</Text>
+              </TouchableOpacity>
+
+              {openHistory === d.id && (
+                <View style={s.historyBox}>
+                  {(history[d.id] ?? []).length === 0 && (
+                    <Text style={s.historyEmpty}>Nothing recorded yet.</Text>
+                  )}
+                  {(history[d.id] ?? []).map((h: any, i: number) => (
+                    <Text key={h.id ?? i} style={s.historyLine}>
+                      {actionLabels[h.action] ?? h.action}
+                      {h.user?.name ? ` · ${h.user.name}` : ''}
+                      {' · '}
+                      {new Date(h.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
               {iFiled && d.status === WITHDRAWABLE && (
                 <TouchableOpacity
                   onPress={() => withdraw(d)}
@@ -153,6 +207,11 @@ const s = StyleSheet.create({
   outcome: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, gap: 4 },
   outcomeLine: { fontSize: 13, fontWeight: '600', color: palette.text },
   outcomeWhy: { fontSize: 12, color: palette.textDim, lineHeight: 17 },
+  historyToggle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  historyToggleText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
+  historyBox: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, gap: 4 },
+  historyLine: { fontSize: 12, color: palette.textDim, lineHeight: 17 },
+  historyEmpty: { fontSize: 12, color: palette.textGhost },
   withdrawBtn: {
     paddingVertical: 10, borderRadius: radius.md, alignItems: 'center',
     backgroundColor: palette.surfaceRaised,

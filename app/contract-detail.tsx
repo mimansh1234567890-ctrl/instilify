@@ -38,6 +38,27 @@ export default function ContractDetailScreen() {
     null as any,
   );
 
+  /**
+   * What has happened to this contract.
+   *
+   * The server writes an audit row inside the same transaction as every state
+   * change — who acted, when, from which address — precisely so a party can
+   * answer "when did they accept this" without taking anyone's word for it.
+   * Nothing displayed it, which made the trail useless to the people it was
+   * written for.
+   */
+  const { data: history } = useServerData(
+    () => api.getContractHistory(String(id)) as Promise<any[]>,
+    [] as any[],
+  );
+
+  const actionLabels: Record<string, string> = {
+    'contract.created': 'Drafted',
+    'contract.updated': 'Edited',
+    'contract.sent': 'Sent for acceptance',
+    'contract.accepted': 'Accepted',
+  };
+
   const isBrand = remote?.brandId === user?.id;
   const myAcceptance = isBrand ? remote?.brandSignedAt : remote?.creatorSignedAt;
   const theirAcceptance = isBrand ? remote?.creatorSignedAt : remote?.brandSignedAt;
@@ -181,6 +202,26 @@ export default function ContractDetailScreen() {
           </Text>
         </View>
 
+        <Text style={s.sectionTitle}>History</Text>
+        <View style={s.card}>
+          {(history ?? []).length === 0 && (
+            <Text style={s.signatureDate}>Nothing recorded yet.</Text>
+          )}
+          {(history ?? []).map((h: any, i: number) => (
+            <View key={h.id ?? i} style={[s.signatureRow, i > 0 && { marginTop: spacing.md }]}>
+              <View style={[s.signatureIcon, { backgroundColor: alpha(palette.primary, 0.1) }]}>
+                <Ionicons name="ellipse" size={8} color={palette.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.signatureName}>
+                  {actionLabels[h.action] ?? h.action}
+                  {h.user?.name ? ` · ${h.user.name}` : ''}
+                </Text>
+                <Text style={s.signatureDate}>{day(h.createdAt)}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
       </ScrollView>
 
       {/* Bottom Actions */}

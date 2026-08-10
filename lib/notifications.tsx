@@ -94,6 +94,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         if (!prev.some((n) => n.id === id && !n.read)) return prev;
         return prev.map((n) => (n.id === id ? { ...n, read: true } : n));
       });
+      setServerUnread((n) => (n === null ? n : Math.max(0, n - 1)));
       // Optimistic locally; the server call is best-effort so an offline tap
       // still clears the dot instead of appearing to do nothing.
       api.markNotificationRead(id).catch(() => {});
@@ -103,10 +104,41 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const markAllRead = useCallback(() => {
     setNotifications((prev) => (prev.every((n) => n.read) ? prev : prev.map((n) => ({ ...n, read: true }))));
+    setServerUnread(0);
     api.markAllNotificationsRead().catch(() => {});
   }, [setNotifications]);
 
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  /**
+   * Counted from the page we hold, which is only the first page.
+   *
+   * `getUnreadCount` exists on the server and was never called, so anyone
+   * with more unread notifications than fit in one fetch saw a badge that
+   * stopped counting at a page boundary.
+   *
+   * The server number is authoritative when it answers, and marking one read
+   * decrements it on the spot rather than waiting for a refetch — otherwise
+   * the badge sits at its old value until the next round trip, which is worse
+   * than the undercount this replaced.
+   */
+  const localUnread = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const [serverUnread, setServerUnread] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = (await api.getUnreadCount()) as { count?: number } | number;
+        if (cancelled) return;
+        setServerUnread(typeof res === 'number' ? res : (res?.count ?? null));
+      } catch {
+        // Offline: fall back to counting what we hold.
+        if (!cancelled) setServerUnread(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [notifications.length, user?.id]);
+
+  const unreadCount = serverUnread ?? localUnread;
 
   const value = useMemo<NotificationsState>(
     () => ({ notifications, unreadCount, markRead, markAllRead, source }),
