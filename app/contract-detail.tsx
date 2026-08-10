@@ -6,50 +6,98 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-
-type MilestoneStatus = 'completed' | 'in_progress' | 'pending';
+import { useLocalSearchParams } from 'expo-router';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor, money } from '@/lib/money';
+import { showToast } from '@/components/Toast';
 
 export default function ContractDetailScreen() {
   const router = useRouter();
   const [expandedClause, setExpandedClause] = useState<number | null>(0);
 
+  const { id } = useLocalSearchParams();
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  /**
+   * The real contract.
+   *
+   * This screen invented one: nine legal clauses about Nike and Priya Sharma,
+   * a GST breakdown, and two "signatures" marked with a verification shield.
+   * That last part contradicted the server outright — `contracts.service.ts`
+   * records *acceptance* and says in as many words that it is not a legally
+   * binding electronic signature, because making it one would need identity
+   * verification, tamper-evident storage and IT Act compliance that do not
+   * exist. A screen showing a verified signature over that is the one lie in
+   * this app somebody could take to a lawyer.
+   */
+  const { data: remote, reload } = useServerData(
+    () => api.getContract(String(id)) as Promise<any>,
+    null as any,
+  );
+
+  const isBrand = remote?.brandId === user?.id;
+  const myAcceptance = isBrand ? remote?.brandSignedAt : remote?.creatorSignedAt;
+  const theirAcceptance = isBrand ? remote?.creatorSignedAt : remote?.brandSignedAt;
+
+  const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+
   const contract = {
-    id: 'CTR-2026-0023', status: 'active' as const, title: 'Summer Fashion Challenge - Creator Agreement',
-    parties: { brand: 'Nike India', creator: 'Priya Sharma' },
-    created: 'Jul 28, 2026', expires: 'Sep 30, 2026',
-    campaign: 'Summer Fashion Challenge', totalValue: '₹1,18,000',
-    milestones: [
-      { name: 'Content Brief Approval', amount: '₹0', status: 'completed', date: 'Aug 1' },
-      { name: 'Draft Content Submission', amount: '₹35,400', status: 'completed', date: 'Aug 5' },
-      { name: 'Final Content Delivery', amount: '₹47,200', status: 'in_progress', date: 'Aug 15' },
-      { name: 'Performance Report', amount: '₹35,400', status: 'pending', date: 'Aug 30' },
-    ],
-    clauses: [
-      { title: 'Scope of Work', content: 'Creator shall produce 2 Instagram Reels (30-60 seconds each) and 5 Instagram Stories (3 frames each) featuring Nike products. Content must align with the "Summer Fitness Challenge" campaign brief provided by Brand.' },
-      { title: 'Content Rights & Usage', content: 'Brand receives non-exclusive usage rights for 6 months from delivery date. Creator retains ownership of original content. Brand may use content across Instagram, Facebook, and YouTube paid advertising. Creator must keep content live on personal profiles for minimum 30 days.' },
-      { title: 'Payment Terms', content: 'Total compensation: ₹1,18,000 (inclusive of 18% GST). Payment structure: 30% upon draft approval, 40% upon final delivery, 30% upon performance report. Payments processed via Instilify Escrow within 3 business days of milestone approval.' },
-      { title: 'Exclusivity', content: 'Creator agrees to exclusivity in the "Sportswear" category for 14 days before and 14 days after content publication. Creator may not promote competing brands (Adidas, Puma, Reebok, Under Armour) during this period.' },
-      { title: 'Revision Policy', content: 'Brand is entitled to 2 rounds of revisions per content piece. Additional revisions will be charged at ₹3,000 per revision round. Revision requests must be submitted within 48 hours of content submission.' },
-      { title: 'Confidentiality', content: 'Both parties agree to keep campaign details, compensation, and performance data confidential. NDA remains in effect for 12 months after contract expiration.' },
-      { title: 'Termination', content: 'Either party may terminate with 7 days written notice. In case of Brand termination, Creator receives payment for completed milestones. In case of Creator termination, Creator must refund advance payments for undelivered milestones.' },
-      { title: 'Dispute Resolution', content: 'Disputes shall be resolved through Instilify\'s built-in mediation process. If unresolved within 14 days, arbitration under Indian Arbitration Act applies. Jurisdiction: Mumbai, India.' },
-    ],
-    signatures: { brand: { signed: true, name: 'Ananya Reddy', date: 'Jul 28, 2026' }, creator: { signed: true, name: 'Priya Sharma', date: 'Jul 28, 2026' } },
+    id: remote?.id ?? '',
+    status: (remote?.status ?? 'DRAFT') as string,
+    title: remote?.title ?? '',
+    parties: {
+      brand: remote?.brand?.name ?? 'Brand',
+      creator: remote?.creator?.name ?? 'Creator',
+    },
+    created: day(remote?.createdAt) ?? '—',
+    expires: day(remote?.endDate) ?? 'No end date',
+    campaign: remote?.campaign?.title ?? '—',
+    totalValue: money(fromMinor(Number(remote?.totalAmount ?? 0))),
+    /** The agreement text as written. There are no canned clauses. */
+    content: remote?.content ?? '',
   };
 
-  const statusConfig = { active: { color: palette.mint, label: 'Active' }, pending: { color: palette.amber, label: 'Pending Signature' }, expired: { color: palette.danger, label: 'Expired' }, draft: { color: palette.textDim, label: 'Draft' } };
-  // Typing the keys lets TS check the lookups instead of widening `status` to
-  // `string` — that widening is what forced the `as any` on the icon below.
-  const milestoneIcons: Record<MilestoneStatus, keyof typeof Ionicons.glyphMap> = {
-    completed: 'checkmark-circle',
-    in_progress: 'time',
-    pending: 'ellipse-outline',
+  /** Records that this party accepts the contract as written. */
+  const accept = async () => {
+    setBusy(true);
+    try {
+      await api.acceptContract(String(id));
+      showToast('success', 'Acceptance recorded', 'Your acceptance has been logged with a timestamp.');
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not record', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
   };
-  const milestoneColors: Record<MilestoneStatus, string> = {
-    completed: palette.mint,
-    in_progress: palette.amber,
-    pending: palette.textGhost,
+
+  /** A brand sends its draft out for the creator to accept. */
+  const send = async () => {
+    setBusy(true);
+    try {
+      await api.sendContract(String(id));
+      showToast('success', 'Sent', 'The creator can now accept it.');
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not send', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const statusConfig: Record<string, { color: string; label: string }> = {
+    DRAFT: { color: palette.textDim, label: 'Draft' },
+    PENDING_SIGNATURE: { color: palette.amber, label: 'Awaiting acceptance' },
+    SIGNED: { color: palette.blue, label: 'Accepted by both' },
+    ACTIVE: { color: palette.mint, label: 'Active' },
+    COMPLETED: { color: palette.primary, label: 'Completed' },
+    TERMINATED: { color: palette.danger, label: 'Terminated' },
+    DISPUTED: { color: palette.danger, label: 'Disputed' },
+  };
+  const statusCfg = statusConfig[contract.status] ?? statusConfig.DRAFT;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -65,9 +113,9 @@ export default function ContractDetailScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {/* Status */}
-        <View style={[s.statusBar, { backgroundColor: alpha(statusConfig[contract.status].color, 0.08), borderColor: alpha(statusConfig[contract.status].color, 0.2) }]}>
-          <View style={[s.statusDot, { backgroundColor: statusConfig[contract.status].color }]} />
-          <Text style={[s.statusLabel, { color: statusConfig[contract.status].color }]}>{statusConfig[contract.status].label}</Text>
+        <View style={[s.statusBar, { backgroundColor: alpha(statusCfg.color, 0.08), borderColor: alpha(statusCfg.color, 0.2) }]}>
+          <View style={[s.statusDot, { backgroundColor: statusCfg.color }]} />
+          <Text style={[s.statusLabel, { color: statusCfg.color }]}>{statusCfg.label}</Text>
           <Text style={s.statusId}>{contract.id}</Text>
         </View>
 
@@ -93,57 +141,46 @@ export default function ContractDetailScreen() {
           </View>
         </View>
 
-        {/* Milestones */}
-        <Text style={s.sectionTitle}>Payment Milestones</Text>
+        {/* The agreement itself. There is no canned clause list: the
+            contract's text is whatever the brand wrote, and the previous nine
+            clauses about exclusivity, arbitration and GST were the same
+            invented ones for every contract in the app. */}
+        <Text style={s.sectionTitle}>Agreement</Text>
         <View style={s.card}>
-          {contract.milestones.map((m, i) => (
-            <View key={i} style={[s.milestoneRow, i > 0 && { marginTop: spacing.md }]}>
-              <View style={s.milestoneTimeline}>
-                <Ionicons name={milestoneIcons[m.status as MilestoneStatus]} size={18} color={milestoneColors[m.status as MilestoneStatus]} />
-                {i < contract.milestones.length - 1 && <View style={[s.milestoneLine, { backgroundColor: m.status === 'completed' ? palette.mint : palette.border }]} />}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.milestoneName}>{m.name}</Text>
-                <Text style={s.milestoneDate}>{m.date}</Text>
-              </View>
-              <Text style={[s.milestoneAmount, { color: milestoneColors[m.status as MilestoneStatus] }]}>{m.amount}</Text>
-            </View>
-          ))}
+          <Text style={s.clauseContent}>{contract.content || 'No terms recorded.'}</Text>
         </View>
 
-        {/* Clauses */}
-        <Text style={s.sectionTitle}>Contract Clauses</Text>
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {contract.clauses.map((clause, i) => (
-            <TouchableOpacity key={i} onPress={() => setExpandedClause(expandedClause === i ? null : i)} style={s.clauseCard} activeOpacity={0.7}>
-              <View style={s.clauseHeader}>
-                <View style={s.clauseNumber}><Text style={s.clauseNumberText}>{i + 1}</Text></View>
-                <Text style={s.clauseTitle}>{clause.title}</Text>
-                <Ionicons name={expandedClause === i ? 'chevron-up' : 'chevron-down'} size={16} color={palette.textDim} />
-              </View>
-              {expandedClause === i && (
-                <Text style={s.clauseContent}>{clause.content}</Text>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Signatures */}
-        <Text style={s.sectionTitle}>Signatures</Text>
+        {/* Acceptance, not signature.
+            This showed two names under a "Signatures" heading with a
+            shield-checkmark beside each. The server is explicit that it
+            records who pressed accept, when, and from where — and that this
+            is not a legally binding electronic signature. The screen has to
+            say the same thing, or the product claims something it cannot do. */}
+        <Text style={s.sectionTitle}>Acceptance</Text>
         <View style={s.card}>
-          {[contract.signatures.brand, contract.signatures.creator].map((sig, i) => (
+          {[
+            { who: contract.parties.brand, at: remote?.brandSignedAt },
+            { who: contract.parties.creator, at: remote?.creatorSignedAt },
+          ].map((row, i) => (
             <View key={i} style={[s.signatureRow, i > 0 && { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border }]}>
-              <View style={[s.signatureIcon, { backgroundColor: sig.signed ? alpha(palette.mint, 0.1) : alpha(palette.amber, 0.1) }]}>
-                <Ionicons name={sig.signed ? 'checkmark-circle' : 'time'} size={18} color={sig.signed ? palette.mint : palette.amber} />
+              <View style={[s.signatureIcon, { backgroundColor: row.at ? alpha(palette.mint, 0.1) : alpha(palette.amber, 0.1) }]}>
+                <Ionicons name={row.at ? 'checkmark-circle' : 'time'} size={18} color={row.at ? palette.mint : palette.amber} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.signatureName}>{sig.name}</Text>
-                <Text style={s.signatureDate}>{sig.signed ? `Signed on ${sig.date}` : 'Pending signature'}</Text>
+                <Text style={s.signatureName}>{row.who}</Text>
+                <Text style={s.signatureDate}>
+                  {row.at ? `Accepted on ${day(row.at)}` : 'Has not accepted yet'}
+                </Text>
               </View>
-              {sig.signed && <Ionicons name="shield-checkmark" size={16} color={palette.mint} />}
             </View>
           ))}
+          <Text style={s.acceptanceNote}>
+            This records that a signed-in party pressed accept, with a time and
+            an address. It is not an electronic signature and is not offered as
+            one.
+          </Text>
         </View>
+
       </ScrollView>
 
       {/* Bottom Actions */}
@@ -152,12 +189,29 @@ export default function ContractDetailScreen() {
           <Ionicons name="download-outline" size={16} color={palette.textDim} />
           <Text style={s.downloadBtnText}>PDF</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => notReady('Edit')} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
-          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
-            <Ionicons name="create-outline" size={16} color="#fff" />
-            <Text style={s.primaryBtnText}>Request Amendment</Text>
-          </LinearGradient>
-        </TouchableOpacity>
+        {/* The two things a party can actually do. "Request Amendment" was
+            a `notReady` stub; the real state machine is send → accept. */}
+        {isBrand && contract.status === 'DRAFT' && (
+          <TouchableOpacity onPress={send} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
+              <Ionicons name="paper-plane-outline" size={16} color="#fff" />
+              <Text style={s.primaryBtnText}>{busy ? 'Sending…' : 'Send for acceptance'}</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        )}
+        {contract.status === 'PENDING_SIGNATURE' && !myAcceptance && (
+          <TouchableOpacity onPress={accept} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
+              <Ionicons name="checkmark-outline" size={16} color="#fff" />
+              <Text style={s.primaryBtnText}>{busy ? 'Recording…' : 'Accept as written'}</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        )}
+        {contract.status === 'PENDING_SIGNATURE' && myAcceptance && !theirAcceptance && (
+          <View style={{ flex: 2, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={s.signatureDate}>Waiting for the other party</Text>
+          </View>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -197,6 +251,7 @@ const s = StyleSheet.create({
   clauseContent: { fontSize: 12, color: palette.textDim, lineHeight: 19, marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
   signatureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   signatureIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  acceptanceNote: { fontSize: 11, color: palette.textDim, marginTop: 12, lineHeight: 16 },
   signatureName: { fontSize: 14, fontWeight: '600', color: palette.text },
   signatureDate: { fontSize: 10, color: palette.textDim, marginTop: 2 },
   bottomBar: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: palette.border, backgroundColor: palette.bg },
