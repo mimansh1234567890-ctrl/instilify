@@ -11,24 +11,36 @@ import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
 import { useRole } from '@/lib/useRole';
+import { useServerData } from '@/lib/useServerData';
+import { api } from '@/lib/api';
+import { fromMinor, moneyShort } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 const CARD_W = (width - 52) / 2;
 
-const metrics = [
-  { label: 'Revenue', value: '₹1.24Cr', change: '+12.5%', icon: 'wallet' as const, color: palette.mint },
-  { label: 'Campaigns', value: '23', change: '+3 new', icon: 'rocket' as const, color: palette.primary },
-  { label: 'Creators', value: '1,284', change: '+89', icon: 'people' as const, color: palette.pink },
-  { label: 'Avg ROI', value: '340%', change: '+52%', icon: 'trending-up' as const, color: palette.amber },
-];
+/**
+ * The home screen's figures come from the account, not from a constant.
+ *
+ * Revenue read ₹1.24Cr, campaigns 23, creators 1,284, ROI 340% — for every
+ * account, including one created a minute ago. The activity feed below it
+ * named Nike, Sarah Chen and Samsung the same way. On the first screen after
+ * sign-in that is the most convincing thing in the app and none of it was
+ * true.
+ *
+ * The two figures that are actually derivable today are earnings and campaign
+ * count. Creator reach and ROI need analytics that do not exist yet, so they
+ * are not shown rather than invented.
+ */
+type Metric = { label: string; value: string; change: string; icon: 'wallet' | 'rocket'; color: string };
 
-const activity = [
-  { icon: 'checkmark-circle' as const, text: 'Nike escrow released', sub: '₹2,500 credited', accent: palette.mint, time: '2m' },
-  { icon: 'person-add' as const, text: 'Sarah Chen applied', sub: 'Summer Vibes campaign', accent: palette.primary, time: '15m' },
-  { icon: 'create' as const, text: 'Contract signed', sub: 'Alex Rivera • Samsung', accent: palette.pink, time: '1h' },
-  { icon: 'card' as const, text: 'Invoice paid', sub: 'Samsung Tech Series', accent: palette.mint, time: '3h' },
-  { icon: 'sparkles' as const, text: 'AI matched 5 creators', sub: 'For Adidas Fitness campaign', accent: palette.amber, time: '5h' },
-];
+function relativeTime(iso?: string): string {
+  if (!iso) return '';
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.round(hours / 24)}d`;
+}
 
 function greetingFor(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -45,6 +57,43 @@ export default function HomeScreen() {
 
   const name = user?.name ?? 'there';
   const greeting = greetingFor(new Date().getHours());
+
+  // Zero is the honest starting point for an account with no history — better
+  // than showing someone else's numbers until the request lands.
+  const { data: balance } = useServerData(
+    () => api.getBalance() as Promise<{ available: number; escrow: number; totalEarned: number }>,
+    { available: 0, escrow: 0, totalEarned: 0 }
+  );
+  const available = fromMinor(Number(balance?.available ?? 0));
+  const inEscrow = fromMinor(Number(balance?.escrow ?? 0));
+  const totalEarned = fromMinor(Number(balance?.totalEarned ?? 0));
+
+  const { data: campaignPage } = useServerData(
+    () => api.getCampaigns() as Promise<{ campaigns: any[]; total?: number }>,
+    { campaigns: [], total: 0 }
+  );
+  const campaignCount = campaignPage?.total ?? campaignPage?.campaigns?.length ?? 0;
+
+  const metrics: Metric[] = [
+    { label: 'Earnings', value: moneyShort(totalEarned), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
+    { label: 'Campaigns', value: String(campaignCount), change: `${moneyShort(inEscrow)} in escrow`, icon: 'rocket', color: palette.primary },
+  ];
+
+  const { data: txPage } = useServerData(
+    () => api.getTransactions() as Promise<{ transactions: any[] }>,
+    { transactions: [] }
+  );
+  const activity = (txPage?.transactions ?? []).slice(0, 5).map((t: any) => {
+    const minor = Number(t.netAmount ?? t.amount ?? 0);
+    const incoming = minor >= 0;
+    return {
+      icon: (incoming ? 'checkmark-circle' : 'card') as 'checkmark-circle' | 'card',
+      text: t.description || t.type || 'Transaction',
+      sub: `${moneyShort(Math.abs(fromMinor(minor)))} ${incoming ? 'credited' : 'sent'}`,
+      accent: incoming ? palette.mint : palette.primary,
+      time: relativeTime(t.createdAt),
+    };
+  });
 
   // ── Staggered Entrance Animations ──
   const headerOpacity = useRef(new Animated.Value(0)).current;
@@ -219,22 +268,21 @@ export default function HomeScreen() {
             <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.heroCard}>
               <View style={s.heroGlow} />
               <View style={s.heroGlow2} />
+              {/* These three figures were the string literals ₹1.25L, ₹45.8K
+                  and ₹28K. The first screen after sign-in showed the same
+                  earnings to every account, including a brand-new one. */}
               <View style={s.heroTopRow}>
                 <Text style={s.heroLabel}>Total Earnings</Text>
-                <View style={s.heroBadge}>
-                  <Ionicons name="trending-up" size={10} color={palette.mint} />
-                  <Text style={s.heroBadgeText}>+24.5%</Text>
-                </View>
               </View>
-              <Text style={s.heroValue}>₹1.25L</Text>
+              <Text style={s.heroValue}>{moneyShort(totalEarned)}</Text>
               <View style={s.heroBottomRow}>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
-                  <Text style={s.heroStatText}>₹45.8K available</Text>
+                  <Text style={s.heroStatText}>{moneyShort(available)} available</Text>
                 </View>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
-                  <Text style={s.heroStatText}>₹28K in escrow</Text>
+                  <Text style={s.heroStatText}>{moneyShort(inEscrow)} in escrow</Text>
                 </View>
               </View>
             </LinearGradient>
@@ -290,9 +338,12 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
           <View style={s.activityCard}>
+            {activity.length === 0 && (
+              <Text style={s.actEmpty}>Nothing has happened on this account yet.</Text>
+            )}
             {activity.map((item, i) => (
               <TouchableOpacity
-                key={item.text}
+                key={`${item.text}-${i}`}
                 style={[s.actItem, i === activity.length - 1 && { borderBottomWidth: 0 }]}
                 activeOpacity={0.6}
                 onPress={() => {
@@ -393,6 +444,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.surface, borderRadius: 20, overflow: 'hidden',
     borderWidth: 1, borderColor: palette.border,
   },
+  actEmpty: { padding: 16, fontSize: 13, color: palette.textDim },
   actItem: {
     flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16,
     gap: 12, borderBottomWidth: 1, borderBottomColor: palette.borderSoft,
