@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { fromMinor } from '@/lib/money';
 import { api } from '@/lib/api';
 import { money, moneyShort } from '../lib/money';
 
@@ -40,7 +41,9 @@ function fromServer(i: ServerInvoice): Invoice {
     id: i.id,
     number: i.number,
     to: i.toUser?.name ?? 'Unknown',
-    amount: i.total,
+    // `total` is BigInt paise. Rendering it as rupees showed every invoice a
+    // hundred times its value, and the Paid/Pending summaries with it.
+    amount: fromMinor(Number(i.total ?? 0)),
     status: (i.status as Invoice['status']) ?? 'DRAFT',
     date: day(i.createdAt),
     dueDate: day(i.dueDate),
@@ -121,7 +124,7 @@ export default function InvoicesScreen() {
         </View>
         <View style={[s.summaryCard, { borderLeftColor: palette.primary }]}>
           <Text style={s.summaryLabel}>Total</Text>
-          <Text style={[s.summaryValue, { color: palette.primary }]}>{MOCK_INVOICES.length}</Text>
+          <Text style={[s.summaryValue, { color: palette.primary }]}>{invoices.length}</Text>
         </View>
       </View>
 

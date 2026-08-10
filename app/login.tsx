@@ -140,7 +140,15 @@ export default function LoginScreen() {
               activeOpacity={0.7}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                showToast('info', 'Coming Soon', 'Google sign-in will be available in the next update');
+                // "Coming Soon" implied it was unbuilt. It is built on both
+                // sides — `api.googleAuth` and the server's verifier — and
+                // waits on a GOOGLE_CLIENT_ID plus the native sign-in
+                // dependency. Saying that is more use than a release promise.
+                showToast(
+                  'info',
+                  'Not configured yet',
+                  'Google sign-in needs a client ID on this build. Use email and password for now.',
+                );
               }}>
               <Ionicons name="logo-google" size={18} color={palette.text} />
               <Text style={s.googleText}>Continue with Google</Text>
