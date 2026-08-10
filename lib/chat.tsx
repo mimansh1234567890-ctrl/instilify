@@ -8,6 +8,8 @@ import {
   type Message,
 } from '@/constants/mockData';
 import { api } from './api';
+import { chatSocket } from './chatSocket';
+import { showToast } from '@/components/Toast';
 import { useAuth } from './auth';
 import { scopedKey, usePersistedState } from './usePersistedState';
 
@@ -108,6 +110,52 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   );
   const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
 
+  /**
+   * The websocket was fully written and never connected.
+   *
+   * Sending only appended to local state, so a message looked delivered, never
+   * reached the server, and was gone on the other side entirely — and on this
+   * side as soon as storage was cleared.
+   */
+  useEffect(() => {
+    if (!user?.id) return;
+    chatSocket.connect();
+
+    const off = chatSocket.on('newMessage', (m: any) => {
+      const conversationId = m?.conversationId;
+      if (!conversationId) return;
+      const incoming: Message = {
+        id: m.id,
+        from: m.senderId === user.id ? 'me' : 'them',
+        text: m.content ?? m.text ?? '',
+        time: clockNow(),
+      };
+      setThreads((prev) => {
+        const existing = prev[conversationId] ?? [];
+        // The sender already appended this optimistically; the server's copy
+        // arrives with the real id, so match on text to replace rather than
+        // show it twice.
+        const pendingIdx = existing.findIndex(
+          (x) => x.from === 'me' && x.id.startsWith('m_') && x.text === incoming.text,
+        );
+        const next = pendingIdx >= 0
+          ? existing.map((x, i) => (i === pendingIdx ? incoming : x))
+          : existing.some((x) => x.id === incoming.id) ? existing : [...existing, incoming];
+        return { ...prev, [conversationId]: next.slice(-MAX_STORED_MESSAGES) };
+      });
+      setConversations((prev) =>
+        prev.map((c) => (c.id === conversationId
+          ? { ...c, msg: incoming.text, time: 'now', unread: incoming.from === 'them' ? c.unread + 1 : c.unread }
+          : c)),
+      );
+    });
+
+    return () => {
+      off?.();
+      chatSocket.disconnect();
+    };
+  }, [user?.id, setThreads, setConversations]);
+
   // Real conversations when the API answers; the persisted list otherwise.
   useEffect(() => {
     let cancelled = false;
@@ -153,12 +201,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
     const message: Message = { id: `m_${Date.now()}`, from: 'me', text: trimmed, time: clockNow() };
 
+    // Optimistic, then actually send. The server's copy comes back over the
+    // socket and replaces this row.
     setThreads((prev) => ({
       ...prev,
       [id]: [...(prev[id] ?? defaultThread), message].slice(-MAX_STORED_MESSAGES),
     }));
     setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, msg: trimmed, time: 'now' } : c)));
-  }, []);
+
+    if (chatSocket.isConnected) {
+      chatSocket.sendMessage(id, trimmed);
+    } else {
+      // Say so rather than leaving a message that looks sent. There is no HTTP
+      // send endpoint to fall back to — the gateway is the only write path.
+      showToast('error', 'Not connected', 'Reconnecting — your message was not sent yet.');
+    }
+  }, [setThreads, setConversations]);
 
   const markRead = useCallback((id: string) => {
     setConversations((prev) => {

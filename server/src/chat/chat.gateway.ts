@@ -88,9 +88,18 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = (client as any).userId;
     if (!userId) return;
 
+    // Throws if the sender is not a member, so this both persists and
+    // authorises.
     const message = await this.chatService.sendMessage(
       data.conversationId, userId, data.text, data.attachmentUrl,
     );
+
+    // Joining here as well as on connect closes a race: `handleConnection`
+    // joins the user's rooms after an await, so a message sent in that window
+    // was saved but broadcast to a room the sender had not joined — it
+    // persisted and then appeared to vanish. Membership is already proven
+    // above, and joining twice is a no-op.
+    client.join(`convo:${data.conversationId}`);
 
     // Broadcast to all participants in the conversation
     this.server.to(`convo:${data.conversationId}`).emit('newMessage', message);
