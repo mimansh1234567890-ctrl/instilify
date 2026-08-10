@@ -31,6 +31,8 @@ export default function CampaignDetailScreen() {
   const [activeTab, setActiveTab] = useState<'overview' | 'milestones' | 'creators'>('overview');
   const { canRunCampaigns } = useRole();
   const [releasingId, setReleasingId] = useState<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [fundingId, setFundingId] = useState<string | null>(null);
 
   const [remote, setRemote] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -77,6 +79,63 @@ export default function CampaignDetailScreen() {
       showToast('error', 'Could not release', err instanceof Error ? err.message : 'Try again in a moment.');
     } finally {
       setReleasingId(null);
+    }
+  };
+
+  /**
+   * Accept or decline an application.
+   *
+   * The server claims the campaign's slot inside a transaction, so a full
+   * campaign answers "no places left" rather than quietly over-accepting.
+   */
+  const decide = async (app: any, status: 'ACCEPTED' | 'REJECTED') => {
+    setDecidingId(app.id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      await api.updateApplication(app.id, status);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('success', status === 'ACCEPTED' ? 'Creator accepted' : 'Application declined',
+        app.creator?.name ?? 'The creator');
+      setRemote(await api.getCampaign(String(id)));
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast('error', 'Could not update', err instanceof Error ? err.message : 'Try again in a moment.');
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
+  /**
+   * Put money in escrow for an accepted creator.
+   *
+   * `fundEscrow` existed on the client and no screen called it, so the step
+   * between "accepted" and "there is money to release" could not be taken at
+   * all. The escrow is created `PENDING_PAYMENT` and only becomes spendable
+   * when the provider confirms the charge — which is why this says the
+   * payment is still to be completed rather than claiming it is funded.
+   */
+  const fund = async (app: any) => {
+    setFundingId(app.id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      // What the brand agreed to: the creator's quote if they gave one, the
+      // whole remaining budget otherwise.
+      const minor = Number(app.proposedRate ?? 0) || Number(remote?.budgetTotal ?? 0);
+      const res: any = await api.fundEscrow(String(id), app.creatorId, minor);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(
+        res?.clientSecret ? 'info' : 'success',
+        'Escrow created',
+        res?.clientSecret
+          ? `${money(fromMinor(minor))} is reserved — complete the payment to fund it.`
+          : `${money(fromMinor(minor))} escrow opened.`,
+      );
+      setRemote(await api.getCampaign(String(id)));
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast('error', 'Could not open escrow', err instanceof Error ? err.message : 'Try again in a moment.');
+    } finally {
+      setFundingId(null);
     }
   };
 
@@ -265,27 +324,80 @@ export default function CampaignDetailScreen() {
               <Text style={s.creatorHandle}>No applications yet.</Text>
             )}
             {applications.map((app: any) => {
-              const creator = { id: app.id, name: app.creator?.name ?? 'Creator', handle: app.creator?.handle ?? '', status: app.status };
+              const name = app.creator?.name ?? 'Creator';
+              const pending = app.status === 'PENDING' || app.status === 'SHORTLISTED';
+              const busy = decidingId === app.id;
               return (
-              <TouchableOpacity onPress={() => notReady('Creator profile')} key={creator.id} activeOpacity={0.7} style={s.creatorRow}>
-                <View style={s.creatorAvatar}>
-                  <Text style={s.creatorAvatarText}>{creator.name[0]}</Text>
+                <View key={app.id} style={s.creatorCard}>
+                  <TouchableOpacity onPress={() => notReady('Creator profile')} activeOpacity={0.7} style={s.creatorRow}>
+                    <View style={s.creatorAvatar}>
+                      <Text style={s.creatorAvatarText}>{name[0]}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.creatorName}>{name}</Text>
+                      <Text style={s.creatorHandle}>
+                        @{app.creator?.handle ?? ''}
+                        {app.proposedRate ? ` · asks ${money(fromMinor(Number(app.proposedRate)))}` : ''}
+                      </Text>
+                    </View>
+                    <View style={[s.creatorBadge, {
+                      backgroundColor: app.status === 'ACCEPTED' ? alpha(palette.mint, 0.12) :
+                        pending ? alpha(palette.amber, 0.12) : alpha(palette.danger, 0.12),
+                    }]}>
+                      <Text style={[s.creatorBadgeText, {
+                        color: app.status === 'ACCEPTED' ? palette.mint :
+                          pending ? palette.amber : palette.danger,
+                      }]}>{app.status}</Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Deciding on an application is the step between a pitch and
+                      a paid deal, and there was no way to do it: the API had
+                      existed the whole time with nothing calling it. */}
+                  {canRunCampaigns && app.status === 'ACCEPTED' &&
+                    !escrows.some((e: any) => e.creatorId === app.creatorId) && (
+                    <View style={s.decideRow}>
+                      <TouchableOpacity
+                        onPress={() => fund(app)}
+                        disabled={fundingId === app.id}
+                        activeOpacity={0.85}
+                        style={[s.decideBtn, s.acceptBtn]}>
+                        {fundingId === app.id ? (
+                          <ActivityIndicator size="small" color={palette.mint} />
+                        ) : (
+                          <Text style={[s.decideText, { color: palette.mint }]}>
+                            Fund escrow{app.proposedRate ? ` · ${money(fromMinor(Number(app.proposedRate)))}` : ''}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {canRunCampaigns && pending && (
+                    <View style={s.decideRow}>
+                      <TouchableOpacity
+                        onPress={() => decide(app, 'REJECTED')}
+                        disabled={busy}
+                        activeOpacity={0.85}
+                        style={[s.decideBtn, s.rejectBtn]}>
+                        <Text style={[s.decideText, { color: palette.textDim }]}>Decline</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => decide(app, 'ACCEPTED')}
+                        disabled={busy}
+                        activeOpacity={0.85}
+                        style={[s.decideBtn, s.acceptBtn]}>
+                        {busy ? (
+                          <ActivityIndicator size="small" color={palette.mint} />
+                        ) : (
+                          <Text style={[s.decideText, { color: palette.mint }]}>Accept</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  )}
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.creatorName}>{creator.name}</Text>
-                  <Text style={s.creatorHandle}>@{creator.handle}</Text>
-                </View>
-                <View style={[s.creatorBadge, {
-                  backgroundColor: creator.status === 'ACCEPTED' ? alpha(palette.mint, 0.12) :
-                    creator.status === 'APPLIED' ? alpha(palette.amber, 0.12) : alpha(palette.danger, 0.12),
-                }]}>
-                  <Text style={[s.creatorBadgeText, {
-                    color: creator.status === 'ACCEPTED' ? palette.mint :
-                      creator.status === 'APPLIED' ? palette.amber : palette.danger,
-                  }]}>{creator.status}</Text>
-                </View>
-              </TouchableOpacity>
-            );})}
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -397,6 +509,15 @@ const s = StyleSheet.create({
     minHeight: 38,
   },
   releaseText: { color: palette.mint, fontSize: 12.5, fontWeight: '700' },
+  creatorCard: { marginBottom: spacing.sm },
+  decideRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  decideBtn: {
+    flex: 1, paddingVertical: 10, borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+  },
+  acceptBtn: { backgroundColor: alpha(palette.mint, 0.12), borderColor: alpha(palette.mint, 0.3) },
+  rejectBtn: { backgroundColor: palette.surfaceRaised, borderColor: 'transparent' },
+  decideText: { fontSize: 13, fontWeight: '700' },
   creatorRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,

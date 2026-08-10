@@ -264,6 +264,64 @@ class ApiClient {
     return this.request('/wallet/payout', { method: 'POST', body: { amount } });
   }
 
+  // ── Contracts ──
+  //
+  // The server has had these eight routes since the contracts module landed
+  // and the client had no way to call any of them.
+
+  getContracts(status?: string) {
+    return this.request(`/contracts${status ? `?status=${status}` : ''}`);
+  }
+  getContract(id: string) { return this.request(`/contracts/${id}`); }
+  getContractHistory(id: string) { return this.request(`/contracts/${id}/history`); }
+  createContract(data: {
+    creatorId: string;
+    title: string;
+    content: string;
+    /** Paise. */
+    totalAmount: number;
+    campaignId?: string;
+  }) {
+    return this.request('/contracts', { method: 'POST', body: data });
+  }
+  updateContract(id: string, data: any) { return this.request(`/contracts/${id}`, { method: 'PUT', body: data }); }
+  sendContract(id: string) { return this.request(`/contracts/${id}/send`, { method: 'POST' }); }
+  /**
+   * Records that you accept the contract as written.
+   *
+   * Deliberately not called `sign`: the server records who accepted, when and
+   * from where, and does not claim to be a legally binding e-signature.
+   */
+  acceptContract(id: string) { return this.request(`/contracts/${id}/accept`, { method: 'POST' }); }
+  setContractStatus(id: string, status: string) {
+    return this.request(`/contracts/${id}/status`, { method: 'POST', body: { status } });
+  }
+
+  // ── Disputes ──
+
+  getDisputes(status?: string) {
+    return this.request(`/disputes${status ? `?status=${status}` : ''}`);
+  }
+  getDispute(id: string) { return this.request(`/disputes/${id}`); }
+  getDisputeHistory(id: string) { return this.request(`/disputes/${id}/history`); }
+  /** Filing holds the escrow shut until the dispute is resolved. */
+  fileDispute(escrowId: string, reason: string, evidence?: unknown) {
+    return this.request('/disputes', { method: 'POST', body: { escrowId, reason, evidence } });
+  }
+  setDisputeStatus(id: string, status: string) {
+    return this.request(`/disputes/${id}/status`, { method: 'POST', body: { status } });
+  }
+  /** Staff only. Amounts are paise and must add up to what is still held. */
+  resolveDispute(id: string, award: { amountBrand: number; amountCreator: number; resolution: string }) {
+    return this.request(`/disputes/${id}/resolve`, { method: 'POST', body: award });
+  }
+
+  // ── Milestones ──
+
+  addMilestone(campaignId: string, data: { title: string; amount: number; dueDate?: string }) {
+    return this.request(`/campaigns/${campaignId}/milestones`, { method: 'POST', body: data });
+  }
+
   // ── Invoices ──
 
   getInvoices(status?: string) {
