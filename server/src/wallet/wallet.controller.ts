@@ -59,6 +59,19 @@ export class WalletController {
     return this.walletService.startPayoutOnboarding(req.user.id, returnUrl);
   }
 
+  // Creators withdraw what they have earned.
+  //
+  // Declared after the two `payout/*` routes above, which is fine because Nest
+  // matches literal segments before this one — but it must exist at all. It
+  // was deleted by accident when onboarding was added, and nothing caught it:
+  // the service tests call `requestPayout` directly, so they kept passing
+  // against a route the app could no longer reach.
+  @Roles(UserRole.CREATOR)
+  @Post('payout')
+  async requestPayout(@Req() req: any, @Body() body: { amount: number }) {
+    return this.walletService.requestPayout(req.user.id, body.amount);
+  }
+
   /**
    * Only our own deep link or configured web origin. An attacker-supplied
    * return URL turns onboarding into an open redirect carrying the creator
