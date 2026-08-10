@@ -426,8 +426,15 @@ export class WalletService {
       throw new BadRequestException('Amount must be greater than zero');
     }
 
-    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
-    if (!wallet) throw new NotFoundException('Wallet not found');
+    // Get-or-create, like getBalance: a creator who has never received money
+    // has no wallet row, and 404 "Wallet not found" is a confusing answer to
+    // "why can't I withdraw". The meaningful reason is that they have not
+    // connected a payout account, which is the check immediately below.
+    const wallet = await this.prisma.wallet.upsert({
+      where: { userId },
+      create: { userId },
+      update: {},
+    });
     if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
 
     const available = await this.ledger.accountFor({

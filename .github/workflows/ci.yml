@@ -33,6 +33,29 @@ jobs:
     defaults:
       run:
         working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: instilify
+          POSTGRES_PASSWORD: instilify_dev_2026
+          POSTGRES_DB: instilify_e2e
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U instilify"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://instilify:instilify_dev_2026@localhost:5433/instilify_e2e?schema=public
+      REDIS_URL: redis://localhost:6380
+      JWT_SECRET: ci-test-secret-not-for-production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,8 +72,12 @@ jobs:
         run: npm run lint:ci
       - name: Type-check
         run: npx tsc -p tsconfig.json --noEmit
-      - name: Test
+      - name: Unit tests
         run: npm test
+      - name: Migrate the e2e database
+        run: npx prisma migrate deploy
+      - name: End-to-end tests
+        run: npm run test:e2e -- --forceExit
       - name: Build
         run: npm run build
 

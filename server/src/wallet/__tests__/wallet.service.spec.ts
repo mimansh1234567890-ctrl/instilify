@@ -286,9 +286,13 @@ describe('requestPayout', () => {
     await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/not connected/);
   });
 
-  it('404s when the user has no wallet', async () => {
+  it('tells a walletless creator to connect an account, not that the wallet is missing', async () => {
+    // A creator who has never received money has no wallet row. 404 "Wallet
+    // not found" is a confusing answer to "why can't I withdraw"; the real
+    // reason is no connected payout account. requestPayout get-or-creates the
+    // wallet so that meaningful check runs.
     const { service } = makeService({ wallet: null });
-    await expect(service.requestPayout(CREATOR, 100)).rejects.toThrow(NotFoundException);
+    await expect(service.requestPayout(CREATOR, 100)).rejects.toThrow(/not connected/i);
   });
 
   it('pays out when the balance covers it', async () => {
