@@ -45,6 +45,8 @@ jobs:
       # it has to exist before tsc runs.
       - name: Generate Prisma client
         run: npx prisma generate
+      - name: Lint
+        run: npm run lint:ci
       - name: Type-check
         run: npx tsc -p tsconfig.json --noEmit
       - name: Test

@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { ContentPlatform } from '@prisma/client';
 
 @Injectable()
 export class UsersService {

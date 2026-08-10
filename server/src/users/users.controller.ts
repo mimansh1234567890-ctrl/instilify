@@ -1,7 +1,7 @@
 import { Controller, Get, Put, Body, UseGuards, Req, Param } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import {
-  IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl,
+  IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl,
   Length, Max, Min,
 } from 'class-validator';
 import { ContentPlatform } from '@prisma/client';

@@ -15,8 +15,8 @@ import { WalletController } from '../wallet.controller';
  * Reflecting over the decorators is enough to catch a route disappearing,
  * without standing up a Nest application.
  */
-function routesOf(controller: Function): string[] {
-  const proto = controller.prototype;
+function routesOf(controller: new (...args: never[]) => unknown): string[] {
+  const proto = controller.prototype as Record<string, object>;
   const verb = (m: number) => RequestMethod[m];
   return Object.getOwnPropertyNames(proto)
     .filter((name) => name !== 'constructor' && Reflect.hasMetadata(PATH_METADATA, proto[name]))
