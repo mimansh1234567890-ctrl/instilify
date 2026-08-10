@@ -1,8 +1,8 @@
-import { ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app-setup';
 import { PrismaService } from '../src/common/prisma.service';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../src/payments/payment-provider.interface';
 
@@ -49,17 +49,12 @@ export async function bootE2E(): Promise<NestExpressApplication> {
     .overrideProvider(PAYMENT_PROVIDER)
     .useValue(stubProvider)
     .compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
-  app.useBodyParser('json', { limit: '1mb' });
+  // The same configuration main.ts applies, so the e2e app validates requests
+  // exactly as the shipped one does — including the prototype-pollution guard
+  // and the body limit.
+  configureApp(app);
 
   await app.init();
   return app;

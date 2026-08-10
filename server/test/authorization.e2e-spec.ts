@@ -51,6 +51,19 @@ describe('authorization (e2e)', () => {
     await http.get('/campaigns').expect(401);
   });
 
+  it('rejects a body carrying a prototype-pollution key', async () => {
+    const brand = await register('proto-e2e@instilify.com', 'BRAND');
+    // Sent as a raw string: a JS object literal's `__proto__` sets the
+    // prototype and never serializes as a JSON key, so the literal bytes are
+    // what carries the attack.
+    await http
+      .post('/campaigns')
+      .set(auth(brand))
+      .set('Content-Type', 'application/json')
+      .send('{"title":"x","__proto__":{"polluted":true}}')
+      .expect(400);
+  });
+
   it('rejects a profile update that carries role or passwordHash, and never leaks the hash', async () => {
     const creator = await register('massassign-e2e@instilify.com', 'CREATOR');
 
