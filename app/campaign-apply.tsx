@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { moneyShort, parseMoney } from '@/lib/money';
+import { moneyShort, parseMoney, toMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
 
 const PITCH_MIN = 40;
@@ -72,7 +72,9 @@ export default function CampaignApplyScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       // Rate is optional: sending 0 would read as "I'll work for nothing".
-      await api.applyCampaign(campaignId, text, rateValue > 0 ? rateValue : undefined);
+      // `proposedRate` is BigInt paise on the server; the field collects
+      // rupees, so an unconverted number quoted a hundredth of the real ask.
+      await api.applyCampaign(campaignId, text, rateValue > 0 ? toMinor(rateValue) : undefined);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('success', 'Application sent', `${brand || 'The brand'} will see it in their inbox`);
       router.back();

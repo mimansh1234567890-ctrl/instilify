@@ -1,12 +1,20 @@
 import { getItem, setItem, removeItem } from './storage';
 
-const API_BASE = __DEV__
-  ? 'http://localhost:3001/api'
-  : 'https://api.instilify.com/api';
+/**
+ * Where the API lives.
+ *
+ * The production host was hardcoded with no way to override it, so a staging
+ * or preview build pointed at production — there was no way to run the app
+ * against anything else without editing this file.
+ *
+ * `EXPO_PUBLIC_*` is inlined at build time, which is what makes it usable in
+ * an EAS profile per environment.
+ */
+const HOST = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '')
+  || (__DEV__ ? 'http://localhost:3001' : 'https://api.instilify.com');
 
-const WS_BASE = __DEV__
-  ? 'http://localhost:3001'
-  : 'https://api.instilify.com';
+const API_BASE = `${HOST}/api`;
+const WS_BASE = HOST;
 
 const TOKEN_KEY = 'instilify.accessToken';
 const REFRESH_KEY = 'instilify.refreshToken';

@@ -219,6 +219,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [setThreads, setConversations]);
 
   const markRead = useCallback((id: string) => {
+    // Server-side too. Clearing it only locally meant the badge returned on
+    // the next refetch, and the other party never saw the read receipt.
+    if (chatSocket.isConnected) chatSocket.markRead(id);
+
     setConversations((prev) => {
       // Returning the same array when nothing changes keeps this safe to call
       // from an effect without re-triggering renders.

@@ -170,7 +170,41 @@ export class CampaignsService {
     });
     if (!app) throw new NotFoundException();
     if (app.campaign.brandId !== brandId) throw new ForbiddenException();
-    return this.prisma.campaignApplication.update({ where: { id }, data: { status } });
+    if (app.status === status) return app;
+
+    /**
+     * `acceptedCount` has to move with the status.
+     *
+     * Nothing incremented it, so the slot limit enforced in `apply` —
+     * `acceptedCount >= maxCreators` — compared against a number that was
+     * always zero. A campaign with one slot could accept every applicant, and
+     * the "3/1 creators" the cards render came from the same dead column.
+     *
+     * Counted in one transaction with a conditional guard, so two brands
+     * clicking accept at the same moment cannot both pass the check.
+     */
+    const wasAccepted = app.status === ApplicationStatus.ACCEPTED;
+    const nowAccepted = status === ApplicationStatus.ACCEPTED;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (nowAccepted && !wasAccepted) {
+        const claimed = await tx.campaign.updateMany({
+          where: { id: app.campaignId, acceptedCount: { lt: app.campaign.maxCreators } },
+          data: { acceptedCount: { increment: 1 } },
+        });
+        if (claimed.count === 0) {
+          throw new BadRequestException('This campaign has no places left');
+        }
+      } else if (wasAccepted && !nowAccepted) {
+        // Withdrawing an acceptance gives the slot back.
+        await tx.campaign.update({
+          where: { id: app.campaignId },
+          data: { acceptedCount: { decrement: 1 } },
+        });
+      }
+
+      return tx.campaignApplication.update({ where: { id }, data: { status } });
+    });
   }
 
   async addMilestone(campaignId: string, brandId: string, data: {

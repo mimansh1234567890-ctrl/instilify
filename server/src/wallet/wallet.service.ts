@@ -46,7 +46,7 @@ export class WalletService {
         brandId: userId,
         status: { in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE] },
       },
-      _sum: { amount: true, creatorAmount: true },
+      _sum: { amount: true, releasedAmount: true },
     });
 
     // The ledger is the authority: it is derived from immutable entries, so a
@@ -62,7 +62,15 @@ export class WalletService {
     return {
       available: ledgerAvailable,
       pending: pending._sum.netAmount ?? 0n,
-      escrow: (escrowTotal._sum.amount ?? 0n) - (escrowTotal._sum.creatorAmount ?? 0n),
+      /**
+       * What is still held, which is what a brand means by "in escrow".
+       *
+       * This was `amount - creatorAmount` — and those two differ by exactly
+       * the platform fee, so the figure shown was Instilify's cut rather than
+       * the money committed to creators. On a ₹20,000 escrow it read ₹1,000.
+       * Held is the funded amount less what has actually been paid out.
+       */
+      escrow: (escrowTotal._sum.amount ?? 0n) - (escrowTotal._sum.releasedAmount ?? 0n),
       totalEarned: wallet.totalEarned,
       totalWithdrawn: wallet.totalWithdrawn,
       /** Diagnostics for the cutover; drops out once the column is removed. */

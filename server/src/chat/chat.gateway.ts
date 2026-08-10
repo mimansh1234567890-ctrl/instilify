@@ -12,8 +12,26 @@ import { Server, Socket } from 'socket.io';
 import { ChatService } from './chat.service';
 import { RedisService } from '../common/redis.service';
 
+/**
+ * The same allowlist the HTTP side uses.
+ *
+ * This gateway was `origin: '*'` while `main.ts` enforced a list, so any page
+ * on any site could open a socket with a token it had got hold of and read a
+ * user's conversations. Native clients send no Origin at all, which is why an
+ * absent one is allowed — matching the HTTP behaviour rather than inventing a
+ * second policy.
+ */
+const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:8081,http://localhost:3000')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 @WebSocketGateway({
-  cors: { origin: '*' },
+  cors: {
+    origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) =>
+      cb(null, !origin || allowedOrigins.includes(origin)),
+    credentials: true,
+  },
   namespace: '/chat',
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
