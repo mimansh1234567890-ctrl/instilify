@@ -75,6 +75,39 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
+  it('maps an oversized body to 413 and does not report it as a server fault', () => {
+    // body-parser throws a plain Error with a numeric status and expose flag,
+    // before any controller. It used to fall through to the 500 branch and be
+    // sent to error monitoring — so any client posting a large body could
+    // manufacture server-fault alerts.
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    const e = Object.assign(new Error('request entity too large'), {
+      status: 413,
+      statusCode: 413,
+      type: 'entity.too.large',
+      expose: true,
+    });
+    filter.catch(e, host as never);
+
+    expect(res.status).toHaveBeenCalledWith(413);
+    expect(body(res).message).toBe('Request body is too large');
+    expect(reporter.captureException).not.toHaveBeenCalled();
+  });
+
+  it('does not treat an internal Error with a stray status as a client error', () => {
+    // Only body-parser errors set expose:true. A random thrown object with a
+    // status but no expose must still be a reported 500, or an attacker could
+    // dress a server fault up as a 4xx to dodge alerting.
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    const e = Object.assign(new Error('boom'), { status: 400 });
+    filter.catch(e, host as never);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(reporter.captureException).toHaveBeenCalled();
+  });
+
   it('turns a unique-constraint violation into a 409 without naming the column', () => {
     const { filter } = makeFilter();
     const { host, res } = makeHost();

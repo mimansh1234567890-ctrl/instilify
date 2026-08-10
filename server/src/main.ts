@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -10,9 +11,19 @@ async function bootstrap() {
   // rawBody keeps the exact bytes the provider signed. Without it Nest hands
   // the controller a parsed object and every webhook signature check fails —
   // which is why the verification code that already existed could never work.
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
   const isProd = config.get('NODE_ENV') === 'production';
+
+  // An explicit cap, rather than trusting body-parser's 100 kb default to be
+  // what we meant. JSON bodies here are campaign briefs and pitches, not media
+  // — uploads go through the presigned-URL path straight to object storage,
+  // never through this process. Anything past 1 MB is a mistake or an attempt,
+  // and now returns 413 (mapped in AllExceptionsFilter) instead of being
+  // reported as a server fault. useBodyParser keeps rawBody's verify hook, so
+  // webhook signature checks still see the exact bytes.
+  app.useBodyParser('json', { limit: '1mb' });
+  app.useBodyParser('urlencoded', { limit: '1mb', extended: true });
 
   // Security headers. contentSecurityPolicy is off because this process serves
   // JSON, not HTML — the only HTML is Swagger, which the default CSP breaks.

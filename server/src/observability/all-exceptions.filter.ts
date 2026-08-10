@@ -82,10 +82,49 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return { status: HttpStatus.BAD_REQUEST, body: { message: 'Invalid request' }, report: true };
     }
 
+    // body-parser errors (PayloadTooLargeError, entity.parse.failed, unsupported
+    // charset, …) are thrown before any controller and are plain Errors, not
+    // HttpExceptions — so they fell through to the 500 below and, worse, were
+    // reported to error monitoring as server faults. They carry a numeric
+    // status and an `expose` flag saying the message is safe to show. A client
+    // sending an 8 MB body is a 413, not a page for an on-call engineer.
+    const parserError = this.translateBodyParser(exception);
+    if (parserError) return parserError;
+
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       body: { message: 'Something went wrong on our end' },
       report: true,
+    };
+  }
+
+  /**
+   * Errors thrown by Express's body parser, keyed off the numeric status they
+   * already carry. Returns null for anything that is not one of them, so the
+   * caller falls through to the generic 500.
+   */
+  private translateBodyParser(exception: unknown): {
+    status: number;
+    body: Record<string, unknown>;
+    report: boolean;
+  } | null {
+    if (typeof exception !== 'object' || exception === null) return null;
+    const e = exception as { status?: number; statusCode?: number; type?: string; expose?: boolean };
+    const status = e.status ?? e.statusCode;
+    // Only trust body-parser's own signal that this is a safe, client-facing
+    // 4xx: `expose === true` and a status it set itself.
+    if (typeof status !== 'number' || status < 400 || status >= 500 || e.expose !== true) {
+      return null;
+    }
+    const messages: Record<number, string> = {
+      [HttpStatus.PAYLOAD_TOO_LARGE]: 'Request body is too large',
+      [HttpStatus.BAD_REQUEST]: 'Request body could not be read',
+      [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: 'Unsupported content type',
+    };
+    return {
+      status,
+      body: { message: messages[status] ?? 'Invalid request' },
+      report: false,
     };
   }
 
