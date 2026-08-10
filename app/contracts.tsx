@@ -9,6 +9,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor } from '@/lib/money';
 import { money, moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
@@ -24,13 +27,24 @@ type Contract = {
   endDate: string;
 };
 
-const MOCK_CONTRACTS: Contract[] = [
-  { id: '1', title: 'Summer Fashion Campaign', brandName: 'Nike India', creatorName: '@priya_creates', status: 'ACTIVE', amount: 15000, startDate: '2026-07-01', endDate: '2026-08-31' },
-  { id: '2', title: 'Tech Review Series', brandName: 'Samsung', creatorName: '@tech_rahul', status: 'PENDING_SIGNATURE', amount: 25000, startDate: '2026-08-01', endDate: '2026-10-30' },
-  { id: '3', title: 'Beauty Unboxing', brandName: "L'Oréal", creatorName: '@beauty_aisha', status: 'COMPLETED', amount: 12000, startDate: '2026-05-01', endDate: '2026-06-30' },
-  { id: '4', title: 'Gaming Launch', brandName: 'Riot Games', creatorName: '@gamer_arjun', status: 'DRAFT', amount: 50000, startDate: '2026-09-01', endDate: '2026-12-31' },
-  { id: '5', title: 'Food Review Series', brandName: 'Zomato', creatorName: '@foodie_neha', status: 'SIGNED', amount: 8000, startDate: '2026-08-15', endDate: '2026-09-30' },
-];
+/**
+ * The contracts API has been live since the module landed and this screen
+ * showed five invented ones — Nike, Samsung, Riot Games — to every account.
+ *
+ * `totalAmount` is BigInt paise; the card renders rupees.
+ */
+function fromServer(c: any): Contract {
+  return {
+    id: c.id,
+    title: c.title,
+    brandName: c.brand?.name ?? 'Brand',
+    creatorName: c.creator?.handle ? `@${c.creator.handle}` : (c.creator?.name ?? 'Creator'),
+    status: c.status,
+    amount: fromMinor(Number(c.totalAmount ?? 0)),
+    startDate: c.startDate ?? '',
+    endDate: c.endDate ?? '',
+  };
+}
 
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   DRAFT: { label: 'Draft', color: palette.textDim, bg: alpha(palette.textDim, 0.12) },
@@ -85,16 +99,25 @@ export default function ContractsScreen() {
     ALL: 'All', ACTIVE: 'Active', PENDING_SIGNATURE: 'Pending', DRAFT: 'Draft', COMPLETED: 'Done',
   };
 
-  const filtered = MOCK_CONTRACTS.filter(c => {
+  const { data: remote, reload } = useServerData(
+    () => api.getContracts() as Promise<any[]>,
+    [] as any[],
+  );
+  const contracts: Contract[] = (remote ?? []).map(fromServer);
+
+  const filtered = contracts.filter(c => {
     if (filter !== 'ALL' && c.status !== filter) return false;
     if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
+  // Was a 800ms timer that refreshed nothing — pull-to-refresh spun and the
+  // list never changed.
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
-  }, []);
+    reload();
+    setTimeout(() => setRefreshing(false), 600);
+  }, [reload]);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -141,9 +164,9 @@ export default function ContractsScreen() {
       {/* Stats */}
       <View style={s.statsRow}>
         {[
-          { label: 'Active', value: MOCK_CONTRACTS.filter(c => c.status === 'ACTIVE').length, color: palette.mint },
-          { label: 'Pending', value: MOCK_CONTRACTS.filter(c => c.status === 'PENDING_SIGNATURE').length, color: palette.amber },
-          { label: 'Total Value', value: moneyShort(MOCK_CONTRACTS.reduce((s, c) => s + c.amount, 0)), color: palette.primary },
+          { label: 'Active', value: contracts.filter(c => c.status === 'ACTIVE').length, color: palette.mint },
+          { label: 'Pending', value: contracts.filter(c => c.status === 'PENDING_SIGNATURE').length, color: palette.amber },
+          { label: 'Total Value', value: moneyShort(contracts.reduce((sum, c) => sum + c.amount, 0)), color: palette.primary },
         ].map((stat, i) => (
           <View key={i} style={s.statCard}>
             <Text style={[s.statValue, { color: stat.color }]}>{stat.value}</Text>

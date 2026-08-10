@@ -32,6 +32,7 @@ describe('wallet routes', () => {
   it('exposes exactly the endpoints the app calls', () => {
     expect(routesOf(WalletController)).toEqual([
       'GET balance',
+      'GET escrows',
       'GET payout/status',
       'GET transactions',
       'POST escrow/fund',

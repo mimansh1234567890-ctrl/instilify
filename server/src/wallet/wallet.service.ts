@@ -5,7 +5,7 @@ import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
 import { StripeService } from './stripe.service';
-import { LedgerAccountType, LedgerDirection } from '@prisma/client';
+import { DisputeStatus, LedgerAccountType, LedgerDirection } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
 
 /**
@@ -77,6 +77,30 @@ export class WalletService {
       _cachedBalance: wallet.balance,
       _drift: drift,
     };
+  }
+
+  /**
+   * Escrows the caller is party to, either side.
+   *
+   * There was no way to list these at all. They came back nested inside a
+   * campaign, and only for the brand that owns it — so a creator could not
+   * see money being held for them anywhere in the product, which is the one
+   * thing escrow is supposed to give them.
+   */
+  async listEscrows(userId: string) {
+    return this.prisma.escrow.findMany({
+      where: { OR: [{ brandId: userId }, { creatorId: userId }] },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        campaign: { select: { id: true, title: true } },
+        brand: { select: { id: true, name: true, handle: true } },
+        creator: { select: { id: true, name: true, handle: true } },
+        disputes: {
+          where: { status: { in: [DisputeStatus.OPEN, DisputeStatus.UNDER_REVIEW, DisputeStatus.ESCALATED] } },
+          select: { id: true, status: true },
+        },
+      },
+    });
   }
 
   /** Get transaction history for a user. */

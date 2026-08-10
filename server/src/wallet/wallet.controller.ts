@@ -18,6 +18,13 @@ export class WalletController {
     return this.walletService.getBalance(req.user.id);
   }
 
+  // Either side of an escrow can see it. Creators previously had no view of
+  // money being held for them at all.
+  @Get('escrows')
+  async listEscrows(@Req() req: any) {
+    return this.walletService.listEscrows(req.user.id);
+  }
+
   @Get('transactions')
   async getTransactions(@Req() req: any, @Query('page') page?: number) {
     return this.walletService.getTransactions(req.user.id, page);

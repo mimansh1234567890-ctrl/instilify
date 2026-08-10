@@ -7,46 +7,117 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
-import { moneyShort } from '../lib/money';
+import { Alert } from 'react-native';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useServerData } from '@/lib/useServerData';
+import { showToast } from '@/components/Toast';
+import { fromMinor, money, moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * Escrows, from the server.
+ *
+ * This screen was six invented rows — Nike, Samsung, Riot — and its Release
+ * and Dispute buttons both called `notReady`. Escrow is the whole product
+ * promise, so it was the most misleading screen in the app.
+ */
 type EscrowItem = {
   id: string;
   campaign: string;
-  brand: string;
-  creator: string;
-  amount: string;
-  status: 'held' | 'released' | 'disputed' | 'refunded';
-  milestone: string;
-  date: string;
+  counterparty: string;
+  /** Paise still held. */
+  heldMinor: number;
+  status: string;
+  creatorId: string;
+  isBrand: boolean;
+  openDispute: string | null;
 };
 
-const ESCROWS: EscrowItem[] = [
-  { id: '1', campaign: 'Summer Fashion', brand: 'Nike', creator: 'Priya Sharma', amount: '₹50,000', status: 'held', milestone: 'Content Delivery', date: '2026-08-08' },
-  { id: '2', campaign: 'Tech Review', brand: 'Samsung', creator: 'Rahul Tech', amount: '₹35,000', status: 'held', milestone: 'First Draft', date: '2026-08-10' },
-  { id: '3', campaign: 'Beauty Series', brand: "L'Oréal", creator: 'Aisha Beauty', amount: '₹25,000', status: 'released', milestone: 'Final Approval', date: '2026-08-01' },
-  { id: '4', campaign: 'Gaming Launch', brand: 'Riot', creator: 'Arjun Gamer', amount: '₹1,00,000', status: 'held', milestone: 'Campaign Start', date: '2026-08-15' },
-  { id: '5', campaign: 'Food Collab', brand: 'Swiggy', creator: 'Neha Foodie', amount: '₹20,000', status: 'disputed', milestone: 'Content Revision', date: '2026-07-28' },
-  { id: '6', campaign: 'Fitness Campaign', brand: 'Adidas', creator: 'Vikram Fit', amount: '₹40,000', status: 'refunded', milestone: 'Cancelled', date: '2026-07-15' },
-];
+function fromServer(e: any, myId: string): EscrowItem {
+  return {
+    id: e.id,
+    campaign: e.campaign?.title ?? 'Campaign',
+    counterparty: e.brandId === myId
+      ? (e.creator?.name ?? 'Creator')
+      : (e.brand?.name ?? 'Brand'),
+    heldMinor: Number(e.creatorAmount) - Number(e.releasedAmount ?? 0),
+    status: e.status,
+    creatorId: e.creatorId,
+    isBrand: e.brandId === myId,
+    openDispute: e.disputes?.[0]?.id ?? null,
+  };
+}
 
 const statusConfig: Record<string, { label: string; color: string; icon: string }> = {
-  held: { label: 'In Escrow', color: palette.amber, icon: 'lock-closed' },
-  released: { label: 'Released', color: palette.mint, icon: 'checkmark-circle' },
-  disputed: { label: 'Disputed', color: palette.danger, icon: 'warning' },
-  refunded: { label: 'Refunded', color: palette.textDim, icon: 'arrow-undo' },
+  PENDING_PAYMENT: { label: 'Awaiting payment', color: palette.textDim, icon: 'time-outline' },
+  FUNDED: { label: 'In Escrow', color: palette.amber, icon: 'lock-closed' },
+  PARTIAL_RELEASE: { label: 'Part released', color: palette.blue, icon: 'hourglass' },
+  RELEASED: { label: 'Released', color: palette.mint, icon: 'checkmark-circle' },
+  DISPUTED: { label: 'Disputed', color: palette.danger, icon: 'warning' },
+  REFUNDED: { label: 'Refunded', color: palette.textDim, icon: 'arrow-undo' },
 };
 
 export default function EscrowScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const { user } = useAuth();
 
-  const filtered = filter === 'all' ? ESCROWS : ESCROWS.filter(e => e.status === filter);
+  const { data: raw, reload } = useServerData(() => api.getEscrows() as Promise<any[]>, [] as any[]);
+  const escrows: EscrowItem[] = (raw ?? []).map((e) => fromServer(e, user?.id ?? ''));
 
-  const totalHeld = ESCROWS.filter(e => e.status === 'held').reduce((s, e) => s + parseInt(e.amount.replace(/[^0-9]/g, '')), 0);
-  const totalReleased = ESCROWS.filter(e => e.status === 'released').reduce((s, e) => s + parseInt(e.amount.replace(/[^0-9]/g, '')), 0);
+  const filtered = filter === 'all' ? escrows : escrows.filter(e => e.status === filter);
+
+  const totalHeld = escrows
+    .filter(e => e.status === 'FUNDED' || e.status === 'PARTIAL_RELEASE')
+    .reduce((sum, e) => sum + fromMinor(e.heldMinor), 0);
+  const totalReleased = escrows
+    .filter(e => e.status === 'RELEASED')
+    .reduce((sum, e) => sum + fromMinor(e.heldMinor), 0);
+
+  const release = async (item: EscrowItem) => {
+    setBusyId(item.id);
+    try {
+      await api.releaseEscrow(item.id, item.creatorId, item.heldMinor);
+      showToast('success', 'Released', `${money(fromMinor(item.heldMinor))} sent to the creator`);
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not release', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // Filing holds the escrow shut server-side, so it is worth confirming.
+  const dispute = (item: EscrowItem) => {
+    Alert.prompt?.(
+      'Raise a dispute',
+      'This freezes the escrow until it is resolved. What went wrong?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'File',
+          style: 'destructive',
+          onPress: async (reason?: string) => {
+            if (!reason?.trim()) return;
+            setBusyId(item.id);
+            try {
+              await api.fileDispute(item.id, reason.trim());
+              showToast('success', 'Dispute filed', 'The escrow is frozen until it is resolved.');
+              reload();
+            } catch (err) {
+              showToast('error', 'Could not file', err instanceof Error ? err.message : 'Try again.');
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ],
+      'plain-text',
+    );
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -86,15 +157,16 @@ export default function EscrowScreen() {
           </View>
           <View style={s.summaryCard}>
             <Ionicons name="apps" size={18} color={palette.primary} />
-            <Text style={[s.summaryValue, { color: palette.primary }]}>{ESCROWS.length}</Text>
+            <Text style={[s.summaryValue, { color: palette.primary }]}>{escrows.length}</Text>
             <Text style={s.summaryLabel}>Total</Text>
           </View>
         </View>
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
-          {['all', 'held', 'released', 'disputed', 'refunded'].map(f => {
+          {['all', 'FUNDED', 'PARTIAL_RELEASE', 'RELEASED', 'DISPUTED', 'REFUNDED'].map(f => {
             const cfg = f === 'all' ? { label: 'All', color: palette.primary } : statusConfig[f];
+            if (!cfg) return null;
             return (
               <TouchableOpacity
                 key={f}
@@ -112,51 +184,58 @@ export default function EscrowScreen() {
         {/* Escrow List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filtered.map(item => {
-            const cfg = statusConfig[item.status];
+            const cfg = statusConfig[item.status] ?? statusConfig.FUNDED;
+            const canAct = item.status === 'FUNDED' || item.status === 'PARTIAL_RELEASE';
+            const busy = busyId === item.id;
             return (
-              <TouchableOpacity
-                key={item.id}
-                style={s.escrowCard}
-                activeOpacity={0.7}
-                onPress={() =>
-                  router.push({
-                    pathname: '/modal',
-                    params: {
-                      title: item.campaign,
-                      message: `${item.amount} held in escrow\nMilestone: ${item.milestone}\nStatus: ${item.status}`,
-                      icon: 'lock-closed',
-                      accent: cfg.color,
-                    },
-                  })
-                }>
+              <View key={item.id} style={s.escrowCard}>
                 <View style={s.escrowHeader}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.escrowCampaign}>{item.campaign}</Text>
-                    <Text style={s.escrowBrand}>{item.brand} → {item.creator}</Text>
+                    <Text style={s.escrowBrand}>
+                      {item.isBrand ? 'to ' : 'from '}{item.counterparty}
+                    </Text>
                   </View>
-                  <Text style={[s.escrowAmount, { color: cfg.color }]}>{item.amount}</Text>
+                  <Text style={[s.escrowAmount, { color: cfg.color }]}>
+                    {moneyShort(fromMinor(item.heldMinor))}
+                  </Text>
                 </View>
                 <View style={s.escrowFooter}>
                   <View style={s.escrowMilestone}>
                     <Ionicons name="flag-outline" size={12} color={palette.textDim} />
-                    <Text style={s.escrowMilestoneText}>{item.milestone}</Text>
+                    <Text style={s.escrowMilestoneText}>
+                      {item.openDispute ? 'Dispute open' : `${moneyShort(fromMinor(item.heldMinor))} still held`}
+                    </Text>
                   </View>
                   <View style={[s.statusBadge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
                     <Ionicons name={cfg.icon as any} size={12} color={cfg.color} />
                     <Text style={[s.statusText, { color: cfg.color }]}>{cfg.label}</Text>
                   </View>
                 </View>
-                {item.status === 'held' && (
+
+                {/* Release is the brand's call; either party can dispute. Both
+                    were `notReady` stubs on a screen made of invented rows. */}
+                {canAct && !item.openDispute && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => notReady('Release')} style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
-                      <Text style={[s.actionBtnText, { color: palette.mint }]}>Release</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => notReady('Dispute', 'This is destructive and is not wired up yet — it will ask for confirmation once it is.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                    {item.isBrand && (
+                      <TouchableOpacity
+                        onPress={() => release(item)}
+                        disabled={busy}
+                        style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
+                        <Text style={[s.actionBtnText, { color: palette.mint }]}>
+                          {busy ? 'Working…' : 'Release'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      onPress={() => dispute(item)}
+                      disabled={busy}
+                      style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.danger }]}>Dispute</Text>
                     </TouchableOpacity>
                   </View>
                 )}
-              </TouchableOpacity>
+              </View>
             );
           })}
         </View>

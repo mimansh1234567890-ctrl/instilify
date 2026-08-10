@@ -239,6 +239,8 @@ class ApiClient {
   // ── Wallet ──
 
   getBalance() { return this.request('/wallet/balance'); }
+  /** Escrows the caller is party to, either side. */
+  getEscrows() { return this.request('/wallet/escrows'); }
   getTransactions(page?: number) { return this.request(`/wallet/transactions${page ? `?page=${page}` : ''}`); }
   fundEscrow(campaignId: string, creatorUserId: string, amount: number) {
     return this.request('/wallet/escrow/fund', {
