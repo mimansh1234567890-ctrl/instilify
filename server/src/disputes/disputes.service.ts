@@ -22,6 +22,7 @@ import { fromMinor } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { OPEN_DISPUTE_STATUSES, canTransition } from './dispute-state';
+import { clampTake } from '../common/pagination';
 
 /**
  * Disputes over escrowed money.
@@ -68,7 +69,7 @@ export class DisputesService {
   ) {}
 
   /** Disputes the caller is party to. Admins see all of them. */
-  async findAll(caller: Caller, status?: DisputeStatus) {
+  async findAll(caller: Caller, status?: DisputeStatus, cursor?: string, take?: number) {
     return this.prisma.dispute.findMany({
       where: {
         ...(this.isStaff(caller) ? {} : { OR: [{ filedBy: caller.id }, { against: caller.id }] }),
@@ -76,6 +77,8 @@ export class DisputesService {
       },
       orderBy: { createdAt: 'desc' },
       include: this.parties,
+      take: clampTake(take),
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });
   }
 

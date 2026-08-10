@@ -28,8 +28,13 @@ export class ContractsController {
   constructor(private contracts: ContractsService) {}
 
   @Get()
-  findAll(@Req() req: any, @Query('status') status?: ContractStatus) {
-    return this.contracts.findAll(req.user.id, status);
+  findAll(
+    @Req() req: any,
+    @Query('status') status?: ContractStatus,
+    @Query('cursor') cursor?: string,
+    @Query('take') take?: number,
+  ) {
+    return this.contracts.findAll(req.user.id, status, cursor, take);
   }
 
   @Get(':id')

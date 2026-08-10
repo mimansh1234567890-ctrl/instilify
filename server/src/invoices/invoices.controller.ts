@@ -14,8 +14,13 @@ export class InvoicesController {
   constructor(private invoicesService: InvoicesService) {}
 
   @Get()
-  async findAll(@Req() req: any, @Query('status') status?: InvoiceStatus) {
-    return this.invoicesService.findAll(req.user.id, status);
+  async findAll(
+    @Req() req: any,
+    @Query('status') status?: InvoiceStatus,
+    @Query('cursor') cursor?: string,
+    @Query('take') take?: number,
+  ) {
+    return this.invoicesService.findAll(req.user.id, status, cursor, take);
   }
 
   @Get(':id')

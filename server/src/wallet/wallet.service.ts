@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { fromMinor, splitByPercent } from '../common/money';
+import { clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
@@ -87,10 +88,12 @@ export class WalletService {
    * see money being held for them anywhere in the product, which is the one
    * thing escrow is supposed to give them.
    */
-  async listEscrows(userId: string) {
+  async listEscrows(userId: string, cursor?: string, take?: number) {
     return this.prisma.escrow.findMany({
       where: { OR: [{ brandId: userId }, { creatorId: userId }] },
       orderBy: { createdAt: 'desc' },
+      take: clampTake(take),
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: {
         campaign: { select: { id: true, title: true } },
         brand: { select: { id: true, name: true, handle: true } },

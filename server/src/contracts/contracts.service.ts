@@ -4,6 +4,7 @@ import { ContractStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { canTransition } from './contract-state';
+import { clampTake } from '../common/pagination';
 
 /**
  * Contracts between a brand and a creator.
@@ -42,13 +43,17 @@ export class ContractsService {
   ) {}
 
   /** Contracts this user is a party to. Nobody else can list them. */
-  async findAll(userId: string, status?: ContractStatus) {
+  async findAll(userId: string, status?: ContractStatus, cursor?: string, take?: number) {
     return this.prisma.contract.findMany({
       where: {
         OR: [{ brandId: userId }, { creatorId: userId }],
         ...(status && { status }),
       },
       orderBy: { createdAt: 'desc' },
+      // Capped so a party with thousands of contracts cannot pull them all in
+      // one request; cursor forward from the last id for the next page.
+      take: clampTake(take),
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: {
         brand: { select: { id: true, name: true, handle: true, avatarUrl: true } },
         creator: { select: { id: true, name: true, handle: true, avatarUrl: true } },

@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus } from '@prisma/client';
+import { clampTake } from '../common/pagination';
 
 import { PrismaService } from '../common/prisma.service';
 
@@ -13,7 +14,7 @@ export class InvoicesService {
   constructor(private prisma: PrismaService) {}
 
   /** Everything the user issued or received, newest first. */
-  async findAll(userId: string, status?: InvoiceStatus) {
+  async findAll(userId: string, status?: InvoiceStatus, cursor?: string, take?: number) {
     return this.prisma.invoice.findMany({
       where: {
         OR: [{ fromUserId: userId }, { toUserId: userId }],
@@ -25,6 +26,8 @@ export class InvoicesService {
         campaign: { select: { id: true, title: true } },
       },
       orderBy: { createdAt: 'desc' },
+      take: clampTake(take),
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });
   }
 

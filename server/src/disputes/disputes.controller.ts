@@ -31,8 +31,13 @@ export class DisputesController {
   constructor(private disputes: DisputesService) {}
 
   @Get()
-  findAll(@Req() req: any, @Query('status') status?: DisputeStatus) {
-    return this.disputes.findAll(caller(req), status);
+  findAll(
+    @Req() req: any,
+    @Query('status') status?: DisputeStatus,
+    @Query('cursor') cursor?: string,
+    @Query('take') take?: number,
+  ) {
+    return this.disputes.findAll(caller(req), status, cursor, take);
   }
 
   @Get(':id')
