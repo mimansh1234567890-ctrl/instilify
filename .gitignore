@@ -61,3 +61,4 @@ coverage/
 # live in a bucket, not on disk.
 server/uploads/
 uploads/
+server/backups/
