@@ -4,6 +4,7 @@ import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
+import { StripeService } from './stripe.service';
 import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
 
@@ -21,6 +22,9 @@ export class WalletService {
     // behind it, so a second one can be added without touching this file.
     @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
     private ledger: LedgerService,
+    // Connect onboarding is not part of the payment interface — it is
+    // Stripe-specific account setup, so it stays on the Stripe service.
+    private stripe: StripeService,
   ) {}
 
   /** Get wallet balance for a user. */
@@ -327,6 +331,57 @@ export class WalletService {
     // paise — the app then had to know which was which, and that is exactly
     // how a hundredfold error gets in.
     return { released: creatorPayout, fee: platformFee };
+  }
+
+  /**
+   * Start or resume the creator's payout onboarding.
+   *
+   * `StripeService` could create a Connect account and an onboarding link, and
+   * nothing called either: there was no route, and no way for a creator to set
+   * `stripeAccountId`. Every payout therefore failed on "Stripe account not
+   * connected", with no path out of it — the last step of the money loop was
+   * unreachable.
+   *
+   * The account id is taken from Stripe's response and never from the client;
+   * accepting it from a request body would let one creator direct payouts to
+   * another's account.
+   */
+  async startPayoutOnboarding(userId: string, returnUrl: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, name: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const wallet = await this.prisma.wallet.upsert({
+      where: { userId },
+      create: { userId },
+      update: {},
+    });
+
+    let accountId = wallet.stripeAccountId;
+    if (!accountId) {
+      const account = await this.stripe.createConnectAccount(user.email, user.name ?? user.email);
+      accountId = account.id;
+      await this.prisma.wallet.update({
+        where: { id: wallet.id },
+        data: { stripeAccountId: accountId },
+      });
+    }
+
+    // Links are single-use and expire, so this is generated per request rather
+    // than stored. Resuming a half-finished onboarding reuses the account.
+    const link = await this.stripe.getOnboardingLink(accountId, returnUrl);
+    return { accountId, onboardingUrl: link.url, expiresAt: link.expires_at };
+  }
+
+  /** Whether this creator can actually be paid yet. */
+  async payoutStatus(userId: string) {
+    const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
+    return {
+      connected: Boolean(wallet?.stripeAccountId),
+      accountId: wallet?.stripeAccountId ?? null,
+    };
   }
 
   /** Creator requests payout to their bank. */

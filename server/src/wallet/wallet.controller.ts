@@ -41,10 +41,36 @@ export class WalletController {
     return this.walletService.releaseEscrow(req.user.id, body.escrowId, body.creatorUserId, body.amount);
   }
 
-  // Creators withdraw what they have earned.
+  // Payout onboarding. Without these the creator could never set a connected
+  // account, so `requestPayout` always failed on "not connected" — the last
+  // step of the money loop had no way to be completed.
   @Roles(UserRole.CREATOR)
-  @Post('payout')
-  async requestPayout(@Req() req: any, @Body() body: { amount: number }) {
-    return this.walletService.requestPayout(req.user.id, body.amount);
+  @Get('payout/status')
+  async payoutStatus(@Req() req: any) {
+    return this.walletService.payoutStatus(req.user.id);
+  }
+
+  @Roles(UserRole.CREATOR)
+  @Post('payout/onboarding')
+  async startPayoutOnboarding(@Req() req: any, @Body() body: { returnUrl?: string }) {
+    // The return URL is where Stripe sends the creator back to. Defaulted
+    // rather than trusted blindly, since it is a redirect target.
+    const returnUrl = this.safeReturnUrl(body?.returnUrl);
+    return this.walletService.startPayoutOnboarding(req.user.id, returnUrl);
+  }
+
+  /**
+   * Only our own deep link or configured web origin. An attacker-supplied
+   * return URL turns onboarding into an open redirect carrying the creator
+   * straight off a page they trusted.
+   */
+  private safeReturnUrl(candidate?: string) {
+    const fallback = process.env.PAYOUT_RETURN_URL ?? 'instilify://wallet';
+    if (!candidate) return fallback;
+    const allowed = (process.env.PAYOUT_RETURN_URL_ALLOWLIST ?? 'instilify://')
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean);
+    return allowed.some((prefix) => candidate.startsWith(prefix)) ? candidate : fallback;
   }
 }

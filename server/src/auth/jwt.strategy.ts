@@ -1,11 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy, StrategyOptionsWithoutRequest } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 
+import { PrismaService } from '../common/prisma.service';
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private prisma: PrismaService,
+  ) {
     const opts: StrategyOptionsWithoutRequest = {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -14,7 +19,25 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super(opts);
   }
 
+  /**
+   * The role comes from the database, not from the token.
+   *
+   * It used to be read straight off the JWT claim, which meant a role survived
+   * being changed until the token expired. Demoting a staff account left it
+   * with staff powers for the rest of the access token's life — and staff
+   * decide disputes, which is to say where escrowed money goes. Deleting an
+   * account did not end its session either.
+   *
+   * The cost is one indexed primary-key lookup per authenticated request,
+   * which is the price of being able to revoke anything at all.
+   */
   async validate(payload: { sub: string; email: string; role: string }) {
-    return { id: payload.sub, email: payload.email, role: payload.role };
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, role: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt) throw new UnauthorizedException();
+
+    return { id: user.id, email: user.email, role: user.role };
   }
 }

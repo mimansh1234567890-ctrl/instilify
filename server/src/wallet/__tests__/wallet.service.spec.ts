@@ -35,9 +35,10 @@ function makeService(overrides: {
     },
     wallet: {
       findUnique: jest.fn().mockResolvedValue(overrides.wallet ?? null),
-      upsert: jest.fn().mockResolvedValue({ id: 'w1' }),
+      upsert: jest.fn().mockResolvedValue(overrides.wallet ?? { id: 'w1' }),
       update: jest.fn(),
     },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'creator-1', email: 'c@x.com', name: 'C' }) },
     transaction: { create: jest.fn(), createMany: jest.fn() },
     withdrawal: {
       create: jest.fn().mockResolvedValue({ id: 'wd-1' }),
@@ -66,8 +67,14 @@ function makeService(overrides: {
       return Promise.resolve({ id: 'post-1' });
     }),
   };
-  const service = new WalletService(prisma as never, stripe as never, ledger as never);
-  return { service, prisma, stripe, ledger };
+  // Connect onboarding: Stripe-specific account setup, kept off the payment
+  // interface, so the service takes it separately.
+  const connect = {
+    createConnectAccount: jest.fn().mockResolvedValue({ id: 'acct_new' }),
+    getOnboardingLink: jest.fn().mockResolvedValue({ url: 'https://connect.stripe.com/x', expires_at: 123 }),
+  };
+  const service = new WalletService(prisma as never, stripe as never, ledger as never, connect as never);
+  return { service, prisma, stripe, ledger, connect };
 }
 
 /**
@@ -361,5 +368,34 @@ describe('requestPayout when the transfer fails', () => {
     expect(credited.accountId).toBe('acct-USER_AVAILABLE');
     expect(credited.amount).toBe(5000n);
     expect(prisma.withdrawal.update.mock.calls[0][0].data.status).toBe('FAILED');
+  });
+});
+
+describe('payout onboarding', () => {
+  // There was no route and no way for a creator to set stripeAccountId, so
+  // requestPayout always failed on "not connected" with no path out of it.
+  it('creates a connected account the first time and stores the id', async () => {
+    const { service, prisma, connect } = makeService({ wallet: { id: 'w1', stripeAccountId: null } });
+    const result = await service.startPayoutOnboarding(CREATOR, 'instilify://wallet');
+
+    expect(connect.createConnectAccount).toHaveBeenCalled();
+    expect(prisma.wallet.update.mock.calls[0][0].data.stripeAccountId).toBe('acct_new');
+    expect(result.onboardingUrl).toContain('connect.stripe.com');
+  });
+
+  it('resumes an existing account rather than opening a second one', async () => {
+    const { service, prisma, connect } = makeService({ wallet: { id: 'w1', stripeAccountId: 'acct_existing' } });
+    await service.startPayoutOnboarding(CREATOR, 'instilify://wallet');
+
+    expect(connect.createConnectAccount).not.toHaveBeenCalled();
+    expect(prisma.wallet.update).not.toHaveBeenCalled();
+    expect(connect.getOnboardingLink.mock.calls[0][0]).toBe('acct_existing');
+  });
+
+  it('reports whether payouts are possible yet', async () => {
+    const off = makeService({ wallet: { id: 'w1', stripeAccountId: null } });
+    await expect(off.service.payoutStatus(CREATOR)).resolves.toEqual({ connected: false, accountId: null });
+    const on = makeService({ wallet: { id: 'w1', stripeAccountId: 'acct_1' } });
+    await expect(on.service.payoutStatus(CREATOR)).resolves.toEqual({ connected: true, accountId: 'acct_1' });
   });
 });

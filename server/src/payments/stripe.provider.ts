@@ -104,13 +104,24 @@ export class StripeProvider implements PaymentProvider {
     const event = this.stripe().webhooks.constructEvent(rawBody, signature, secret);
     const object = event.data.object as Record<string, any>;
 
+    const type = EVENT_MAP[event.type] ?? 'unknown';
+
+    // On `charge.refunded` the object is the Charge, and its `amount` is what
+    // was originally charged — not what came back. A partial refund therefore
+    // reported the full charge, and the ledger moved more out of escrow than
+    // the provider actually returned. `amount_refunded` is the refunded total.
+    const amount =
+      type === 'refund.succeeded' && typeof object?.amount_refunded === 'number'
+        ? object.amount_refunded
+        : object?.amount;
+
     return {
       id: event.id,
-      type: EVENT_MAP[event.type] ?? 'unknown',
+      type,
       providerRef: object?.id,
       money:
-        typeof object?.amount === 'number'
-          ? { amount: BigInt(object.amount), currency: (object.currency ?? 'inr').toUpperCase() }
+        typeof amount === 'number'
+          ? { amount: BigInt(amount), currency: (object.currency ?? 'inr').toUpperCase() }
           : undefined,
       metadata: (object?.metadata ?? {}) as Record<string, string>,
       raw: event,
