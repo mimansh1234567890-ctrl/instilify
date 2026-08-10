@@ -1,0 +1,100 @@
+/**
+ * Environment validation, run once at boot.
+ *
+ * Two jobs, and the second is the important one:
+ *
+ *   1. Fail immediately on a missing or malformed variable, rather than at the
+ *      first request that happens to need it. A server that starts and then
+ *      500s on login is worse than one that refuses to start.
+ *
+ *   2. Refuse development defaults in production. Every fallback in this
+ *      codebase is chosen for developer convenience — a localhost database, a
+ *      permissive CORS origin, an unauthenticated metrics endpoint. Silently
+ *      carrying those into production is how a staging convenience becomes a
+ *      live hole, so in production the conveniences are errors.
+ *
+ * Kept as a plain function instead of a schema library: the rules that matter
+ * here are conditional on NODE_ENV, which is awkward to express declaratively
+ * and easy to read as code.
+ */
+
+export type Env = Record<string, string | undefined>;
+
+const DEV_PLACEHOLDERS = [
+  'changeme',
+  'change_me',
+  'secret',
+  'dev-secret',
+  'test-secret',
+  'instilify_dev_2026',
+];
+
+function looksLikeDevSecret(value: string): boolean {
+  const v = value.toLowerCase();
+  return DEV_PLACEHOLDERS.some((p) => v.includes(p));
+}
+
+export function validateEnv(config: Env): Env {
+  const env = config.NODE_ENV ?? 'development';
+  const isProd = env === 'production';
+  const errors: string[] = [];
+
+  const require = (key: string) => {
+    if (!config[key]?.trim()) errors.push(`${key} is required`);
+  };
+
+  // Needed in every environment — the app cannot function without them.
+  require('DATABASE_URL');
+  require('JWT_SECRET');
+
+  const jwtSecret = config.JWT_SECRET ?? '';
+  if (jwtSecret && jwtSecret.length < 32) {
+    errors.push('JWT_SECRET must be at least 32 characters');
+  }
+
+  if (isProd) {
+    // A weak or placeholder signing key in production means anyone who can
+    // guess it can mint a token for any account.
+    if (jwtSecret && looksLikeDevSecret(jwtSecret)) {
+      errors.push('JWT_SECRET looks like a development placeholder');
+    }
+
+    // Money cannot move without these, and a server that starts without them
+    // presents a working checkout that fails at the last step.
+    require('STRIPE_SECRET_KEY');
+    require('STRIPE_WEBHOOK_SECRET');
+
+    // Metrics describe request volumes and route names. The controller already
+    // fails closed without a token; this makes it a boot error rather than a
+    // surprise at scrape time.
+    require('METRICS_TOKEN');
+
+    // CORS must be explicit in production. The default allows localhost
+    // origins, which is meaningless there and hides a misconfiguration.
+    if (!config.CORS_ORIGIN?.trim()) {
+      errors.push('CORS_ORIGIN must be set explicitly in production');
+    } else if (/localhost|127\.0\.0\.1/.test(config.CORS_ORIGIN)) {
+      errors.push('CORS_ORIGIN contains a localhost origin in production');
+    }
+
+    if (config.DATABASE_URL && /localhost|127\.0\.0\.1/.test(config.DATABASE_URL)) {
+      errors.push('DATABASE_URL points at localhost in production');
+    }
+
+    // Password reset is unusable without mail, and the failure is silent —
+    // the OTP is generated and never delivered.
+    require('SMTP_HOST');
+    require('SMTP_USER');
+    require('SMTP_PASS');
+  }
+
+  if (errors.length) {
+    throw new Error(
+      `Invalid environment for NODE_ENV=${env}:\n` +
+        errors.map((e) => `  - ${e}`).join('\n') +
+        `\nRefusing to start. See docs/ENVIRONMENTS.md.`,
+    );
+  }
+
+  return config;
+}

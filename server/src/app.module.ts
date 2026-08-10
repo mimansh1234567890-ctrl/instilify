@@ -24,10 +24,11 @@ import { AuditModule } from './audit/audit.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { AccountModule } from './account/account.module';
+import { validateEnv } from './config/env.validation';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     // Nothing limited request rates, so /auth/login and /auth/forgot-password
     // could be hammered. 120/min is generous for real use and still caps a
     // brute-force attempt.

@@ -1,0 +1,104 @@
+import { validateEnv } from '../env.validation';
+
+/**
+ * The boot-time environment gate.
+ *
+ * The point of these is the production branch: every convenient default in this
+ * codebase is chosen for a developer's laptop, and carrying one into production
+ * is how a local shortcut becomes a live hole. A server that refuses to start
+ * is the desired outcome.
+ */
+
+const STRONG_SECRET = 'a'.repeat(48);
+
+const devBase = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgresql://instilify:pw@localhost:5433/instilify',
+  JWT_SECRET: STRONG_SECRET,
+};
+
+const prodBase = {
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://user:pw@db.internal:5432/instilify',
+  JWT_SECRET: STRONG_SECRET,
+  STRIPE_SECRET_KEY: 'sk_live_xxx',
+  STRIPE_WEBHOOK_SECRET: 'whsec_xxx',
+  METRICS_TOKEN: 'metrics-token',
+  CORS_ORIGIN: 'https://app.instilify.com',
+  SMTP_HOST: 'smtp.example.com',
+  SMTP_USER: 'user',
+  SMTP_PASS: 'pass',
+};
+
+describe('development', () => {
+  it('accepts a normal local setup', () => {
+    expect(() => validateEnv(devBase)).not.toThrow();
+  });
+
+  it('still demands the two things nothing works without', () => {
+    expect(() => validateEnv({ ...devBase, DATABASE_URL: '' })).toThrow(/DATABASE_URL is required/);
+    expect(() => validateEnv({ ...devBase, JWT_SECRET: '' })).toThrow(/JWT_SECRET is required/);
+  });
+
+  it('rejects a short signing key everywhere', () => {
+    expect(() => validateEnv({ ...devBase, JWT_SECRET: 'short' })).toThrow(/at least 32 characters/);
+  });
+
+  it('does not require payment or mail credentials locally', () => {
+    // Otherwise nobody could run the app without a Stripe account.
+    expect(() => validateEnv(devBase)).not.toThrow();
+  });
+});
+
+describe('production', () => {
+  it('accepts a fully configured environment', () => {
+    expect(() => validateEnv(prodBase)).not.toThrow();
+  });
+
+  it('refuses a development placeholder as the signing key', () => {
+    expect(() => validateEnv({ ...prodBase, JWT_SECRET: 'dev-secret-'.padEnd(40, 'x') })).toThrow(
+      /development placeholder/,
+    );
+  });
+
+  it('refuses to start without payment credentials', () => {
+    expect(() => validateEnv({ ...prodBase, STRIPE_SECRET_KEY: '' })).toThrow(/STRIPE_SECRET_KEY/);
+    expect(() => validateEnv({ ...prodBase, STRIPE_WEBHOOK_SECRET: '' })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+  });
+
+  it('refuses an unauthenticated metrics endpoint', () => {
+    expect(() => validateEnv({ ...prodBase, METRICS_TOKEN: '' })).toThrow(/METRICS_TOKEN/);
+  });
+
+  it('refuses localhost leaking into production config', () => {
+    expect(() => validateEnv({ ...prodBase, CORS_ORIGIN: 'http://localhost:3000' })).toThrow(/localhost/);
+    expect(() =>
+      validateEnv({ ...prodBase, DATABASE_URL: 'postgresql://u:p@localhost:5432/db' }),
+    ).toThrow(/localhost/);
+  });
+
+  it('refuses an unset CORS origin rather than defaulting', () => {
+    expect(() => validateEnv({ ...prodBase, CORS_ORIGIN: '' })).toThrow(/CORS_ORIGIN/);
+  });
+
+  it('refuses missing mail credentials, since reset would fail silently', () => {
+    expect(() => validateEnv({ ...prodBase, SMTP_HOST: '' })).toThrow(/SMTP_HOST/);
+  });
+
+  it('reports every problem at once, not one per restart', () => {
+    const err = (() => {
+      try {
+        validateEnv({ NODE_ENV: 'production' });
+        return null;
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(err).toBeTruthy();
+    // A single boot should tell an operator everything that is wrong.
+    expect(err!.message).toMatch(/DATABASE_URL/);
+    expect(err!.message).toMatch(/JWT_SECRET/);
+    expect(err!.message).toMatch(/STRIPE_SECRET_KEY/);
+    expect(err!.message).toMatch(/SMTP_HOST/);
+  });
+});
