@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch, Alert,
 } from 'react-native';
@@ -8,6 +8,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { showToast } from '@/components/Toast';
+import {
+  authenticateWithBiometric,
+  isBiometricAvailable,
+  isBiometricEnabled,
+  setBiometricEnabled,
+} from '@/lib/biometric';
 
 type SettingItem = {
   icon: string;
@@ -58,7 +65,35 @@ export default function SettingsScreen() {
 
   const [pushNotifs, setPushNotifs] = useState(true);
   const [emailNotifs, setEmailNotifs] = useState(true);
+  // Was `useState(false)` and nothing else: the switch forgot itself on
+  // reload and gated nothing. It now persists, and turning it on asks for a
+  // scan first so the lock cannot be armed by someone who cannot pass it.
   const [biometric, setBiometric] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      setBiometricAvailable(await isBiometricAvailable());
+      setBiometric(await isBiometricEnabled());
+    })();
+  }, []);
+
+  const toggleBiometric = async (next: boolean) => {
+    if (next) {
+      if (!(await isBiometricAvailable())) {
+        showToast('error', 'Not available', 'No Face ID or fingerprint is set up on this device.');
+        return;
+      }
+      if (!(await authenticateWithBiometric())) {
+        showToast('error', 'Not enabled', 'The scan did not match, so the lock was left off.');
+        return;
+      }
+    }
+    await setBiometricEnabled(next);
+    setBiometric(next);
+    showToast('success', next ? 'Biometric lock on' : 'Biometric lock off',
+      next ? 'Instilify will ask for a scan when you open it.' : 'Instilify will open without a scan.');
+  };
   const [darkMode, setDarkMode] = useState(true);
 
   const handleLogout = () => {
@@ -117,8 +152,8 @@ export default function SettingsScreen() {
         <Text style={s.sectionTitle}>Security</Text>
         <View style={s.section}>
           <SettingRow
-            item={{ icon: 'finger-print', label: 'Biometric Lock', sublabel: 'Face ID / Touch ID', type: 'toggle', value: biometric }}
-            onToggle={setBiometric}
+            item={{ icon: 'finger-print', label: 'Biometric Lock', sublabel: biometricAvailable ? 'Face ID / Touch ID' : 'Not set up on this device', type: 'toggle', value: biometric }}
+            onToggle={toggleBiometric}
           />
           <SettingRow item={{ icon: 'shield-checkmark-outline', label: 'Two-Factor Auth', sublabel: 'Not enabled', type: 'link' }} />
           <SettingRow item={{ icon: 'lock-closed-outline', label: 'Privacy', type: 'link' }} />

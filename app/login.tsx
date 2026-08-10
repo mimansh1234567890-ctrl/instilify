@@ -19,12 +19,6 @@ import {
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
-import {
-  isBiometricAvailable,
-  getBiometricType,
-  authenticateWithBiometric,
-  isBiometricEnabled,
-} from '@/lib/biometric';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -36,7 +30,6 @@ export default function LoginScreen() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [biometricType, setBiometricType] = useState<'face' | 'fingerprint' | null>(null);
   const passwordRef = useRef<TextInput>(null);
 
   // ── Entrance Animations ──
@@ -62,28 +55,7 @@ export default function LoginScreen() {
       Animated.timing(bottomOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
     ]).start();
 
-    // Check biometric
-    checkBiometric();
   }, []);
-
-  const checkBiometric = async () => {
-    const available = await isBiometricAvailable();
-    const enabled = await isBiometricEnabled();
-    if (available && enabled) {
-      const type = await getBiometricType();
-      setBiometricType(type);
-    }
-  };
-
-  const handleBiometric = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const success = await authenticateWithBiometric();
-    if (success) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', 'Welcome back!', 'Authenticated with biometrics');
-      // The auth context handles session restore — biometric just confirms identity
-    }
-  };
 
   const handleLogin = async () => {
     const trimmed = email.trim();
@@ -156,21 +128,11 @@ export default function LoginScreen() {
             <Text style={s.cardTitle}>Welcome back</Text>
             <Text style={s.cardSub}>Sign in to your account</Text>
 
-            {/* Biometric button */}
-            {biometricType && (
-              <TouchableOpacity style={s.biometricBtn} onPress={handleBiometric} activeOpacity={0.7}>
-                <View style={s.biometricIcon}>
-                  <Ionicons
-                    name={biometricType === 'face' ? 'scan-outline' : 'finger-print-outline'}
-                    size={24}
-                    color={palette.primary}
-                  />
-                </View>
-                <Text style={s.biometricText}>
-                  Sign in with {biometricType === 'face' ? 'Face ID' : 'Touch ID'}
-                </Text>
-              </TouchableOpacity>
-            )}
+            {/* No biometric button here. It cannot work on this screen: the
+                session is restored before login is reachable, so a scan has
+                nothing to unlock — it used to show "Welcome back!" over a
+                screen that did not change. Biometric is an app lock now, in
+                Settings, gating the app once a session exists. */}
 
             {/* Google button */}
             <TouchableOpacity

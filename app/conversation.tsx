@@ -111,6 +111,9 @@ export default function ConversationScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+        ListEmptyComponent={
+          <Text style={s.emptyThread}>No messages yet. Say hello.</Text>
+        }
         renderItem={({ item }) => (
           <View style={[s.bubble, item.from === 'me' ? s.bubbleMe : s.bubbleThem]}>
             <Text style={s.bubbleText}>{item.text}</Text>
@@ -192,6 +195,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  emptyThread: { textAlign: 'center', color: palette.textDim, fontSize: 13, marginTop: 40 },
   bubble: { maxWidth: '80%', borderRadius: 20, padding: 14, marginBottom: 8 },
   bubbleThem: { backgroundColor: palette.surface, alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
   bubbleMe: { backgroundColor: alpha(palette.primary, 0.15), alignSelf: 'flex-end', borderBottomRightRadius: 6 },

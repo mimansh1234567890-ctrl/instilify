@@ -174,7 +174,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
   }, [user?.id, user?.email]);
 
-  const threadFor = useCallback((id: string) => threads[id] ?? defaultThread, [threads]);
+  /**
+   * An empty conversation is empty.
+   *
+   * This fell back to `defaultThread`, so every conversation nobody had
+   * written in yet opened showing "Hey! Great to connect on Instilify 👋" as
+   * though the other person had said it. Two people could each see a greeting
+   * from the other that neither had sent.
+   */
+  const threadFor = useCallback((id: string) => threads[id] ?? [], [threads]);
 
   const loadThread = useCallback(
     async (id: string) => {
@@ -205,7 +213,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     // socket and replaces this row.
     setThreads((prev) => ({
       ...prev,
-      [id]: [...(prev[id] ?? defaultThread), message].slice(-MAX_STORED_MESSAGES),
+      [id]: [...(prev[id] ?? []), message].slice(-MAX_STORED_MESSAGES),
     }));
     setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, msg: trimmed, time: 'now' } : c)));
 

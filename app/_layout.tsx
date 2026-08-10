@@ -14,6 +14,7 @@ import { ChatProvider } from '@/lib/chat';
 import { NotificationsProvider } from '@/lib/notifications';
 import { ToastProvider } from '@/components/Toast';
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { BiometricGate } from '@/components/BiometricGate';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -110,7 +111,7 @@ function RootLayoutNav() {
   }
 
   return (
-    <>
+    <BiometricGate>
       {/* `backgroundColor` was removed from expo-status-bar in SDK 54's
           edge-to-edge Android model; the bar is translucent over the app bg. */}
       <StatusBar style="light" />
@@ -202,6 +203,6 @@ function RootLayoutNav() {
         <Stack.Screen name="ai-campaign-generator" />
         <Stack.Screen name="modal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
-    </>
+    </BiometricGate>
   );
 }
