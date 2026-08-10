@@ -512,6 +512,7 @@ model BrandProfile {
   updatedAt DateTime @updatedAt
 
   @@index([industry])
+  @@index([orgId])
 }
 
 model PortfolioItem {
@@ -531,6 +532,7 @@ model PortfolioItem {
   createdAt    DateTime         @default(now())
 
   @@index([userId])
+  @@index([campaignId])
 }
 
 // ═══════════════════════════════════════════
@@ -601,6 +603,7 @@ model Campaign {
   @@index([niche])
   @@index([startDate, endDate])
   @@index([featured])
+  @@index([orgId])
 }
 
 model CampaignApplication {
@@ -702,6 +705,8 @@ model Contract {
   @@index([brandId])
   @@index([creatorId])
   @@index([status])
+  @@index([parentId])
+  @@index([templateId])
 }
 
 model ContractTemplate {
@@ -785,6 +790,7 @@ model Escrow {
   @@index([brandId])
   @@index([creatorId])
   @@index([status])
+  @@index([milestoneId])
 }
 
 model Transaction {
@@ -845,6 +851,8 @@ model Invoice {
   @@index([fromUserId])
   @@index([toUserId])
   @@index([status])
+  @@index([campaignId])
+  @@index([contractId])
 }
 
 model Withdrawal {
@@ -868,6 +876,7 @@ model Withdrawal {
 
   @@index([userId])
   @@index([status])
+  @@index([walletId])
 }
 
 // ═══════════════════════════════════════════
@@ -932,6 +941,7 @@ model Message {
 
   @@index([conversationId, createdAt(sort: Desc)])
   @@index([senderId])
+  @@index([replyToId])
 }
 
 // ═══════════════════════════════════════════
@@ -997,6 +1007,8 @@ model CrmDeal {
   @@index([ownerId])
   @@index([stage])
   @@index([pipeline])
+  @@index([contactId])
+  @@index([orgId])
 }
 
 model CrmActivity {
@@ -1018,6 +1030,7 @@ model CrmActivity {
 
   @@index([contactId])
   @@index([dealId])
+  @@index([ownerId])
 }
 
 // ═══════════════════════════════════════════
@@ -1069,6 +1082,7 @@ model Review {
 
   @@unique([campaignId, reviewerId, revieweeId])
   @@index([revieweeId])
+  @@index([reviewerId])
 }
 
 model Badge {
@@ -1092,6 +1106,7 @@ model UserBadge {
   awardedAt DateTime @default(now())
 
   @@unique([userId, badgeId])
+  @@index([badgeId])
 }
 
 // ═══════════════════════════════════════════
@@ -1149,6 +1164,10 @@ model Dispute {
 
   @@index([campaignId])
   @@index([status])
+  @@index([against])
+  @@index([escrowId])
+  @@index([filedBy])
+  @@index([resolvedBy])
 }
 
 // ═══════════════════════════════════════════
@@ -1228,6 +1247,7 @@ model Referral {
   createdAt    DateTime     @default(now())
 
   @@index([referrerId])
+  @@index([codeId])
 }
 
 // ═══════════════════════════════════════════
@@ -1257,6 +1277,8 @@ model CalendarEvent {
   createdAt       DateTime   @default(now())
 
   @@index([userId, startTime])
+  @@index([campaignId])
+  @@index([milestoneId])
 }
 
 // ═══════════════════════════════════════════
@@ -1328,6 +1350,7 @@ model Automation {
 
   @@index([userId])
   @@index([triggerType])
+  @@index([orgId])
 }
 
 // ═══════════════════════════════════════════
@@ -1352,6 +1375,7 @@ model AuditLog {
   @@index([userId, createdAt(sort: Desc)])
   @@index([resourceType, resourceId])
   @@index([action])
+  @@index([orgId])
 }
 
 model DataExport {
