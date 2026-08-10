@@ -23,6 +23,7 @@ import { ObservabilityModule } from './observability/observability.module';
 import { AuditModule } from './audit/audit.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { DisputesModule } from './disputes/disputes.module';
+import { AccountModule } from './account/account.module';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { DisputesModule } from './disputes/disputes.module';
     InvoicesModule,
     ContractsModule,
     DisputesModule,
+    AccountModule,
     LedgerModule,
     PaymentsModule,
     HealthModule,

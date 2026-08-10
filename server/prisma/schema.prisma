@@ -335,6 +335,7 @@ model User {
   @@index([handle])
   @@index([role])
   @@index([orgId])
+  consentRecords ConsentRecord[]
 }
 
 model OrgMember {
@@ -1502,4 +1503,20 @@ model WebhookEvent {
   @@unique([provider, eventId])
   @@index([provider, type])
   @@index([status])
+}
+
+model ConsentRecord {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// e.g. "terms", "privacy", "marketing"
+  type       String
+  /// The document version consented to, so re-consent is required when it changes.
+  version    String
+  accepted   Boolean  @default(true)
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, type])
 }

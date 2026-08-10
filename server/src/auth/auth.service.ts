@@ -97,6 +97,16 @@ export class AuthService {
       await this.prisma.brandProfile.create({ data: { userId: user.id } });
     }
 
+    // Signing up is acceptance of the terms and privacy policy in force at the
+    // time, recorded as versioned events rather than a flag so a changed
+    // document can later require fresh consent.
+    await this.prisma.consentRecord.createMany({
+      data: [
+        { userId: user.id, type: 'terms', version: process.env.TERMS_VERSION ?? '2026-08-01' },
+        { userId: user.id, type: 'privacy', version: process.env.PRIVACY_VERSION ?? '2026-08-01' },
+      ],
+    });
+
     // Send welcome email (non-blocking)
     this.emailService.sendWelcome(dto.email, dto.name).catch(err => {
       console.error('Welcome email failed:', err.message);

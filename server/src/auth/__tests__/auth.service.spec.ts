@@ -50,6 +50,7 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
     },
     creatorProfile: { create: jest.fn().mockResolvedValue({}) },
     brandProfile: { create: jest.fn().mockResolvedValue({}) },
+    consentRecord: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
   };
 
   const jwt = { signAsync: jest.fn().mockResolvedValue('token'), sign: jest.fn(() => 'token') };
