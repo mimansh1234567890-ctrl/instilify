@@ -23,11 +23,15 @@ function makeService(overrides: {
   escrow?: unknown;
   wallet?: unknown;
   ledgerBalance?: number;
+  claimed?: number;
 } = {}) {
   const prisma = {
     escrow: {
       findUnique: jest.fn().mockResolvedValue(overrides.escrow ?? null),
-      update: jest.fn(),
+      create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),
+      update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),
+      // The conditional claim. `count: 0` means someone else got there first.
+      updateMany: jest.fn().mockResolvedValue({ count: overrides.claimed ?? 1 }),
     },
     wallet: {
       findUnique: jest.fn().mockResolvedValue(overrides.wallet ?? null),
@@ -35,7 +39,10 @@ function makeService(overrides: {
       update: jest.fn(),
     },
     transaction: { create: jest.fn(), createMany: jest.fn() },
-    withdrawal: { create: jest.fn().mockResolvedValue({ id: 'wd-1' }) },
+    withdrawal: {
+      create: jest.fn().mockResolvedValue({ id: 'wd-1' }),
+      update: jest.fn().mockResolvedValue({}),
+    },
     $transaction: jest.fn().mockResolvedValue([]),
   };
   // The interface, not the Stripe SDK — which is the point of the change.
@@ -63,11 +70,19 @@ function makeService(overrides: {
   return { service, prisma, stripe, ledger };
 }
 
+/**
+ * A funded escrow of 10,000 paise: 500 to the platform, 9,500 payable to the
+ * creator, none of it released yet. The fee is withheld here, at funding —
+ * release pays out of `creatorAmount` and must not charge again.
+ */
 const heldEscrow = {
   id: 'esc-1',
   brandId: BRAND,
   creatorId: CREATOR,
-  creatorAmount: 10000,
+  amount: 10000n,
+  platformFee: 500n,
+  creatorAmount: 9500n,
+  releasedAmount: 0n,
   status: EscrowStatus.FUNDED,
   campaign: { id: 'c1' },
 };
@@ -90,7 +105,7 @@ describe('releaseEscrow', () => {
 
   it('refuses to release more than is held', async () => {
     const { service } = makeService({ escrow: heldEscrow });
-    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10001)).rejects.toThrow(
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9501)).rejects.toThrow(
       BadRequestException
     );
   });
@@ -122,13 +137,13 @@ describe('releaseEscrow', () => {
 
   it('releases when the brand, payee, amount and status all line up', async () => {
     const { service, prisma } = makeService({ escrow: heldEscrow });
-    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500);
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 
   it('posts the release to the ledger, balanced', async () => {
     const { service, ledger } = makeService({ escrow: heldEscrow });
-    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500);
 
     const posting = ledger.post.mock.calls[0][0];
     const debits = posting.legs.filter((l: any) => l.direction === 'DEBIT')
@@ -136,29 +151,88 @@ describe('releaseEscrow', () => {
     const credits = posting.legs.filter((l: any) => l.direction === 'CREDIT')
       .reduce((s: bigint, l: any) => s + l.amount, 0n);
     expect(debits).toBe(credits);
-    expect(debits).toBe(10000n);
+    expect(debits).toBe(9500n);
   });
 
   it('keys the ledger posting so a retried release cannot post twice', async () => {
     const { service, ledger } = makeService({ escrow: heldEscrow });
-    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
-    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('escrow-release:esc-1:10000');
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500);
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('escrow-release:esc-1:9500');
   });
 
-  it('takes the 5% platform fee out of the release, not on top of it', async () => {
+  it('does not charge the fee a second time on the way out', async () => {
+    // The fee was withheld at funding — creatorAmount is already net of it.
+    // Release used to split again, taking ~9.75% in total and stranding the
+    // difference in the pooled escrow account.
     const { service, prisma } = makeService({ escrow: heldEscrow });
-    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 10000);
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500);
 
     // $transaction receives Prisma promises, so read the data off the calls
     // that produced them.
     const credit = prisma.transaction.create.mock.calls[0][0].data;
     expect(credit.amount).toBe(9500n);
-    expect(credit.fee).toBe(500n);
-    // Creator payout plus fee equals what was held — never more.
-    expect(credit.amount + credit.fee).toBe(10000n);
-
     const walletWrite = prisma.wallet.update.mock.calls[0][0].data;
     expect(walletWrite.balance).toEqual({ increment: 9500n });
+  });
+
+  it('settles the fee once, when the escrow finishes', async () => {
+    const { service, ledger } = makeService({ escrow: heldEscrow });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500);
+
+    const fee = ledger.post.mock.calls.find(
+      (c: any) => c[0].idempotencyKey === 'escrow-fee:esc-1',
+    );
+    expect(fee).toBeDefined();
+    expect(fee[0].legs.find((l: any) => l.direction === 'CREDIT').amount).toBe(500n);
+
+    // Everything the escrow held has now left it: 9,500 + 500 = 10,000.
+    const debited = ledger.post.mock.calls
+      .flatMap((c: any) => c[0].legs)
+      .filter((l: any) => l.accountId === 'acct-ESCROW_HELD' && l.direction === 'DEBIT')
+      .reduce((s: bigint, l: any) => s + l.amount, 0n);
+    expect(debited).toBe(10000n);
+  });
+
+  it('does not settle the fee on a partial release', async () => {
+    const { service, ledger } = makeService({ escrow: heldEscrow });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4000);
+    expect(ledger.post.mock.calls.some((c: any) => c[0].idempotencyKey === 'escrow-fee:esc-1')).toBe(false);
+  });
+
+  it('measures the request against what is left, not the original amount', async () => {
+    // 6,000 of 9,500 already out, so 4,000 is too much. The old check compared
+    // every request to creatorAmount and nothing decremented, so a brand could
+    // release the full amount repeatedly.
+    const { service } = makeService({ escrow: { ...heldEscrow, releasedAmount: 6000n } });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4000)).rejects.toThrow('35 is left');
+  });
+
+  it('refuses an escrow that has already paid out in full', async () => {
+    const { service } = makeService({ escrow: { ...heldEscrow, releasedAmount: 9500n } });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 1)).rejects.toThrow('paid out in full');
+  });
+
+  it('claims the amount before moving anything, and stops if the claim is lost', async () => {
+    // The ledger posting was idempotent but the rows after it were not, so a
+    // retry credited wallet.balance twice and wrote a duplicate transaction.
+    const { service, prisma, ledger } = makeService({ escrow: heldEscrow, claimed: 0 });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500)).rejects.toThrow(BadRequestException);
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('claims against the balance it read, so two concurrent releases cannot both win', async () => {
+    const { service, prisma } = makeService({ escrow: { ...heldEscrow, releasedAmount: 2000n } });
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 3000);
+    const claim = prisma.escrow.updateMany.mock.calls[0][0];
+    expect(claim.where).toEqual({ id: 'esc-1', releasedAmount: 2000n });
+    expect(claim.data.releasedAmount).toBe(5000n);
+    expect(claim.data.status).toBe(EscrowStatus.PARTIAL_RELEASE);
+  });
+
+  it('refuses to release an escrow the brand has not paid for yet', async () => {
+    const { service } = makeService({ escrow: { ...heldEscrow, status: EscrowStatus.PENDING_PAYMENT } });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 1000)).rejects.toThrow('not been paid for');
   });
 });
 
@@ -218,5 +292,74 @@ describe('requestPayout', () => {
     expect(stripe.createTransfer).toHaveBeenCalledWith(
       expect.objectContaining({ destinationAccountId: 'acct_1', idempotencyKey: 'withdrawal:wd-1' }),
     );
+  });
+});
+
+describe('fundEscrow', () => {
+  function fundService(existing: unknown = null) {
+    const { service, prisma, stripe, ledger } = makeService();
+    prisma.escrow.findUnique.mockResolvedValue(existing);
+    (prisma.escrow as any).create = jest.fn().mockResolvedValue({ id: 'esc-new' });
+    (prisma.escrow as any).update = jest.fn().mockImplementation(({ data }: any) =>
+      Promise.resolve({ id: 'esc-new', ...data }),
+    );
+    return { service, prisma, stripe, ledger };
+  }
+
+  it('does not call it funded before the brand has paid', async () => {
+    // It wrote FUNDED and COMPLETED up front, so an abandoned checkout left an
+    // escrow that looked payable and a brand ledger showing money never sent.
+    const { service, prisma } = fundService();
+    await service.fundEscrow('camp-1', BRAND, CREATOR, 10000);
+    expect(prisma.escrow.create.mock.calls[0][0].data.status).toBe(EscrowStatus.PENDING_PAYMENT);
+    expect(prisma.transaction.create.mock.calls[0][0].data.status).toBe('PENDING');
+  });
+
+  it('withholds the platform fee once, at funding', async () => {
+    const { service, prisma } = fundService();
+    await service.fundEscrow('camp-1', BRAND, CREATOR, 10000);
+    const data = prisma.escrow.create.mock.calls[0][0].data;
+    expect(data.amount).toBe(10000n);
+    expect(data.platformFee).toBe(500n);
+    expect(data.creatorAmount).toBe(9500n);
+    expect(data.platformFee + data.creatorAmount).toBe(data.amount);
+  });
+
+  it('returns the existing escrow on a retry instead of creating a second one', async () => {
+    // The PaymentIntent was already idempotent; escrow.create was not, so a
+    // retry deduplicated the charge and wrote another escrow against it.
+    const existing = { id: 'esc-old', fundingKey: 'escrow-fund:camp-1:creator-1:10000' };
+    const { service, prisma } = fundService(existing);
+    const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 10000);
+    expect(result.escrow).toBe(existing);
+    expect(prisma.escrow.create).not.toHaveBeenCalled();
+  });
+
+  it('tells the webhook which escrow was paid for', async () => {
+    const { service, stripe } = fundService();
+    await service.fundEscrow('camp-1', BRAND, CREATOR, 10000);
+    expect(stripe.createIntent.mock.calls[0][0].metadata.escrowId).toBe('esc-new');
+  });
+});
+
+describe('requestPayout when the transfer fails', () => {
+  it('gives the reservation back instead of stranding it', async () => {
+    // The debit stood, the money sat in platform cash with no payout to
+    // explain it, and the withdrawal stayed PENDING forever.
+    const { service, prisma, stripe, ledger } = makeService({
+      wallet: { id: 'w1', balance: 500000, stripeAccountId: 'acct_1' },
+    });
+    stripe.createTransfer.mockRejectedValue(new Error('provider unavailable'));
+
+    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow('provider unavailable');
+
+    const reversal = ledger.post.mock.calls.find(
+      (c: any) => c[0].idempotencyKey === 'withdrawal-reversal:wd-1',
+    );
+    expect(reversal).toBeDefined();
+    const credited = reversal[0].legs.find((l: any) => l.direction === 'CREDIT');
+    expect(credited.accountId).toBe('acct-USER_AVAILABLE');
+    expect(credited.amount).toBe(5000n);
+    expect(prisma.withdrawal.update.mock.calls[0][0].data.status).toBe('FAILED');
   });
 });

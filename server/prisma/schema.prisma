@@ -73,6 +73,10 @@ enum ContractStatus {
 }
 
 enum EscrowStatus {
+  /// Row exists, the brand has not actually paid yet. The provider webhook
+  /// moves it to FUNDED. Escrows used to be created FUNDED before the charge
+  /// settled, so an abandoned checkout looked like money in hand.
+  PENDING_PAYMENT
   FUNDED
   PARTIAL_RELEASE
   RELEASED
@@ -750,8 +754,18 @@ model Escrow {
   amount          BigInt
   platformFee     BigInt       @default(0)
   creatorAmount   BigInt
+  /// How much of `creatorAmount` has actually been paid out so far.
+  ///
+  /// Without this the row could not answer "what is left". Release checked the
+  /// request against the original `creatorAmount` every time and never
+  /// decremented anything, so the same escrow could be released repeatedly.
+  releasedAmount  BigInt       @default(0)
   currency        String       @default("INR")
-  status          EscrowStatus @default(FUNDED)
+  /// The funding attempt this row belongs to. Unique, so a retried fund
+  /// returns the same escrow instead of creating a second one against a
+  /// PaymentIntent the provider had already deduplicated.
+  fundingKey      String?      @unique
+  status          EscrowStatus @default(PENDING_PAYMENT)
   fundedAt        DateTime     @default(now())
   releasedAt      DateTime?
   refundedAt      DateTime?

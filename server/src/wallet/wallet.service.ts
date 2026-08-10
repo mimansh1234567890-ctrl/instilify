@@ -82,31 +82,49 @@ export class WalletService {
     return { transactions, total, page, totalPages: Math.ceil(total / limit) };
   }
 
-  /** Fund a campaign escrow. */
+  /**
+   * Start funding a campaign escrow.
+   *
+   * This creates the *intent* to fund. It does not mean the brand has paid —
+   * that only becomes true when the provider says so, which is why the row
+   * starts at PENDING_PAYMENT and the brand's transaction starts PENDING. The
+   * previous version wrote FUNDED and COMPLETED before the charge had
+   * settled, so an abandoned checkout left an escrow that looked payable and
+   * a brand ledger showing money it had never sent.
+   *
+   * Retrying is safe. The PaymentIntent was already idempotent, but
+   * `escrow.create` was not, so a retried call deduplicated the charge and
+   * then wrote a second escrow against it. The funding key is now stored and
+   * unique, and an existing row is returned instead.
+   */
   async fundEscrow(campaignId: string, brandUserId: string, creatorUserId: string, amount: number) {
     const minor = BigInt(Math.round(amount));
+    if (minor <= 0n) throw new BadRequestException('Amount must be greater than zero');
+
     const { fee: platformFee, net: creatorAmount } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
+    const fundingKey = `escrow-fund:${campaignId}:${creatorUserId}:${minor}`;
 
-    // Create Stripe PaymentIntent
-    const paymentIntent = await this.payments.createIntent({
-      money: { amount: minor, currency: 'INR' },
-      idempotencyKey: `escrow-fund:${campaignId}:${creatorUserId}:${amount}`,
-      metadata: {
-        campaignId,
-        userId: brandUserId,
-        creatorUserId,
-        type: 'escrow',
-      },
-    });
+    const existing = await this.prisma.escrow.findUnique({ where: { fundingKey } });
+    if (existing) {
+      // Same attempt as before. Hand back the same escrow and a fresh client
+      // secret for the same charge rather than starting a second one.
+      const retry = await this.payments.createIntent({
+        money: { amount: minor, currency: 'INR' },
+        idempotencyKey: fundingKey,
+        metadata: { campaignId, userId: brandUserId, creatorUserId, escrowId: existing.id, type: 'escrow' },
+      });
+      return { escrow: existing, clientSecret: retry.clientSecret };
+    }
 
-    // Get or create wallets
     const brandWallet = await this.prisma.wallet.upsert({
       where: { userId: brandUserId },
       create: { userId: brandUserId },
       update: {},
     });
 
-    // Create escrow record
+    // The row comes first so the intent can carry its id: the webhook needs to
+    // know which escrow was paid for, and matching on campaign alone breaks as
+    // soon as a campaign has two.
     const escrow = await this.prisma.escrow.create({
       data: {
         campaignId,
@@ -115,30 +133,40 @@ export class WalletService {
         amount: minor,
         platformFee,
         creatorAmount,
-        status: EscrowStatus.FUNDED,
-        // Stored so the charge can be refunded later. A dispute resolved in
-        // the brand's favour has nothing to refund against without it.
-        paymentIntentId: paymentIntent.providerRef,
+        fundingKey,
+        status: EscrowStatus.PENDING_PAYMENT,
       },
     });
 
-    // Create transaction record
+    const paymentIntent = await this.payments.createIntent({
+      money: { amount: minor, currency: 'INR' },
+      idempotencyKey: fundingKey,
+      metadata: { campaignId, userId: brandUserId, creatorUserId, escrowId: escrow.id, type: 'escrow' },
+    });
+
+    // Stored so the charge can be refunded later — a dispute resolved in the
+    // brand's favour has nothing to refund against without it.
+    const withIntent = await this.prisma.escrow.update({
+      where: { id: escrow.id },
+      data: { paymentIntentId: paymentIntent.providerRef },
+    });
+
     await this.prisma.transaction.create({
       data: {
         userId: brandUserId,
         walletId: brandWallet.id,
         type: TransactionType.ESCROW_FUND,
-        status: TransactionStatus.COMPLETED,
+        status: TransactionStatus.PENDING,
         amount: -minor,
         fee: 0n,
         netAmount: -minor,
-        description: `Escrow funded for campaign`,
+        description: `Escrow funding for campaign`,
         referenceType: 'escrow',
         referenceId: escrow.id,
       },
     });
 
-    return { escrow, clientSecret: paymentIntent.clientSecret };
+    return { escrow: withIntent, clientSecret: paymentIntent.clientSecret };
   }
 
   /** Release escrow to creator (milestone completion). */
@@ -176,28 +204,59 @@ export class WalletService {
       throw new BadRequestException('This escrow is disputed and cannot be released until that is resolved');
     }
 
-    const minor = BigInt(Math.round(amount));
-
-    // Never release more than is actually held.
-    if (minor > escrow.creatorAmount) {
-      throw new BadRequestException(`Only ${fromMinor(escrow.creatorAmount)} is held in this escrow`);
+    if (escrow.status === EscrowStatus.PENDING_PAYMENT) {
+      throw new BadRequestException('This escrow has not been paid for yet');
     }
 
-    // Split in integer space so the parts always add back to the whole. Two
-    // independent roundings are what makes fee + payout stop equalling the
-    // amount, and that gap lands in nobody's account.
-    const { fee: platformFee, net: creatorPayout } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
+    const minor = BigInt(Math.round(amount));
 
-    // Get or create creator wallet
+    // Against what is *left*, not against the original amount. The old check
+    // compared every request to `creatorAmount` and nothing ever decremented,
+    // so a brand could release the full amount over and over and drain the
+    // pooled escrow account.
+    const remaining = escrow.creatorAmount - escrow.releasedAmount;
+    if (remaining <= 0n) {
+      throw new BadRequestException('This escrow has already paid out in full');
+    }
+    if (minor > remaining) {
+      throw new BadRequestException(`Only ${fromMinor(remaining)} is left in this escrow`);
+    }
+
+    // The fee is NOT taken again here.
+    //
+    // It was already withheld at funding: `creatorAmount` is the amount after
+    // the cut, and that is the pool this releases from. Charging 5% again on
+    // the way out took roughly 9.75% in total, and left the difference sitting
+    // in the pooled escrow account belonging to nobody. Instilify's cut is
+    // 5%, once.
+    const newReleased = escrow.releasedAmount + minor;
+    const completesEscrow = newReleased >= escrow.creatorAmount;
+
+    // Claim the amount before moving anything.
+    //
+    // Conditional on the balance this call read, so of two concurrent releases
+    // only one can win — and a retry of a release that already went through
+    // matches nothing and stops here. Previously the ledger posting was
+    // idempotent but the rows after it were not, so retrying credited
+    // `wallet.balance` a second time and wrote a duplicate transaction.
+    const claimed = await this.prisma.escrow.updateMany({
+      where: { id: escrowId, releasedAmount: escrow.releasedAmount },
+      data: {
+        releasedAmount: newReleased,
+        status: completesEscrow ? EscrowStatus.RELEASED : EscrowStatus.PARTIAL_RELEASE,
+        ...(completesEscrow && { releasedAt: new Date() }),
+      },
+    });
+    if (claimed.count === 0) {
+      throw new BadRequestException('This escrow changed while the release was being processed; check it and retry');
+    }
+
     const creatorWallet = await this.prisma.wallet.upsert({
       where: { userId: creatorUserId },
       create: { userId: creatorUserId },
       update: {},
     });
 
-    // Post to the ledger as well as the wallet column. The ledger is the
-    // record that can be reconciled; the column is a cache being phased out.
-    // Keyed by escrow and amount so a retried release cannot post twice.
     const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
     const creatorAcct = await this.ledger.accountFor({
       type: LedgerAccountType.USER_AVAILABLE,
@@ -205,29 +264,39 @@ export class WalletService {
     });
     const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE });
 
+    // Keyed by the claim it settles, not by the amount — two legitimate
+    // partial releases of the same size are different events and must both
+    // post, while a replay of one of them must not.
     await this.ledger.post({
-      idempotencyKey: `escrow-release:${escrowId}:${minor}`,
+      idempotencyKey: `escrow-release:${escrowId}:${newReleased}`,
       description: 'Escrow released to creator',
       refType: 'escrow',
       refId: escrowId,
       legs: [
         { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: minor },
-        { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: creatorPayout },
-        { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: platformFee },
+        { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: minor },
       ],
     });
 
+    // The fee lands when the escrow is finished, which is also what empties
+    // ESCROW_HELD for it exactly: creatorAmount + platformFee = amount.
+    if (completesEscrow && escrow.platformFee > 0n) {
+      await this.ledger.post({
+        idempotencyKey: `escrow-fee:${escrowId}`,
+        description: 'Platform fee on completed escrow',
+        refType: 'escrow',
+        refId: escrowId,
+        legs: [
+          { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: escrow.platformFee },
+          { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: escrow.platformFee },
+        ],
+      });
+    }
+
+    const creatorPayout = minor;
+    const platformFee = completesEscrow ? escrow.platformFee : 0n;
+
     await this.prisma.$transaction([
-      // Update escrow
-      this.prisma.escrow.update({
-        where: { id: escrowId },
-        data: {
-          status: creatorPayout >= escrow.creatorAmount
-            ? EscrowStatus.RELEASED
-            : EscrowStatus.PARTIAL_RELEASE,
-          releasedAt: creatorPayout >= escrow.creatorAmount ? new Date() : undefined,
-        },
-      }),
       // Creator credit
       this.prisma.transaction.create({
         data: {
@@ -285,8 +354,8 @@ export class WalletService {
       data: {
         userId,
         walletId: wallet.id,
-        amount,
-        netAmount: amount,
+        amount: minor,
+        netAmount: minor,
         provider: 'STRIPE',
         status: TransactionStatus.PENDING,
       },
@@ -308,13 +377,40 @@ export class WalletService {
       ],
     });
 
-    const transfer = await this.payments.createTransfer({
-      money: { amount: minor, currency: 'INR' },
-      destinationAccountId: wallet.stripeAccountId,
-      description: 'Creator payout',
-      // Same key as the ledger posting, so a retry cannot transfer twice.
-      idempotencyKey: `withdrawal:${withdrawal.id}`,
-    });
+    // The debit above is a reservation. If the transfer never happens it has to
+    // be given back, or the creator's money is simply gone: it left their
+    // available balance, landed in platform cash, and no payout exists to
+    // explain it. Nothing undid it before, and the withdrawal stayed PENDING
+    // forever with no way to tell it apart from one still in flight.
+    let transfer: { providerRef: string; status: string };
+    try {
+      transfer = await this.payments.createTransfer({
+        money: { amount: minor, currency: 'INR' },
+        destinationAccountId: wallet.stripeAccountId,
+        description: 'Creator payout',
+        // Same key as the ledger posting, so a retry cannot transfer twice.
+        idempotencyKey: `withdrawal:${withdrawal.id}`,
+      });
+    } catch (err) {
+      await this.ledger.post({
+        idempotencyKey: `withdrawal-reversal:${withdrawal.id}`,
+        description: 'Payout failed; reservation returned',
+        refType: 'withdrawal',
+        refId: withdrawal.id,
+        legs: [
+          { accountId: cash, direction: LedgerDirection.DEBIT, amount: minor },
+          { accountId: available, direction: LedgerDirection.CREDIT, amount: minor },
+        ],
+      });
+      await this.prisma.withdrawal.update({
+        where: { id: withdrawal.id },
+        data: {
+          status: TransactionStatus.FAILED,
+          failedReason: err instanceof Error ? err.message : String(err),
+        },
+      });
+      throw err;
+    }
 
     await this.prisma.$transaction([
       this.prisma.transaction.create({
@@ -323,9 +419,13 @@ export class WalletService {
           walletId: wallet.id,
           type: TransactionType.PAYOUT,
           status: TransactionStatus.COMPLETED,
-          amount: -amount,
-          fee: 0,
-          netAmount: -amount,
+          // BigInt throughout. Prisma types these columns as `bigint | number`,
+          // so passing the raw request number compiles and quietly relies on
+          // the caller having sent paise — the same gap that produced a
+          // hundredfold error once already.
+          amount: -minor,
+          fee: 0n,
+          netAmount: -minor,
           description: `Payout to bank account`,
           provider: 'STRIPE',
           providerTxId: transfer.providerRef,
@@ -334,12 +434,15 @@ export class WalletService {
       this.prisma.wallet.update({
         where: { id: wallet.id },
         data: {
-          balance: { decrement: amount },
-          totalWithdrawn: { increment: amount },
+          balance: { decrement: minor },
+          totalWithdrawn: { increment: minor },
         },
       }),
     ]);
 
-    return { transferId: transfer.providerRef, amount: amount / 100 };
+    // Paise, matching getBalance and releaseEscrow. This returned rupees while
+    // the balance beside it returned paise, so the app had to know which call
+    // spoke which unit.
+    return { transferId: transfer.providerRef, amount: minor };
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { LedgerAccountType, LedgerDirection } from '@prisma/client';
+import { EscrowStatus, LedgerAccountType, LedgerDirection, TransactionStatus } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
 import { LedgerService } from '../ledger/ledger.service';
@@ -96,14 +96,36 @@ export class WebhooksService {
         await this.ledger.post({
           idempotencyKey: `${provider}:${event.id}`,
           description: 'Campaign funded',
-          refType: 'campaign',
-          refId: metadata.campaignId,
+          // Referenced to the escrow, not the campaign. "How much is still
+          // held against this escrow" is answered by summing postings on this
+          // reference, and a campaign can have several escrows.
+          refType: metadata.escrowId ? 'escrow' : 'campaign',
+          refId: metadata.escrowId ?? metadata.campaignId,
           currency: money.currency,
           legs: [
             { accountId: cash, direction: LedgerDirection.DEBIT, amount: money.amount },
             { accountId: escrow, direction: LedgerDirection.CREDIT, amount: money.amount },
           ],
         });
+
+        // This is the moment the money is real, so this is where the escrow
+        // becomes FUNDED and the brand's transaction stops being pending.
+        // Scoped to PENDING_PAYMENT so a redelivered event cannot pull an
+        // escrow back out of a later state.
+        if (metadata.escrowId) {
+          await this.prisma.escrow.updateMany({
+            where: { id: metadata.escrowId, status: EscrowStatus.PENDING_PAYMENT },
+            data: { status: EscrowStatus.FUNDED, fundedAt: new Date() },
+          });
+          await this.prisma.transaction.updateMany({
+            where: {
+              referenceType: 'escrow',
+              referenceId: metadata.escrowId,
+              status: TransactionStatus.PENDING,
+            },
+            data: { status: TransactionStatus.COMPLETED },
+          });
+        }
         return 'PROCESSED';
       }
 
