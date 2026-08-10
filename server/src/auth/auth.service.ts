@@ -8,6 +8,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
+import { isRegisterableRole } from './registerable-roles';
 import { UserRole, AuthProvider } from '@prisma/client';
 
 export type TokenPair = {
@@ -52,6 +53,13 @@ export class AuthService {
     password: string;
     role: UserRole;
   }): Promise<TokenPair> {
+    // Checked here and not only in the DTO. This is the boundary that matters:
+    // a caller reaching the service another way must not be able to hand
+    // themselves a staff role, and staff powers now include deciding disputes.
+    if (!isRegisterableRole(dto.role)) {
+      throw new BadRequestException('That role cannot be chosen at sign-up');
+    }
+
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) throw new ConflictException('Email already registered');
 

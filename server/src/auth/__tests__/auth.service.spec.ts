@@ -40,11 +40,16 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
       create: jest.fn().mockResolvedValue({}),
     },
     refreshToken: { create: jest.fn(), deleteMany: jest.fn(), findFirst: jest.fn() },
+    creatorProfile: { create: jest.fn().mockResolvedValue({}) },
+    brandProfile: { create: jest.fn().mockResolvedValue({}) },
   };
 
   const jwt = { signAsync: jest.fn().mockResolvedValue('token'), sign: jest.fn(() => 'token') };
   const config = { get: jest.fn(() => 'x') };
-  const email = { sendOTP: jest.fn().mockResolvedValue(undefined) };
+  const email = {
+    sendOTP: jest.fn().mockResolvedValue(undefined),
+    sendWelcome: jest.fn().mockResolvedValue(undefined),
+  };
 
   const service = new AuthService(
     prisma as never,
@@ -193,5 +198,26 @@ describe('resetPassword', () => {
     const written = prisma.user.update.mock.calls[0][0].data.passwordHash;
     expect(written).not.toBe('a-good-password');
     expect(await bcrypt.compare('a-good-password', written)).toBe(true);
+  });
+});
+
+describe('register', () => {
+  // Live check against the running API: POST /auth/register with role ADMIN
+  // returned 201 and a token whose claim said ADMIN. RolesGuard passes ADMIN
+  // through every @Roles check, and staff decide disputes — so this was a
+  // stranger granting themselves authority over escrowed money.
+  it.each(['ADMIN', 'SUPER_ADMIN'])('refuses to hand out %s at sign-up', async (role) => {
+    const { service, prisma } = makeService();
+    await expect(
+      service.register({ name: 'Pwn', email: 'pwn@example.com', password: 'password123', role: role as never }),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['CREATOR', 'BRAND', 'AGENCY'])('still lets somebody sign up as %s', async (role) => {
+    const { service, prisma } = makeService();
+    prisma.user.create.mockResolvedValue({ id: 'u-1', email: 'a@b.com', role });
+    await service.register({ name: 'A', email: 'a@b.com', password: 'password123', role: role as never });
+    expect(prisma.user.create.mock.calls[0][0].data.role).toBe(role);
   });
 });

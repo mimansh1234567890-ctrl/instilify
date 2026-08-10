@@ -1,0 +1,277 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { DisputeStatus, EscrowStatus, LedgerDirection, UserRole } from '@prisma/client';
+
+import { DisputesService } from '../disputes.service';
+
+/**
+ * A dispute is the one place where someone who is not a party decides where
+ * money goes, so what matters is: who may decide, that the award disposes of
+ * exactly what is held, and that deciding twice cannot pay twice.
+ */
+
+const BRAND = { id: 'brand-1', role: UserRole.BRAND };
+const CREATOR = { id: 'creator-1', role: UserRole.CREATOR };
+const STRANGER = { id: 'stranger-1', role: UserRole.CREATOR };
+const STAFF = { id: 'admin-1', role: UserRole.ADMIN };
+
+const escrow = {
+  id: 'esc-1',
+  campaignId: 'camp-1',
+  brandId: BRAND.id,
+  creatorId: CREATOR.id,
+  amount: 5000000n,
+  creatorAmount: 4500000n,
+  currency: 'INR',
+  paymentIntentId: 'pi_123' as string | null,
+  status: EscrowStatus.FUNDED as EscrowStatus,
+};
+
+const dispute = {
+  id: 'dsp-1',
+  escrowId: escrow.id,
+  campaignId: 'camp-1',
+  filedBy: CREATOR.id,
+  against: BRAND.id,
+  status: DisputeStatus.UNDER_REVIEW as DisputeStatus,
+};
+
+function makeService(over: {
+  dispute?: Partial<typeof dispute> | null;
+  escrow?: Partial<typeof escrow>;
+  /** Debits already posted against the escrow, i.e. released earlier. */
+  released?: bigint;
+} = {}) {
+  const escrowRow = { ...escrow, ...over.escrow };
+  const disputeRow = over.dispute === null ? null : { ...dispute, ...over.dispute, escrow: escrowRow };
+
+  const audit = {
+    record: jest.fn().mockResolvedValue(undefined),
+    recordIn: jest.fn().mockResolvedValue(undefined),
+    history: jest.fn().mockResolvedValue([]),
+  };
+  const tx = {
+    dispute: {
+      create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'dsp-new', ...data })),
+      update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...disputeRow, ...data })),
+    },
+    escrow: { update: jest.fn().mockResolvedValue(escrowRow) },
+    wallet: { upsert: jest.fn().mockResolvedValue({ id: 'w-1' }) },
+    transaction: { create: jest.fn().mockResolvedValue({}) },
+    auditLog: { create: jest.fn() },
+  };
+  const prisma = {
+    dispute: {
+      findUnique: jest.fn().mockResolvedValue(disputeRow),
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    escrow: { findUnique: jest.fn().mockResolvedValue(escrowRow) },
+    ledgerEntry: {
+      aggregate: jest.fn().mockResolvedValue({ _sum: { amount: over.released ?? 0n } }),
+    },
+    $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
+  };
+  const ledger = {
+    accountFor: jest.fn().mockImplementation((ref) => Promise.resolve(`acct-${ref.type}`)),
+    post: jest.fn().mockResolvedValue({}),
+  };
+  const payments = { refund: jest.fn().mockResolvedValue({ providerRef: 're_1' }) };
+
+  const service = new DisputesService(prisma as never, ledger as never, audit as never, payments as never);
+  return { service, prisma, tx, audit, ledger, payments };
+}
+
+const award = { amountBrand: 0, amountCreator: 5000000, resolution: 'Deliverables were met.' };
+
+describe('file', () => {
+  it('holds the escrow shut in the same transaction as the filing', async () => {
+    const { service, tx } = makeService();
+    await service.file(CREATOR.id, { escrowId: escrow.id, reason: 'Brand will not release' });
+    expect(tx.escrow.update.mock.calls[0][0].data.status).toBe(EscrowStatus.DISPUTED);
+  });
+
+  it('files against the other party, not whoever the caller names', async () => {
+    const { service, tx } = makeService();
+    await service.file(CREATOR.id, { escrowId: escrow.id, reason: 'x', against: 'someone-else' } as never);
+    expect(tx.dispute.create.mock.calls[0][0].data.against).toBe(BRAND.id);
+  });
+
+  it('tells a non-party the escrow does not exist', async () => {
+    const { service } = makeService();
+    await expect(
+      service.file(STRANGER.id, { escrowId: escrow.id, reason: 'x' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('refuses a second open dispute on the same escrow', async () => {
+    const { service, prisma } = makeService();
+    prisma.dispute.findFirst.mockResolvedValue({ id: 'dsp-existing' });
+    await expect(
+      service.file(CREATOR.id, { escrowId: escrow.id, reason: 'x' }),
+    ).rejects.toThrow('already has an open dispute');
+  });
+
+  it('refuses to dispute an escrow that is already settled', async () => {
+    const { service } = makeService({ escrow: { status: EscrowStatus.RELEASED } });
+    await expect(
+      service.file(CREATOR.id, { escrowId: escrow.id, reason: 'x' }),
+    ).rejects.toThrow('nothing held to dispute');
+  });
+});
+
+describe('resolve', () => {
+  it('refuses anyone who is not staff', async () => {
+    const { service } = makeService();
+    await expect(service.resolve('dsp-1', BRAND, award)).rejects.toThrow(ForbiddenException);
+    await expect(service.resolve('dsp-1', CREATOR, award)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('requires the award to add up to exactly what is held', async () => {
+    const { service } = makeService();
+    await expect(
+      service.resolve('dsp-1', STAFF, { ...award, amountCreator: 4000000 }),
+    ).rejects.toThrow('must add up');
+    await expect(
+      service.resolve('dsp-1', STAFF, { amountBrand: 3000000, amountCreator: 3000000, resolution: 'x' }),
+    ).rejects.toThrow('must add up');
+  });
+
+  it('measures what is held from the ledger, not the escrow row', async () => {
+    // Two million was already released, so only three is left to award — even
+    // though the escrow row still says the full amount was funded.
+    const { service } = makeService({ released: 2000000n });
+    await expect(service.resolve('dsp-1', STAFF, award)).rejects.toThrow('must add up');
+    await expect(
+      service.resolve('dsp-1', STAFF, { ...award, amountCreator: 3000000 }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('keys the posting on the dispute so a retry cannot pay twice', async () => {
+    const { service, ledger } = makeService();
+    await service.resolve('dsp-1', STAFF, award);
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('dispute-award:dsp-1');
+  });
+
+  it('credits the creator internally and refunds the brand through the provider', async () => {
+    const { service, ledger, payments } = makeService();
+    await service.resolve('dsp-1', STAFF, {
+      amountBrand: 2000000,
+      amountCreator: 3000000,
+      resolution: 'Split.',
+    });
+    // Only the creator's share moves in the ledger now. The brand's share stays
+    // in escrow until the refund webhook says the cash actually left.
+    const legs = ledger.post.mock.calls[0][0].legs;
+    expect(legs).toHaveLength(2);
+    expect(legs.find((l: never) => (l as { direction: string }).direction === LedgerDirection.DEBIT).amount).toBe(3000000n);
+    expect(payments.refund).toHaveBeenCalledWith(
+      expect.objectContaining({ providerRef: 'pi_123', money: { amount: 2000000n, currency: 'INR' } }),
+    );
+  });
+
+  it('moves nothing internally when the refund fails', async () => {
+    // Found live: the ledger leg posted first, then the provider threw because
+    // no Stripe key was set. The creator had been paid, the brand had not been
+    // refunded, and the dispute was still UNDER_REVIEW.
+    const { service, ledger, payments, tx } = makeService();
+    payments.refund.mockRejectedValue(new Error('stripe is not configured on this server'));
+    await expect(
+      service.resolve('dsp-1', STAFF, { amountBrand: 2000000, amountCreator: 3000000, resolution: 'Split.' }),
+    ).rejects.toThrow('not configured');
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(tx.dispute.update).not.toHaveBeenCalled();
+  });
+
+  it('posts nothing when the whole award goes to the brand', async () => {
+    const { service, ledger, payments } = makeService();
+    await service.resolve('dsp-1', STAFF, { amountBrand: 5000000, amountCreator: 0, resolution: 'Not delivered.' });
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(payments.refund).toHaveBeenCalled();
+  });
+
+  it('refuses a brand award when there is no charge to refund against', async () => {
+    const { service, ledger, payments } = makeService({ escrow: { paymentIntentId: null } });
+    await expect(
+      service.resolve('dsp-1', STAFF, { amountBrand: 5000000, amountCreator: 0, resolution: 'x' }),
+    ).rejects.toThrow('no recorded payment to refund against');
+    // And nothing partial happened on the way to refusing.
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(payments.refund).not.toHaveBeenCalled();
+  });
+
+  it('refuses to resolve a dispute that is not open for a decision', async () => {
+    const { service } = makeService({ dispute: { status: DisputeStatus.CLOSED } });
+    await expect(service.resolve('dsp-1', STAFF, award)).rejects.toThrow('cannot become');
+  });
+
+  it('requires the decision to be written down', async () => {
+    const { service } = makeService();
+    await expect(service.resolve('dsp-1', STAFF, { ...award, resolution: '  ' })).rejects.toThrow('what was decided');
+  });
+
+  it('records who resolved it', async () => {
+    const { service, tx } = makeService();
+    await service.resolve('dsp-1', STAFF, award);
+    expect(tx.dispute.update.mock.calls[0][0].data.resolvedBy).toBe(STAFF.id);
+  });
+});
+
+describe('transition', () => {
+  it('will not let a status change stand in for an award', async () => {
+    const { service } = makeService();
+    await expect(
+      service.transition('dsp-1', STAFF, DisputeStatus.RESOLVED_CREATOR),
+    ).rejects.toThrow('instead of setting its status');
+  });
+
+  it('lets the filer withdraw, and gives the escrow back', async () => {
+    const { service, tx } = makeService({ dispute: { status: DisputeStatus.OPEN } });
+    await service.transition('dsp-1', CREATOR, DisputeStatus.CLOSED);
+    expect(tx.escrow.update.mock.calls[0][0].data.status).toBe(EscrowStatus.FUNDED);
+  });
+
+  it('does not let the other party withdraw a dispute filed against them', async () => {
+    const { service } = makeService({ dispute: { status: DisputeStatus.OPEN } });
+    await expect(
+      service.transition('dsp-1', BRAND, DisputeStatus.CLOSED),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('keeps review and escalation to staff', async () => {
+    const { service } = makeService({ dispute: { status: DisputeStatus.OPEN } });
+    await expect(
+      service.transition('dsp-1', CREATOR, DisputeStatus.UNDER_REVIEW),
+    ).rejects.toThrow('Only staff');
+  });
+
+  it('will not send an escalated dispute back for another review', async () => {
+    const { service } = makeService({ dispute: { status: DisputeStatus.ESCALATED } });
+    await expect(
+      service.transition('dsp-1', STAFF, DisputeStatus.UNDER_REVIEW),
+    ).rejects.toThrow('cannot become');
+  });
+});
+
+describe('visibility', () => {
+  it('tells a non-party the dispute does not exist', async () => {
+    const { service } = makeService();
+    await expect(service.findById('dsp-1', STRANGER)).rejects.toThrow(NotFoundException);
+  });
+
+  it('lets both parties and staff read it', async () => {
+    const { service } = makeService();
+    await expect(service.findById('dsp-1', CREATOR)).resolves.toBeTruthy();
+    await expect(service.findById('dsp-1', BRAND)).resolves.toBeTruthy();
+    await expect(service.findById('dsp-1', STAFF)).resolves.toBeTruthy();
+  });
+
+  it('scopes the list for a party but not for staff', async () => {
+    const { service, prisma } = makeService();
+    await service.findAll(CREATOR);
+    expect(prisma.dispute.findMany.mock.calls[0][0].where.OR).toEqual([
+      { filedBy: CREATOR.id }, { against: CREATOR.id },
+    ]);
+    await service.findAll(STAFF);
+    expect(prisma.dispute.findMany.mock.calls[1][0].where.OR).toBeUndefined();
+  });
+});

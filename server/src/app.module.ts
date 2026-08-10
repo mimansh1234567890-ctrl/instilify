@@ -22,6 +22,7 @@ import { StorageModule } from './storage/storage.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { AuditModule } from './audit/audit.module';
 import { ContractsModule } from './contracts/contracts.module';
+import { DisputesModule } from './disputes/disputes.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { ContractsModule } from './contracts/contracts.module';
     UploadsModule,
     InvoicesModule,
     ContractsModule,
+    DisputesModule,
     LedgerModule,
     PaymentsModule,
     HealthModule,

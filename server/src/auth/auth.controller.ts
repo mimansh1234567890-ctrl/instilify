@@ -1,14 +1,17 @@
 import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength, Length } from 'class-validator';
+import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsString, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
+import { REGISTERABLE_ROLES } from './registerable-roles';
 
 class RegisterDto {
   @IsString() @IsNotEmpty() name: string;
   @IsEmail() email: string;
   @IsString() @MinLength(8) password: string;
-  @IsEnum(UserRole) role: UserRole;
+  // Not @IsEnum(UserRole): that accepts ADMIN, which the guard waves past
+  // every check in the application.
+  @IsIn(REGISTERABLE_ROLES) role: UserRole;
 }
 
 class LoginDto {

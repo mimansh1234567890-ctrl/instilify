@@ -1,0 +1,418 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  DisputeStatus,
+  EscrowStatus,
+  LedgerAccountType,
+  LedgerDirection,
+  Prisma,
+  TransactionStatus,
+  TransactionType,
+  UserRole,
+} from '@prisma/client';
+
+import { AuditService } from '../audit/audit.service';
+import { PrismaService } from '../common/prisma.service';
+import { fromMinor } from '../common/money';
+import { LedgerService } from '../ledger/ledger.service';
+import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
+import { OPEN_DISPUTE_STATUSES, canTransition } from './dispute-state';
+
+/**
+ * Disputes over escrowed money.
+ *
+ * The thing that makes this different from contracts: a dispute is the only
+ * place where someone who is *not* a party decides where money goes. That is
+ * the whole risk surface, so authorization is asserted here rather than left
+ * to the controller's guard — the same reasoning that put the brand check
+ * inside `releaseEscrow` instead of on the route.
+ *
+ * How much is actually still held is read from the ledger, not from the escrow
+ * row. `Escrow` has a `PARTIAL_RELEASE` status but no column recording how much
+ * was released, so the row cannot answer "what is left"; the postings can, and
+ * the ledger is the authoritative record anyway.
+ *
+ * Amounts are paise.
+ */
+
+export type DisputeFiling = {
+  escrowId: string;
+  reason: string;
+  evidence?: Prisma.InputJsonValue;
+};
+
+export type DisputeResolution = {
+  /** Paise returned to the brand. Refunded through the provider. */
+  amountBrand: number;
+  /** Paise credited to the creator's available balance. */
+  amountCreator: number;
+  resolution: string;
+};
+
+export type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
+
+type Caller = { id: string; role: UserRole };
+
+@Injectable()
+export class DisputesService {
+  constructor(
+    private prisma: PrismaService,
+    private ledger: LedgerService,
+    private audit: AuditService,
+    @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
+  ) {}
+
+  /** Disputes the caller is party to. Admins see all of them. */
+  async findAll(caller: Caller, status?: DisputeStatus) {
+    return this.prisma.dispute.findMany({
+      where: {
+        ...(this.isStaff(caller) ? {} : { OR: [{ filedBy: caller.id }, { against: caller.id }] }),
+        ...(status && { status }),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: this.parties,
+    });
+  }
+
+  async findById(id: string, caller: Caller) {
+    const dispute = await this.prisma.dispute.findUnique({ where: { id }, include: this.parties });
+    if (!dispute) throw new NotFoundException('Dispute not found');
+    this.assertVisible(dispute, caller);
+    return dispute;
+  }
+
+  /** Everything that has happened to this dispute. */
+  async history(id: string, caller: Caller) {
+    await this.findById(id, caller);
+    return this.audit.history('dispute', id);
+  }
+
+  /**
+   * A party to an escrow disputes it.
+   *
+   * Filing closes the escrow to release in the same transaction. Without that,
+   * the brand can keep releasing while the dispute is open and there is
+   * nothing left to award by the time anyone reviews it.
+   */
+  async file(userId: string, input: DisputeFiling, ctx: ActorContext = {}) {
+    if (!input.reason?.trim()) throw new BadRequestException('A dispute needs a reason');
+
+    const escrow = await this.prisma.escrow.findUnique({ where: { id: input.escrowId } });
+    if (!escrow) throw new NotFoundException('Escrow not found');
+    // Same convention as contracts: a non-party is told it does not exist,
+    // rather than that they may not touch it.
+    if (escrow.brandId !== userId && escrow.creatorId !== userId) {
+      throw new NotFoundException('Escrow not found');
+    }
+    if (escrow.status === EscrowStatus.RELEASED || escrow.status === EscrowStatus.REFUNDED) {
+      throw new BadRequestException('This escrow is already settled, so there is nothing held to dispute');
+    }
+
+    const existing = await this.prisma.dispute.findFirst({
+      where: { escrowId: escrow.id, status: { in: OPEN_DISPUTE_STATUSES } },
+    });
+    if (existing) throw new BadRequestException('This escrow already has an open dispute');
+
+    const against = escrow.brandId === userId ? escrow.creatorId : escrow.brandId;
+
+    return this.prisma.$transaction(async (tx) => {
+      const dispute = await tx.dispute.create({
+        data: {
+          campaignId: escrow.campaignId,
+          escrowId: escrow.id,
+          filedBy: userId,
+          against,
+          reason: input.reason.trim(),
+          evidence: input.evidence ?? [],
+          status: DisputeStatus.OPEN,
+        },
+        include: this.parties,
+      });
+
+      // Holds the escrow shut. Note this overwrites PARTIAL_RELEASE — what was
+      // already released is still derivable from the postings, which is where
+      // the remaining balance is read from anyway.
+      await tx.escrow.update({
+        where: { id: escrow.id },
+        data: { status: EscrowStatus.DISPUTED },
+      });
+
+      await this.audit.recordIn(tx, {
+        userId,
+        action: 'dispute.filed',
+        resourceType: 'dispute',
+        resourceId: dispute.id,
+        metadata: { escrowId: escrow.id, against },
+        ...ctx,
+      });
+
+      return dispute;
+    });
+  }
+
+  /** Moves a dispute through the states that do not touch money. */
+  async transition(id: string, caller: Caller, to: DisputeStatus, ctx: ActorContext = {}) {
+    const dispute = await this.prisma.dispute.findUnique({ where: { id } });
+    if (!dispute) throw new NotFoundException('Dispute not found');
+    this.assertVisible(dispute, caller);
+
+    // A decision is not a status change: it moves money, so it goes through
+    // resolve() where the amounts are checked. Allowing it here would be the
+    // way around every balance check in this file.
+    if (to === DisputeStatus.RESOLVED_BRAND || to === DisputeStatus.RESOLVED_CREATOR) {
+      throw new BadRequestException('Resolve the dispute with an award instead of setting its status');
+    }
+
+    // The filer may withdraw their own dispute; everything else is staff work.
+    const withdrawing = to === DisputeStatus.CLOSED && dispute.status === DisputeStatus.OPEN;
+    if (withdrawing) {
+      if (dispute.filedBy !== caller.id && !this.isStaff(caller)) {
+        throw new ForbiddenException('Only the party that filed this dispute can withdraw it');
+      }
+    } else if (!this.isStaff(caller)) {
+      throw new ForbiddenException('Only staff can review or escalate a dispute');
+    }
+
+    this.assertTransition(dispute.status, to);
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.dispute.update({
+        where: { id },
+        data: { status: to },
+        include: this.parties,
+      });
+
+      // Withdrawing releases the hold — the escrow goes back to being a normal
+      // funded escrow. Closing after a resolution does not, because resolve()
+      // has already set the escrow to its settled state.
+      if (withdrawing) {
+        await tx.escrow.update({
+          where: { id: dispute.escrowId },
+          data: { status: EscrowStatus.FUNDED },
+        });
+      }
+
+      await this.audit.recordIn(tx, {
+        userId: caller.id,
+        action: withdrawing ? 'dispute.withdrawn' : `dispute.${to.toLowerCase()}`,
+        resourceType: 'dispute',
+        resourceId: id,
+        changes: { before: { status: dispute.status }, after: { status: to } },
+        ...ctx,
+      });
+
+      return updated;
+    });
+  }
+
+  /**
+   * Staff award the escrowed money.
+   *
+   * The two sides settle differently, and conflating them would misstate where
+   * the money is:
+   *
+   *   - The creator's share is an internal move, so it posts immediately:
+   *     out of ESCROW_HELD, into their available balance.
+   *   - The brand's share has to leave through the payment provider. It stays
+   *     in ESCROW_HELD until the `refund.succeeded` webhook confirms the cash
+   *     actually left, which is the posting that already exists for refunds.
+   *     Crediting it here would record cash as returned before it had moved.
+   */
+  async resolve(id: string, caller: Caller, award: DisputeResolution, ctx: ActorContext = {}) {
+    if (!this.isStaff(caller)) {
+      throw new ForbiddenException('Only staff can resolve a dispute');
+    }
+    if (!award.resolution?.trim()) {
+      throw new BadRequestException('A resolution needs to say what was decided and why');
+    }
+    for (const [name, value] of [
+      ['brand', award.amountBrand],
+      ['creator', award.amountCreator],
+    ] as const) {
+      if (!Number.isInteger(value) || value < 0) {
+        throw new BadRequestException(`The ${name} award must be a whole number of paise, zero or more`);
+      }
+    }
+
+    const dispute = await this.prisma.dispute.findUnique({
+      where: { id },
+      include: { escrow: true },
+    });
+    if (!dispute) throw new NotFoundException('Dispute not found');
+
+    const decision =
+      award.amountCreator >= award.amountBrand
+        ? DisputeStatus.RESOLVED_CREATOR
+        : DisputeStatus.RESOLVED_BRAND;
+    this.assertTransition(dispute.status, decision);
+
+    const held = await this.heldFor(dispute.escrow.id, dispute.escrow.amount);
+    if (held <= 0n) {
+      throw new BadRequestException('Nothing is held against this escrow any more');
+    }
+
+    const toBrand = BigInt(award.amountBrand);
+    const toCreator = BigInt(award.amountCreator);
+    // The award must dispose of the whole hold. A split that does not add up
+    // leaves a remainder in ESCROW_HELD belonging to nobody, which is exactly
+    // the kind of gap the ledger exists to make impossible.
+    if (toBrand + toCreator !== held) {
+      throw new BadRequestException(
+        `The award must add up to the ${fromMinor(held)} still held; got ${fromMinor(toBrand + toCreator)}`,
+      );
+    }
+    // Refusing early beats resolving a dispute whose brand share can never be
+    // paid out — the row would say settled while the money sat in escrow.
+    if (toBrand > 0n && !dispute.escrow.paymentIntentId) {
+      throw new BadRequestException(
+        'This escrow has no recorded payment to refund against, so the brand share cannot be returned',
+      );
+    }
+
+    // The refund goes first, and the order is the point.
+    //
+    // It is the only step that leaves this process, so it is the only one that
+    // can fail for reasons nothing here controls. Doing it after the ledger
+    // move is how a resolution ends with the creator paid, the brand not
+    // refunded, and the dispute still sitting in UNDER_REVIEW — which is what
+    // happened the first time this ran against a server with no Stripe key.
+    // Failing here instead leaves nothing moved and the dispute retryable.
+    //
+    // Both calls are keyed on the dispute, so retrying after a partial failure
+    // repeats neither the refund nor the posting.
+    if (toBrand > 0n) {
+      await this.payments.refund({
+        providerRef: dispute.escrow.paymentIntentId!,
+        money: { amount: toBrand, currency: dispute.escrow.currency },
+        idempotencyKey: `dispute-refund:${id}`,
+      });
+    }
+
+    if (toCreator > 0n) {
+      const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
+      const creatorAcct = await this.ledger.accountFor({
+        type: LedgerAccountType.USER_AVAILABLE,
+        userId: dispute.escrow.creatorId,
+      });
+      await this.ledger.post({
+        idempotencyKey: `dispute-award:${id}`,
+        description: 'Disputed escrow awarded to creator',
+        refType: 'escrow',
+        refId: dispute.escrow.id,
+        legs: [
+          { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: toCreator },
+          { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: toCreator },
+        ],
+      });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.dispute.update({
+        where: { id },
+        data: {
+          status: decision,
+          resolution: award.resolution.trim(),
+          amountBrand: toBrand,
+          amountCreator: toCreator,
+          resolvedBy: caller.id,
+          resolvedAt: new Date(),
+        },
+        include: this.parties,
+      });
+
+      await tx.escrow.update({
+        where: { id: dispute.escrow.id },
+        data: {
+          status: toBrand === 0n ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
+          releasedAt: toCreator > 0n ? new Date() : undefined,
+          refundedAt: toBrand > 0n ? new Date() : undefined,
+        },
+      });
+
+      if (toCreator > 0n) {
+        const wallet = await tx.wallet.upsert({
+          where: { userId: dispute.escrow.creatorId },
+          create: { userId: dispute.escrow.creatorId },
+          update: {},
+        });
+        await tx.transaction.create({
+          data: {
+            userId: dispute.escrow.creatorId,
+            walletId: wallet.id,
+            type: TransactionType.ESCROW_RELEASE,
+            status: TransactionStatus.COMPLETED,
+            amount: toCreator,
+            fee: 0n,
+            netAmount: toCreator,
+            description: 'Disputed escrow awarded',
+            referenceType: 'dispute',
+            referenceId: id,
+          },
+        });
+      }
+
+      await this.audit.recordIn(tx, {
+        userId: caller.id,
+        action: 'dispute.resolved',
+        resourceType: 'dispute',
+        resourceId: id,
+        changes: {
+          before: { status: dispute.status },
+          after: { status: decision, amountBrand: toBrand.toString(), amountCreator: toCreator.toString() },
+        },
+        metadata: { escrowId: dispute.escrow.id, held: held.toString() },
+        ...ctx,
+      });
+
+      return updated;
+    });
+  }
+
+  /**
+   * What is still held against an escrow, per the ledger.
+   *
+   * Funding credits ESCROW_HELD with the full amount; every release debits it
+   * with `refId` set to the escrow. So the remainder is the funded amount less
+   * what has been debited against that reference.
+   */
+  private async heldFor(escrowId: string, funded: bigint): Promise<bigint> {
+    const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
+    const debits = await this.prisma.ledgerEntry.aggregate({
+      _sum: { amount: true },
+      where: {
+        accountId: escrowAcct,
+        direction: LedgerDirection.DEBIT,
+        posting: { refType: 'escrow', refId: escrowId },
+      },
+    });
+    return funded - (debits._sum.amount ?? 0n);
+  }
+
+  private isStaff(caller: Caller) {
+    return caller.role === UserRole.ADMIN || caller.role === UserRole.SUPER_ADMIN;
+  }
+
+  private assertVisible(dispute: { filedBy: string; against: string }, caller: Caller) {
+    if (this.isStaff(caller)) return;
+    if (dispute.filedBy !== caller.id && dispute.against !== caller.id) {
+      throw new NotFoundException('Dispute not found');
+    }
+  }
+
+  private assertTransition(from: DisputeStatus, to: DisputeStatus) {
+    if (!canTransition(from, to)) {
+      throw new BadRequestException(`A ${from} dispute cannot become ${to}`);
+    }
+  }
+
+  private readonly parties = {
+    filer: { select: { id: true, name: true, handle: true, avatarUrl: true } },
+    target: { select: { id: true, name: true, handle: true, avatarUrl: true } },
+    campaign: { select: { id: true, title: true } },
+  };
+}

@@ -116,6 +116,9 @@ export class WalletService {
         platformFee,
         creatorAmount,
         status: EscrowStatus.FUNDED,
+        // Stored so the charge can be refunded later. A dispute resolved in
+        // the brand's favour has nothing to refund against without it.
+        paymentIntentId: paymentIntent.providerRef,
       },
     });
 
@@ -164,6 +167,13 @@ export class WalletService {
 
     if (escrow.status === EscrowStatus.RELEASED || escrow.status === EscrowStatus.REFUNDED) {
       throw new BadRequestException('This escrow has already been settled');
+    }
+
+    // An open dispute holds the escrow shut. Without this the brand can keep
+    // releasing while the dispute is being reviewed, and there is nothing left
+    // to award by the time anyone decides it.
+    if (escrow.status === EscrowStatus.DISPUTED) {
+      throw new BadRequestException('This escrow is disputed and cannot be released until that is resolved');
     }
 
     const minor = BigInt(Math.round(amount));
