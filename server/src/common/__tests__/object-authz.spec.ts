@@ -94,6 +94,10 @@ describe('campaigns', () => {
       { id: 'app-2', creatorId: 'creator-2' },
     ],
     escrows: [{ id: 'esc-1', amount: 5000000n }],
+    milestones: [
+      { id: 'ms-1', creatorId: 'creator-1', deliverableUrl: 'https://private/asset.mp4' },
+      { id: 'ms-2', creatorId: 'creator-2', deliverableUrl: 'https://private/other.mp4' },
+    ],
   };
 
   function makeCampaigns() {
@@ -111,6 +115,23 @@ describe('campaigns', () => {
     const seen = await service.findById('camp-1', OWNER);
     expect(seen.applications).toHaveLength(2);
     expect(seen.escrows).toHaveLength(1);
+    expect(seen.milestones).toHaveLength(2);
+  });
+
+  it('hides milestones — amounts, stage and deliverable URLs — from an outsider', async () => {
+    // Found by the red team: applications and escrows were scoped and
+    // milestones were not, so any authenticated caller with a campaign id read
+    // a competitor's deliverable URL.
+    const { service } = makeCampaigns();
+    const seen = await service.findById('camp-1', OUTSIDER);
+    expect(seen.milestones).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('private/asset.mp4');
+  });
+
+  it('shows a creator only their own milestone', async () => {
+    const { service } = makeCampaigns();
+    const seen = await service.findById('camp-1', 'creator-1');
+    expect(seen.milestones.map((m: { id: string }) => m.id)).toEqual(['ms-1']);
   });
 
   it('hides other applicants and the escrow position from everyone else', async () => {

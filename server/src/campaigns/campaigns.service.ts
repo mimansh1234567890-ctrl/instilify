@@ -103,6 +103,13 @@ export class CampaignsService {
       ...campaign,
       applications: campaign.applications.filter((a) => a.creatorId === userId),
       escrows: [],
+      // Milestones were returned unfiltered while applications and escrows were
+      // scoped — so any authenticated caller holding a campaign id, and ids are
+      // listed publicly, could read a competitor's milestone titles, amounts,
+      // stage, assigned creator and deliverable URL. A creator sees only their
+      // own; everyone else sees none. `GET /campaigns/:id/milestones` already
+      // answered this correctly, and the two now agree.
+      milestones: campaign.milestones.filter((m) => userId != null && m.creatorId === userId),
     };
   }
 
