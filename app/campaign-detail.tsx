@@ -118,9 +118,19 @@ export default function CampaignDetailScreen() {
     setFundingId(app.id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      // What the brand agreed to: the creator's quote if they gave one, the
-      // whole remaining budget otherwise.
-      const minor = Number(app.proposedRate ?? 0) || Number(remote?.budgetTotal ?? 0);
+      /**
+       * The escrow funds the *agreed* price, not the asking price.
+       *
+       * `proposedRate` is only ever the creator's opening ask. Once an offer
+       * has been accepted the server requires this amount to equal
+       * `agreedAmount` exactly and refuses anything else — funding the ask
+       * would simply be rejected, which is the correct outcome but a confusing
+       * one to hit from a button labelled "Fund escrow".
+       */
+      const minor =
+        Number(app.agreedAmount ?? 0) ||
+        Number(app.proposedRate ?? 0) ||
+        Number(remote?.budgetTotal ?? 0);
       const res: any = await api.fundEscrow(String(id), app.creatorId, minor);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(
@@ -167,6 +177,15 @@ export default function CampaignDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle} numberOfLines={1}>Campaign</Text>
+        <TouchableOpacity
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push({ pathname: '/deal-timeline', params: { campaignId: String(id) } });
+          }}
+          style={s.moreBtn}
+          accessibilityLabel="Deal history">
+          <Ionicons name="time-outline" size={20} color={palette.text} />
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => notReady('More options')} style={s.moreBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>
@@ -351,6 +370,26 @@ export default function CampaignDetailScreen() {
                     </View>
                   </TouchableOpacity>
 
+                  {/* Negotiation, which used to happen in chat where it bound
+                      nobody and never reached the escrow. Hidden once a price
+                      is agreed — there is nothing left to negotiate. */}
+                  {canRunCampaigns && !app.agreedAmount && app.status !== 'REJECTED' && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        router.push({
+                          pathname: '/negotiate',
+                          params: { applicationId: app.id, title: name },
+                        });
+                      }}
+                      activeOpacity={0.85}
+                      style={[s.decideBtn, s.negotiateBtn]}>
+                      <Text style={[s.decideText, { color: palette.primary }]}>
+                        {app.status === 'NEGOTIATING' ? 'Continue negotiation' : 'Negotiate price'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
                   {/* Deciding on an application is the step between a pitch and
                       a paid deal, and there was no way to do it: the API had
                       existed the whole time with nothing calling it. */}
@@ -366,7 +405,12 @@ export default function CampaignDetailScreen() {
                           <ActivityIndicator size="small" color={palette.mint} />
                         ) : (
                           <Text style={[s.decideText, { color: palette.mint }]}>
-                            Fund escrow{app.proposedRate ? ` · ${money(fromMinor(Number(app.proposedRate)))}` : ''}
+                            Fund escrow
+                            {app.agreedAmount
+                              ? ` · ${money(fromMinor(Number(app.agreedAmount)))} agreed`
+                              : app.proposedRate
+                                ? ` · ${money(fromMinor(Number(app.proposedRate)))}`
+                                : ''}
                           </Text>
                         )}
                       </TouchableOpacity>
@@ -515,6 +559,7 @@ const s = StyleSheet.create({
     flex: 1, paddingVertical: 10, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
+  negotiateBtn: { backgroundColor: alpha(palette.primary, 0.12), marginTop: 10 },
   acceptBtn: { backgroundColor: alpha(palette.mint, 0.12), borderColor: alpha(palette.mint, 0.3) },
   rejectBtn: { backgroundColor: palette.surfaceRaised, borderColor: 'transparent' },
   decideText: { fontSize: 13, fontWeight: '700' },

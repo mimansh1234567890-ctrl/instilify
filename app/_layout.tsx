@@ -134,6 +134,16 @@ function RootLayoutNav() {
         <Stack.Screen name="campaign-new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="campaign-apply" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="campaign-detail" />
+        {/* The deal loop: negotiate a price, deliver against it, get paid,
+            review, and rebook. These were built server-first and had no way in
+            from the app until now. */}
+        <Stack.Screen name="negotiate" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="deal-timeline" />
+        <Stack.Screen name="deliverable-history" />
+        <Stack.Screen name="financial-centre" />
+        <Stack.Screen name="creator-score" />
+        <Stack.Screen name="saved-creators" />
+        <Stack.Screen name="leave-review" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="creator-detail" />
         <Stack.Screen name="contracts" />
         <Stack.Screen name="crm" />

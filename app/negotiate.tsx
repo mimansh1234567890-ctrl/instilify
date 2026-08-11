@@ -1,0 +1,397 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { showToast } from '@/components/Toast';
+import { alpha, palette } from '@/constants/theme';
+import { api, ApiError, Offer } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
+
+/**
+ * Where the price is actually agreed.
+ *
+ * This whole conversation used to happen in chat: unstructured, binding on
+ * nobody, and disconnected from the escrow — so the number the two sides said
+ * and the number the brand funded were unrelated. Here every offer is a row
+ * with an amount and a status, only one is ever live, and the accepted one is
+ * what the escrow must fund.
+ *
+ * Both parties use this same screen. Which buttons appear depends on who made
+ * the live offer, because you cannot accept your own.
+ */
+export default function NegotiateScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const params = useLocalSearchParams<{ applicationId?: string; title?: string }>();
+  const applicationId = params.applicationId ?? '';
+
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!applicationId) {
+      setError('This application is missing an id — open it again from the campaign.');
+      setLoading(false);
+      return;
+    }
+    try {
+      setOffers(await api.getOffers(applicationId));
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 404
+          ? 'This negotiation is not yours to see.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not load the negotiation.',
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [applicationId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // There is only ever one live offer — the server supersedes the previous one
+  // in the same transaction as the new one.
+  const live = offers.find((o) => o.status === 'PENDING') ?? null;
+  const mine = live?.proposedById === user?.id;
+  const settled = offers.find((o) => o.status === 'ACCEPTED') ?? null;
+
+  const act = async (fn: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await fn();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('success', success);
+      setAmount('');
+      setMessage('');
+      await load();
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToast('error', 'That did not go through', err instanceof Error ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const propose = () => {
+    const rupees = parseMoney(amount);
+    if (rupees <= 0) {
+      showToast('error', 'Enter an amount', 'A counter-offer needs a number.');
+      return;
+    }
+    // The field collects rupees; the server speaks paise. Sending the raw
+    // number would quote a hundredth of the real ask.
+    act(
+      () =>
+        api.proposeOffer(applicationId, {
+          amount: toMinor(rupees),
+          message: message.trim() || undefined,
+        }),
+      live ? 'Counter-offer sent' : 'Offer sent',
+    );
+  };
+
+  if (loading) {
+    return (
+      <View style={[s.container, s.centre]}>
+        <ActivityIndicator color={palette.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[s.header, { paddingTop: insets.top + 10 }]}>
+        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={24} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle} numberOfLines={1}>
+          {params.title || 'Negotiation'}
+        </Text>
+        <View style={s.iconBtn} />
+      </View>
+
+      {error ? (
+        <View style={[s.centre, { flex: 1, padding: 32 }]}>
+          <Ionicons name="alert-circle-outline" size={30} color={palette.amber} />
+          <Text style={s.errorText}>{error}</Text>
+          <TouchableOpacity onPress={() => router.back()} style={s.ghostBtn}>
+            <Text style={s.ghostBtnText}>Go back</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                load();
+              }}
+              tintColor={palette.textDim}
+            />
+          }>
+          {settled ? (
+            <View style={s.agreed}>
+              <Ionicons name="checkmark-circle" size={20} color={palette.mint} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.agreedLabel}>Agreed price</Text>
+                <Text style={s.agreedAmount}>{money(fromMinor(Number(settled.amount)))}</Text>
+                <Text style={s.agreedNote}>
+                  The escrow must be funded at exactly this amount, and the contract has to say the
+                  same number.
+                </Text>
+              </View>
+            </View>
+          ) : live ? (
+            <View style={s.liveCard}>
+              <Text style={s.liveLabel}>
+                {mine ? 'Your offer — waiting on them' : 'On the table for you'}
+              </Text>
+              <Text style={s.liveAmount}>{money(fromMinor(Number(live.amount)))}</Text>
+              {!!live.message && <Text style={s.liveMessage}>{live.message}</Text>}
+              {!!live.expiresAt && (
+                <Text style={s.expiry}>Expires {new Date(live.expiresAt).toLocaleDateString()}</Text>
+              )}
+
+              <View style={s.actions}>
+                {mine ? (
+                  <TouchableOpacity
+                    style={[s.btn, s.btnGhost]}
+                    disabled={busy}
+                    onPress={() => act(() => api.withdrawOffer(live.id), 'Offer withdrawn')}>
+                    <Text style={s.btnGhostText}>Withdraw</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <>
+                    <TouchableOpacity
+                      style={[s.btn, s.btnPrimary]}
+                      disabled={busy}
+                      onPress={() => act(() => api.acceptOffer(live.id), 'Price agreed')}>
+                      <Text style={s.btnPrimaryText}>Accept</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[s.btn, s.btnGhost]}
+                      disabled={busy}
+                      onPress={() => act(() => api.rejectOffer(live.id), 'Offer declined')}>
+                      <Text style={s.btnGhostText}>Decline</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+            </View>
+          ) : (
+            <View style={s.emptyCard}>
+              <Text style={s.emptyTitle}>No offer on the table</Text>
+              <Text style={s.emptyBody}>Open one below. Either side can start.</Text>
+            </View>
+          )}
+
+          {!settled && (
+            <View style={s.composer}>
+              <Text style={s.composerLabel}>{live ? 'Counter with' : 'Your offer'}</Text>
+              <View style={s.amountRow}>
+                <Text style={s.currency}>₹</Text>
+                <TextInput
+                  value={amount}
+                  onChangeText={setAmount}
+                  placeholder="0"
+                  placeholderTextColor={palette.textGhost}
+                  keyboardType="decimal-pad"
+                  style={s.amountInput}
+                  accessibilityLabel="Offer amount in rupees"
+                />
+              </View>
+              <TextInput
+                value={message}
+                onChangeText={setMessage}
+                placeholder="Why this number (optional)"
+                placeholderTextColor={palette.textGhost}
+                multiline
+                style={s.messageInput}
+                accessibilityLabel="Message with your offer"
+              />
+              <TouchableOpacity
+                style={[s.btn, s.btnPrimary, busy && s.btnDisabled]}
+                disabled={busy}
+                onPress={propose}>
+                {busy ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={s.btnPrimaryText}>{live ? 'Send counter-offer' : 'Send offer'}</Text>
+                )}
+              </TouchableOpacity>
+              {!!live && (
+                <Text style={s.supersedeNote}>
+                  Countering replaces the offer above. Only one can be live at a time.
+                </Text>
+              )}
+            </View>
+          )}
+
+          <Text style={s.historyHeading}>History</Text>
+          {offers.map((o) => (
+            <View key={o.id} style={s.historyRow}>
+              <View style={[s.dot, statusDot(o.status)]} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.historyAmount}>
+                  {money(fromMinor(Number(o.amount)))}
+                  <Text style={s.historyWho}>
+                    {'  '}
+                    {o.proposedById === user?.id ? 'you' : (o.proposedBy?.name ?? 'them')}
+                  </Text>
+                </Text>
+                {!!o.message && <Text style={s.historyMessage}>{o.message}</Text>}
+                <Text style={s.historyStatus}>
+                  {STATUS_LABEL[o.status]} · {new Date(o.createdAt).toLocaleDateString()}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+const STATUS_LABEL: Record<Offer['status'], string> = {
+  PENDING: 'On the table',
+  ACCEPTED: 'Accepted',
+  REJECTED: 'Declined',
+  COUNTERED: 'Superseded by a counter',
+  WITHDRAWN: 'Withdrawn',
+  EXPIRED: 'Expired',
+};
+
+function statusDot(status: Offer['status']) {
+  if (status === 'ACCEPTED') return { backgroundColor: palette.mint };
+  if (status === 'PENDING') return { backgroundColor: palette.primary };
+  if (status === 'REJECTED') return { backgroundColor: palette.danger };
+  return { backgroundColor: palette.textGhost };
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: 12 },
+  ghostBtn: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 18 },
+  ghostBtnText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
+
+  agreed: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: alpha(palette.mint, 0.08),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: alpha(palette.mint, 0.25),
+  },
+  agreedLabel: { color: palette.mint, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  agreedAmount: { color: palette.text, fontSize: 28, fontWeight: '800', marginTop: 2 },
+  agreedNote: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 6 },
+
+  liveCard: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: palette.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.borderStrong,
+  },
+  liveLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  liveAmount: { color: palette.text, fontSize: 32, fontWeight: '800', marginTop: 4 },
+  liveMessage: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 8 },
+  expiry: { color: palette.amber, fontSize: 12, marginTop: 8 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+
+  emptyCard: {
+    padding: 20,
+    borderRadius: 16,
+    backgroundColor: palette.surface,
+    alignItems: 'center',
+  },
+  emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  emptyBody: { color: palette.textDim, fontSize: 13, marginTop: 4 },
+
+  composer: { marginTop: 20 },
+  composerLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: palette.surface,
+  },
+  currency: { color: palette.textDim, fontSize: 22, fontWeight: '700' },
+  amountInput: { flex: 1, color: palette.text, fontSize: 26, fontWeight: '700', paddingVertical: 14 },
+  messageInput: {
+    marginTop: 10,
+    padding: 14,
+    minHeight: 76,
+    borderRadius: 12,
+    backgroundColor: palette.surface,
+    color: palette.text,
+    fontSize: 14,
+    textAlignVertical: 'top',
+  },
+  supersedeNote: { color: palette.textDim, fontSize: 12, textAlign: 'center', marginTop: 10 },
+
+  btn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  btnPrimary: { backgroundColor: palette.primary },
+  btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnGhost: { backgroundColor: palette.fill },
+  btnGhostText: { color: palette.textMuted, fontSize: 15, fontWeight: '600' },
+  btnDisabled: { opacity: 0.6 },
+
+  historyHeading: {
+    color: palette.textDim,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginTop: 28,
+    marginBottom: 10,
+  },
+  historyRow: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  historyAmount: { color: palette.text, fontSize: 15, fontWeight: '700' },
+  historyWho: { color: palette.textDim, fontSize: 13, fontWeight: '500' },
+  historyMessage: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: 2 },
+  historyStatus: { color: palette.textGhost, fontSize: 12, marginTop: 2 },
+});

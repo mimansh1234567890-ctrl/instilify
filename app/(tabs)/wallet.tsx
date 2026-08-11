@@ -123,6 +123,14 @@ export default function WalletScreen() {
       color: palette.pink,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/invoices'); },
     },
+    {
+      // The one screen where every figure is derived from the ledger, rather
+      // than each screen computing its own answer.
+      icon: 'stats-chart' as const,
+      label: 'All money',
+      color: palette.cyan,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/financial-centre'); },
+    },
   ];
 
   return (

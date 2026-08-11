@@ -112,6 +112,26 @@ export default function ProfileScreen() {
       onPress: () => sheet('Connected Accounts', 'Link Instagram, YouTube and TikTok so Instilify can verify your reach automatically.', 'link', palette.pink),
     },
     {
+      // Built from settled deals, not follower count — so it is worth showing
+      // a creator exactly what moves it.
+      icon: 'trending-up-outline' as const,
+      label: 'Creator Score',
+      accent: palette.mint,
+      onPress: () => router.push('/creator-score'),
+    },
+    {
+      icon: 'wallet-outline' as const,
+      label: 'Financial Centre',
+      accent: palette.cyan,
+      onPress: () => router.push('/financial-centre'),
+    },
+    {
+      icon: 'bookmark-outline' as const,
+      label: 'Saved Creators',
+      accent: palette.pink,
+      onPress: () => router.push('/saved-creators'),
+    },
+    {
       icon: 'newspaper-outline' as const,
       label: 'Media Kit',
       accent: palette.indigo,

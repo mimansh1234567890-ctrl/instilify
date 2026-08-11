@@ -1,0 +1,340 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { palette } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { money, fromMinor } from '@/lib/money';
+
+/**
+ * One place where the money is.
+ *
+ * Wallet, payouts, escrow and "financial" were four screens, each computing
+ * its own version of what a user is owed. Four answers to one question is how
+ * a support conversation becomes unwinnable. This reads a single server
+ * endpoint that derives everything from the ledger, so what is shown here and
+ * what a payout will actually allow cannot disagree.
+ *
+ * Available and in-escrow are shown apart on purpose. Adding them together is
+ * how a creator comes to believe they can withdraw money that is still held
+ * against unapproved work.
+ */
+
+/** Server sends BigInt paise as a string. Coerce before formatting. */
+const rupees = (v: unknown) => fromMinor(Number(v ?? 0));
+
+export default function FinancialCentreScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api.getFinancialOverview());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your finances.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <View style={[s.container, s.centre]}>
+        <ActivityIndicator color={palette.primary} />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={[s.container, s.centre, { padding: 32 }]}>
+        <Ionicons name="cloud-offline-outline" size={30} color={palette.amber} />
+        <Text style={s.errorText}>{error}</Text>
+        <TouchableOpacity onPress={load} style={s.ghostBtn}>
+          <Text style={s.ghostBtnText}>Try again</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const isBrand = data?.role === 'BRAND';
+
+  return (
+    <ScrollView
+      style={s.container}
+      contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            load();
+          }}
+          tintColor={palette.textDim}
+        />
+      }>
+      <Text style={s.title}>Financial centre</Text>
+
+      {isBrand ? <BrandView data={data} /> : <CreatorView data={data} router={router} />}
+
+      <Text style={s.footnote}>
+        Every figure here is derived from the ledger. Nothing on this screen is stored separately,
+        so it cannot drift from where the money actually is.
+      </Text>
+    </ScrollView>
+  );
+}
+
+function CreatorView({ data, router }: { data: any; router: ReturnType<typeof useRouter> }) {
+  return (
+    <>
+      <View style={s.hero}>
+        <Text style={s.heroLabel}>Available to withdraw</Text>
+        <Text style={s.heroAmount}>{money(rupees(data.available))}</Text>
+        {!data.payoutReady && (
+          <TouchableOpacity style={s.warnRow} onPress={() => router.push('/payout-account')}>
+            <Ionicons name="alert-circle-outline" size={16} color={palette.amber} />
+            <Text style={s.warnText}>Add a payout account before you can withdraw</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <View style={s.statRow}>
+        <Stat label="Held in escrow" value={money(rupees(data.inEscrow))} hint="Not yours yet" />
+        <Stat label="Processing" value={money(rupees(data.processing))} hint="On its way out" />
+      </View>
+      <View style={s.statRow}>
+        <Stat label="Lifetime earned" value={money(rupees(data.lifetimeEarnings))} />
+      </View>
+
+      <Section title="Money being held for you">
+        {(data.escrows ?? []).length === 0 ? (
+          <Empty text="No campaign is holding money for you right now." />
+        ) : (
+          data.escrows.map((e: any) => (
+            <Row
+              key={e.escrowId}
+              left={e.campaign?.title ?? 'Campaign'}
+              sub={e.status === 'DISPUTED' ? 'Disputed — frozen until resolved' : 'Released as work is approved'}
+              right={money(rupees(e.outstanding))}
+            />
+          ))
+        )}
+      </Section>
+
+      <Section title="Withdrawals">
+        {(data.withdrawals ?? []).length === 0 ? (
+          <Empty text="You have not withdrawn anything yet." />
+        ) : (
+          data.withdrawals.map((w: any) => (
+            <Row
+              key={w.id}
+              left={money(rupees(w.amount))}
+              sub={w.failedReason || w.status}
+              right={new Date(w.requestedAt).toLocaleDateString()}
+              danger={w.status === 'FAILED'}
+            />
+          ))
+        )}
+      </Section>
+
+      <Transactions items={data.transactions} />
+    </>
+  );
+}
+
+function BrandView({ data }: { data: any }) {
+  return (
+    <>
+      <View style={s.hero}>
+        <Text style={s.heroLabel}>Held in escrow</Text>
+        <Text style={s.heroAmount}>{money(rupees(data.heldInEscrow))}</Text>
+      </View>
+
+      <View style={s.statRow}>
+        <Stat
+          label="Owed on approved work"
+          value={money(rupees(data.upcomingObligations))}
+          hint="Approved, not yet released"
+        />
+        <Stat label="Total spent" value={money(rupees(data.totalSpent))} />
+      </View>
+      <View style={s.statRow}>
+        <Stat label="Platform fees" value={money(rupees(data.platformFees))} />
+      </View>
+
+      <Section title="Live escrows">
+        {(data.escrows ?? []).length === 0 ? (
+          <Empty text="No campaign is holding your money right now." />
+        ) : (
+          data.escrows.map((e: any) => (
+            <Row
+              key={e.escrowId}
+              left={e.campaign?.title ?? 'Campaign'}
+              sub={`${e.creator?.name ?? 'Creator'} · ${e.status}`}
+              right={money(rupees(e.outstanding))}
+            />
+          ))
+        )}
+      </Section>
+
+      <Section title="Invoices">
+        {(data.invoices ?? []).length === 0 ? (
+          <Empty text="No invoices yet." />
+        ) : (
+          data.invoices.map((i: any) => (
+            <Row key={i.id} left={i.number} sub={i.status} right={money(rupees(i.total))} />
+          ))
+        )}
+      </Section>
+
+      <Transactions items={data.transactions} />
+    </>
+  );
+}
+
+function Transactions({ items }: { items: any[] }) {
+  return (
+    <Section title="Recent transactions">
+      {(items ?? []).length === 0 ? (
+        <Empty text="Nothing has moved yet." />
+      ) : (
+        items.map((t) => (
+          <Row
+            key={t.id}
+            left={t.description || t.type}
+            sub={`${t.status} · ${new Date(t.createdAt).toLocaleDateString()}`}
+            right={money(rupees(t.amount))}
+          />
+        ))
+      )}
+    </Section>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <View style={s.stat}>
+      <Text style={s.statLabel}>{label}</Text>
+      <Text style={s.statValue}>{value}</Text>
+      {!!hint && <Text style={s.statHint}>{hint}</Text>}
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ marginTop: 26 }}>
+      <Text style={s.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Row({
+  left,
+  sub,
+  right,
+  danger,
+}: {
+  left: string;
+  sub?: string;
+  right: string;
+  danger?: boolean;
+}) {
+  return (
+    <View style={s.row}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.rowLeft} numberOfLines={1}>
+          {left}
+        </Text>
+        {!!sub && (
+          <Text style={[s.rowSub, danger && { color: palette.danger }]} numberOfLines={1}>
+            {sub}
+          </Text>
+        )}
+      </View>
+      <Text style={s.rowRight}>{right}</Text>
+    </View>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <Text style={s.empty}>{text}</Text>;
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  title: { color: palette.text, fontSize: 28, fontWeight: '800', marginBottom: 18 },
+  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: 12 },
+  ghostBtn: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 18 },
+  ghostBtnText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
+
+  hero: {
+    padding: 20,
+    borderRadius: 18,
+    backgroundColor: palette.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.borderStrong,
+  },
+  heroLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  heroAmount: { color: palette.text, fontSize: 38, fontWeight: '800', marginTop: 4 },
+  warnRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  warnText: { color: palette.amber, fontSize: 13 },
+
+  statRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  stat: { flex: 1, padding: 14, borderRadius: 14, backgroundColor: palette.surface },
+  statLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  statValue: { color: palette.text, fontSize: 19, fontWeight: '800', marginTop: 4 },
+  statHint: { color: palette.textGhost, fontSize: 11, marginTop: 2 },
+
+  sectionTitle: {
+    color: palette.textDim,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginBottom: 8,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.border,
+  },
+  rowLeft: { color: palette.text, fontSize: 15, fontWeight: '600' },
+  rowSub: { color: palette.textDim, fontSize: 12, marginTop: 2 },
+  rowRight: { color: palette.text, fontSize: 15, fontWeight: '700' },
+  empty: { color: palette.textGhost, fontSize: 13, paddingVertical: 10 },
+
+  footnote: {
+    color: palette.textGhost,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 32,
+    textAlign: 'center',
+  },
+});

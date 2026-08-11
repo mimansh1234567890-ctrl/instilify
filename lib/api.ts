@@ -51,6 +51,76 @@ export type UploadedFile = {
   createdAt: string;
 };
 
+export type OfferStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'COUNTERED' | 'WITHDRAWN' | 'EXPIRED';
+
+export type Offer = {
+  id: string;
+  applicationId: string;
+  proposedById: string;
+  /** Paise. */
+  amount: string;
+  deliverables: string;
+  message: string;
+  deadline: string | null;
+  revisionLimit: number | null;
+  usageRights: string;
+  exclusivityDays: number | null;
+  status: OfferStatus;
+  expiresAt: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+  proposedBy?: { id: string; name: string; handle: string; avatarUrl: string | null };
+};
+
+export type DeliverableVersion = {
+  id: string;
+  version: number;
+  url: string;
+  note: string;
+  status: 'SUBMITTED' | 'APPROVED' | 'REVISION_REQUESTED';
+  reviewComments: string;
+  reviewedAt: string | null;
+  createdAt: string;
+  submittedBy?: { id: string; name: string; handle: string };
+};
+
+export type ReputationFactor = {
+  name: string;
+  /** 0–100, or null when there was nothing to measure. */
+  value: number | null;
+  weight: number;
+  counted: boolean;
+  detail: string;
+};
+
+export type Reputation = {
+  creatorId: string;
+  rated: boolean;
+  score: number | null;
+  reason?: string;
+  weights: Record<string, number>;
+  factors: ReputationFactor[];
+  history: {
+    campaignsCompleted: number;
+    distinctBrands: number;
+    repeatBrands: number;
+    milestonesDelivered: number;
+    milestonesOnTime: number;
+    disputes: number;
+    reviewCount: number;
+    averageRating: number | null;
+  };
+};
+
+export type TimelineEvent = {
+  at: string;
+  action: string;
+  label: string;
+  actor: { id: string; name: string; handle: string; avatarUrl: string | null } | null;
+  resourceType: string;
+  resourceId: string | null;
+};
+
 type RequestOptions = {
   method?: string;
   body?: any;
@@ -255,10 +325,18 @@ class ApiClient {
       body: { campaignId, creatorUserId, amount },
     });
   }
-  releaseEscrow(escrowId: string, creatorUserId: string, amount: number) {
+  /**
+   * Releases against one named milestone.
+   *
+   * `milestoneId` is required on any campaign that uses milestones — the
+   * server refuses a release that does not say what it is paying for. `amount`
+   * is the milestone's value **net of the platform fee** withheld at funding,
+   * not its gross amount.
+   */
+  releaseEscrow(escrowId: string, creatorUserId: string, amount: number, milestoneId?: string) {
     return this.request('/wallet/escrow/release', {
       method: 'POST',
-      body: { escrowId, creatorUserId, amount },
+      body: { escrowId, creatorUserId, amount, ...(milestoneId && { milestoneId }) },
     });
   }
   /** Whether the creator has a connected account payouts can reach. */
@@ -444,6 +522,158 @@ class ApiClient {
 
   deleteFile(id: string) {
     return this.request(`/uploads/${id}`, { method: 'DELETE' });
+  }
+
+  // ── Negotiation ──
+  //
+  // Amounts are paise, like everywhere else. The accepted offer is what the
+  // escrow is funded from, so these are commercial commitments rather than
+  // chat messages.
+
+  /** The negotiation history, newest first. Both parties only. */
+  getOffers(applicationId: string): Promise<Offer[]> {
+    return this.request(`/applications/${applicationId}/offers`);
+  }
+
+  /** Opens an offer, or counters the live one — the same call either way. */
+  proposeOffer(
+    applicationId: string,
+    terms: {
+      amount: number;
+      message?: string;
+      deliverables?: string;
+      deadline?: string;
+      revisionLimit?: number;
+      usageRights?: string;
+      exclusivityDays?: number;
+      expiresAt?: string;
+    },
+  ): Promise<Offer> {
+    return this.request(`/applications/${applicationId}/offers`, { method: 'POST', body: terms });
+  }
+
+  /** Only the party who did *not* make it may accept. */
+  acceptOffer(offerId: string) {
+    return this.request(`/offers/${offerId}/accept`, { method: 'POST' });
+  }
+
+  rejectOffer(offerId: string) {
+    return this.request(`/offers/${offerId}/reject`, { method: 'POST' });
+  }
+
+  withdrawOffer(offerId: string) {
+    return this.request(`/offers/${offerId}/withdraw`, { method: 'POST' });
+  }
+
+  /** Reading this as the brand marks the application VIEWED. */
+  getApplication(applicationId: string) {
+    return this.request(`/campaigns/applications/${applicationId}`);
+  }
+
+  // ── Deliverables ──
+
+  /** Every submission of a milestone, newest first. */
+  getDeliverables(milestoneId: string): Promise<DeliverableVersion[]> {
+    return this.request(`/milestones/${milestoneId}/deliverables`);
+  }
+
+  submitMilestone(milestoneId: string, deliverableUrl?: string) {
+    return this.request(`/milestones/${milestoneId}/submit`, {
+      method: 'POST',
+      body: deliverableUrl ? { deliverableUrl } : {},
+    });
+  }
+
+  startMilestone(milestoneId: string) {
+    return this.request(`/milestones/${milestoneId}/start`, { method: 'POST' });
+  }
+
+  approveMilestone(milestoneId: string) {
+    return this.request(`/milestones/${milestoneId}/approve`, { method: 'POST' });
+  }
+
+  requestRevision(milestoneId: string, notes: string) {
+    return this.request(`/milestones/${milestoneId}/request-revision`, {
+      method: 'POST',
+      body: { notes },
+    });
+  }
+
+  assignMilestone(milestoneId: string, creatorId: string) {
+    return this.request(`/milestones/${milestoneId}/assign`, {
+      method: 'POST',
+      body: { creatorId },
+    });
+  }
+
+  // ── Reviews & reputation ──
+
+  /** Whether this campaign can be reviewed by the caller, and why not. */
+  reviewEligibility(campaignId: string): Promise<{ canReview: boolean; reason?: string; revieweeId?: string }> {
+    return this.request(`/campaigns/${campaignId}/review-eligibility`);
+  }
+
+  createReview(
+    campaignId: string,
+    review: {
+      rating: number;
+      title?: string;
+      comment?: string;
+      communication?: number;
+      quality?: number;
+      timeliness?: number;
+      professionalism?: number;
+    },
+  ) {
+    return this.request(`/campaigns/${campaignId}/reviews`, { method: 'POST', body: review });
+  }
+
+  getReviews(userId: string) {
+    return this.request(`/users/${userId}/reviews`);
+  }
+
+  respondToReview(reviewId: string, response: string) {
+    return this.request(`/reviews/${reviewId}/respond`, { method: 'POST', body: { response } });
+  }
+
+  /** The score with every input that produced it. */
+  getReputation(userId: string): Promise<Reputation> {
+    return this.request(`/users/${userId}/reputation`);
+  }
+
+  myReputation(): Promise<Reputation> {
+    return this.request('/me/reputation');
+  }
+
+  // ── Saved creators & rebooking ──
+
+  getSavedCreators(tag?: string) {
+    return this.request(`/saved-creators${tag ? `?tag=${encodeURIComponent(tag)}` : ''}`);
+  }
+
+  saveCreator(creatorId: string, body: { note?: string; tags?: string[] } = {}) {
+    return this.request(`/saved-creators/${creatorId}`, { method: 'POST', body });
+  }
+
+  unsaveCreator(creatorId: string) {
+    return this.request(`/saved-creators/${creatorId}`, { method: 'DELETE' });
+  }
+
+  /** Previous terms, for reference. Nothing is reapplied automatically. */
+  getRebookContext(creatorId: string) {
+    return this.request(`/saved-creators/${creatorId}/rebook`);
+  }
+
+  // ── Timeline & money ──
+
+  /** Everything that happened on a deal, in order. */
+  getTimeline(campaignId: string): Promise<{ campaignId: string; title: string; scope: string; events: TimelineEvent[] }> {
+    return this.request(`/campaigns/${campaignId}/timeline`);
+  }
+
+  /** One place where the money is. Shape depends on the caller's role. */
+  getFinancialOverview() {
+    return this.request('/financial');
   }
 }
 
