@@ -2,8 +2,8 @@
 
 > **P0 implemented, 11 Aug 2026.** The three P0 items in §6 are built, tested
 > and verified against a live server: negotiation is an `Offer` object,
-> the deal reconciles across campaign/escrow/milestone, and deliverables are
-> versioned. That closes P0-PRODUCT-1, P0-PRODUCT-2, P1-PRODUCT-3 and
+> the deal reconciles across campaign/contract/escrow/milestone, and
+> deliverables are versioned. That closes P0-PRODUCT-1, P0-PRODUCT-2, P1-PRODUCT-3 and
 > P1-PRODUCT-5. **P1-PRODUCT-4 and everything from §6 item 4 onward remain
 > open.** Evidence: `docs/PRODUCT_P0_IMPLEMENTATION.md`. The findings below are
 > preserved as the original diagnosis.

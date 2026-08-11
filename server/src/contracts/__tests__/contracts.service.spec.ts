@@ -29,7 +29,15 @@ const base = {
   startDate: null as Date | null,
 };
 
-function makeService(contract: Partial<typeof base> | null = base) {
+function makeService(
+  contract: Partial<typeof base> | null = base,
+  opts: {
+    /** The campaign the contract points at, as the DB has it. */
+    campaign?: { brandId: string } | null;
+    /** A price the two sides accepted, if an offer was agreed. */
+    agreedAmount?: bigint | null;
+  } = {},
+) {
   const row = contract ? { ...base, ...contract } : null;
   const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined), history: jest.fn().mockResolvedValue([]) };
   const tx = {
@@ -48,6 +56,16 @@ function makeService(contract: Partial<typeof base> | null = base) {
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...row, ...data })),
     },
     user: { findUnique: jest.fn().mockResolvedValue({ id: CREATOR }) },
+    campaign: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(opts.campaign === undefined ? { brandId: BRAND } : opts.campaign),
+    },
+    campaignApplication: {
+      findFirst: jest.fn().mockResolvedValue(
+        opts.agreedAmount === undefined ? null : { agreedAmount: opts.agreedAmount },
+      ),
+    },
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
   };
   return { service: new ContractsService(prisma as never, audit as never), prisma, tx, audit };
@@ -240,5 +258,81 @@ describe('the state machine itself', () => {
   it('never lets a contract skip acceptance', () => {
     expect(canTransition(ContractStatus.DRAFT, ContractStatus.ACTIVE)).toBe(false);
     expect(canTransition(ContractStatus.DRAFT, ContractStatus.SIGNED)).toBe(false);
+  });
+});
+
+/**
+ * A contract attached to a campaign.
+ *
+ * `campaignId` came straight from the request body with nothing checking it,
+ * and the contract's total was unrelated to the price the creator accepted —
+ * the two halves of the audit's "four disconnected objects".
+ */
+describe('a contract tied to a campaign', () => {
+  const tied = { ...draft, campaignId: 'camp-1' };
+
+  it('refuses to attach one to a campaign the brand does not own', async () => {
+    // Verified live before this test existed: an unrelated brand got a 201 and
+    // the row stored the other brand's campaign id.
+    const { service } = makeService(base, { campaign: { brandId: 'someone-else' } });
+    await expect(service.create(BRAND, tied)).rejects.toThrow(NotFoundException);
+  });
+
+  it('refuses a campaign that does not exist', async () => {
+    const { service } = makeService(base, { campaign: null });
+    await expect(service.create(BRAND, tied)).rejects.toThrow(NotFoundException);
+  });
+
+  it('writes nothing when the campaign belongs to another brand', async () => {
+    const { service, prisma } = makeService(base, { campaign: { brandId: 'someone-else' } });
+    await expect(service.create(BRAND, tied)).rejects.toThrow();
+    expect(prisma.contract.create).not.toHaveBeenCalled();
+  });
+
+  it('allows a campaign the brand owns', async () => {
+    const { service, prisma } = makeService();
+    await service.create(BRAND, tied);
+    expect(prisma.contract.create).toHaveBeenCalled();
+  });
+
+  it('does not check a campaign when none is given', async () => {
+    const { service, prisma } = makeService();
+    await service.create(BRAND, draft);
+    expect(prisma.campaign.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('refuses a total that contradicts the agreed price', async () => {
+    const { service } = makeService(base, { agreedAmount: 300_000n });
+    await expect(service.create(BRAND, { ...tied, totalAmount: 500_000 })).rejects.toThrow(
+      'has to say the same',
+    );
+  });
+
+  it('allows a total that matches it', async () => {
+    const { service, prisma } = makeService(base, { agreedAmount: 5_000_000n });
+    await service.create(BRAND, tied);
+    expect(prisma.contract.create).toHaveBeenCalled();
+  });
+
+  it('does not bind a deal where no offer was ever accepted', async () => {
+    const { service, prisma } = makeService(base, { agreedAmount: null });
+    await service.create(BRAND, { ...tied, totalAmount: 1234 });
+    expect(prisma.contract.create).toHaveBeenCalled();
+  });
+
+  it('holds the same line when the total is edited afterwards', async () => {
+    // Otherwise the check on create is one PUT away from meaning nothing.
+    const { service } = makeService({ campaignId: 'camp-1' } as never, { agreedAmount: 300_000n });
+    await expect(service.update('ct-1', BRAND, { totalAmount: 999_999 })).rejects.toThrow(
+      'has to say the same',
+    );
+  });
+
+  it('still allows an edit that keeps the agreed price', async () => {
+    const { service, prisma } = makeService({ campaignId: 'camp-1' } as never, {
+      agreedAmount: 300_000n,
+    });
+    await service.update('ct-1', BRAND, { totalAmount: 300_000 });
+    expect(prisma.contract.update).toHaveBeenCalled();
   });
 });

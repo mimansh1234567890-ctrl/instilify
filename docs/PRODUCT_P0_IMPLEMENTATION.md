@@ -1,8 +1,9 @@
 # Instilify — Product Audit P0 Implementation
 
 **Date:** 11 August 2026 · **Against:** `docs/PRODUCT_COMPLETENESS_AUDIT.md` §6, P0
-**Verification:** 390 unit tests (was 327) · 13 e2e · 27 live checks against a
-running server with real Postgres and Redis
+**Verification:** 400 unit tests (was 327) · 13 e2e · 31 live checks against a
+running server with real Postgres and Redis, re-run against the built container
+image
 
 This records what was built for the three P0 items, how each was verified, and
 what is still not true. Nothing here was marked done on the strength of the code
@@ -45,7 +46,7 @@ matches nothing and the accept fails rather than agreeing a superseded price.
 
 ## 2 · The deal reconciles
 
-Four rules, each one joining two objects that previously ignored each other:
+Six rules, each one joining two objects that previously ignored each other:
 
 | Rule | Refuses | Where |
 |---|---|---|
@@ -54,6 +55,7 @@ Four rules, each one joining two objects that previously ignored each other:
 | A settled escrow closes the work it paid for | — (marks APPROVED → PAID) | `releaseEscrow` |
 | A campaign cannot end while it owes money | COMPLETED/CANCELLED/ARCHIVED with held escrow or an open dispute | `campaigns.service.ts` `assertSettled` |
 | Milestones must add up to the campaign | a milestone overrunning `budgetTotal` | `addMilestone` |
+| The contract states the agreed price | a total contradicting `agreedAmount`, on create *and* edit | `contracts.service.ts` `assertMatchesAgreedPrice` |
 
 **Two deliberate scope limits, both because the alternative strands money:**
 
@@ -84,11 +86,14 @@ history was invented and none was lost.
 
 ## Verification
 
-**Unit — 390 passing, up from 327.** 63 new tests covering the offer state
-machine, all five reconciliation rules, and version numbering. The tests assert
-the *refusals* move nothing, not merely that they throw.
+**Unit — 400 passing, up from 327.** 73 new tests covering the offer state
+machine, all six reconciliation rules, version numbering, and the contract
+ownership check. The tests assert the *refusals* move nothing, not merely that
+they throw.
 
-**Live — 27 checks, all passing,** against the running API. Selected results:
+**Live — 31 checks, all passing,** against the running API, then re-run against
+the rebuilt container image so the verified build is the one that ships.
+Selected results:
 
 ```
 PASS  nobody can accept their own offer — HTTP 400
@@ -107,6 +112,11 @@ PASS  the campaign cannot be closed while escrow still holds money
       — HTTP 400: This campaign still holds 2850 in escrow
 PASS  release goes through once the work is approved — HTTP 201
 PASS  the settled escrow closed the milestone it paid for — status=PAID
+PASS  an unrelated brand cannot attach a contract to this campaign
+      — HTTP 404: Campaign not found
+PASS  a contract cannot state a price the creator never agreed to
+      — HTTP 400: The agreed price for this creator is 3000
+PASS  the price cannot be edited away afterwards — HTTP 400
 PASS  debits equal credits across the whole ledger
 ```
 
@@ -124,6 +134,14 @@ it executes before the provider is touched.
   release rounded up to 1 — the same defect the red team found in
   `requestPayout` (RT-P3-1) and which was only fixed there. Now `@IsInt` at the
   DTO and `Number.isInteger` in the service.
+- **A brand could attach a contract to another brand's campaign.** `campaignId`
+  came straight from the request body with nothing checking it. Probed live
+  first: an unrelated brand got a **201** and the row stored the victim's
+  campaign id. Nothing leaked outward — campaign detail does not return
+  contracts — but it pollutes another brand's campaign, and the agreed-price
+  rule keys off exactly that field, so leaving it unchecked would have turned
+  reconciliation into a way to reach into someone else's deal. Now 404, and the
+  same attack was re-run to confirm it.
 - The wallet money endpoints took a bare `@Body() body: { … }`. A type
   annotation is erased, so those were the only endpoints in the app with no DTO
   whitelist. **Probed first and it was not exploitable** — the services read
@@ -139,11 +157,12 @@ it executes before the provider is touched.
   load-bearing for numeric query params across the app, so it stays. The
   services do not trust the ids anyway — each re-reads the row and checks
   ownership.
-- **Contract `totalAmount` is still not reconciled.** The audit named the
-  contract as the source of truth; the implementation derives from the
-  application's `agreedAmount` instead, because that is what the offer flow
-  produces and what `fundEscrow` already had in hand. Joining the contract
-  object to the same number is not done.
+- **The contract is joined to the agreed price, not made the source of it.**
+  The audit named the contract as the source of truth; the implementation keeps
+  the application's `agreedAmount` as the single number and requires the
+  contract to agree with it, because that is what the offer flow produces and
+  what `fundEscrow` already had in hand. The direction is inverted from the
+  audit's wording, but the three values can no longer disagree.
 - **Cashfree remains unexecuted.** `BLOCKED — no sandbox credentials.` No
   payment has been run against a real provider, so nothing here proves the
   funding path end to end — only the guard in front of it.

@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { canTransition } from './contract-state';
 import { clampTake } from '../common/pagination';
+import { fromMinor } from '../common/money';
 
 /**
  * Contracts between a brand and a creator.
@@ -93,6 +94,19 @@ export class ContractsService {
     const creator = await this.prisma.user.findUnique({ where: { id: data.creatorId }, select: { id: true } });
     if (!creator) throw new NotFoundException('That creator does not exist');
 
+    // `campaignId` came straight from the body. Any brand could attach a
+    // contract to any campaign, including one it had nothing to do with —
+    // verified live: an unrelated brand got a 201 and the row stored the
+    // victim's campaign id. Nothing leaked outward, because campaign detail
+    // does not return contracts; but it pollutes another brand's campaign, and
+    // the agreed-price check below keys off exactly this field, so an
+    // unchecked campaignId would become a way to reach into someone else's
+    // deal.
+    if (data.campaignId) {
+      await this.assertOwnCampaign(data.campaignId, brandId);
+      await this.assertMatchesAgreedPrice(data.campaignId, data.creatorId, BigInt(data.totalAmount));
+    }
+
     const start = data.startDate ? new Date(data.startDate) : null;
     const end = data.endDate ? new Date(data.endDate) : null;
     if (start && end && end < start) {
@@ -147,6 +161,15 @@ export class ContractsService {
     }
     if (data.totalAmount !== undefined && (!Number.isInteger(data.totalAmount) || data.totalAmount <= 0)) {
       throw new BadRequestException('Total must be a whole number of paise greater than zero');
+    }
+    // Editing the total has to respect the agreed price too, or the check on
+    // create is one PUT away from meaning nothing.
+    if (data.totalAmount !== undefined && contract.campaignId) {
+      await this.assertMatchesAgreedPrice(
+        contract.campaignId,
+        contract.creatorId,
+        BigInt(data.totalAmount),
+      );
     }
 
     const updated = await this.prisma.contract.update({
@@ -299,6 +322,43 @@ export class ContractsService {
    * case. The message matches the genuine not-found message exactly, because
    * distinct wording leaks what distinct status codes would have.
    */
+  /** The campaign a contract is attached to has to be the brand's own. */
+  private async assertOwnCampaign(campaignId: string, brandId: string) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { brandId: true },
+    });
+    // Same convention as everywhere else: a campaign you have no part in is
+    // reported as absent rather than forbidden.
+    if (!campaign || campaign.brandId !== brandId) {
+      throw new NotFoundException('Campaign not found');
+    }
+  }
+
+  /**
+   * The contract has to say the same number the two sides agreed on.
+   *
+   * The audit's point was that a contract's `totalAmount`, an escrow's
+   * `amount` and a milestone's `amount` were three unrelated values. The
+   * escrow already funds from the accepted offer; this closes the last of the
+   * three, so a signed contract cannot quietly state a different price from
+   * the one the creator accepted.
+   *
+   * Only binds when an offer was actually accepted — a deal with no
+   * negotiation has nothing to contradict.
+   */
+  private async assertMatchesAgreedPrice(campaignId: string, creatorId: string, total: bigint) {
+    const application = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId, creatorId },
+      select: { agreedAmount: true },
+    });
+    if (application?.agreedAmount != null && application.agreedAmount !== total) {
+      throw new BadRequestException(
+        `The agreed price for this creator is ${fromMinor(application.agreedAmount)} — the contract has to say the same`,
+      );
+    }
+  }
+
   private assertParty(contract: { brandId: string; creatorId: string }, userId: string) {
     if (contract.brandId !== userId && contract.creatorId !== userId) {
       throw new NotFoundException('Contract not found');

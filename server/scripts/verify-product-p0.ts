@@ -264,6 +264,71 @@ async function main() {
     `released=${afterRefusal?.releasedAmount} status=${afterRefusal?.status}`,
   );
 
+  // ── 2b. The contract says the same number ─────────────────────────────
+  console.log('\n2b. Contract joined to the agreed price');
+
+  const hijack = await api('/contracts', {
+    method: 'POST',
+    token: outsider.token,
+    body: {
+      creatorId: creator.id,
+      title: 'Hijack',
+      content: 'Terms drafted by an unrelated brand.',
+      totalAmount: 300_000,
+      campaignId,
+    },
+  });
+  check(
+    'an unrelated brand cannot attach a contract to this campaign',
+    hijack.status === 404,
+    `HTTP ${hijack.status}: ${hijack.body?.message}`,
+  );
+
+  const wrongPrice = await api('/contracts', {
+    method: 'POST',
+    token: brand.token,
+    body: {
+      creatorId: creator.id,
+      title: 'Contradicts the offer',
+      content: 'Deliver one reel.',
+      totalAmount: 250_000,
+      campaignId,
+    },
+  });
+  check(
+    'a contract cannot state a price the creator never agreed to',
+    wrongPrice.status === 400 && /has to say the same/.test(wrongPrice.body?.message ?? ''),
+    `HTTP ${wrongPrice.status}: ${wrongPrice.body?.message}`,
+  );
+
+  const rightPrice = await api('/contracts', {
+    method: 'POST',
+    token: brand.token,
+    body: {
+      creatorId: creator.id,
+      title: 'Matches the offer',
+      content: 'Deliver one reel.',
+      totalAmount: 300_000,
+      campaignId,
+    },
+  });
+  check(
+    'a contract at the agreed price is accepted',
+    rightPrice.status === 201,
+    `HTTP ${rightPrice.status}: ${rightPrice.body?.message}`,
+  );
+
+  const editAway = await api(`/contracts/${rightPrice.body?.id}`, {
+    method: 'PUT',
+    token: brand.token,
+    body: { totalAmount: 250_000 },
+  });
+  check(
+    'the price cannot be edited away afterwards',
+    editAway.status === 400,
+    `HTTP ${editAway.status}: ${editAway.body?.message}`,
+  );
+
   // ── 3. Deliverable versions ───────────────────────────────────────────
   console.log('\n3. Deliverable versions (P0-PRODUCT-3)');
 
