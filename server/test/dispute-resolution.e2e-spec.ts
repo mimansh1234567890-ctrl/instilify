@@ -1,0 +1,199 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request = require('supertest');
+import { LedgerAccountType, LedgerDirection, UserRole } from '@prisma/client';
+
+import { assertTestDatabase, bootE2E, resetDb } from './app.e2e';
+import { PrismaService } from '../src/common/prisma.service';
+import { LedgerService } from '../src/ledger/ledger.service';
+
+/**
+ * The dispute deadlock, and its way out.
+ *
+ * Filing a dispute freezes the escrow. Only staff can resolve one, and until
+ * this suite there was no staff account and no way to create one — so the
+ * first real dispute would have stranded a creator's money permanently. That
+ * is the failure this proves is closed: a dispute is raised, the escrow is
+ * held shut, staff award it, and the money lands where the award says.
+ */
+describe('dispute resolution (e2e)', () => {
+  let app: NestExpressApplication;
+  let http: ReturnType<typeof request>;
+  let prisma: PrismaService;
+  let ledger: LedgerService;
+
+  beforeAll(async () => {
+    assertTestDatabase();
+    app = await bootE2E();
+    http = request(app.getHttpServer());
+    prisma = app.get(PrismaService);
+    ledger = app.get(LedgerService);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  beforeEach(async () => {
+    await resetDb(app);
+  });
+
+  const register = async (email: string, role: 'BRAND' | 'CREATOR') => {
+    const res = await http
+      .post('/auth/register')
+      .send({ name: email.split('@')[0], email, password: 'password123', role })
+      .expect(201);
+    return res.body.accessToken as string;
+  };
+  const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+  const idOf = (token: string) =>
+    JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString()).sub as string;
+
+  /**
+   * Staff exist only via out-of-band grant, exactly as the CLI script does —
+   * the account registers normally and is promoted in the database, because
+   * there is no HTTP path to a staff role by design.
+   */
+  const makeStaff = async (email: string) => {
+    await register(email, 'CREATOR');
+    await prisma.user.update({ where: { email }, data: { role: UserRole.ADMIN } });
+    // Re-login so the token is fresh; the role itself is read from the
+    // database on every request, so this is about having a valid session.
+    const res = await http.post('/auth/login').send({ email, password: 'password123' }).expect(200);
+    return res.body.accessToken as string;
+  };
+
+  /**
+   * A funded escrow with money genuinely in the ledger — the state the real
+   * webhook leaves behind once a charge settles.
+   */
+  const fundedEscrow = async (brandToken: string, creatorId: string, amount: number) => {
+    const campaign = await http
+      .post('/campaigns')
+      .set(auth(brandToken))
+      .send({ title: 'Disputed work', description: 'x', budgetTotal: amount, maxCreators: 1 })
+      .expect(201);
+    const funded = await http
+      .post('/wallet/escrow/fund')
+      .set(auth(brandToken))
+      .send({ campaignId: campaign.body.id, creatorUserId: creatorId, amount })
+      .expect(201);
+    const escrowId = funded.body.escrow.id;
+
+    const cash = await ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH });
+    const held = await ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
+    await ledger.post({
+      idempotencyKey: `e2e-dispute-fund:${escrowId}`,
+      description: 'Campaign funded',
+      refType: 'escrow',
+      refId: escrowId,
+      legs: [
+        { accountId: cash, direction: LedgerDirection.DEBIT, amount: BigInt(amount) },
+        { accountId: held, direction: LedgerDirection.CREDIT, amount: BigInt(amount) },
+      ],
+    });
+    await prisma.escrow.update({ where: { id: escrowId }, data: { status: 'FUNDED' } });
+    return escrowId;
+  };
+
+  it('a dispute freezes the escrow, and staff can award it — money is not stranded', async () => {
+    const brand = await register('d-brand@instilify.com', 'BRAND');
+    const creator = await register('d-creator@instilify.com', 'CREATOR');
+    const creatorId = idOf(creator);
+    const escrowId = await fundedEscrow(brand, creatorId, 2_000_000);
+
+    // The creator raises a dispute.
+    const dispute = await http
+      .post('/disputes')
+      .set(auth(creator))
+      .send({ escrowId, reason: 'Work was delivered and approved but never released.' })
+      .expect(201);
+    expect(dispute.body.status).toBe('OPEN');
+
+    // The escrow is now frozen: the brand cannot release around the dispute.
+    const blocked = await http
+      .post('/wallet/escrow/release')
+      .set(auth(brand))
+      .send({ escrowId, creatorUserId: creatorId, amount: 100_000 })
+      .expect(400);
+    expect(blocked.body.message).toMatch(/disputed/i);
+
+    // Neither party can resolve it in their own favour.
+    const award = { amountBrand: 0, amountCreator: 2_000_000, resolution: 'Delivered as agreed.' };
+    await http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(creator)).send(award).expect(403);
+    await http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(brand)).send(award).expect(403);
+
+    // Staff pick it up and award it. This is the step that had no operator.
+    const staff = await makeStaff('d-creator2@instilify.com');
+    await http
+      .post(`/disputes/${dispute.body.id}/status`)
+      .set(auth(staff))
+      .send({ status: 'UNDER_REVIEW' })
+      .expect(201);
+
+    const resolved = await http
+      .post(`/disputes/${dispute.body.id}/resolve`)
+      .set(auth(staff))
+      .send(award)
+      .expect(201);
+    expect(resolved.body.status).toBe('RESOLVED_CREATOR');
+
+    // The money actually moved, and the books still balance.
+    const balance = await http.get('/wallet/balance').set(auth(creator)).expect(200);
+    expect(balance.body.available).toBe(2_000_000);
+
+    const entries = await prisma.ledgerEntry.findMany();
+    const net = entries.reduce((s, e) => s + (e.direction === 'CREDIT' ? e.amount : -e.amount), 0n);
+    expect(net).toBe(0n);
+  });
+
+  it('refuses an award that does not dispose of exactly what is held', async () => {
+    const brand = await register('d2-brand@instilify.com', 'BRAND');
+    const creator = await register('d2-creator@instilify.com', 'CREATOR');
+    const escrowId = await fundedEscrow(brand, idOf(creator), 1_000_000);
+
+    const dispute = await http
+      .post('/disputes')
+      .set(auth(creator))
+      .send({ escrowId, reason: 'Dispute over scope.' })
+      .expect(201);
+
+    const staff = await makeStaff('d2-staff@instilify.com');
+    await http.post(`/disputes/${dispute.body.id}/status`).set(auth(staff)).send({ status: 'UNDER_REVIEW' }).expect(201);
+
+    // Short of the held amount — the remainder would belong to nobody.
+    const short = await http
+      .post(`/disputes/${dispute.body.id}/resolve`)
+      .set(auth(staff))
+      .send({ amountBrand: 0, amountCreator: 400_000, resolution: 'Partial.' })
+      .expect(400);
+    expect(short.body.message).toMatch(/add up/i);
+  });
+
+  it('lets the filer withdraw, which unfreezes the escrow', async () => {
+    const brand = await register('d3-brand@instilify.com', 'BRAND');
+    const creator = await register('d3-creator@instilify.com', 'CREATOR');
+    const creatorId = idOf(creator);
+    const escrowId = await fundedEscrow(brand, creatorId, 500_000);
+
+    const dispute = await http
+      .post('/disputes')
+      .set(auth(creator))
+      .send({ escrowId, reason: 'Raised in error.' })
+      .expect(201);
+
+    await http
+      .post(`/disputes/${dispute.body.id}/status`)
+      .set(auth(creator))
+      .send({ status: 'CLOSED' })
+      .expect(201);
+
+    // The escrow is releasable again.
+    const escrow = await prisma.escrow.findUnique({ where: { id: escrowId } });
+    expect(escrow?.status).toBe('FUNDED');
+    await http
+      .post('/wallet/escrow/release')
+      .set(auth(brand))
+      .send({ escrowId, creatorUserId: creatorId, amount: 100_000 })
+      .expect(201);
+  });
+});
