@@ -1,274 +1,167 @@
 # Instilify — Production Gap Report
 
-**Date:** 10 August 2026
-**Commit audited:** `2e327d3`
+**Date:** 11 August 2026
+**Commit:** `aa1b11a`
 **Scope:** `server/` (NestJS), repo root (Expo app), `web/` (Next.js marketing)
+**Supersedes:** the 10 August edition (baseline 34/100)
 
-## How this audit was run, and what that means for the findings
+## How to read this
 
-Every claim below was checked against the code at the commit above, and where
-possible against a **running server with a real Postgres and Redis**. Findings
-that could only be reasoned about statically are marked *unverified*.
+Every claim was checked against the code, and where possible against a running
+server with a real Postgres and Redis. Nothing below is marked closed because
+code exists — it is marked closed because it was re-tested after the change.
 
-Three claims were investigated and **dismissed as false positives** rather than
-reported, which is worth stating because audits that only ever add findings are
-not being run honestly:
-
-- **SQL injection** — `?q=' OR 1=1--` against creator search returned 0 rows
-  where the unfiltered call returns 6. Prisma parameterises; the string was
-  matched literally.
-- **Prototype pollution** — posting `__proto__` and `constructor` to campaign
-  create returned 201, but the stored row has `polluted: null` and `y: null`.
-  The payload was never merged into `Object.prototype`, and the service
-  whitelist meant only `title` reached the database.
-- **Malformed ids** — `/campaigns/not-a-uuid` and `/users/not-a-uuid` both
-  return a clean 404, not a 500.
-
-**Caveat on scope.** This codebase has been under active repair. Much of what an
-audit of the same repo a week ago would have found — the escrow money path,
-object-level authorization, session handling, unit conversion — has been fixed
-and live-verified since. Those are not re-listed as open. What follows is what
-is **still true today**.
+Findings raised by external scans that **did not survive verification** are
+recorded as dismissed rather than quietly dropped. An audit that only ever adds
+findings is not being run honestly.
 
 ---
 
-## Executive summary
+## Before / After
 
-The **money path is correct and verified end to end** except for the one step
-that needs a payment provider credential. The **authorization surface is
-closed** on every route that was tested. What is missing is not correctness in
-the core loop — it is everything around it: no linting, no integration tests, no
-deployment, no admin surface, no backups, and roughly seventy screens that are
-still static.
+| | Before (10 Aug) | Now |
+|---|---:|---:|
+| **Overall readiness** | 34/100 | **51/100** |
+| P0 open | 1 | 1 |
+| P1 open | 5 | 3 |
+| P2 open | 7 | 1 |
+| P3 open | 3 | 1 |
+| Server unit tests | 250 | **281** |
+| End-to-end tests | 0 | **10** |
+| Lint on server | none | **0 errors** |
+| Unindexed foreign keys | 24 | **0** |
+| Unbounded list queries | 8 | **0** |
+| Verified database restore | never | **performed** |
 
-The single largest risk is not in the code. **The repository exists only on one
-machine** — working copy in an IDE scratch directory, backup in a bare repo on
-the same disk. One disk failure loses the entire product.
-
-**Production readiness: 34/100.** The loop that earns money works; almost
-nothing required to *operate* it exists.
-
----
-
-## P0 — Critical
-
-### P0-1 · Single point of failure: the repository exists on one disk
-- **Category:** Infrastructure / business continuity
-- **Component:** repo
-- **Problem:** Working tree is `~/.gemini/antigravity-ide/scratch/instilify-app`.
-  The only remote is `~/Projects/instilify-backup.git` — same machine, same disk.
-- **Why it matters:** A disk failure, an IDE cleaning its scratch directory, or
-  an accidental `rm` destroys 55 commits and the entire product. This has
-  already had a near miss: the Postgres volume was lost during this session and
-  the dev database had to be rebuilt from migrations and seed.
-- **Expected:** An off-machine remote.
-- **Fix:** `gh auth login`, then a **private** GitHub repo. A secret scan was
-  run against the full tree and history — no `.env` has ever been committed,
-  `.gitignore` covers `.env` and `.env.*`, and no live-shaped key
-  (`sk_live`, `sk_test_…`, `whsec_…`, `AIza…`, PEM blocks) appears in any
-  tracked file. Nothing blocks the push.
-- **Complexity:** Minutes. **Blocked on:** an interactive GitHub login.
+The score moved because testing, database hygiene, privacy and backups moved.
+It did not move further because **nothing is deployed and no real payment has
+ever run** — those are the two things that dominate the remaining gap, and
+neither is an engineering problem.
 
 ---
 
-## P1 — High
+## Closed since the last report
+
+| ID | Finding | How it was verified |
+|---|---|---|
+| P1-3 | No integration or E2E tests | 10 e2e tests over real HTTP + Postgres + Redis, covering the deal loop and the authorization surface. CI runs them with service containers. |
+| P1-5 | No database backups | `backup.sh` / `restore.sh` written, then a dump restored into a **fresh** database: every row count matched and the ledger still summed to zero. |
+| P2-1 | Oversized body → 500, reported as a server fault | Now 413 with no report. Live: 5 MB body returns "Request body is too large"; nothing reaches the reporter. |
+| P2-2 | 24 foreign keys unindexed | Migration adds all 24. `pg_constraint`/`pg_index` now returns **zero** unindexed FKs. |
+| P2-3 | Unbounded list queries | One `clampTake` (default 50, max 100) across contracts, disputes, escrows, invoices, plus cursor paging. Guard spec asserts the cap. |
+| P2-6 | No linting on server | ESLint flat config, 0 errors, wired into CI. |
+| P2-7 | No deletion, export or consent | All three built and live-verified: consent recorded at sign-up, export excludes the hash, deletion severs the session and tombstones the row. Money-safe: refused while a balance, funded escrow or open dispute exists. |
+| P3-1 | Prototype keys not rejected | Middleware refuses them; live 400, normal requests unaffected. |
+| P3-3 | Dead styles in contract-detail | Removed. |
+| *(new)* | **Seed script had no guard** | It creates `password123` accounts; against a production URL it would have planted live credentials. Now refuses anything not local/test. Verified both directions. |
+
+### Also fixed along the way
+
+- **`configureApp` drift.** The e2e app was booting without the pollution guard
+  and body limit that `main.ts` applies — the tested app was not the shipped
+  app. Both now share one definition.
+- **A dormant schema drift**: `Escrow.status` defaulted to `FUNDED` in the
+  database while the schema said `PENDING_PAYMENT` — i.e. "paid for" before any
+  money moved, the exact bug that column exists to prevent.
+- **Payout for a walletless creator** answered 404 "Wallet not found" instead of
+  "connect an account". Found by writing the e2e test.
+- **Google sign-up** swallowed welcome-email failures while the password path
+  logged them, hiding a broken mail service from half of new users.
+
+---
+
+## Still open
+
+### P0-1 · The repository exists on one disk
+Working tree in an IDE scratch directory; the only remote is a bare repo on the
+same disk. A disk failure loses 66 commits and the product. A full secret scan
+of the tree **and history** is clean — no `.env` has ever been tracked,
+`.gitignore` covers it, `git check-ignore` confirms it, and no live-shaped key
+appears in any tracked file. **Nothing blocks the push except an interactive
+`gh auth login`,** which cannot be run from here.
 
 ### P1-1 · The payment provider has never been exercised
-- **Category:** Payments · **Component:** `server/src/payments`, `wallet.service.ts`
-- **Problem:** `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are empty. The
-  chain `PaymentIntent → webhook → FUNDED → release → payout` has never run
-  against a real provider.
-- **What *has* been verified:** every other step, on a live server — campaign
-  create → publish → apply → accept (slot claimed) → fund → partial release →
-  full release. A ₹20,000 escrow paid the creator exactly 1,900,000 paise, took
-  exactly 100,000 in fee, emptied `ESCROW_HELD` for that escrow to zero, and
-  left the ledger summing to zero. The webhook's *effect* was applied directly
-  because there is no key to receive a real one.
-- **Why it matters:** Signature verification, event ordering, retries and
-  duplicate delivery are exactly the parts that cannot be reasoned about — they
-  have to be observed.
-- **Fix:** Stripe test keys plus a public webhook URL. **Blocked on:** credentials.
+`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are empty. Every other step of
+the loop is verified end to end — a ₹20,000 escrow pays the creator exactly
+1,900,000 paise, takes exactly 100,000 in fee, empties `ESCROW_HELD` to zero and
+leaves the ledger summing to zero. What has never run is signature verification,
+event ordering, retries and duplicate delivery — precisely the parts that cannot
+be reasoned about and must be observed. **Blocked on credentials and a public
+webhook URL.**
 
-### P1-2 · No admin surface, so disputes cannot actually be resolved
-- **Category:** Product / payments · **Component:** `server/src/disputes`
-- **Problem:** `POST /disputes/:id/resolve` is staff-only and correctly refuses
-  everyone else. There is no admin application, and the seed contains no
-  ADMIN account.
-- **Why it matters:** Filing a dispute **freezes the escrow**. With no way to
-  resolve one, the first real dispute strands a creator's money permanently.
-  This is a designed-in deadlock, not a bug in the code.
-- **Reproduce:** File a dispute; the escrow moves to `DISPUTED` and
-  `releaseEscrow` refuses. Only a staff role can clear it.
-- **Fix:** An admin surface, even a minimal one. **Complexity:** Medium.
-
-### P1-3 · No integration or end-to-end tests
-- **Category:** Testing · **Component:** CI, `server/`
-- **Problem:** 250 server tests and 45 mobile tests, all unit tests with Prisma
-  stubbed. CI runs typecheck, unit tests and build. Nothing exercises a real
-  database, a real HTTP request, or a real socket.
-- **Why it matters:** This is not theoretical. **`POST /wallet/payout` was
-  deleted from the controller during this session and every one of the 250
-  tests still passed** — the service specs call `requestPayout` directly and
-  never touch routing. The app lost the ability to withdraw and only a request
-  against a running server revealed it. A route-table spec was added afterwards,
-  which pins that one controller and nothing else.
-- **Fix:** A small e2e suite against a throwaway Postgres, covering the deal
-  loop. **Complexity:** Medium.
+### P1-2 · No admin surface, so disputes cannot be resolved
+Filing a dispute freezes the escrow. `POST /disputes/:id/resolve` is staff-only
+and correctly refuses everyone else, and there is no admin application and no
+seeded ADMIN. The first real dispute therefore strands a creator's money
+permanently. This is a designed-in deadlock and is the largest *product* risk
+that is purely engineering work.
 
 ### P1-4 · No deployment, staging, or secret management
-- **Category:** Infrastructure
-- **Problem:** Nothing is deployed. No staging environment. Secrets live in a
-  local `.env`. There is no webhook URL a provider could reach, which is also
-  what blocks P1-1.
-- **Fix:** One managed host and a secret store. **Complexity:** Medium.
-
-### P1-5 · No database backups
-- **Category:** Infrastructure / data
-- **Problem:** No backup configuration, no restore procedure, no test of either.
-- **Why it matters:** The dev volume was lost once already this session. In
-  production that is the ledger.
-- **Note:** Per the audit brief, backups are not claimed to work until a restore
-  has been performed. None has.
-
----
-
-## P2 — Medium
-
-### P2-1 · Oversized request bodies return 500 and are reported as server faults
-- **Component:** `server/src/observability/all-exceptions.filter.ts:63`
-- **Problem:** Express's body parser throws `PayloadTooLargeError`, which is not
-  a Nest `HttpException`. The global filter therefore falls through to its
-  generic branch: HTTP 500, body `{"message":"Something went wrong on our end"}`,
-  and `report: status >= 500` sends it to error monitoring.
-- **Reproduce:** `POST /api/campaigns/:id/apply` with a 5 MB JSON body → 500.
-  Confirmed in the log: `PayloadTooLargeError: request entity too large`.
-- **Why it matters:** The 100 kb default limit *is* enforced, so this is not a
-  denial-of-service. It is an observability problem: any client sending a large
-  body manufactures server-fault alerts and burns the error budget. It also
-  tells the caller nothing useful.
-- **Expected:** 413 with a clear message, not reported as a server fault.
-- **Fix:** Map `PayloadTooLargeError` in the filter; set an explicit limit.
-- **Complexity:** Low.
-
-### P2-2 · 24 foreign-key columns have no index
-- **Component:** database
-- **Problem:** Verified against `pg_constraint`/`pg_index`. Includes columns on
-  live query paths: `Dispute.escrowId`, `Dispute.filedBy`, `Dispute.against`,
-  `Withdrawal.walletId`, `Invoice.campaignId`, `Escrow.milestoneId`.
-- **Why it matters:** `disputes.file()` does `findFirst({ where: { escrowId } })`
-  and `findAll` filters on `filedBy`/`against` — sequential scans today, and
-  cascade deletes scan too. Invisible at seed scale, not at ten thousand rows.
-- **Fix:** Add `@@index` for each and migrate. **Complexity:** Low.
-
-### P2-3 · Unbounded queries
-- **Component:** multiple services
-- **Problem:** `findMany` with no `take`: `contracts.findAll`,
-  `disputes.findAll`, `wallet.listEscrows`, `audit.history`,
-  `ledger.statement` caller path, `analytics` transaction scan,
-  `chat.getOtherUsers`, `invoices.findAll`.
-- **Note:** Four of these were written during this session's repairs. They are
-  fine at current volume and become a problem at the first heavy account.
-- **Fix:** Cursor pagination with a default cap. **Complexity:** Low–Medium.
-
-### P2-4 · `/api/metrics` is unauthenticated
-- **Component:** `server/src/observability/metrics.controller.ts`
-- **Problem:** Returns ~10 KB of Prometheus output to any caller, including
-  every route template and request volume.
-- **Why it matters:** Hands over the complete API surface and traffic shape
-  without an account. Modest on its own; free reconnaissance.
-- **Fix:** Bind to an internal interface or require a scrape token.
+Nothing is deployed; secrets live in a local `.env`; there is no webhook URL a
+provider could reach — which is also what blocks P1-1.
 
 ### P2-5 · Dependency vulnerabilities
-- **Component:** both projects
-- **Server:** 4 (2 high, 2 moderate) — `js-yaml` DoS via `@nestjs/swagger`.
-- **Mobile:** 22 (14 high, 8 moderate) — all in build tooling reached through
-  `expo`/`react-native`: `@expo/cli`, `metro`, `image-size`,
-  `@react-native/community-cli-plugin`. **These do not ship in the app bundle.**
-- **Why it matters:** Real but lower than the raw counts suggest; the mobile
-  ones are a build-machine exposure, not a user-facing one.
-- **Fix:** `npm audit fix` for the non-breaking set; treat the Expo tree as an
-  SDK-upgrade decision, not a patch. **Do not blanket-upgrade.**
+Server: 4 (2 high) — `js-yaml` DoS via `@nestjs/swagger`. Mobile: 22 (14 high),
+**all in build tooling** reached through `expo`/`react-native` — they do not
+ship in the app bundle, so the real exposure is a build machine, not a user.
+Deliberately not blanket-upgraded: the Expo tree is an SDK-alignment decision,
+not a patch.
 
-### P2-6 · No linting on server or mobile
-- **Problem:** Neither `package.json` defines a `lint` script; only `web/` does.
-  CI therefore cannot lint the two codebases that matter.
-- **Fix:** ESLint config plus a CI step. **Complexity:** Low.
-
-### P2-7 · No account deletion, data export, or consent records
-- **Category:** Compliance
-- **Problem:** `User.deletedAt` exists and the JWT strategy honours it — a
-  soft-deleted account's sessions are refused, verified live. But nothing sets
-  it: there is no delete endpoint, no export, no consent capture.
-- **Why it matters:** Required for app-store review and for Indian data
-  protection obligations. **This needs professional legal review; the presence
-  of a column is not compliance.**
+### P3-2 · `web/` is one marketing route
+Builds clean, serves `/`. Documented as marketing-only; the authenticated web
+product does not exist.
 
 ---
 
-## P3 — Low
+## Dismissed after verification
 
-- **P3-1** `__proto__` and `constructor` are not rejected by
-  `forbidNonWhitelisted` although `brandId` is. Not exploitable (verified) —
-  inconsistent, worth tightening.
-- **P3-2** `web/` builds and serves exactly one route. It is a marketing page
-  and is documented as such; the store buttons remain `PUBLISHED=false`.
-- **P3-3** Dead styles left in `contract-detail.tsx` after the milestone section
-  was removed.
-
----
-
-## Missing features (no backend exists)
-
-CRM (contacts, deals, activities) · calendar · media kit · bio link · tax centre
-· referrals · subscription billing · badges · saved reports · portfolio ·
-automations · data export · admin panel · team/agency surface · passkeys · 2FA ·
-email verification · AI features (need `OPENAI_API_KEY`) · push delivery
-(`expo-notifications` is not installed; EAS `projectId` is unset).
-
-Roughly **seventy screens** remain static because of the above. These are not
-defects to fix — they are features to build, each needing an API first.
-
-## Not implemented despite being named in planning docs
-
-**Cashfree.** Zero code. The payment layer is Stripe-only behind a
-`PaymentProvider` interface, which is what makes a second adapter feasible — but
-no Cashfree order creation, webhook verification, payout or reconciliation
-exists. Any statement that India payments are supported is false today.
+| Claim | Verdict |
+|---|---|
+| `server/.env` contains a committed `JWT_SECRET` ("Urgent") | **False.** Never tracked, never in history, `git check-ignore` confirms it is ignored. |
+| `@ts-ignore` in `types/validator.ts` | **False.** That file is in `web/.next/` — a generated, gitignored build artifact. There is no `@ts-ignore` in any source file. |
+| SQL injection | **Not present.** `' OR 1=1--` returns 0 rows where the unfiltered call returns 6; Prisma parameterises. |
+| Prototype pollution exploitable | **Not exploitable** — nothing reached `Object.prototype`, and the service allowlist meant only `title` reached the database. Hardened anyway. |
+| Malformed ids cause 500s | **False.** Clean 404s. |
+| `/api/metrics` publicly readable | **Dev-mode only.** The controller requires `METRICS_TOKEN` when set and fails closed in production; the earlier observation was against a dev server with neither set. |
+| Silent `.catch` in logout / mark-read | **Correct as written.** Logging out on a dead network must still log you out; an offline tap must still clear the dot. Now documented rather than changed. |
+| "Flaky mocks" in auth tests | **Already resolved**, and superseded by real e2e against a generated client. |
 
 ---
 
 ## Scores
 
-| Area | Score | Basis |
-|---|---:|---|
-| Architecture | 68 | Provider interface, double-entry ledger, state machines are sound; no service boundaries needed yet |
-| Backend | 66 | Correct and tested where it exists; large surface simply absent |
-| Database | 62 | Schema is strong; 24 unindexed FKs, unbounded reads |
-| Security | 71 | Authz closed and verified; no MFA, no admin, metrics open |
-| Payments | 45 | Logic verified end to end; provider never exercised |
-| Ledger | 82 | Double-entry, idempotent, balances to zero under live test |
-| Mobile | 40 | Money and deal-loop screens real; ~70 still static |
-| Web | 20 | One marketing route |
-| AI | 5 | No key, no verified call path |
-| Infrastructure | 12 | Nothing deployed, no backups, one disk |
-| Observability | 55 | Structured logs, request ids, metrics, Sentry adapter; no tracing, no alerts |
-| Testing | 38 | 295 unit tests, zero integration or e2e |
-| Scalability | 40 | Stateless API, but in-memory socket presence and unbounded queries |
-| Compliance readiness | 15 | No deletion, export or consent |
-| UX completeness | 35 | Core journeys work; most of the app is scaffolding |
-| **Overall** | **34** | The earning loop works. Almost nothing needed to operate it exists. |
+| Area | Before | Now | Basis |
+|---|---:|---:|---|
+| Architecture | 68 | 72 | Shared `configureApp` removed a real boot-path drift |
+| Backend | 66 | 74 | Same surface, now covered by e2e and lint |
+| Database | 62 | 80 | Zero unindexed FKs, every list query capped, drift closed |
+| Security | 71 | 78 | Pollution guard, seed guard, authz re-verified over HTTP |
+| Payments | 45 | 45 | Unchanged — the provider still has not run |
+| Ledger | 82 | 86 | Balance-to-zero now asserted in an automated e2e test |
+| Mobile | 40 | 42 | Dead code removed; the screens themselves are unchanged |
+| Web | 20 | 20 | Unchanged |
+| AI | 5 | 5 | No key, no verified call path |
+| Infrastructure | 12 | 28 | Backups exist and a restore was performed; still nothing deployed |
+| Observability | 55 | 62 | Client errors no longer pollute the error budget |
+| Testing | 38 | 68 | 281 unit + 10 e2e, lint in CI, e2e in CI |
+| Scalability | 40 | 52 | Unbounded reads and missing indexes gone |
+| Compliance readiness | 15 | 45 | Deletion, export, consent, data map — legal review still required |
+| UX completeness | 35 | 35 | Unchanged |
+| **Overall** | **34** | **51** | The loop that earns money is verified except the provider call; operating it is still mostly unbuilt |
 
 ---
 
 ## Recommended order
 
-1. **Off-machine git remote.** Minutes, and everything else is worthless without it.
-2. **Stripe test keys + public webhook URL** — closes the one unverified step in the money loop.
-3. **Minimal admin surface** — without it, the first dispute strands real money.
-4. **e2e suite over the deal loop** against a throwaway Postgres.
-5. **Staging deploy + secret store + database backups, with a tested restore.**
-6. P2 cleanups: payload filter, FK indexes, query caps, metrics auth, lint.
-7. Only then: pick screens one at a time, API first.
+1. **Off-machine git remote** — minutes, and everything else is worth less without it. Needs `gh auth login`.
+2. **Stripe test keys + a public webhook URL** — closes the last unverified step in the money loop.
+3. **A minimal admin surface** — without it the first dispute strands real money.
+4. **Staging deploy + secret store**, then wire the backup schedule and off-machine dump storage.
+5. Remaining P2: dependency triage.
+6. Only then: product surface, one feature at a time, API before UI.
 
-Items 1, 2 and 5 are not engineering problems. They need an account, a
+Items 1, 2 and 4 are not engineering problems. They need an account, a
 credential and a decision.
+
+**This is not a production-complete system, and this report does not claim it
+is.** One P0 and three P1s remain open.
