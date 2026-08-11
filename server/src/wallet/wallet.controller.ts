@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
-import { IsEmail, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsEmail, IsInt, IsOptional, IsPositive, IsString, Length, Matches } from 'class-validator';
 import { WalletService } from './wallet.service';
 
 /** Either a bank account with IFSC, or a UPI id. Validated before it leaves. */
@@ -15,6 +15,42 @@ class PayoutAccountDto {
   @IsOptional() @IsString() @Length(6, 20) bankAccount?: string;
   @IsOptional() @IsString() @Matches(/^[A-Z]{4}0[A-Z0-9]{6}$/, { message: 'IFSC looks invalid' }) ifsc?: string;
   @IsOptional() @IsString() @Matches(/^[\w.-]+@[\w.-]+$/, { message: 'UPI id looks invalid' }) vpa?: string;
+}
+
+/**
+ * Money in, money out.
+ *
+ * These took a bare `@Body() body: { … }` — a type annotation, which is erased
+ * before it can validate anything, so the money endpoints were the only ones in
+ * the app with no DTO. Nothing was exploitable: the services read named fields
+ * rather than spreading the body, and each guards its own amount. But the
+ * whitelist is what keeps that true of the next change as well, so the money
+ * paths should not be the place it is missing.
+ *
+ * Amounts are paise, and `@IsInt` is what rejects a sub-paise float at the
+ * boundary rather than rounding it into existence deeper in.
+ *
+ * The id checks are weaker than they look: the pipe runs with
+ * `enableImplicitConversion`, which stringifies anything before `@IsString`
+ * sees it, so a malformed id becomes a harmless 404 rather than a 400. That
+ * option is load-bearing for the numeric query params across the app, so it
+ * stays; the services do not trust these ids anyway — each re-reads the row and
+ * checks ownership.
+ */
+class FundEscrowDto {
+  @IsString() @Length(1, 64) campaignId: string;
+  @IsString() @Length(1, 64) creatorUserId: string;
+  @IsInt() @IsPositive() amount: number;
+}
+
+class ReleaseEscrowDto {
+  @IsString() @Length(1, 64) escrowId: string;
+  @IsString() @Length(1, 64) creatorUserId: string;
+  @IsInt() @IsPositive() amount: number;
+}
+
+class PayoutDto {
+  @IsInt() @IsPositive() amount: number;
 }
 
 @ApiTags('wallet')
@@ -48,7 +84,7 @@ export class WalletController {
   // Funding and releasing escrow is the brand's side of the deal.
   @Roles(UserRole.BRAND)
   @Post('escrow/fund')
-  async fundEscrow(@Req() req: any, @Body() body: { campaignId: string; creatorUserId: string; amount: number }) {
+  async fundEscrow(@Req() req: any, @Body() body: FundEscrowDto) {
     return this.walletService.fundEscrow(body.campaignId, req.user.id, body.creatorUserId, body.amount);
   }
 
@@ -56,7 +92,7 @@ export class WalletController {
   @Post('escrow/release')
   async releaseEscrow(
     @Req() req: any,
-    @Body() body: { escrowId: string; creatorUserId: string; amount: number },
+    @Body() body: ReleaseEscrowDto,
   ) {
     // The caller is now passed through so the service can verify they own the
     // campaign this escrow belongs to.
@@ -95,7 +131,7 @@ export class WalletController {
   // against a route the app could no longer reach.
   @Roles(UserRole.CREATOR)
   @Post('payout')
-  async requestPayout(@Req() req: any, @Body() body: { amount: number }) {
+  async requestPayout(@Req() req: any, @Body() body: PayoutDto) {
     return this.walletService.requestPayout(req.user.id, body.amount);
   }
 

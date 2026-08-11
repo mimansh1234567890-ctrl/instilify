@@ -171,6 +171,17 @@ enum PaymentProvider {
   WALLET
 }
 
+/// Where a negotiated offer stands. An offer is a commercial commitment, so
+/// it has an explicit status rather than living as prose in a chat thread.
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  /// Superseded by the other party's counter-offer.
+  COUNTERED
+  WITHDRAWN
+}
+
 enum DisputeStatus {
   OPEN
   UNDER_REVIEW
@@ -318,6 +329,10 @@ model User {
   disputesFiled    Dispute[] @relation("disputeFiler")
   disputesAgainst  Dispute[] @relation("disputeTarget")
   disputesResolved Dispute[] @relation("disputeResolver")
+
+  // Negotiation & deliverables
+  offersMade   Offer[]                @relation("offerAuthor")
+  deliverables MilestoneDeliverable[] @relation("deliverableAuthor")
 
   // Files
   files File[]
@@ -625,10 +640,17 @@ model CampaignApplication {
   aiMatchScore     Float?
   brandNotes       String            @default("")
   rejectionReason  String            @default("")
+  /// What both sides actually settled on, set when an offer is accepted.
+  /// `proposedRate` is only ever the creator's opening ask; funding an escrow
+  /// from that number meant the agreed price and the funded price were
+  /// unrelated.
+  agreedAmount     BigInt?
   metadata         Json              @default("{}")
   appliedAt        DateTime          @default(now())
   reviewedAt       DateTime?
   updatedAt        DateTime          @updatedAt
+
+  offers           Offer[]
 
   @@unique([campaignId, creatorId])
   @@index([campaignId])
@@ -659,8 +681,9 @@ model Milestone {
   updatedAt      DateTime        @updatedAt
 
   // Relations
-  escrows        Escrow[]
-  calendarEvents CalendarEvent[]
+  escrows          Escrow[]
+  calendarEvents   CalendarEvent[]
+  deliverableFiles MilestoneDeliverable[]
 
   @@index([campaignId])
   @@index([creatorId])
@@ -1527,4 +1550,56 @@ model ConsentRecord {
 
   @@index([userId])
   @@index([userId, type])
+}
+
+/// A structured offer in a negotiation.
+///
+/// Price was previously a dead end: a creator named `proposedRate` and a brand
+/// could only accept or reject it, so every real negotiation happened in chat
+/// where it bound nothing and never reached the contract or the escrow. Offers
+/// are rows with a status and an author, so "what did we agree" has an answer.
+model Offer {
+  id             String      @id @default(uuid())
+  applicationId  String
+  application    CampaignApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  /// Who made this offer — either party may open or counter.
+  proposedById   String
+  proposedBy     User        @relation("offerAuthor", fields: [proposedById], references: [id])
+  /// Paise, like every other amount.
+  amount         BigInt
+  deliverables   String      @default("")
+  message        String      @default("")
+  deadline       DateTime?
+  revisionLimit  Int?
+  usageRights    String      @default("")
+  exclusivityDays Int?
+  status         OfferStatus @default(PENDING)
+  respondedAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([applicationId])
+  @@index([proposedById])
+  @@index([applicationId, status])
+}
+
+/// One submission of a milestone's work.
+///
+/// `Milestone.deliverableUrl` was a single column, so resubmitting after a
+/// revision overwrote what came before. The revision counter survived and the
+/// evidence did not — which is exactly what a dispute needs to look at.
+model MilestoneDeliverable {
+  id          String    @id @default(uuid())
+  milestoneId String
+  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  version     Int
+  url         String
+  note        String    @default("")
+  submittedById String
+  submittedBy User      @relation("deliverableAuthor", fields: [submittedById], references: [id])
+  createdAt   DateTime  @default(now())
+
+  @@unique([milestoneId, version])
+  @@index([milestoneId])
+  @@index([submittedById])
 }

@@ -111,14 +111,65 @@ export class MilestonesService {
     this.assertCreator(milestone, userId);
     this.assertTransition(milestone.status, MilestoneStatus.SUBMITTED);
 
-    return this.move(
-      id,
-      userId,
-      MilestoneStatus.SUBMITTED,
-      'milestone.submitted',
-      { submittedAt: new Date(), ...(deliverableUrl && { deliverableUrl }) },
-      ctx,
-    );
+    return this.prisma.$transaction(async (tx) => {
+      /**
+       * Each submission is kept as its own version.
+       *
+       * `deliverableUrl` was a single column, so resubmitting after a revision
+       * overwrote what came before — the revision counter survived and the
+       * evidence did not, which is precisely what a dispute needs to look at.
+       * The column is still written so existing readers keep working, but it is
+       * now a pointer to the latest version rather than the only record.
+       */
+      if (deliverableUrl) {
+        const previous = await tx.milestoneDeliverable.findFirst({
+          where: { milestoneId: id },
+          orderBy: { version: 'desc' },
+          select: { version: true },
+        });
+        await tx.milestoneDeliverable.create({
+          data: {
+            milestoneId: id,
+            version: (previous?.version ?? 0) + 1,
+            url: deliverableUrl,
+            submittedById: userId,
+          },
+        });
+      }
+
+      const updated = await tx.milestone.update({
+        where: { id },
+        data: {
+          status: MilestoneStatus.SUBMITTED,
+          submittedAt: new Date(),
+          ...(deliverableUrl && { deliverableUrl }),
+        },
+      });
+
+      await this.audit.recordIn(tx, {
+        userId,
+        action: 'milestone.submitted',
+        resourceType: 'milestone',
+        resourceId: id,
+        changes: { before: { status: milestone.status }, after: { status: MilestoneStatus.SUBMITTED } },
+        ...ctx,
+      });
+
+      return updated;
+    });
+  }
+
+  /** Every submission of this milestone, newest first. Parties only. */
+  async deliverables(id: string, userId: string) {
+    const milestone = await this.load(id);
+    if (milestone.creatorId !== userId && milestone.campaign.brandId !== userId) {
+      throw new NotFoundException('Milestone not found');
+    }
+    return this.prisma.milestoneDeliverable.findMany({
+      where: { milestoneId: id },
+      orderBy: { version: 'desc' },
+      include: { submittedBy: { select: { id: true, name: true, handle: true } } },
+    });
   }
 
   /**

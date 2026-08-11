@@ -1,5 +1,13 @@
 # Instilify — Product Completeness Audit
 
+> **P0 implemented, 11 Aug 2026.** The three P0 items in §6 are built, tested
+> and verified against a live server: negotiation is an `Offer` object,
+> the deal reconciles across campaign/escrow/milestone, and deliverables are
+> versioned. That closes P0-PRODUCT-1, P0-PRODUCT-2, P1-PRODUCT-3 and
+> P1-PRODUCT-5. **P1-PRODUCT-4 and everything from §6 item 4 onward remain
+> open.** Evidence: `docs/PRODUCT_P0_IMPLEMENTATION.md`. The findings below are
+> preserved as the original diagnosis.
+
 **Commit:** `55be762` · **Date:** 11 August 2026
 **Measured, not estimated:** 90 mobile screens · 19 call the API · 56 contain
 `notReady` · 22 server modules · **24 of 50 schema models have no server code
@@ -69,7 +77,7 @@ calendar, referrals, subscriptions, reputation, automation, AI.
 These matter more than any absent feature, because they make the existing
 product feel untrustworthy.
 
-### P0-PRODUCT-1 · Negotiation does not exist, so price is a dead end
+### P0-PRODUCT-1 · Negotiation does not exist, so price is a dead end — **FIXED**
 A creator applies with `proposedRate`. A brand can **accept or reject** — there
 is no counter-offer. The brand's only lever is rejection, and the creator's only
 lever is reapplying. In a market where price is *always* negotiated, this
@@ -80,7 +88,7 @@ unenforceable and invisible to the contract and the escrow.
 `fundEscrow` takes an arbitrary amount from the brand. The number the creator
 agreed to and the number that gets funded are unconnected.
 
-### P0-PRODUCT-2 · The campaign→contract→escrow→milestone chain is four disconnected objects
+### P0-PRODUCT-2 · The campaign→contract→escrow→milestone chain is four disconnected objects — **FIXED**
 - A contract has a `totalAmount`. An escrow has an `amount`. A milestone has an
   `amount`. **Nothing reconciles them.**
 - A contract can be ACTIVE with no escrow funded.
@@ -91,18 +99,18 @@ Each object is individually correct and audited. Together they do not describe
 one deal. A brand can approve work that was never funded; a creator can have an
 approved milestone and no money.
 
-### P1-PRODUCT-3 · No deliverable versioning
+### P1-PRODUCT-3 · No deliverable versioning — **FIXED**
 `Milestone.deliverableUrl` is a single column. A resubmission overwrites the
 previous URL. The revision loop counts revisions but destroys their history —
 so "what did they actually submit the first time" is unanswerable, which is
 precisely what a dispute needs.
 
-### P1-PRODUCT-4 · Applications have no lifecycle visible to the creator
+### P1-PRODUCT-4 · Applications have no lifecycle visible to the creator — **OPEN**
 Schema has SHORTLISTED. Nothing sets it. A creator sees PENDING until they see
 ACCEPTED or REJECTED — no "viewed", no "shortlisted". The single most anxious
 moment in the creator journey is a black box.
 
-### P1-PRODUCT-5 · Campaign has no completion state that means anything
+### P1-PRODUCT-5 · Campaign has no completion state that means anything — **FIXED**
 A campaign can be COMPLETED with unreleased escrow, unapproved milestones and
 an open dispute. Nothing checks. There is no "close the deal" step that
 reconciles money and work.
@@ -174,15 +182,15 @@ ledger, and it is currently unbuilt.
 
 Deliberately short. Ten deeply connected things, not a hundred.
 
-### P0 — Make the existing deal coherent *(nothing new; join what exists)*
-1. **Offer/counter-offer object.** A structured negotiation with status, tied to
+### P0 — Make the existing deal coherent *(nothing new; join what exists)* — **DONE**
+1. ~~**Offer/counter-offer object.**~~ A structured negotiation with status, tied to
    the application. The agreed amount becomes the contract's `totalAmount` and
    the escrow's funding amount. Closes P0-PRODUCT-1 and half of -2.
-2. **Deal reconciliation.** Escrow funding derives from the contract; milestone
+2. ~~**Deal reconciliation.**~~ Escrow funding derives from the contract; milestone
    amounts must sum to the contract total; release requires an approved
    milestone; campaign completion requires zero unreleased escrow and no open
    dispute. Closes the rest of -2 and -5.
-3. **Deliverable versions.** `MilestoneDeliverable` rows instead of one column.
+3. ~~**Deliverable versions.**~~ `MilestoneDeliverable` rows instead of one column.
    Closes -3 and makes disputes evidentiable.
 
 ### P1 — Close the creator anxiety loop

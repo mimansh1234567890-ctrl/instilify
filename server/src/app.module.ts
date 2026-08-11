@@ -25,6 +25,7 @@ import { ContractsModule } from './contracts/contracts.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { AccountModule } from './account/account.module';
 import { MilestonesModule } from './milestones/milestones.module';
+import { OffersModule } from './offers/offers.module';
 import { validateEnv } from './config/env.validation';
 
 @Module({
@@ -54,6 +55,7 @@ import { validateEnv } from './config/env.validation';
     DisputesModule,
     AccountModule,
     MilestonesModule,
+    OffersModule,
     LedgerModule,
     PaymentsModule,
     HealthModule,

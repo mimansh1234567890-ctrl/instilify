@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { CampaignStatus, ApplicationStatus, ContentPlatform } from '@prisma/client';
+import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus } from '@prisma/client';
+import { fromMinor } from '../common/money';
 
 @Injectable()
 export class CampaignsService {
@@ -140,7 +141,64 @@ export class CampaignsService {
         ? new Date(source[field] as string)
         : source[field];
     }
+
+    const nextStatus = data.status as CampaignStatus | undefined;
+    if (
+      nextStatus &&
+      nextStatus !== campaign.status &&
+      CampaignsService.TERMINAL_STATUSES.includes(nextStatus)
+    ) {
+      await this.assertSettled(id, nextStatus);
+    }
+
     return this.prisma.campaign.update({ where: { id }, data });
+  }
+
+  /** Statuses that say the deal is over, so nothing may still be owed. */
+  private static readonly TERMINAL_STATUSES: CampaignStatus[] = [
+    CampaignStatus.COMPLETED,
+    CampaignStatus.CANCELLED,
+    CampaignStatus.ARCHIVED,
+  ];
+
+  /**
+   * A campaign cannot be declared over while it still owes money.
+   *
+   * `status` is a plain editable field, so a brand could set COMPLETED with a
+   * funded escrow still holding the creator's money and an open dispute still
+   * being reviewed. Nothing in the money path reads campaign status, so no
+   * funds were lost — but the campaign then read as finished to both parties
+   * and to every report, while a creator was still waiting to be paid. The
+   * escrow becomes invisible in exactly the case where someone needs to find
+   * it.
+   */
+  private async assertSettled(campaignId: string, next: CampaignStatus) {
+    const escrows = await this.prisma.escrow.findMany({
+      where: {
+        campaignId,
+        status: { in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE, EscrowStatus.DISPUTED] },
+      },
+      select: { id: true, amount: true, releasedAmount: true, creatorAmount: true },
+    });
+    if (escrows.length > 0) {
+      const outstanding = escrows.reduce((sum, e) => sum + (e.creatorAmount - e.releasedAmount), 0n);
+      throw new BadRequestException(
+        `This campaign still holds ${fromMinor(outstanding)} in escrow — release or refund it before marking the campaign ${next.toLowerCase()}`,
+      );
+    }
+
+    const openDispute = await this.prisma.dispute.findFirst({
+      where: {
+        escrow: { campaignId },
+        status: { in: [DisputeStatus.OPEN, DisputeStatus.UNDER_REVIEW, DisputeStatus.ESCALATED] },
+      },
+      select: { id: true },
+    });
+    if (openDispute) {
+      throw new BadRequestException(
+        `This campaign has an open dispute — it has to be resolved before the campaign can be marked ${next.toLowerCase()}`,
+      );
+    }
   }
 
   async apply(campaignId: string, creatorId: string, pitch: string, proposedRate?: number) {
@@ -229,12 +287,40 @@ export class CampaignsService {
     const campaign = await this.prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!campaign) throw new NotFoundException();
     if (campaign.brandId !== brandId) throw new ForbiddenException();
+
+    const amount = data.amount ?? 0;
+    if (!Number.isInteger(amount) || amount < 0) {
+      throw new BadRequestException('Milestone amount must be a whole number of paise');
+    }
+
+    /**
+     * The milestones have to add up to the campaign.
+     *
+     * Nothing checked this, so a ₹50,000 campaign could carry ₹500,000 of
+     * milestones. The escrow would fund the real number and the brand would
+     * still owe the difference on paper — two answers to "what is this deal
+     * worth", and the creator was the one reading the wrong one.
+     */
+    const existing = await this.prisma.milestone.aggregate({
+      where: { campaignId },
+      _sum: { amount: true },
+    });
+    const allocated = (existing._sum.amount ?? 0n) + BigInt(amount);
+    if (allocated > campaign.budgetTotal) {
+      const left = campaign.budgetTotal - (existing._sum.amount ?? 0n);
+      throw new BadRequestException(
+        left > 0n
+          ? `Only ${fromMinor(left)} of this campaign's budget is unallocated`
+          : "This campaign's budget is fully allocated to milestones already",
+      );
+    }
+
     return this.prisma.milestone.create({
       data: {
         campaignId,
         title: data.title,
         description: data.description,
-        amount: data.amount || 0,
+        amount,
         dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       },
     });

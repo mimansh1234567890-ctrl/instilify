@@ -26,7 +26,17 @@ const base = {
   campaign: { id: 'camp-1', brandId: BRAND },
 };
 
-function makeService(over: Partial<typeof base> = {}, opts: { accepted?: boolean; claimed?: number } = {}) {
+function makeService(
+  over: Partial<typeof base> = {},
+  opts: {
+    accepted?: boolean;
+    claimed?: number;
+    /** The highest version already stored, if this is a resubmission. */
+    latestVersion?: { version: number } | null;
+    /** Rows returned by the version history query. */
+    deliverables?: unknown[];
+  } = {},
+) {
   const row = { ...base, ...over };
   const audit = {
     record: jest.fn().mockResolvedValue(undefined),
@@ -37,6 +47,10 @@ function makeService(over: Partial<typeof base> = {}, opts: { accepted?: boolean
       findUnique: jest.fn().mockResolvedValue({ status: row.status }),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...row, ...data })),
     },
+    milestoneDeliverable: {
+      findFirst: jest.fn().mockResolvedValue(opts.latestVersion ?? null),
+      create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'del-1', ...data })),
+    },
   };
   const prisma = {
     milestone: {
@@ -46,6 +60,7 @@ function makeService(over: Partial<typeof base> = {}, opts: { accepted?: boolean
       updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
     },
     campaign: { findUnique: jest.fn().mockResolvedValue({ id: 'camp-1', brandId: BRAND }) },
+    milestoneDeliverable: { findMany: jest.fn().mockResolvedValue(opts.deliverables ?? []) },
     campaignApplication: {
       findFirst: jest.fn().mockResolvedValue(opts.accepted === false ? null : { id: 'app-1' }),
     },
@@ -208,5 +223,94 @@ describe('listing', () => {
     const { service, prisma } = makeService();
     await service.findForCampaign('camp-1', BRAND);
     expect(prisma.milestone.findMany.mock.calls[0][0].take).toBe(50);
+  });
+});
+
+/**
+ * Deliverable versions.
+ *
+ * `deliverableUrl` was a single column, so resubmitting after a revision
+ * overwrote what came before. The revision counter survived and the evidence
+ * did not — which is exactly what a dispute needs to look at, and exactly what
+ * a creator needs to prove they delivered the first time.
+ */
+describe('every submission is kept', () => {
+  const submitting = { status: MilestoneStatus.IN_PROGRESS as MilestoneStatus };
+
+  it('stores the first submission as version 1', async () => {
+    const { service, tx } = makeService(submitting);
+    await service.submit('ms-1', CREATOR, 'https://cdn.example.com/first.mp4');
+    expect(tx.milestoneDeliverable.create.mock.calls[0][0].data).toMatchObject({
+      milestoneId: 'ms-1',
+      version: 1,
+      url: 'https://cdn.example.com/first.mp4',
+      submittedById: CREATOR,
+    });
+  });
+
+  it('adds a version on resubmission instead of replacing the last one', async () => {
+    const { service, tx } = makeService(
+      { status: MilestoneStatus.REVISION_REQUESTED },
+      { latestVersion: { version: 2 } },
+    );
+    await service.submit('ms-1', CREATOR, 'https://cdn.example.com/third.mp4');
+    expect(tx.milestoneDeliverable.create.mock.calls[0][0].data.version).toBe(3);
+  });
+
+  it('writes the version and the status in one transaction', async () => {
+    // A version row without the status move, or the reverse, would leave the
+    // milestone and its evidence disagreeing.
+    const { service, prisma, tx } = makeService(submitting);
+    await service.submit('ms-1', CREATOR, 'https://cdn.example.com/first.mp4');
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(tx.milestone.update.mock.calls[0][0].data.status).toBe(MilestoneStatus.SUBMITTED);
+  });
+
+  it('keeps the column pointing at the latest version, so existing readers still work', async () => {
+    const { service, tx } = makeService(submitting);
+    await service.submit('ms-1', CREATOR, 'https://cdn.example.com/first.mp4');
+    expect(tx.milestone.update.mock.calls[0][0].data.deliverableUrl).toBe(
+      'https://cdn.example.com/first.mp4',
+    );
+  });
+
+  it('records no version when the submission carries no URL', async () => {
+    const { service, tx } = makeService(submitting);
+    await service.submit('ms-1', CREATOR, undefined);
+    expect(tx.milestoneDeliverable.create).not.toHaveBeenCalled();
+    expect(tx.milestone.update.mock.calls[0][0].data.status).toBe(MilestoneStatus.SUBMITTED);
+  });
+
+  it('still refuses a submission the state machine does not allow, writing nothing', async () => {
+    const { service, tx } = makeService({ status: MilestoneStatus.APPROVED });
+    await expect(service.submit('ms-1', CREATOR, 'https://x.example.com/a.mp4')).rejects.toThrow();
+    expect(tx.milestoneDeliverable.create).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a submission from anyone but the assigned creator', async () => {
+    const { service, tx } = makeService(submitting);
+    await expect(service.submit('ms-1', BRAND, 'https://x.example.com/a.mp4')).rejects.toThrow();
+    expect(tx.milestoneDeliverable.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('reading the version history', () => {
+  it.each([
+    ['the creator who submitted it', CREATOR],
+    ['the brand paying for it', BRAND],
+  ])('lets %s read it', async (_who, userId) => {
+    const { service } = makeService();
+    await expect(service.deliverables('ms-1', userId)).resolves.toEqual([]);
+  });
+
+  it('tells an outsider the milestone does not exist', async () => {
+    const { service } = makeService();
+    await expect(service.deliverables('ms-1', 'nobody')).rejects.toThrow(NotFoundException);
+  });
+
+  it('returns the newest version first', async () => {
+    const { service, prisma } = makeService();
+    await service.deliverables('ms-1', CREATOR);
+    expect(prisma.milestoneDeliverable.findMany.mock.calls[0][0].orderBy).toEqual({ version: 'desc' });
   });
 });

@@ -71,6 +71,15 @@ export class MilestonesController {
     return this.milestones.submit(id, req.user.id, body.deliverableUrl, actor(req));
   }
 
+  @Get('milestones/:id/deliverables')
+  @ApiOperation({
+    summary: 'Every submission of this milestone',
+    description: 'Version history — a resubmission adds a version rather than replacing the last one.',
+  })
+  deliverables(@Param('id') id: string, @Req() req: any) {
+    return this.milestones.deliverables(id, req.user.id);
+  }
+
   @Post('milestones/:id/approve')
   @ApiOperation({
     summary: 'Brand accepts the work',

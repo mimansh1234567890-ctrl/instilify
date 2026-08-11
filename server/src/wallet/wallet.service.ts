@@ -7,7 +7,7 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-prov
 import { LedgerService } from '../ledger/ledger.service';
 import { CashfreePayoutsService, type BeneficiaryDetails } from './cashfree-payouts.service';
 import { DisputeStatus, LedgerAccountType, LedgerDirection } from '@prisma/client';
-import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
+import { TransactionType, TransactionStatus, EscrowStatus, MilestoneStatus } from '@prisma/client';
 
 /**
  * Instilify's cut. One constant, because the two places that charged it had
@@ -138,8 +138,33 @@ export class WalletService {
    * unique, and an existing row is returned instead.
    */
   async fundEscrow(campaignId: string, brandUserId: string, creatorUserId: string, amount: number) {
-    const minor = BigInt(Math.round(amount));
+    if (!Number.isInteger(amount)) {
+      throw new BadRequestException('Amount must be a whole number of paise');
+    }
+    const minor = BigInt(amount);
     if (minor <= 0n) throw new BadRequestException('Amount must be greater than zero');
+
+    /**
+     * The escrow must fund what the two sides actually agreed.
+     *
+     * The brand used to pass any number it liked, so the price a creator
+     * accepted and the money that appeared in escrow were unrelated — a
+     * creator could agree ₹20,000 and find ₹2,000 held. When an accepted offer
+     * exists, it is the authority; the brand may still overfund (paying more
+     * than agreed harms nobody) but never underfund.
+     *
+     * Applications without an agreed price are left alone, so campaigns that
+     * predate negotiation keep working.
+     */
+    const application = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId, creatorId: creatorUserId },
+      select: { agreedAmount: true },
+    });
+    if (application?.agreedAmount != null && minor < application.agreedAmount) {
+      throw new BadRequestException(
+        `The agreed price is ${fromMinor(application.agreedAmount)}; fund at least that`,
+      );
+    }
 
     const { fee: platformFee, net: creatorAmount } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
     const fundingKey = `escrow-fund:${campaignId}:${creatorUserId}:${minor}`;
@@ -211,7 +236,12 @@ export class WalletService {
 
   /** Release escrow to creator (milestone completion). */
   async releaseEscrow(callerUserId: string, escrowId: string, creatorUserId: string, amount: number) {
-    if (!Number.isFinite(amount) || amount <= 0) {
+    // Whole paise only, like funding and payout. `Math.round` below used to
+    // turn 0.5 into 1 paise silently — money that was never asked for.
+    if (!Number.isInteger(amount)) {
+      throw new BadRequestException('Amount must be a whole number of paise');
+    }
+    if (amount <= 0) {
       throw new BadRequestException('Amount must be greater than zero');
     }
 
@@ -248,7 +278,30 @@ export class WalletService {
       throw new BadRequestException('This escrow has not been paid for yet');
     }
 
-    const minor = BigInt(Math.round(amount));
+    /**
+     * Money follows accepted work.
+     *
+     * The escrow and the milestones were two independent systems: a brand
+     * could release the full amount with every milestone still sitting in
+     * SUBMITTED, and approving a milestone did nothing to the money. The
+     * approval step existed and decided nothing.
+     *
+     * Scoped to campaigns that actually use milestones — a simple one-shot
+     * deal has none, and gating those on a milestone that will never exist
+     * would strand the escrow. Where milestones exist, one of them has to have
+     * been accepted before anything moves.
+     */
+    const milestones = await this.prisma.milestone.findMany({
+      where: { campaignId: escrow.campaignId, creatorId: creatorUserId },
+      select: { id: true, status: true },
+    });
+    if (milestones.length > 0 && !milestones.some((m) => m.status === MilestoneStatus.APPROVED || m.status === MilestoneStatus.PAID)) {
+      throw new BadRequestException(
+        'Approve a milestone before releasing — money is released against accepted work',
+      );
+    }
+
+    const minor = BigInt(amount);
 
     // Against what is *left*, not against the original amount. The old check
     // compared every request to `creatorAmount` and nothing ever decremented,
@@ -361,6 +414,24 @@ export class WalletService {
         },
       }),
     ]);
+
+    /**
+     * A fully-settled escrow closes the milestones it paid for.
+     *
+     * PAID was otherwise unreachable — `markPaid` exists but no route calls
+     * it, so every delivered milestone stayed APPROVED forever and neither
+     * party could see which work had actually been paid. Scoped to APPROVED so
+     * it can never run twice on the same row.
+     */
+    if (completesEscrow) {
+      const paidIds = milestones.filter((m) => m.status === MilestoneStatus.APPROVED).map((m) => m.id);
+      if (paidIds.length > 0) {
+        await this.prisma.milestone.updateMany({
+          where: { id: { in: paidIds }, status: MilestoneStatus.APPROVED },
+          data: { status: MilestoneStatus.PAID, paidAt: new Date() },
+        });
+      }
+    }
 
     // Paise, like every other amount this API returns. Dividing by 100 here
     // made this one response speak rupees while `getBalance` next to it spoke

@@ -23,6 +23,8 @@ const openCampaign = {
   status: CampaignStatus.ACTIVE,
   maxCreators: 10,
   acceptedCount: 0,
+  // ₹5,000 in paise. Milestones are allocated out of this.
+  budgetTotal: 500_000n,
 };
 
 function makeService(
@@ -32,6 +34,12 @@ function makeService(
     existingApplication?: unknown;
     /** Rows the conditional slot claim matches. 0 = the campaign is full. */
     slotClaimed?: number;
+    /** Paise already allocated to milestones on this campaign. */
+    allocated?: bigint;
+    /** Escrows still holding money, for the settlement gate. */
+    openEscrows?: unknown[];
+    /** An unresolved dispute, for the settlement gate. */
+    openDispute?: unknown;
   } = {},
 ) {
   const tx = {
@@ -54,7 +62,14 @@ function makeService(
       create: jest.fn().mockResolvedValue({ id: 'app-1' }),
       update: jest.fn().mockResolvedValue({}),
     },
-    milestone: { create: jest.fn().mockResolvedValue({}) },
+    milestone: {
+      create: jest.fn().mockResolvedValue({}),
+      // Budget allocation check: nothing allocated unless a test says so.
+      aggregate: jest.fn().mockResolvedValue({ _sum: { amount: opts.allocated ?? null } }),
+    },
+    // Settlement gates on a terminal status. Nothing outstanding by default.
+    escrow: { findMany: jest.fn().mockResolvedValue(opts.openEscrows ?? []) },
+    dispute: { findFirst: jest.fn().mockResolvedValue(opts.openDispute ?? null) },
     // findMany/count paths want a tuple; updateApplication passes a callback.
     $transaction: jest.fn().mockImplementation((arg: unknown) =>
       typeof arg === 'function' ? (arg as (t: unknown) => unknown)(tx) : Promise.resolve([[], 0]),
@@ -181,6 +196,99 @@ describe('addMilestone', () => {
     const { service, prisma } = makeService({ campaign: openCampaign });
     await service.addMilestone('camp-1', BRAND, { title: 'Draft', amount: 1000 } as never);
     expect(prisma.milestone.create).toHaveBeenCalled();
+  });
+
+  /**
+   * The milestones have to add up to the campaign, or the deal is worth two
+   * different numbers depending on which record you read.
+   */
+  it('refuses a milestone that overruns the campaign budget', async () => {
+    const { service } = makeService({ campaign: openCampaign, allocated: 400_000n });
+    await expect(
+      service.addMilestone('camp-1', BRAND, { title: 'Too big', amount: 200_000 } as never),
+    ).rejects.toThrow('unallocated');
+  });
+
+  it('allows a milestone that exactly finishes the budget', async () => {
+    const { service, prisma } = makeService({ campaign: openCampaign, allocated: 400_000n });
+    await service.addMilestone('camp-1', BRAND, { title: 'Last', amount: 100_000 } as never);
+    expect(prisma.milestone.create).toHaveBeenCalled();
+  });
+
+  it('says so plainly when nothing is left rather than offering ₹0', async () => {
+    const { service } = makeService({ campaign: openCampaign, allocated: 500_000n });
+    await expect(
+      service.addMilestone('camp-1', BRAND, { title: 'One more', amount: 1 } as never),
+    ).rejects.toThrow('fully allocated');
+  });
+
+  it('rejects a sub-paise milestone amount', async () => {
+    const { service } = makeService({ campaign: openCampaign });
+    await expect(
+      service.addMilestone('camp-1', BRAND, { title: 'x', amount: 10.5 } as never),
+    ).rejects.toThrow('whole number of paise');
+  });
+
+  it('rejects a negative milestone amount', async () => {
+    const { service } = makeService({ campaign: openCampaign });
+    await expect(
+      service.addMilestone('camp-1', BRAND, { title: 'x', amount: -1 } as never),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+/**
+ * A campaign cannot be declared over while it still owes money.
+ *
+ * `status` is an ordinary editable field, so this was a one-line PATCH away:
+ * mark the campaign COMPLETED with a funded escrow still holding the creator's
+ * money, and the deal reads as finished to both parties while someone is still
+ * waiting to be paid.
+ */
+describe('closing a campaign', () => {
+  const heldEscrow = { id: 'esc-1', amount: 100_000n, creatorAmount: 95_000n, releasedAmount: 0n };
+
+  it.each([CampaignStatus.COMPLETED, CampaignStatus.CANCELLED, CampaignStatus.ARCHIVED])(
+    'refuses %s while an escrow still holds money',
+    async (status) => {
+      const { service } = makeService({ campaign: openCampaign, openEscrows: [heldEscrow] });
+      await expect(service.update('camp-1', BRAND, { status })).rejects.toThrow('still holds');
+    },
+  );
+
+  it('names the outstanding amount so the brand knows what to release', async () => {
+    const { service } = makeService({
+      campaign: openCampaign,
+      openEscrows: [{ ...heldEscrow, releasedAmount: 20_000n }],
+    });
+    await expect(
+      service.update('camp-1', BRAND, { status: CampaignStatus.COMPLETED }),
+    ).rejects.toThrow('750');
+  });
+
+  it('refuses while a dispute is unresolved, even with the escrow settled', async () => {
+    const { service } = makeService({ campaign: openCampaign, openDispute: { id: 'dis-1' } });
+    await expect(
+      service.update('camp-1', BRAND, { status: CampaignStatus.COMPLETED }),
+    ).rejects.toThrow('open dispute');
+  });
+
+  it('allows it once nothing is outstanding', async () => {
+    const { service, prisma } = makeService({ campaign: openCampaign });
+    await service.update('camp-1', BRAND, { status: CampaignStatus.COMPLETED });
+    expect(prisma.campaign.update).toHaveBeenCalled();
+  });
+
+  it('does not gate an ordinary edit that leaves the status alone', async () => {
+    const { service, prisma } = makeService({ campaign: openCampaign, openEscrows: [heldEscrow] });
+    await service.update('camp-1', BRAND, { title: 'Renamed' });
+    expect(prisma.campaign.update).toHaveBeenCalled();
+  });
+
+  it('does not gate a move to PAUSED — the deal is not over', async () => {
+    const { service, prisma } = makeService({ campaign: openCampaign, openEscrows: [heldEscrow] });
+    await service.update('camp-1', BRAND, { status: CampaignStatus.PAUSED });
+    expect(prisma.campaign.update).toHaveBeenCalled();
   });
 });
 
