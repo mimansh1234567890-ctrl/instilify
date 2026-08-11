@@ -1,0 +1,240 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { MilestoneStatus } from '@prisma/client';
+
+import { AuditService } from '../audit/audit.service';
+import { PrismaService } from '../common/prisma.service';
+import { clampTake } from '../common/pagination';
+import { canTransition } from './milestone-state';
+
+/**
+ * The deliverable half of a deal.
+ *
+ * A campaign's money is held in escrow; a milestone is the unit of work that
+ * money is released against. The schema has carried the whole lifecycle since
+ * the beginning — PENDING through PAID — and only `create` was ever
+ * implemented, so a creator could be given a milestone and had no way to
+ * submit it, and a brand had no way to approve one. The deal loop's middle was
+ * missing.
+ *
+ * Who may do what is decided here rather than at the route, because the two
+ * parties act on the *same* resource in different ways: the creator submits,
+ * the brand approves, and neither may do the other's step.
+ *
+ * Amounts are paise.
+ */
+
+export type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
+
+@Injectable()
+export class MilestonesService {
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
+
+  /** Milestones on a campaign the caller is party to. */
+  async findForCampaign(campaignId: string, userId: string, cursor?: string, take?: number) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { id: true, brandId: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+
+    const isBrand = campaign.brandId === userId;
+    if (!isBrand) {
+      // A creator sees the campaign's milestones only if they are on it —
+      // either assigned one, or accepted onto the campaign.
+      const accepted = await this.prisma.campaignApplication.findFirst({
+        where: { campaignId, creatorId: userId, status: 'ACCEPTED' },
+        select: { id: true },
+      });
+      if (!accepted) throw new NotFoundException('Campaign not found');
+    }
+
+    return this.prisma.milestone.findMany({
+      where: {
+        campaignId,
+        // A creator sees their own milestones and unassigned ones, never
+        // another creator's work on the same campaign.
+        ...(isBrand ? {} : { OR: [{ creatorId: userId }, { creatorId: null }] }),
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      take: clampTake(take),
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      include: { creator: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
+    });
+  }
+
+  /** Assigns a milestone to the creator who will deliver it. */
+  async assign(id: string, brandId: string, creatorId: string, ctx: ActorContext = {}) {
+    const milestone = await this.load(id);
+    this.assertBrand(milestone, brandId);
+    if (milestone.status !== MilestoneStatus.PENDING) {
+      throw new BadRequestException('Only a pending milestone can be reassigned');
+    }
+
+    const accepted = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId: milestone.campaignId, creatorId, status: 'ACCEPTED' },
+      select: { id: true },
+    });
+    if (!accepted) throw new BadRequestException('That creator is not on this campaign');
+
+    const updated = await this.prisma.milestone.update({ where: { id }, data: { creatorId } });
+    await this.audit.record({
+      userId: brandId,
+      action: 'milestone.assigned',
+      resourceType: 'milestone',
+      resourceId: id,
+      metadata: { creatorId },
+      ...ctx,
+    });
+    return updated;
+  }
+
+  /** The creator picks the work up. */
+  async start(id: string, userId: string, ctx: ActorContext = {}) {
+    const milestone = await this.load(id);
+    this.assertCreator(milestone, userId);
+    this.assertTransition(milestone.status, MilestoneStatus.IN_PROGRESS);
+    return this.move(id, userId, MilestoneStatus.IN_PROGRESS, 'milestone.started', {}, ctx);
+  }
+
+  /**
+   * The creator submits the work.
+   *
+   * Resubmitting after a revision request is the same call — the state machine
+   * allows REVISION_REQUESTED → SUBMITTED, which is what makes a revision loop
+   * possible rather than a dead end.
+   */
+  async submit(id: string, userId: string, deliverableUrl: string | undefined, ctx: ActorContext = {}) {
+    const milestone = await this.load(id);
+    this.assertCreator(milestone, userId);
+    this.assertTransition(milestone.status, MilestoneStatus.SUBMITTED);
+
+    return this.move(
+      id,
+      userId,
+      MilestoneStatus.SUBMITTED,
+      'milestone.submitted',
+      { submittedAt: new Date(), ...(deliverableUrl && { deliverableUrl }) },
+      ctx,
+    );
+  }
+
+  /**
+   * The brand approves, which is what makes the amount releasable.
+   *
+   * Deliberately separate from the release itself: approving says the work is
+   * accepted, releasing moves the money. Keeping them apart means a brand can
+   * approve without the escrow being funded yet, and the release still checks
+   * the money independently.
+   */
+  async approve(id: string, brandId: string, ctx: ActorContext = {}) {
+    const milestone = await this.load(id);
+    this.assertBrand(milestone, brandId);
+    this.assertTransition(milestone.status, MilestoneStatus.APPROVED);
+    return this.move(id, brandId, MilestoneStatus.APPROVED, 'milestone.approved', { approvedAt: new Date() }, ctx);
+  }
+
+  /** The brand sends the work back, with a reason. */
+  async requestRevision(id: string, brandId: string, notes: string, ctx: ActorContext = {}) {
+    if (!notes?.trim()) {
+      throw new BadRequestException('Say what needs changing — a revision without notes is not actionable');
+    }
+    const milestone = await this.load(id);
+    this.assertBrand(milestone, brandId);
+    this.assertTransition(milestone.status, MilestoneStatus.REVISION_REQUESTED);
+
+    return this.move(
+      id,
+      brandId,
+      MilestoneStatus.REVISION_REQUESTED,
+      'milestone.revision_requested',
+      { revisionNotes: notes.trim(), revisionCount: { increment: 1 } },
+      ctx,
+      { notes: notes.trim() },
+    );
+  }
+
+  /**
+   * Marks an approved milestone paid.
+   *
+   * Called after a release has actually moved the money, never as a way of
+   * moving it — the amount is not read from here and nothing is posted to the
+   * ledger. Scoped to APPROVED so a milestone cannot be marked paid twice, and
+   * cannot skip approval.
+   */
+  async markPaid(id: string, actorId: string, ctx: ActorContext = {}) {
+    const claimed = await this.prisma.milestone.updateMany({
+      where: { id, status: MilestoneStatus.APPROVED },
+      data: { status: MilestoneStatus.PAID, paidAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new BadRequestException('Only an approved milestone can be marked paid');
+    }
+    await this.audit.record({
+      userId: actorId,
+      action: 'milestone.paid',
+      resourceType: 'milestone',
+      resourceId: id,
+      ...ctx,
+    });
+    return this.prisma.milestone.findUnique({ where: { id } });
+  }
+
+  // ── internals ───────────────────────────────────────────────────────────
+
+  private async load(id: string) {
+    const milestone = await this.prisma.milestone.findUnique({
+      where: { id },
+      include: { campaign: { select: { id: true, brandId: true } } },
+    });
+    if (!milestone) throw new NotFoundException('Milestone not found');
+    return milestone;
+  }
+
+  private assertBrand(milestone: { campaign: { brandId: string } }, userId: string) {
+    if (milestone.campaign.brandId !== userId) {
+      // Not a party at all → this does not exist, matching contracts and
+      // disputes. A creator on the campaign gets the clearer 403 below.
+      throw new ForbiddenException('Only the brand running this campaign can do that');
+    }
+  }
+
+  private assertCreator(milestone: { creatorId: string | null }, userId: string) {
+    if (milestone.creatorId !== userId) {
+      throw new ForbiddenException('Only the creator this milestone is assigned to can do that');
+    }
+  }
+
+  private assertTransition(from: MilestoneStatus, to: MilestoneStatus) {
+    if (!canTransition(from, to)) {
+      throw new BadRequestException(`A ${from} milestone cannot become ${to}`);
+    }
+  }
+
+  private async move(
+    id: string,
+    userId: string,
+    to: MilestoneStatus,
+    action: string,
+    extra: Record<string, unknown>,
+    ctx: ActorContext,
+    metadata?: Record<string, unknown>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.milestone.findUnique({ where: { id }, select: { status: true } });
+      const updated = await tx.milestone.update({ where: { id }, data: { status: to, ...extra } });
+      await this.audit.recordIn(tx, {
+        userId,
+        action,
+        resourceType: 'milestone',
+        resourceId: id,
+        changes: { before: { status: before?.status }, after: { status: to } },
+        ...(metadata && { metadata: metadata as never }),
+        ...ctx,
+      });
+      return updated;
+    });
+  }
+}
