@@ -3,7 +3,35 @@ import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+/**
+ * Refuses to seed anything that is not obviously a local development database.
+ *
+ * This script creates accounts whose password is `password123`. Run against a
+ * production URL — a mistyped env var, a shell with the wrong DATABASE_URL
+ * exported — it would plant working credentials in the live system, and the
+ * demo brand and creator would be real logins. There was no guard at all.
+ *
+ * The check is deliberately conservative: a recognised local host, or an
+ * explicit ALLOW_SEED=1 for the rare case of seeding a remote scratch
+ * database on purpose.
+ */
+function assertSeedable(): void {
+  const url = process.env.DATABASE_URL ?? '';
+  if (!url) throw new Error('DATABASE_URL is not set');
+  if (process.env.ALLOW_SEED === '1') return;
+
+  const isLocal = /@(localhost|127\.0\.0\.1|postgres|host\.docker\.internal)[:/]/.test(url);
+  const looksLikeTestDb = /instilify_e2e|_test\b/.test(url);
+  if (process.env.NODE_ENV === 'production' || (!isLocal && !looksLikeTestDb)) {
+    throw new Error(
+      'Refusing to seed: DATABASE_URL does not look like a local development database. ' +
+        'This script creates accounts with a known password. Set ALLOW_SEED=1 to override deliberately.',
+    );
+  }
+}
+
 async function main() {
+  assertSeedable();
   console.log('🌱 Seeding Instilify database...');
 
   // ── Demo Users ──

@@ -196,6 +196,11 @@ class ApiClient {
 
   async logout() {
     if (this.refreshToken) {
+      // Deliberately swallowed. Telling the server to revoke the token is the
+      // preferred outcome, but signing out locally must happen either way — a
+      // user on a dead network who taps Log out has to end up logged out, not
+      // stuck in a session because the request failed. The token is revoked
+      // server-side on next use anyway, since rotation detects a replay.
       await this.request('/auth/logout', {
         method: 'POST',
         body: { refreshToken: this.refreshToken },

@@ -172,8 +172,13 @@ export class AuthService {
       });
       await this.prisma.creatorProfile.create({ data: { userId: user.id } });
 
-      // Send welcome email
-      this.emailService.sendWelcome(payload.email, payload.name || 'User').catch(() => {});
+      // Send welcome email (non-blocking). Logged rather than swallowed: the
+      // email/password path already logs this, and a silently discarded
+      // failure here meant a broken mail service was invisible to anyone who
+      // signed up with Google.
+      this.emailService.sendWelcome(payload.email, payload.name || 'User').catch((err) => {
+        console.error('Welcome email failed:', err.message);
+      });
     }
 
     const tokens = await this.issueTokens(user.id, user.email, user.role);
