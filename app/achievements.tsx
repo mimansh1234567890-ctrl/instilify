@@ -5,10 +5,11 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function AchievementsScreen() {
+function AchievementsScreenContent() {
   const router = useRouter();
 
   const stats = { level: 14, title: 'Rising Star', xp: 7420, xpNext: 10000 };
@@ -141,3 +142,15 @@ const s = StyleSheet.create({
   progressFill: { height: 4, borderRadius: 2, backgroundColor: palette.primary },
   progressPct: { fontSize: 12, fontWeight: '700', color: palette.textDim },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function AchievementsScreen() {
+  return (
+    <FeatureGate feature="achievements">
+      <AchievementsScreenContent />
+    </FeatureGate>
+  );
+}

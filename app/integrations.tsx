@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -48,7 +49,7 @@ const categories = [
   { key: 'storage', label: 'Storage' },
 ];
 
-export default function IntegrationsScreen() {
+function IntegrationsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [toggles, setToggles] = useState<Record<string, boolean>>(
@@ -194,3 +195,15 @@ const s = StyleSheet.create({
   apiBtn: { backgroundColor: alpha(palette.primary, 0.12), paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md },
   apiBtnText: { fontSize: 11, fontWeight: '700', color: palette.primary },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function IntegrationsScreen() {
+  return (
+    <FeatureGate feature="integrations">
+      <IntegrationsScreenContent />
+    </FeatureGate>
+  );
+}

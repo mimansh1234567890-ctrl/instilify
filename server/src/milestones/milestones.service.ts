@@ -1,9 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { MilestoneStatus } from '@prisma/client';
+import { DeliverableStatus, MilestoneStatus, NotificationType } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
+import { fromMinor } from '../common/money';
 import { canTransition } from './milestone-state';
 
 /**
@@ -30,6 +32,7 @@ export class MilestonesService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private notifier: DealNotifier,
   ) {}
 
   /** Milestones on a campaign the caller is party to. */
@@ -75,9 +78,39 @@ export class MilestonesService {
 
     const accepted = await this.prisma.campaignApplication.findFirst({
       where: { campaignId: milestone.campaignId, creatorId, status: 'ACCEPTED' },
-      select: { id: true },
+      select: { id: true, agreedAmount: true },
     });
     if (!accepted) throw new BadRequestException('That creator is not on this campaign');
+
+    /**
+     * A creator's milestones have to add up to what they were promised.
+     *
+     * The campaign-level check only kept the total under the campaign budget,
+     * which says nothing about any individual deal: a creator agreed at
+     * ₹3,000 could be handed ₹8,000 of milestones on a ₹50,000 campaign, and
+     * every object involved would still look internally consistent. This is
+     * the invariant the audit actually asked for — the sum of the work equals
+     * the price of the work.
+     *
+     * Checked as an upper bound at assignment because milestones are assigned
+     * one at a time; the deal is only *complete* when they sum to exactly the
+     * agreed amount, which is what `assertFullyAllocated` below is for.
+     */
+    if (accepted.agreedAmount != null) {
+      const assigned = await this.prisma.milestone.aggregate({
+        where: { campaignId: milestone.campaignId, creatorId, id: { not: id } },
+        _sum: { amount: true },
+      });
+      const total = (assigned._sum.amount ?? 0n) + milestone.amount;
+      if (total > accepted.agreedAmount) {
+        const left = accepted.agreedAmount - (assigned._sum.amount ?? 0n);
+        throw new BadRequestException(
+          left > 0n
+            ? `This creator agreed at ${fromMinor(accepted.agreedAmount)}; only ${fromMinor(left)} of that is unassigned`
+            : `This creator's milestones already account for the whole ${fromMinor(accepted.agreedAmount)} agreed`,
+        );
+      }
+    }
 
     const updated = await this.prisma.milestone.update({ where: { id }, data: { creatorId } });
     await this.audit.record({
@@ -111,7 +144,7 @@ export class MilestonesService {
     this.assertCreator(milestone, userId);
     this.assertTransition(milestone.status, MilestoneStatus.SUBMITTED);
 
-    return this.prisma.$transaction(async (tx) => {
+    const submitted = await this.prisma.$transaction(async (tx) => {
       /**
        * Each submission is kept as its own version.
        *
@@ -157,6 +190,17 @@ export class MilestonesService {
 
       return updated;
     });
+
+    await this.notifier.notify({
+      userId: milestone.campaign.brandId,
+      key: `milestone.submitted:${id}:${milestone.revisionCount}`,
+      type: NotificationType.MILESTONE,
+      title: 'Work submitted for review',
+      body: `"${milestone.title}" is ready for you to look at.`,
+      data: { milestoneId: id, campaignId: milestone.campaignId },
+    });
+
+    return submitted;
   }
 
   /** Every submission of this milestone, newest first. Parties only. */
@@ -184,7 +228,26 @@ export class MilestonesService {
     const milestone = await this.load(id);
     this.assertBrand(milestone, brandId);
     this.assertTransition(milestone.status, MilestoneStatus.APPROVED);
-    return this.move(id, brandId, MilestoneStatus.APPROVED, 'milestone.approved', { approvedAt: new Date() }, ctx);
+    const updated = await this.move(
+      id,
+      brandId,
+      MilestoneStatus.APPROVED,
+      'milestone.approved',
+      { approvedAt: new Date() },
+      ctx,
+    );
+    await this.recordVerdict(id, brandId, DeliverableStatus.APPROVED, '');
+    if (milestone.creatorId) {
+      await this.notifier.notify({
+        userId: milestone.creatorId,
+        key: `milestone.approved:${id}`,
+        type: NotificationType.MILESTONE,
+        title: 'Your work was approved',
+        body: `"${milestone.title}" has been accepted. Payment is released against approved work.`,
+        data: { milestoneId: id, campaignId: milestone.campaignId },
+      });
+    }
+    return updated;
   }
 
   /** The brand sends the work back, with a reason. */
@@ -196,7 +259,7 @@ export class MilestonesService {
     this.assertBrand(milestone, brandId);
     this.assertTransition(milestone.status, MilestoneStatus.REVISION_REQUESTED);
 
-    return this.move(
+    const updated = await this.move(
       id,
       brandId,
       MilestoneStatus.REVISION_REQUESTED,
@@ -205,6 +268,18 @@ export class MilestonesService {
       ctx,
       { notes: notes.trim() },
     );
+    await this.recordVerdict(id, brandId, DeliverableStatus.REVISION_REQUESTED, notes.trim());
+    if (milestone.creatorId) {
+      await this.notifier.notify({
+        userId: milestone.creatorId,
+        key: `milestone.revision:${id}:${milestone.revisionCount}`,
+        type: NotificationType.MILESTONE,
+        title: 'Changes requested',
+        body: notes.trim().slice(0, 200),
+        data: { milestoneId: id, campaignId: milestone.campaignId },
+      });
+    }
+    return updated;
   }
 
   /**
@@ -234,6 +309,37 @@ export class MilestonesService {
   }
 
   // ── internals ───────────────────────────────────────────────────────────
+
+  /**
+   * Records the brand's verdict against the version it was actually about.
+   *
+   * `revisionNotes` lived on the milestone, so the third revision's notes
+   * overwrote the second's and the history said only what the brand thought
+   * last. A dispute has to be able to ask "what was said about version 2",
+   * which needs the answer stored beside version 2.
+   *
+   * Scoped to the newest SUBMITTED version: a verdict lands on the work that
+   * was under review, and re-approving cannot rewrite a version already judged.
+   */
+  private async recordVerdict(
+    milestoneId: string,
+    reviewerId: string,
+    status: DeliverableStatus,
+    comments: string,
+  ) {
+    const latest = await this.prisma.milestoneDeliverable.findFirst({
+      where: { milestoneId, status: DeliverableStatus.SUBMITTED },
+      orderBy: { version: 'desc' },
+      select: { id: true },
+    });
+    // A milestone can be approved without any file having been uploaded —
+    // nothing to stamp, and that is not an error.
+    if (!latest) return;
+    await this.prisma.milestoneDeliverable.update({
+      where: { id: latest.id },
+      data: { status, reviewComments: comments, reviewedById: reviewerId, reviewedAt: new Date() },
+    });
+  }
 
   private async load(id: string) {
     const milestone = await this.prisma.milestone.findUnique({

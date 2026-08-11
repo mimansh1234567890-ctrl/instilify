@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Put, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -100,6 +100,16 @@ export class CampaignsController {
   @Post(':id/apply')
   async apply(@Param('id') id: string, @Req() req: any, @Body() body: ApplyDto) {
     return this.campaignsService.apply(id, req.user.id, body.pitch, body.proposedRate);
+  }
+
+  @Get('applications/:appId')
+  @ApiOperation({
+    summary: 'One application',
+    description:
+      'Reading it as the brand marks it VIEWED — the creator then sees that it was opened.',
+  })
+  findApplication(@Param('appId') appId: string, @Req() req: any) {
+    return this.campaignsService.findApplication(appId, req.user.id);
   }
 
   // The brand accepts or rejects applications to its own campaign.

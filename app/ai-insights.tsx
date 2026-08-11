@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function AIInsightsScreen() {
+function AIInsightsScreenContent() {
   const router = useRouter();
   const [expandedInsight, setExpandedInsight] = useState<number | null>(0);
 
@@ -133,3 +134,15 @@ const s = StyleSheet.create({
   chatCTATitle: { fontSize: 15, fontWeight: '700', color: '#fff' },
   chatCTADesc: { fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function AIInsightsScreen() {
+  return (
+    <FeatureGate feature="ai">
+      <AIInsightsScreenContent />
+    </FeatureGate>
+  );
+}

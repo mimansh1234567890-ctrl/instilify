@@ -5,8 +5,10 @@ import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
+import { AuditService } from '../audit/audit.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { CashfreePayoutsService, type BeneficiaryDetails } from './cashfree-payouts.service';
-import { DisputeStatus, LedgerAccountType, LedgerDirection } from '@prisma/client';
+import { DisputeStatus, LedgerAccountType, LedgerDirection, NotificationType } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus, MilestoneStatus } from '@prisma/client';
 
 /**
@@ -23,7 +25,8 @@ export class WalletService {
     // behind it, so a second one can be added without touching this file.
     @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
     private ledger: LedgerService,
-    // Connect onboarding is not part of the payment interface — it is
+    private audit: AuditService,
+    private notifier: DealNotifier,
     // Beneficiary registration is provider-specific account setup and is not
     // part of the PaymentProvider interface, so it stays on its own service.
     private payouts: CashfreePayoutsService,
@@ -160,9 +163,21 @@ export class WalletService {
       where: { campaignId, creatorId: creatorUserId },
       select: { agreedAmount: true },
     });
-    if (application?.agreedAmount != null && minor < application.agreedAmount) {
+    /**
+     * The escrow funds the agreed price exactly.
+     *
+     * This was a floor rather than an equality — underfunding was refused,
+     * overfunding waved through on the reasoning that a brand may pay more
+     * than it promised. That is a nicety that costs the invariant: with any
+     * amount above the agreement allowed, "what is this deal worth" still has
+     * two answers, and the difference sits in escrow belonging to a milestone
+     * that does not exist. Partial funding is deliberately **not** supported;
+     * if it is ever wanted it needs its own workflow and its own tests, not a
+     * loose comparison here.
+     */
+    if (application?.agreedAmount != null && minor !== application.agreedAmount) {
       throw new BadRequestException(
-        `The agreed price is ${fromMinor(application.agreedAmount)}; fund at least that`,
+        `The agreed price is ${fromMinor(application.agreedAmount)} — fund exactly that`,
       );
     }
 
@@ -216,6 +231,14 @@ export class WalletService {
       data: { paymentIntentId: paymentIntent.providerRef },
     });
 
+    await this.audit.record({
+      userId: brandUserId,
+      action: 'escrow.funded',
+      resourceType: 'escrow',
+      resourceId: escrow.id,
+      metadata: { campaignId, creatorId: creatorUserId, amount: minor.toString() },
+    });
+
     await this.prisma.transaction.create({
       data: {
         userId: brandUserId,
@@ -235,7 +258,13 @@ export class WalletService {
   }
 
   /** Release escrow to creator (milestone completion). */
-  async releaseEscrow(callerUserId: string, escrowId: string, creatorUserId: string, amount: number) {
+  async releaseEscrow(
+    callerUserId: string,
+    escrowId: string,
+    creatorUserId: string,
+    amount: number,
+    milestoneId?: string,
+  ) {
     // Whole paise only, like funding and payout. `Math.round` below used to
     // turn 0.5 into 1 paise silently — money that was never asked for.
     if (!Number.isInteger(amount)) {
@@ -279,26 +308,70 @@ export class WalletService {
     }
 
     /**
-     * Money follows accepted work.
+     * Money follows accepted work, and it pays for a *named* piece of it.
      *
      * The escrow and the milestones were two independent systems: a brand
-     * could release the full amount with every milestone still sitting in
-     * SUBMITTED, and approving a milestone did nothing to the money. The
-     * approval step existed and decided nothing.
+     * could release the full amount with every milestone still in SUBMITTED,
+     * and approving a milestone did nothing to the money. The first version of
+     * this check only asked whether *some* approved milestone existed, which
+     * still let one approval justify every release on the campaign.
      *
-     * Scoped to campaigns that actually use milestones — a simple one-shot
-     * deal has none, and gating those on a milestone that will never exist
-     * would strand the escrow. Where milestones exist, one of them has to have
-     * been accepted before anything moves.
+     * So the release now names the milestone it settles, and that milestone
+     * has to belong to this deal, be approved, be covered by what the escrow
+     * still holds, and not already have been paid.
+     *
+     * Scoped to campaigns that actually use milestones — a one-shot deal has
+     * none, and gating those on a milestone that will never exist would strand
+     * the escrow with no way to pay the creator.
      */
     const milestones = await this.prisma.milestone.findMany({
       where: { campaignId: escrow.campaignId, creatorId: creatorUserId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, amount: true },
     });
-    if (milestones.length > 0 && !milestones.some((m) => m.status === MilestoneStatus.APPROVED || m.status === MilestoneStatus.PAID)) {
-      throw new BadRequestException(
-        'Approve a milestone before releasing — money is released against accepted work',
-      );
+
+    let target: { id: string; status: MilestoneStatus; amount: bigint } | null = null;
+    if (milestones.length > 0) {
+      if (!milestoneId) {
+        throw new BadRequestException('Name the milestone this release pays for');
+      }
+      // Belongs to the deal: this list is already scoped to the escrow's
+      // campaign and its payee, so anything outside it is not part of it.
+      target = milestones.find((m) => m.id === milestoneId) ?? null;
+      if (!target) {
+        throw new BadRequestException('That milestone is not part of this deal');
+      }
+      if (target.status === MilestoneStatus.PAID) {
+        throw new BadRequestException('That milestone has already been paid');
+      }
+      if (target.status !== MilestoneStatus.APPROVED) {
+        throw new BadRequestException(
+          'Approve the milestone before releasing against it — money is released against accepted work',
+        );
+      }
+      /**
+       * What a milestone is worth *to the creator*.
+       *
+       * `milestone.amount` is the deal value — what the brand agreed to pay.
+       * The escrow releases from `creatorAmount`, which is that figure after
+       * the platform fee was withheld at funding, so comparing the release
+       * against the gross amount asks for money the escrow does not hold. On a
+       * ₹3,000 milestone with a 5% fee the creator's share is ₹2,850.
+       *
+       * The final unpaid milestone sweeps whatever is left instead of taking
+       * its computed share, so integer division can never strand a stray paise
+       * in the escrow with no milestone able to claim it.
+       */
+      const unpaid = milestones.filter((m) => m.status !== MilestoneStatus.PAID);
+      const expected =
+        unpaid.length === 1
+          ? escrow.creatorAmount - escrow.releasedAmount
+          : (target.amount * escrow.creatorAmount) / escrow.amount;
+
+      if (BigInt(amount) !== expected) {
+        throw new BadRequestException(
+          `That milestone pays ${fromMinor(expected)} after the platform fee — release exactly that`,
+        );
+      }
     }
 
     const minor = BigInt(amount);
@@ -416,27 +489,49 @@ export class WalletService {
     ]);
 
     /**
-     * A fully-settled escrow closes the milestones it paid for.
+     * The release closes the milestone it just paid for.
      *
      * PAID was otherwise unreachable — `markPaid` exists but no route calls
      * it, so every delivered milestone stayed APPROVED forever and neither
-     * party could see which work had actually been paid. Scoped to APPROVED so
-     * it can never run twice on the same row.
+     * party could see which work had actually been paid. Conditional on
+     * APPROVED so it can never run twice on the same row.
      */
-    if (completesEscrow) {
-      const paidIds = milestones.filter((m) => m.status === MilestoneStatus.APPROVED).map((m) => m.id);
-      if (paidIds.length > 0) {
-        await this.prisma.milestone.updateMany({
-          where: { id: { in: paidIds }, status: MilestoneStatus.APPROVED },
-          data: { status: MilestoneStatus.PAID, paidAt: new Date() },
-        });
-      }
+    if (target) {
+      await this.prisma.milestone.updateMany({
+        where: { id: target.id, status: MilestoneStatus.APPROVED },
+        data: { status: MilestoneStatus.PAID, paidAt: new Date() },
+      });
     }
 
     // Paise, like every other amount this API returns. Dividing by 100 here
     // made this one response speak rupees while `getBalance` next to it spoke
     // paise — the app then had to know which was which, and that is exactly
     // how a hundredfold error gets in.
+    // Money moving was the one thing with no audit row. Every other step of a
+    // deal wrote one, so the ledger knew what happened and the deal history
+    // did not.
+    await this.audit.record({
+      userId: callerUserId,
+      action: 'escrow.released',
+      resourceType: 'escrow',
+      resourceId: escrowId,
+      metadata: {
+        amount: creatorPayout.toString(),
+        fee: platformFee.toString(),
+        creatorId: creatorUserId,
+        ...(target && { milestoneId: target.id }),
+      },
+    });
+
+    await this.notifier.notify({
+      userId: creatorUserId,
+      key: `escrow.released:${escrowId}:${newReleased}`,
+      type: NotificationType.PAYMENT,
+      title: 'You have been paid',
+      body: `${fromMinor(creatorPayout)} has been released to your balance.`,
+      data: { escrowId, campaignId: escrow.campaignId },
+    });
+
     return { released: creatorPayout, fee: platformFee };
   }
 

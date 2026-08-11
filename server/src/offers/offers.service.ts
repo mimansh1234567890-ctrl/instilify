@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ApplicationStatus, OfferStatus } from '@prisma/client';
+import { ApplicationStatus, NotificationType, OfferStatus } from '@prisma/client';
+import { fromMinor } from '../common/money';
 
 import { AuditService } from '../audit/audit.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 
@@ -32,6 +34,8 @@ export type OfferTerms = {
   revisionLimit?: number;
   usageRights?: string;
   exclusivityDays?: number;
+  /** ISO date. After this the offer lapses on its own. */
+  expiresAt?: string;
 };
 
 export type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
@@ -41,6 +45,7 @@ export class OffersService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private notifier: DealNotifier,
   ) {}
 
   /** The negotiation history, newest first. Parties only. */
@@ -67,6 +72,13 @@ export class OffersService {
       throw new BadRequestException('Offer must be a whole number of paise greater than zero');
     }
 
+    // A deadline in the past is not a deadline; it is an offer that is dead on
+    // arrival, and silently accepting one would make `expiresAt` meaningless.
+    const expiresAt = terms.expiresAt ? new Date(terms.expiresAt) : null;
+    if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date())) {
+      throw new BadRequestException('An offer cannot expire in the past');
+    }
+
     const application = await this.loadApplication(applicationId, userId);
     if (application.agreedAmount !== null) {
       throw new BadRequestException('This application already has an agreed price');
@@ -78,7 +90,7 @@ export class OffersService {
       throw new BadRequestException('This application is closed');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       // Supersede the live offer. Conditional on PENDING so two simultaneous
       // counters cannot both leave an open offer behind.
       await tx.offer.updateMany({
@@ -97,9 +109,32 @@ export class OffersService {
           revisionLimit: terms.revisionLimit ?? null,
           usageRights: terms.usageRights?.trim() ?? '',
           exclusivityDays: terms.exclusivityDays ?? null,
+          expiresAt: expiresAt,
           status: OfferStatus.PENDING,
         },
         include: { proposedBy: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
+      });
+
+      /**
+       * The application is now visibly under negotiation.
+       *
+       * NEGOTIATING is not settable by hand — it means an offer actually
+       * exists, so it is written here, where one just did. Conditional on the
+       * statuses that precede it so a live negotiation cannot drag an accepted
+       * or rejected application backwards.
+       */
+      await tx.campaignApplication.updateMany({
+        where: {
+          id: applicationId,
+          status: {
+            in: [
+              ApplicationStatus.PENDING,
+              ApplicationStatus.VIEWED,
+              ApplicationStatus.SHORTLISTED,
+            ],
+          },
+        },
+        data: { status: ApplicationStatus.NEGOTIATING },
       });
 
       await this.audit.recordIn(tx, {
@@ -113,6 +148,20 @@ export class OffersService {
 
       return offer;
     });
+
+    // The other party is the one waiting on this.
+    const other =
+      application.creatorId === userId ? application.campaign.brandId : application.creatorId;
+    await this.notifier.notify({
+      userId: other,
+      key: `offer.proposed:${created.id}`,
+      type: NotificationType.APPLICATION,
+      title: 'New offer',
+      body: `${fromMinor(created.amount)} — open it to accept or counter.`,
+      data: { offerId: created.id, applicationId },
+    });
+
+    return created;
   }
 
   /**
@@ -126,6 +175,9 @@ export class OffersService {
   async accept(offerId: string, userId: string, ctx: ActorContext = {}) {
     const offer = await this.loadOffer(offerId, userId);
 
+    if (offer.status === OfferStatus.EXPIRED) {
+      throw new BadRequestException('That offer has expired — ask for a fresh one');
+    }
     if (offer.status !== OfferStatus.PENDING) {
       throw new BadRequestException('Only the current offer can be accepted');
     }
@@ -207,7 +259,32 @@ export class OffersService {
     const offer = await this.prisma.offer.findUnique({ where: { id: offerId } });
     if (!offer) throw new NotFoundException('Offer not found');
     await this.loadApplication(offer.applicationId, userId);
-    return offer;
+    return this.lapseIfDue(offer);
+  }
+
+  /**
+   * Retires an offer that has run past its deadline.
+   *
+   * Done on read rather than by a scheduler: there is no job runner in this
+   * application, and an offer whose expiry only takes effect when some
+   * background process happens to run is an offer that can still be accepted
+   * after it lapsed. Checking at the point of use means the deadline is true
+   * the moment it passes, and the row is corrected as a side effect.
+   *
+   * The write is conditional on PENDING, so it cannot overwrite a real
+   * decision that landed in the same instant.
+   */
+  private async lapseIfDue<T extends { id: string; status: OfferStatus; expiresAt: Date | null }>(
+    offer: T,
+  ): Promise<T> {
+    if (offer.status !== OfferStatus.PENDING || !offer.expiresAt || offer.expiresAt > new Date()) {
+      return offer;
+    }
+    await this.prisma.offer.updateMany({
+      where: { id: offer.id, status: OfferStatus.PENDING },
+      data: { status: OfferStatus.EXPIRED, respondedAt: new Date() },
+    });
+    return { ...offer, status: OfferStatus.EXPIRED };
   }
 
   private async move(offerId: string, userId: string, to: OfferStatus, action: string, ctx: ActorContext) {

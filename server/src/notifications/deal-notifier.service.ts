@@ -1,0 +1,95 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
+
+import { PrismaService } from '../common/prisma.service';
+import { NotificationsService } from './notifications.service';
+
+/**
+ * Tells the other side that something happened.
+ *
+ * Every deal transition already writes an audit row; almost none of them told
+ * the person waiting on it. A creator learned their work had been approved by
+ * opening the app and looking, which is the same as not being told.
+ *
+ * Two rules keep this from becoming noise:
+ *
+ * **Deduplicated.** The same event on the same resource does not notify twice
+ * within a window, so a brand tapping approve twice, or a retried request,
+ * produces one notification. The check is a query rather than a cache because
+ * there is no shared cache between instances, and a per-process one would
+ * simply stop working the moment there are two.
+ *
+ * **Never fatal.** A notification failing must not roll back the thing it was
+ * announcing. Approving a milestone that fails because a push token expired
+ * would be a far worse bug than a missed notification, so every send is
+ * caught and logged.
+ */
+
+type DealEvent = {
+  /** Who is being told. */
+  userId: string;
+  /** Groups the dedup window — usually the resource the event happened to. */
+  key: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+};
+
+/** Two of the same event inside this window is a duplicate, not two events. */
+const DEDUP_WINDOW_MS = 60_000;
+
+@Injectable()
+export class DealNotifier {
+  private readonly log = new Logger(DealNotifier.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+  ) {}
+
+  async notify(event: DealEvent): Promise<void> {
+    try {
+      const since = new Date(Date.now() - DEDUP_WINDOW_MS);
+      const duplicate = await this.prisma.notification.findFirst({
+        where: {
+          userId: event.userId,
+          type: event.type,
+          createdAt: { gte: since },
+          // `data.key` identifies the event; the title alone would collapse two
+          // genuinely different milestones into one.
+          data: { path: ['key'], equals: event.key },
+        },
+        select: { id: true },
+      });
+      if (duplicate) return;
+
+      await this.notifications.create(event.userId, event.type, event.title, event.body, {
+        ...event.data,
+        key: event.key,
+      });
+    } catch (err) {
+      // Deliberately swallowed. See the note above: the deal matters more than
+      // the announcement of it.
+      this.log.warn(`Notification for ${event.key} failed: ${(err as Error).message}`);
+    }
+  }
+
+  /** The other party to a campaign, which is who almost every event is for. */
+  async counterpartyOf(campaignId: string, actorId: string): Promise<string | null> {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { brandId: true },
+    });
+    if (!campaign) return null;
+    if (campaign.brandId !== actorId) return campaign.brandId;
+
+    // The brand acted, so the creator is told — the one on the deal, not every
+    // applicant.
+    const accepted = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId, status: { in: ['ACCEPTED', 'NEGOTIATING'] } },
+      select: { creatorId: true },
+    });
+    return accepted?.creatorId ?? null;
+  }
+}

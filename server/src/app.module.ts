@@ -26,6 +26,10 @@ import { DisputesModule } from './disputes/disputes.module';
 import { AccountModule } from './account/account.module';
 import { MilestonesModule } from './milestones/milestones.module';
 import { OffersModule } from './offers/offers.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { CrmModule } from './crm/crm.module';
+import { TimelineModule } from './timeline/timeline.module';
+import { FinancialModule } from './financial/financial.module';
 import { validateEnv } from './config/env.validation';
 
 @Module({
@@ -56,6 +60,10 @@ import { validateEnv } from './config/env.validation';
     AccountModule,
     MilestonesModule,
     OffersModule,
+    ReviewsModule,
+    CrmModule,
+    TimelineModule,
+    FinancialModule,
     LedgerModule,
     PaymentsModule,
     HealthModule,

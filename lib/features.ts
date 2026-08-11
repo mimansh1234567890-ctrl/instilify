@@ -1,0 +1,70 @@
+/**
+ * What actually ships.
+ *
+ * The audit counted 57 of 92 screens containing `notReady` — features that
+ * look finished, navigate like finished features, and then apologise when you
+ * touch them. That is worse than not shipping them: a user cannot tell which
+ * parts of the product are real, so they stop trusting the parts that are.
+ *
+ * `notReady` remains the right answer for a single control inside a working
+ * screen. This is for the other case — a whole feature with no backend at all.
+ * Those are gated here rather than deleted, so the work is not lost and the
+ * flag is the single place that decides what a build contains.
+ *
+ * A feature turns on when its backend exists and is tested. Not before.
+ */
+
+export type Feature =
+  | 'integrations'
+  | 'taxCentre'
+  | 'ai'
+  | 'leaderboard'
+  | 'achievements'
+  | 'creatorWrapped'
+  | 'competitorAnalysis'
+  | 'hashtagResearch'
+  | 'growthTracker'
+  | 'socialAnalytics';
+
+/**
+ * Everything here is off because none of it has a server behind it.
+ *
+ * Verified against the server modules, not assumed: there is no integrations
+ * module, no tax engine, no AI module, and no analytics ingestion. Turning any
+ * of these on today would render invented numbers.
+ */
+const ENABLED: Record<Feature, boolean> = {
+  integrations: false,
+  taxCentre: false,
+  ai: false,
+  leaderboard: false,
+  achievements: false,
+  creatorWrapped: false,
+  competitorAnalysis: false,
+  hashtagResearch: false,
+  growthTracker: false,
+  socialAnalytics: false,
+};
+
+/** Why each one is off, shown to the user rather than hidden in a comment. */
+export const FEATURE_REASONS: Record<Feature, string> = {
+  integrations: 'No integrations are connected yet, so there is nothing here to configure.',
+  taxCentre: 'Tax handling needs an accountant and a tax engine before it can be trusted.',
+  ai: 'No AI backend exists. Rather than generate plausible-looking output, this is off.',
+  leaderboard: 'Rankings need enough completed campaigns to be meaningful.',
+  achievements: 'Badges need real milestones behind them to mean anything.',
+  creatorWrapped: 'This needs a full year of real activity to summarise.',
+  competitorAnalysis: 'This needs social data the platform does not collect.',
+  hashtagResearch: 'This needs a social data source that is not connected.',
+  growthTracker: 'This needs social analytics ingestion, which does not exist.',
+  socialAnalytics: 'Social platform data is not ingested yet.',
+};
+
+export function isEnabled(feature: Feature): boolean {
+  return ENABLED[feature];
+}
+
+/** The honest list, for the final audit and for anyone reading the roadmap. */
+export function disabledFeatures(): Feature[] {
+  return (Object.keys(ENABLED) as Feature[]).filter((f) => !ENABLED[f]);
+}

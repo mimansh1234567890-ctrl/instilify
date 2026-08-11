@@ -46,7 +46,12 @@ enum CampaignStatus {
 
 enum ApplicationStatus {
   PENDING
+  /// The brand has actually opened it. Written by a real backend event, never
+  /// inferred, so "viewed" means what a creator thinks it means.
+  VIEWED
   SHORTLISTED
+  /// An offer is live on this application.
+  NEGOTIATING
   ACCEPTED
   REJECTED
   WITHDRAWN
@@ -180,6 +185,17 @@ enum OfferStatus {
   /// Superseded by the other party's counter-offer.
   COUNTERED
   WITHDRAWN
+  /// Ran past its deadline without an answer. A price quoted weeks ago is not
+  /// a price either side is still bound by.
+  EXPIRED
+}
+
+/// Where one submission of a milestone stands. Held per version, because a
+/// dispute needs to know what was said about each one, not only the last.
+enum DeliverableStatus {
+  SUBMITTED
+  APPROVED
+  REVISION_REQUESTED
 }
 
 enum DisputeStatus {
@@ -215,21 +231,21 @@ enum DisputeStatus {
 // ═══════════════════════════════════════════════════════════════
 
 model Organization {
-  id               String           @id @default(uuid())
-  name             String
-  slug             String           @unique
-  logoUrl          String?
-  industry         String?
-  size             String?
-  website          String?
-  tier             SubscriptionTier @default(FREE)
+  id                 String           @id @default(uuid())
+  name               String
+  slug               String           @unique
+  logoUrl            String?
+  industry           String?
+  size               String?
+  website            String?
+  tier               SubscriptionTier @default(FREE)
   /// Provider's customer reference (Cashfree today).
   providerCustomerId String?
-  settings         Json             @default("{}")
-  metadata         Json             @default("{}")
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  deletedAt        DateTime?
+  settings           Json             @default("{}")
+  metadata           Json             @default("{}")
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  deletedAt          DateTime?
 
   // Relations
   members       OrgMember[]
@@ -331,8 +347,9 @@ model User {
   disputesResolved Dispute[] @relation("disputeResolver")
 
   // Negotiation & deliverables
-  offersMade   Offer[]                @relation("offerAuthor")
-  deliverables MilestoneDeliverable[] @relation("deliverableAuthor")
+  offersMade           Offer[]                @relation("offerAuthor")
+  deliverables         MilestoneDeliverable[] @relation("deliverableAuthor")
+  deliverablesReviewed MilestoneDeliverable[] @relation("deliverableReviewer")
 
   // Files
   files File[]
@@ -349,12 +366,12 @@ model User {
   // Refresh tokens (legacy compat)
   refreshTokens  RefreshToken[]
   ledgerAccounts LedgerAccount[]
+  consentRecords ConsentRecord[]
 
   @@index([email])
   @@index([handle])
   @@index([role])
   @@index([orgId])
-  consentRecords ConsentRecord[]
 }
 
 model OrgMember {
@@ -394,17 +411,17 @@ model Session {
 }
 
 model RefreshToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   /// SHA-256 of the token, never the token. Anyone who can read this table
   /// otherwise holds a working session for every user in it.
-  tokenHash String   @unique
+  tokenHash String    @unique
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   /// Rotated tokens are kept, not deleted, so presenting one again is
   /// detectable — that is a stolen token being replayed.
   revokedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId])
   @@index([tokenHash])
@@ -650,7 +667,7 @@ model CampaignApplication {
   reviewedAt       DateTime?
   updatedAt        DateTime          @updatedAt
 
-  offers           Offer[]
+  offers Offer[]
 
   @@unique([campaignId, creatorId])
   @@index([campaignId])
@@ -1005,6 +1022,9 @@ model CrmContact {
   deals      CrmDeal[]
   activities CrmActivity[]
 
+  /// One row per saved person. Postgres treats NULLs as distinct, so manually
+  /// added contacts (no linked user) are unaffected by this.
+  @@unique([ownerId, linkedUserId])
   @@index([ownerId])
   @@index([orgId])
   @@index([stage])
@@ -1537,16 +1557,16 @@ model WebhookEvent {
 }
 
 model ConsentRecord {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// e.g. "terms", "privacy", "marketing"
-  type       String
+  type      String
   /// The document version consented to, so re-consent is required when it changes.
-  version    String
-  accepted   Boolean  @default(true)
-  ipAddress  String?
-  createdAt  DateTime @default(now())
+  version   String
+  accepted  Boolean  @default(true)
+  ipAddress String?
+  createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([userId, type])
@@ -1559,24 +1579,26 @@ model ConsentRecord {
 /// where it bound nothing and never reached the contract or the escrow. Offers
 /// are rows with a status and an author, so "what did we agree" has an answer.
 model Offer {
-  id             String      @id @default(uuid())
-  applicationId  String
-  application    CampaignApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  id              String              @id @default(uuid())
+  applicationId   String
+  application     CampaignApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   /// Who made this offer — either party may open or counter.
-  proposedById   String
-  proposedBy     User        @relation("offerAuthor", fields: [proposedById], references: [id])
+  proposedById    String
+  proposedBy      User                @relation("offerAuthor", fields: [proposedById], references: [id])
   /// Paise, like every other amount.
-  amount         BigInt
-  deliverables   String      @default("")
-  message        String      @default("")
-  deadline       DateTime?
-  revisionLimit  Int?
-  usageRights    String      @default("")
+  amount          BigInt
+  deliverables    String              @default("")
+  message         String              @default("")
+  deadline        DateTime?
+  revisionLimit   Int?
+  usageRights     String              @default("")
   exclusivityDays Int?
-  status         OfferStatus @default(PENDING)
-  respondedAt    DateTime?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  status          OfferStatus         @default(PENDING)
+  /// After this, the offer is no longer live. Null means it does not lapse.
+  expiresAt       DateTime?
+  respondedAt     DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
   @@index([applicationId])
   @@index([proposedById])
@@ -1589,17 +1611,26 @@ model Offer {
 /// revision overwrote what came before. The revision counter survived and the
 /// evidence did not — which is exactly what a dispute needs to look at.
 model MilestoneDeliverable {
-  id          String    @id @default(uuid())
-  milestoneId String
-  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  version     Int
-  url         String
-  note        String    @default("")
-  submittedById String
-  submittedBy User      @relation("deliverableAuthor", fields: [submittedById], references: [id])
-  createdAt   DateTime  @default(now())
+  id             String            @id @default(uuid())
+  milestoneId    String
+  milestone      Milestone         @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  version        Int
+  url            String
+  note           String            @default("")
+  submittedById  String
+  submittedBy    User              @relation("deliverableAuthor", fields: [submittedById], references: [id])
+  /// The verdict on *this* version, not on the milestone as a whole.
+  status         DeliverableStatus @default(SUBMITTED)
+  /// What the brand said when sending this version back, kept with the version
+  /// it refers to rather than overwritten on the milestone.
+  reviewComments String            @default("")
+  reviewedById   String?
+  reviewedBy     User?             @relation("deliverableReviewer", fields: [reviewedById], references: [id])
+  reviewedAt     DateTime?
+  createdAt      DateTime          @default(now())
 
   @@unique([milestoneId, version])
   @@index([milestoneId])
   @@index([submittedById])
+  @@index([reviewedById])
 }

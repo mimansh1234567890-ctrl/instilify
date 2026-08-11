@@ -47,6 +47,9 @@ class ReleaseEscrowDto {
   @IsString() @Length(1, 64) escrowId: string;
   @IsString() @Length(1, 64) creatorUserId: string;
   @IsInt() @IsPositive() amount: number;
+  /// Which piece of accepted work this pays for. Required on any campaign
+  /// that uses milestones; a one-shot deal has none to name.
+  @IsOptional() @IsString() @Length(1, 64) milestoneId?: string;
 }
 
 class PayoutDto {
@@ -96,7 +99,13 @@ export class WalletController {
   ) {
     // The caller is now passed through so the service can verify they own the
     // campaign this escrow belongs to.
-    return this.walletService.releaseEscrow(req.user.id, body.escrowId, body.creatorUserId, body.amount);
+    return this.walletService.releaseEscrow(
+      req.user.id,
+      body.escrowId,
+      body.creatorUserId,
+      body.amount,
+      body.milestoneId,
+    );
   }
 
   // Payout onboarding. Without these the creator could never set a connected

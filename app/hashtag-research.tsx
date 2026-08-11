@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const HASHTAGS = [
   { tag: '#SummerFitness', volume: '1.2M', competition: 'High', trend: 'up' },
@@ -15,7 +16,7 @@ const HASHTAGS = [
   ]}
 ];
 
-export default function HashtagResearchScreen() {
+function HashtagResearchScreenContent() {
   const router = useRouter();
 
   return (
@@ -103,3 +104,15 @@ const s = StyleSheet.create({
   copyBtn: { backgroundColor: palette.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: radius.pill },
   copyBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function HashtagResearchScreen() {
+  return (
+    <FeatureGate feature="hashtagResearch">
+      <HashtagResearchScreenContent />
+    </FeatureGate>
+  );
+}

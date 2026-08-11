@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width, height: screenHeight } = Dimensions.get('window');
 
-export default function CreatorWrappedScreen() {
+function CreatorWrappedScreenContent() {
   const router = useRouter();
   const [slide, setSlide] = useState(0);
 
@@ -145,3 +146,15 @@ const s = StyleSheet.create({
   navBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   slideCounter: { fontSize: 12, color: 'rgba(255,255,255,0.4)', fontWeight: '600' },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function CreatorWrappedScreen() {
+  return (
+    <FeatureGate feature="creatorWrapped">
+      <CreatorWrappedScreenContent />
+    </FeatureGate>
+  );
+}

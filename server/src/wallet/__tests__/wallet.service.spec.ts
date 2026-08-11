@@ -25,7 +25,7 @@ function makeService(overrides: {
   ledgerBalance?: number;
   claimed?: number;
   /** Milestones on the campaign. Empty = a campaign that does not use them. */
-  milestones?: { id: string; status: MilestoneStatus }[];
+  milestones?: { id: string; status: MilestoneStatus; amount: bigint }[];
   /** An accepted price on the application, if the two sides negotiated one. */
   agreedAmount?: bigint | null;
 } = {}) {
@@ -83,8 +83,17 @@ function makeService(overrides: {
   // Beneficiary registration is provider-specific account setup, kept off the
   // payment interface, so the service takes it separately.
   const payouts = { createBeneficiary: jest.fn().mockResolvedValue('creator_beneficiary') };
-  const service = new WalletService(prisma as never, stripe as never, ledger as never, payouts as never);
-  return { service, prisma, stripe, ledger, payouts };
+  const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined) };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  const service = new WalletService(
+    prisma as never,
+    stripe as never,
+    ledger as never,
+    audit as never,
+    notifier as never,
+    payouts as never,
+  );
+  return { service, prisma, stripe, ledger, payouts, audit, notifier };
 }
 
 /**
@@ -468,30 +477,91 @@ describe('payout account registration', () => {
  * numbers. Nothing here creates or destroys money; each rule stops the records
  * from telling two different stories about the same deal.
  */
-describe('money follows accepted work', () => {
-  const approved = [{ id: 'ms-1', status: MilestoneStatus.APPROVED }];
-  const submitted = [{ id: 'ms-1', status: MilestoneStatus.SUBMITTED }];
+describe('a release pays for one named piece of accepted work', () => {
+  const approved = [{ id: 'ms-1', status: MilestoneStatus.APPROVED, amount: 5000n }];
+  const submitted = [{ id: 'ms-1', status: MilestoneStatus.SUBMITTED, amount: 5000n }];
 
-  it('refuses a release while every milestone is still unapproved', async () => {
+  it('refuses a release that does not say what it is paying for', async () => {
+    // One approval used to justify every release on the campaign.
+    const { service } = makeService({ escrow: heldEscrow, milestones: approved });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500)).rejects.toThrow(
+      'Name the milestone',
+    );
+  });
+
+  it('refuses a milestone from outside this deal', async () => {
+    const { service } = makeService({ escrow: heldEscrow, milestones: approved });
+    await expect(
+      service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000, 'ms-from-another-campaign'),
+    ).rejects.toThrow('not part of this deal');
+  });
+
+  it('refuses while the work is still unapproved', async () => {
     const { service } = makeService({ escrow: heldEscrow, milestones: submitted });
-    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000)).rejects.toThrow(
-      'Approve a milestone before releasing',
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500, 'ms-1')).rejects.toThrow(
+      'Approve the milestone before releasing',
     );
   });
 
   it('moves nothing when the gate refuses', async () => {
     const { service, prisma, ledger } = makeService({ escrow: heldEscrow, milestones: submitted });
-    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000)).rejects.toThrow();
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000, 'ms-1')).rejects.toThrow();
     expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
     expect(ledger.post).not.toHaveBeenCalled();
   });
 
-  it('releases once a milestone has been approved', async () => {
+  it('refuses to pay a milestone twice', async () => {
+    const { service } = makeService({
+      escrow: { ...heldEscrow, releasedAmount: 5000n },
+      milestones: [{ id: 'ms-1', status: MilestoneStatus.PAID, amount: 5000n }],
+    });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 1000, 'ms-1')).rejects.toThrow(
+      'already been paid',
+    );
+  });
+
+  it('refuses an amount that is not what the milestone pays', async () => {
     const { service } = makeService({ escrow: heldEscrow, milestones: approved });
-    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000)).resolves.toEqual({
-      released: 5000n,
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4000, 'ms-1')).rejects.toThrow(
+      'after the platform fee',
+    );
+  });
+
+  it('pays the milestone net of the fee already withheld at funding', async () => {
+    // ms-1 is worth 5,000 of a 10,000 deal; the creator's pool is 9,500 after
+    // the 5% fee, so this milestone pays 4,750 — not its gross 5,000.
+    const { service } = makeService({
+      escrow: heldEscrow,
+      milestones: [...approved, { id: 'ms-2', status: MilestoneStatus.APPROVED, amount: 5000n }],
+    });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4750, 'ms-1')).resolves.toEqual({
+      released: 4750n,
       fee: 0n,
     });
+  });
+
+  it('lets the last unpaid milestone sweep the remainder, so no paise is stranded', async () => {
+    // Integer division can leave a paise behind; the final release takes what
+    // is actually left rather than its computed share.
+    const { service } = makeService({ escrow: heldEscrow, milestones: approved });
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500, 'ms-1')).resolves.toEqual({
+      released: 9500n,
+      fee: 500n,
+    });
+  });
+
+  it('will not release more than the escrow still holds, so the work must be funded', async () => {
+    const { service } = makeService({
+      escrow: { ...heldEscrow, releasedAmount: 9000n },
+      milestones: [
+        { id: 'ms-1', status: MilestoneStatus.APPROVED, amount: 5000n },
+        { id: 'ms-2', status: MilestoneStatus.APPROVED, amount: 5000n },
+      ],
+    });
+    // ms-1's share is 4,750 but only 500 is left — the escrow cannot cover it.
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4750, 'ms-1')).rejects.toThrow(
+      'is left in this escrow',
+    );
   });
 
   it('still releases on a campaign that does not use milestones at all', async () => {
@@ -501,28 +571,14 @@ describe('money follows accepted work', () => {
     await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 5000)).resolves.toBeDefined();
   });
 
-  it('lets a second release through against an already-paid milestone', async () => {
-    const { service } = makeService({
-      escrow: { ...heldEscrow, releasedAmount: 5000n },
-      milestones: [{ id: 'ms-1', status: MilestoneStatus.PAID }],
-    });
-    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 1000)).resolves.toBeDefined();
-  });
-
-  it('closes the approved milestones when the escrow finishes paying', async () => {
+  it('closes the milestone it just paid for', async () => {
     const { service, prisma } = makeService({ escrow: heldEscrow, milestones: approved });
-    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500);
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500, 'ms-1');
     expect(prisma.milestone.updateMany).toHaveBeenCalledWith({
       // Conditional on APPROVED so this can never run twice on one row.
-      where: { id: { in: ['ms-1'] }, status: MilestoneStatus.APPROVED },
+      where: { id: 'ms-1', status: MilestoneStatus.APPROVED },
       data: { status: MilestoneStatus.PAID, paidAt: expect.any(Date) },
     });
-  });
-
-  it('leaves them open on a partial release — the work is not paid for yet', async () => {
-    const { service, prisma } = makeService({ escrow: heldEscrow, milestones: approved });
-    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4000);
-    expect(prisma.milestone.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects a sub-paise release instead of rounding it up', async () => {
@@ -537,7 +593,7 @@ describe('escrow honours the agreed price', () => {
   it('refuses to fund below what the two sides accepted', async () => {
     const { service } = makeService({ agreedAmount: 500_000n });
     await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 400_000)).rejects.toThrow(
-      'agreed price is',
+      'fund exactly that',
     );
   });
 
@@ -546,9 +602,13 @@ describe('escrow honours the agreed price', () => {
     await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 500_000)).resolves.toBeDefined();
   });
 
-  it('allows funding above it — a brand may pay more than it promised', async () => {
+  it('refuses funding above it too — the deal is worth one number', async () => {
+    // Overfunding was allowed on the reasoning that a brand may pay more than
+    // it promised. That leaves the surplus in escrow against no milestone.
     const { service } = makeService({ agreedAmount: 500_000n });
-    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 600_000)).resolves.toBeDefined();
+    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 600_000)).rejects.toThrow(
+      'fund exactly that',
+    );
   });
 
   it('does not constrain a deal where no price was ever agreed', async () => {

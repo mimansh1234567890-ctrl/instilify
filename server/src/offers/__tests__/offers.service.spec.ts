@@ -28,12 +28,15 @@ const pendingOffer = {
   proposedById: BRAND,
   amount: 500_000n,
   status: OfferStatus.PENDING,
+  expiresAt: null as Date | null,
 };
 
 function makeService(
   opts: {
     application?: unknown;
     offer?: unknown;
+    /** Rows the lapse write claims. */
+    lapsed?: number;
     /** Rows the conditional accept claim matches. 0 = superseded meanwhile. */
     claimed?: number;
   } = {},
@@ -46,9 +49,12 @@ function makeService(
     },
     campaignApplication: {
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'app-1', ...data })),
+      // Marking the application NEGOTIATING when an offer is made.
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const prisma = {
+    offerLapse: undefined,
     campaignApplication: {
       findUnique: jest
         .fn()
@@ -57,11 +63,19 @@ function makeService(
     offer: {
       findUnique: jest.fn().mockResolvedValue(opts.offer === undefined ? pendingOffer : opts.offer),
       findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: opts.lapsed ?? 1 }),
     },
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
   };
   const audit = { record: jest.fn(), recordIn: jest.fn() };
-  return { service: new OffersService(prisma as never, audit as never), prisma, tx, audit };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  return {
+    service: new OffersService(prisma as never, audit as never, notifier as never),
+    prisma,
+    tx,
+    audit,
+    notifier,
+  };
 }
 
 describe('who may see a negotiation', () => {
@@ -204,5 +218,103 @@ describe('rejecting and withdrawing', () => {
   it('does not let the other party withdraw an offer they did not make', async () => {
     const { service } = makeService();
     await expect(service.withdraw('off-1', CREATOR)).rejects.toThrow(ForbiddenException);
+  });
+});
+
+/**
+ * Offers lapse.
+ *
+ * A price quoted three weeks ago is not a price either side is still bound by.
+ * There is no job runner in this application, so expiry is applied when the
+ * offer is next used — a deadline that only takes effect when some background
+ * process happens to run is a deadline that can be accepted past.
+ */
+describe('expiry', () => {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  it('refuses an offer that would expire in the past', async () => {
+    const { service } = makeService();
+    await expect(
+      service.propose('app-1', BRAND, { amount: 500_000, expiresAt: yesterday.toISOString() }),
+    ).rejects.toThrow('cannot expire in the past');
+  });
+
+  it('refuses an unparseable deadline rather than storing it as Invalid Date', async () => {
+    const { service } = makeService();
+    await expect(
+      service.propose('app-1', BRAND, { amount: 500_000, expiresAt: 'not a date' }),
+    ).rejects.toThrow('cannot expire in the past');
+  });
+
+  it('stores a future deadline', async () => {
+    const { service, tx } = makeService();
+    await service.propose('app-1', BRAND, { amount: 500_000, expiresAt: tomorrow.toISOString() });
+    expect(tx.offer.create.mock.calls[0][0].data.expiresAt).toEqual(tomorrow);
+  });
+
+  it('cannot be accepted after its deadline', async () => {
+    const { service } = makeService({ offer: { ...pendingOffer, expiresAt: yesterday } });
+    await expect(service.accept('off-1', CREATOR)).rejects.toThrow('has expired');
+  });
+
+  it('agrees no price when it has lapsed', async () => {
+    const { service, tx } = makeService({ offer: { ...pendingOffer, expiresAt: yesterday } });
+    await expect(service.accept('off-1', CREATOR)).rejects.toThrow();
+    expect(tx.campaignApplication.update).not.toHaveBeenCalled();
+  });
+
+  it('retires the lapsed row so it does not stay PENDING for ever', async () => {
+    const { service, prisma } = makeService({ offer: { ...pendingOffer, expiresAt: yesterday } });
+    await expect(service.accept('off-1', CREATOR)).rejects.toThrow();
+    expect(prisma.offer.updateMany).toHaveBeenCalledWith({
+      // Conditional, so it cannot overwrite a decision that landed in the same
+      // instant.
+      where: { id: 'off-1', status: OfferStatus.PENDING },
+      data: { status: OfferStatus.EXPIRED, respondedAt: expect.any(Date) },
+    });
+  });
+
+  it('leaves an offer inside its deadline alone', async () => {
+    const { service, prisma } = makeService({ offer: { ...pendingOffer, expiresAt: tomorrow } });
+    await service.accept('off-1', CREATOR);
+    expect(prisma.offer.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: OfferStatus.EXPIRED }) }),
+    );
+  });
+
+  it('leaves an offer with no deadline alone', async () => {
+    const { service } = makeService();
+    await expect(service.accept('off-1', CREATOR)).resolves.toBeDefined();
+  });
+});
+
+describe('a superseded offer is never rewritten', () => {
+  it('marks the application NEGOTIATING when an offer is made', async () => {
+    // NEGOTIATING is not settable by hand — it means an offer exists, so it is
+    // written where one just did.
+    const { service, tx } = makeService();
+    await service.propose('app-1', BRAND, { amount: 500_000 });
+    const call = tx.campaignApplication.updateMany.mock.calls[0][0];
+    expect(call.data).toEqual({ status: ApplicationStatus.NEGOTIATING });
+    // Conditional on the statuses that precede it, so a live negotiation
+    // cannot drag an accepted application backwards.
+    expect(call.where.status.in).not.toContain(ApplicationStatus.ACCEPTED);
+  });
+
+  it('changes only the status of the offer it supersedes, never its terms', async () => {
+    const { service, tx } = makeService();
+    await service.propose('app-1', CREATOR, { amount: 600_000 });
+    const supersede = tx.offer.updateMany.mock.calls[0][0];
+    expect(Object.keys(supersede.data).sort()).toEqual(['respondedAt', 'status']);
+  });
+
+  it('changes only the status when an offer is rejected', async () => {
+    const { service, tx } = makeService();
+    await service.reject('off-1', CREATOR);
+    expect(Object.keys(tx.offer.update.mock.calls[0][0].data).sort()).toEqual([
+      'respondedAt',
+      'status',
+    ]);
   });
 });

@@ -5,8 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function TaxCenterScreen() {
+function TaxCenterScreenContent() {
   const router = useRouter();
 
   const taxSummary = { fy: '2026-27', totalIncome: '₹18,42,000', tdsDeducted: '₹1,84,200', gstCollected: '₹3,31,560', gstPaid: '₹98,400', netGstPayable: '₹2,33,160' };
@@ -120,3 +121,15 @@ const s = StyleSheet.create({
   docName: { fontSize: 13, fontWeight: '600', color: palette.text },
   docDesc: { fontSize: 10, color: palette.textDim, marginTop: 2 },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function TaxCenterScreen() {
+  return (
+    <FeatureGate feature="taxCentre">
+      <TaxCenterScreenContent />
+    </FeatureGate>
+  );
+}

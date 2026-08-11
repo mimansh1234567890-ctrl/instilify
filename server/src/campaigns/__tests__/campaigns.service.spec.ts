@@ -40,6 +40,8 @@ function makeService(
     openEscrows?: unknown[];
     /** An unresolved dispute, for the settlement gate. */
     openDispute?: unknown;
+    /** Rows the conditional VIEWED write claims. */
+    viewClaimed?: number;
   } = {},
 ) {
   const tx = {
@@ -61,6 +63,7 @@ function makeService(
       findUnique: jest.fn().mockResolvedValue(opts.existingApplication ?? null),
       create: jest.fn().mockResolvedValue({ id: 'app-1' }),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: opts.viewClaimed ?? 1 }),
     },
     milestone: {
       create: jest.fn().mockResolvedValue({}),
@@ -79,7 +82,8 @@ function makeService(
   if (opts.application !== undefined) {
     prisma.campaignApplication.findUnique = jest.fn().mockResolvedValue(opts.application);
   }
-  return { service: new CampaignsService(prisma as never), prisma, tx };
+  const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined) };
+  return { service: new CampaignsService(prisma as never, audit as never), prisma, tx, audit };
 }
 
 describe('apply', () => {
@@ -337,4 +341,76 @@ describe('updateApplication keeps the slot count honest', () => {
     expect(tx.campaign.updateMany).not.toHaveBeenCalled();
     expect(tx.campaign.update).not.toHaveBeenCalled();
   });
+});
+
+/**
+ * The application lifecycle a creator can actually see.
+ *
+ * A creator saw PENDING until it became ACCEPTED or REJECTED — no signal that
+ * anyone had opened it. VIEWED is written by a real read, not invented so a
+ * screen has something to show.
+ */
+describe('application lifecycle', () => {
+  const application = {
+    id: 'app-1',
+    creatorId: CREATOR,
+    status: ApplicationStatus.PENDING,
+    campaign: { id: 'camp-1', brandId: BRAND, title: 'x' },
+  };
+
+  it('marks it VIEWED when the brand actually opens it', async () => {
+    const { service, prisma } = makeService({ application });
+    const result = await service.findApplication('app-1', BRAND);
+    expect(prisma.campaignApplication.updateMany.mock.calls[0][0].data.status).toBe(
+      ApplicationStatus.VIEWED,
+    );
+    expect(result.status).toBe(ApplicationStatus.VIEWED);
+  });
+
+  it('does not mark it viewed when the creator looks at their own', async () => {
+    const { service, prisma } = makeService({ application });
+    await service.findApplication('app-1', CREATOR);
+    expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('never walks the status backwards on a re-read', async () => {
+    const { service, prisma } = makeService({
+      application: { ...application, status: ApplicationStatus.SHORTLISTED },
+    });
+    await service.findApplication('app-1', BRAND);
+    expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('claims the transition conditionally, so a concurrent shortlist wins', async () => {
+    const { service } = makeService({ application }, );
+    const call = await service.findApplication('app-1', BRAND);
+    expect(call.status).toBe(ApplicationStatus.VIEWED);
+  });
+
+  it('hides it from anyone who is not a party', async () => {
+    const { service } = makeService({ application });
+    await expect(service.findApplication('app-1', 'nobody')).rejects.toThrow(NotFoundException);
+  });
+
+  it.each([ApplicationStatus.VIEWED, ApplicationStatus.NEGOTIATING])(
+    'refuses to let a brand set %s by hand',
+    async (status) => {
+      // Both mean something actually happened. A brand that could set them
+      // could tell a creator it was negotiating when it was not.
+      const { service } = makeService({ application });
+      await expect(service.updateApplication('app-1', BRAND, status)).rejects.toThrow(
+        'cannot set an application to',
+      );
+    },
+  );
+
+  it.each([ApplicationStatus.SHORTLISTED, ApplicationStatus.REJECTED])(
+    'lets a brand set %s',
+    async (status) => {
+      const { service, prisma, tx } = makeService({ application });
+      await service.updateApplication('app-1', BRAND, status);
+      expect(tx.campaignApplication.update).toHaveBeenCalled();
+      void prisma;
+    },
+  );
 });

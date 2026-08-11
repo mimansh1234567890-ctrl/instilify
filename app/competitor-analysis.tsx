@@ -5,8 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function CompetitorAnalysisScreen() {
+function CompetitorAnalysisScreenContent() {
   const router = useRouter();
 
   const you = { name: 'You', followers: '1.24M', er: '6.8%', posts: 14 };
@@ -99,3 +100,15 @@ const s = StyleSheet.create({
   overlapCard: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border },
   overlapText: { fontSize: 13, color: palette.textDim, lineHeight: 20 },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function CompetitorAnalysisScreen() {
+  return (
+    <FeatureGate feature="competitorAnalysis">
+      <CompetitorAnalysisScreenContent />
+    </FeatureGate>
+  );
+}

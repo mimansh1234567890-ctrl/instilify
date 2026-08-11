@@ -1,11 +1,15 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus } from '@prisma/client';
 import { fromMinor } from '../common/money';
 
 @Injectable()
 export class CampaignsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   async create(brandId: string, data: {
     title: string;
@@ -149,6 +153,13 @@ export class CampaignsService {
       CampaignsService.TERMINAL_STATUSES.includes(nextStatus)
     ) {
       await this.assertSettled(id, nextStatus);
+      await this.audit.record({
+        userId: brandId,
+        action: nextStatus === CampaignStatus.COMPLETED ? 'campaign.completed' : 'campaign.closed',
+        resourceType: 'campaign',
+        resourceId: id,
+        changes: { before: { status: campaign.status }, after: { status: nextStatus } },
+      });
     }
 
     return this.prisma.campaign.update({ where: { id }, data });
@@ -229,10 +240,76 @@ export class CampaignsService {
     });
     if (existing) throw new BadRequestException('You have already applied to this campaign');
 
-    return this.prisma.campaignApplication.create({
+    const created = await this.prisma.campaignApplication.create({
       data: { campaignId, creatorId, pitch, proposedRate },
     });
+    await this.audit.record({
+      userId: creatorId,
+      action: 'application.created',
+      resourceType: 'application',
+      resourceId: created.id,
+      metadata: { campaignId },
+    });
+    return created;
   }
+
+  /**
+   * One application, to either party.
+   *
+   * Reading it as the brand is what marks it VIEWED — a real backend event
+   * tied to a real read, rather than a status invented so the creator's screen
+   * has something to show. Before this, a creator saw PENDING until it became
+   * ACCEPTED or REJECTED, with no signal that anyone had even opened it.
+   *
+   * The write is conditional on PENDING so re-reading never walks the status
+   * backwards from SHORTLISTED or NEGOTIATING.
+   */
+  async findApplication(id: string, userId: string) {
+    const app = await this.prisma.campaignApplication.findUnique({
+      where: { id },
+      include: {
+        campaign: { select: { id: true, brandId: true, title: true } },
+        creator: { select: { id: true, name: true, handle: true, avatarUrl: true } },
+      },
+    });
+    if (!app) throw new NotFoundException('Application not found');
+
+    const isBrand = app.campaign.brandId === userId;
+    if (!isBrand && app.creatorId !== userId) {
+      throw new NotFoundException('Application not found');
+    }
+
+    if (isBrand && app.status === ApplicationStatus.PENDING) {
+      const seen = await this.prisma.campaignApplication.updateMany({
+        where: { id, status: ApplicationStatus.PENDING },
+        data: { status: ApplicationStatus.VIEWED, reviewedAt: new Date() },
+      });
+      if (seen.count > 0) {
+        await this.audit.record({
+          userId,
+          action: 'application.viewed',
+          resourceType: 'application',
+          resourceId: id,
+        });
+        return { ...app, status: ApplicationStatus.VIEWED };
+      }
+    }
+    return app;
+  }
+
+  /**
+   * Which statuses a brand may set by hand.
+   *
+   * VIEWED and NEGOTIATING are deliberately absent: both are consequences of
+   * something actually happening — the brand opening the application, or an
+   * offer being made — and a brand that could set them directly could tell a
+   * creator it was negotiating when it was not.
+   */
+  private static readonly BRAND_SETTABLE: ApplicationStatus[] = [
+    ApplicationStatus.SHORTLISTED,
+    ApplicationStatus.ACCEPTED,
+    ApplicationStatus.REJECTED,
+  ];
 
   async updateApplication(id: string, brandId: string, status: ApplicationStatus) {
     const app = await this.prisma.campaignApplication.findUnique({
@@ -241,6 +318,9 @@ export class CampaignsService {
     });
     if (!app) throw new NotFoundException();
     if (app.campaign.brandId !== brandId) throw new ForbiddenException();
+    if (!CampaignsService.BRAND_SETTABLE.includes(status)) {
+      throw new BadRequestException(`A brand cannot set an application to ${status}`);
+    }
     if (app.status === status) return app;
 
     /**
@@ -274,7 +354,15 @@ export class CampaignsService {
         });
       }
 
-      return tx.campaignApplication.update({ where: { id }, data: { status } });
+      const updated = await tx.campaignApplication.update({ where: { id }, data: { status } });
+      await this.audit.recordIn(tx, {
+        userId: brandId,
+        action: `application.${status.toLowerCase()}`,
+        resourceType: 'application',
+        resourceId: id,
+        changes: { before: { status: app.status }, after: { status } },
+      });
+      return updated;
     });
   }
 

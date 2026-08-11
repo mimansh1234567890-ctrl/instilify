@@ -6,8 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function AiCampaignGeneratorScreen() {
+function AiCampaignGeneratorScreenContent() {
   const router = useRouter();
   const [prompt, setPrompt] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -157,3 +158,15 @@ const s = StyleSheet.create({
   primaryBtn: { flex: 2, paddingVertical: 14, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   primaryBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function AiCampaignGeneratorScreen() {
+  return (
+    <FeatureGate feature="ai">
+      <AiCampaignGeneratorScreenContent />
+    </FeatureGate>
+  );
+}

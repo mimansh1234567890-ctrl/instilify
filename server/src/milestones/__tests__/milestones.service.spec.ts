@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { MilestoneStatus } from '@prisma/client';
+import { DeliverableStatus, MilestoneStatus } from '@prisma/client';
 
 import { MilestonesService } from '../milestones.service';
 import { canTransition } from '../milestone-state';
@@ -35,6 +35,10 @@ function makeService(
     latestVersion?: { version: number } | null;
     /** Rows returned by the version history query. */
     deliverables?: unknown[];
+    /** The newest version still awaiting a verdict, or null if there is none. */
+    pendingVersion?: { id: string } | null;
+    /** The price this creator agreed to, for the allocation check on assign. */
+    agreedAmount?: bigint;
   } = {},
 ) {
   const row = { ...base, ...over };
@@ -58,15 +62,30 @@ function makeService(
       findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...row, ...data })),
       updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }),
     },
     campaign: { findUnique: jest.fn().mockResolvedValue({ id: 'camp-1', brandId: BRAND }) },
-    milestoneDeliverable: { findMany: jest.fn().mockResolvedValue(opts.deliverables ?? []) },
+    milestoneDeliverable: {
+      findMany: jest.fn().mockResolvedValue(opts.deliverables ?? []),
+      // The verdict lands on the newest version still awaiting one.
+      findFirst: jest.fn().mockResolvedValue(opts.pendingVersion ?? { id: 'del-latest' }),
+      update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'del-latest', ...data })),
+    },
     campaignApplication: {
-      findFirst: jest.fn().mockResolvedValue(opts.accepted === false ? null : { id: 'app-1' }),
+      findFirst: jest.fn().mockResolvedValue(
+        opts.accepted === false ? null : { id: 'app-1', agreedAmount: opts.agreedAmount ?? null },
+      ),
     },
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
   };
-  return { service: new MilestonesService(prisma as never, audit as never), prisma, tx, audit };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  return {
+    service: new MilestonesService(prisma as never, audit as never, notifier as never),
+    prisma,
+    tx,
+    audit,
+    notifier,
+  };
 }
 
 describe('the state machine', () => {
@@ -312,5 +331,91 @@ describe('reading the version history', () => {
     const { service, prisma } = makeService();
     await service.deliverables('ms-1', CREATOR);
     expect(prisma.milestoneDeliverable.findMany.mock.calls[0][0].orderBy).toEqual({ version: 'desc' });
+  });
+});
+
+/**
+ * A verdict belongs to the version it was about.
+ *
+ * `revisionNotes` lived on the milestone, so the third revision's notes
+ * overwrote the second's. A dispute has to be able to ask "what was said about
+ * version 2", which needs the answer stored beside version 2.
+ */
+describe('the brand\'s verdict is recorded against a version', () => {
+  it('stamps the version that was sent back, with the notes', async () => {
+    const { service, prisma } = makeService({ status: MilestoneStatus.SUBMITTED });
+    await service.requestRevision('ms-1', BRAND, 'Cut the intro.');
+    expect(prisma.milestoneDeliverable.update.mock.calls[0][0].data).toMatchObject({
+      status: DeliverableStatus.REVISION_REQUESTED,
+      reviewComments: 'Cut the intro.',
+      reviewedById: BRAND,
+    });
+  });
+
+  it('stamps the version that was approved', async () => {
+    const { service, prisma } = makeService({ status: MilestoneStatus.SUBMITTED });
+    await service.approve('ms-1', BRAND);
+    expect(prisma.milestoneDeliverable.update.mock.calls[0][0].data).toMatchObject({
+      status: DeliverableStatus.APPROVED,
+      reviewedById: BRAND,
+    });
+  });
+
+  it('lands on the newest version still awaiting a verdict', async () => {
+    const { service, prisma } = makeService({ status: MilestoneStatus.SUBMITTED });
+    await service.approve('ms-1', BRAND);
+    const where = prisma.milestoneDeliverable.findFirst.mock.calls[0][0];
+    expect(where.where.status).toBe(DeliverableStatus.SUBMITTED);
+    expect(where.orderBy).toEqual({ version: 'desc' });
+  });
+
+  it('does not fail a milestone approved with no file uploaded', async () => {
+    const { service } = makeService({ status: MilestoneStatus.SUBMITTED }, { pendingVersion: null });
+    await expect(service.approve('ms-1', BRAND)).resolves.toBeDefined();
+  });
+});
+
+/**
+ * A creator's milestones have to add up to what they were promised.
+ *
+ * The campaign-level budget check says nothing about any individual deal: a
+ * creator who agreed at ₹3,000 could be handed ₹8,000 of milestones on a
+ * ₹50,000 campaign and every object would still look internally consistent.
+ */
+describe('milestones add up to the agreed price', () => {
+  it('refuses to assign work worth more than the creator agreed to', async () => {
+    const { service } = makeService({ amount: 400_000n }, { agreedAmount: 300_000n });
+    await expect(service.assign('ms-1', BRAND, CREATOR)).rejects.toThrow('unassigned');
+  });
+
+  it('counts the work already assigned to that creator', async () => {
+    const { service, prisma } = makeService({ amount: 200_000n }, { agreedAmount: 300_000n });
+    prisma.milestone.aggregate = jest.fn().mockResolvedValue({ _sum: { amount: 200_000n } });
+    await expect(service.assign('ms-1', BRAND, CREATOR)).rejects.toThrow('unassigned');
+  });
+
+  it('excludes the milestone being assigned from that sum', async () => {
+    // Otherwise reassigning a milestone would count it against itself.
+    const { service, prisma } = makeService({ amount: 300_000n }, { agreedAmount: 300_000n });
+    await service.assign('ms-1', BRAND, CREATOR);
+    expect(prisma.milestone.aggregate.mock.calls[0][0].where.id).toEqual({ not: 'ms-1' });
+  });
+
+  it('allows work that exactly uses up the agreed price', async () => {
+    const { service, prisma } = makeService({ amount: 300_000n }, { agreedAmount: 300_000n });
+    await service.assign('ms-1', BRAND, CREATOR);
+    expect(prisma.milestone.update).toHaveBeenCalled();
+  });
+
+  it('says so plainly when nothing is left', async () => {
+    const { service, prisma } = makeService({ amount: 1n }, { agreedAmount: 300_000n });
+    prisma.milestone.aggregate = jest.fn().mockResolvedValue({ _sum: { amount: 300_000n } });
+    await expect(service.assign('ms-1', BRAND, CREATOR)).rejects.toThrow('the whole');
+  });
+
+  it('does not constrain a creator who never negotiated a price', async () => {
+    const { service, prisma } = makeService({ amount: 900_000n });
+    await service.assign('ms-1', BRAND, CREATOR);
+    expect(prisma.milestone.update).toHaveBeenCalled();
   });
 });

@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function LeaderboardScreen() {
+function LeaderboardScreenContent() {
   const router = useRouter();
   const [category, setCategory] = useState<'earnings' | 'engagement' | 'growth' | 'campaigns'>('earnings');
 
@@ -147,3 +148,15 @@ const s = StyleSheet.create({
   rankValue: { fontSize: 13, fontWeight: '700', color: palette.mint },
   rankChange: { width: 28, fontSize: 11, fontWeight: '700', textAlign: 'right' },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function LeaderboardScreen() {
+  return (
+    <FeatureGate feature="leaderboard">
+      <LeaderboardScreenContent />
+    </FeatureGate>
+  );
+}

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -15,7 +16,7 @@ const MILESTONES = [
   { value: '2M', date: 'Mar 2027', achieved: false },
 ];
 
-export default function GrowthTrackerScreen() {
+function GrowthTrackerScreenContent() {
   const router = useRouter();
 
   return (
@@ -111,3 +112,15 @@ const s = StyleSheet.create({
   pathValue: { fontSize: 16, fontWeight: '700', color: palette.text },
   pathDate: { fontSize: 12, color: palette.textDim, marginTop: 4 },
 });
+
+/**
+ * Gated: this feature has no server behind it, so it is switched off rather
+ * than rendering numbers that would not be real. See `lib/features.ts`.
+ */
+export default function GrowthTrackerScreen() {
+  return (
+    <FeatureGate feature="growthTracker">
+      <GrowthTrackerScreenContent />
+    </FeatureGate>
+  );
+}

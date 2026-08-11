@@ -1,0 +1,214 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { CampaignStatus, EscrowStatus, Prisma } from '@prisma/client';
+
+import { ReviewsService } from '../reviews.service';
+
+/**
+ * Reputation is only worth anything if it cannot be manufactured, so almost
+ * every test here is about what makes a review *impossible*.
+ */
+
+const BRAND = 'brand-1';
+const CREATOR = 'creator-1';
+const OUTSIDER = 'nobody';
+
+function makeService(
+  opts: {
+    campaign?: { status: CampaignStatus } | null;
+    /** A RELEASED escrow between the two parties, i.e. proof money moved. */
+    settled?: { brandId: string; creatorId: string } | null;
+    existingReview?: unknown;
+    review?: unknown;
+    /** Makes `create` fail on the unique key, as a real duplicate would. */
+    duplicate?: boolean;
+  } = {},
+) {
+  const prisma = {
+    campaign: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(
+          opts.campaign === undefined ? { status: CampaignStatus.COMPLETED } : opts.campaign,
+        ),
+    },
+    escrow: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          opts.settled === undefined ? { brandId: BRAND, creatorId: CREATOR } : opts.settled,
+        ),
+    },
+    review: {
+      findFirst: jest.fn().mockResolvedValue(opts.existingReview ?? null),
+      findUnique: jest.fn().mockResolvedValue(opts.review ?? null),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockImplementation(({ data }) => {
+        if (opts.duplicate) {
+          return Promise.reject(
+            new Prisma.PrismaClientKnownRequestError('dup', {
+              code: 'P2002',
+              clientVersion: '6',
+            }),
+          );
+        }
+        return Promise.resolve({ id: 'rev-1', ...data });
+      }),
+      update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'rev-1', ...data })),
+    },
+  };
+  const audit = { record: jest.fn(), recordIn: jest.fn() };
+  return { service: new ReviewsService(prisma as never, audit as never), prisma, audit };
+}
+
+const good = { rating: 5, comment: 'Delivered early and on brief.' };
+
+describe('a review requires a deal that actually happened', () => {
+  it('refuses while the campaign is still running', async () => {
+    const { service } = makeService({ campaign: { status: CampaignStatus.ACTIVE } });
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow('not complete yet');
+  });
+
+  it('refuses when no escrow between the two was ever released', async () => {
+    // A brand that never funded anything has nothing to say about a creator.
+    const { service } = makeService({ settled: null });
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow(
+      'Only the two sides of a paid deal',
+    );
+  });
+
+  it('refuses a stranger to the campaign', async () => {
+    const { service } = makeService({ settled: null });
+    await expect(service.create('camp-1', OUTSIDER, good)).rejects.toThrow(BadRequestException);
+  });
+
+  it('404s a campaign that does not exist', async () => {
+    const { service } = makeService({ campaign: null });
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow(NotFoundException);
+  });
+
+  it('writes nothing when the gate refuses', async () => {
+    const { service, prisma } = makeService({ settled: null });
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow();
+    expect(prisma.review.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('who is being reviewed is derived, never named', () => {
+  it('reviews the creator when the brand writes it', async () => {
+    const { service, prisma } = makeService();
+    await service.create('camp-1', BRAND, good);
+    expect(prisma.review.create.mock.calls[0][0].data).toMatchObject({
+      reviewerId: BRAND,
+      revieweeId: CREATOR,
+    });
+  });
+
+  it('reviews the brand when the creator writes it', async () => {
+    const { service, prisma } = makeService();
+    await service.create('camp-1', CREATOR, good);
+    expect(prisma.review.create.mock.calls[0][0].data).toMatchObject({
+      reviewerId: CREATOR,
+      revieweeId: BRAND,
+    });
+  });
+
+  it('cannot be pointed at someone who was not on the deal', async () => {
+    // There is no revieweeId parameter at all — this is a structural
+    // guarantee rather than a validation rule.
+    const { service } = makeService();
+    const result = await service.create('camp-1', BRAND, good);
+    expect(result).toMatchObject({ revieweeId: CREATOR });
+  });
+
+  it('refuses a self-review even if the deal claims both sides are you', async () => {
+    const { service } = makeService({ settled: { brandId: BRAND, creatorId: BRAND } });
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow('cannot review yourself');
+  });
+});
+
+describe('one review each', () => {
+  it('turns the unique-key violation into an answer, not a 500', async () => {
+    const { service } = makeService({ duplicate: true });
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow('already reviewed');
+  });
+
+  it('reports ineligibility before the attempt', async () => {
+    const { service } = makeService({ existingReview: { id: 'rev-1' } });
+    await expect(service.eligibility('camp-1', BRAND)).resolves.toMatchObject({
+      canReview: false,
+      reason: 'You have already reviewed this deal',
+    });
+  });
+
+  it('reports eligibility when the deal qualifies', async () => {
+    const { service } = makeService();
+    await expect(service.eligibility('camp-1', BRAND)).resolves.toEqual({
+      canReview: true,
+      revieweeId: CREATOR,
+    });
+  });
+
+  it('reports ineligibility rather than throwing for an unfinished campaign', async () => {
+    const { service } = makeService({ campaign: { status: CampaignStatus.ACTIVE } });
+    await expect(service.eligibility('camp-1', BRAND)).resolves.toMatchObject({ canReview: false });
+  });
+});
+
+describe('scores', () => {
+  it.each([0, 6, 2.5, Number.NaN])('refuses a rating of %s', async (rating) => {
+    const { service } = makeService();
+    await expect(service.create('camp-1', BRAND, { rating })).rejects.toThrow('1 to 5');
+  });
+
+  it('refuses an out-of-range factor', async () => {
+    const { service } = makeService();
+    await expect(service.create('camp-1', BRAND, { rating: 5, quality: 9 })).rejects.toThrow(
+      'quality must be',
+    );
+  });
+
+  it('accepts the factors when they are in range', async () => {
+    const { service, prisma } = makeService();
+    await service.create('camp-1', BRAND, { rating: 4, quality: 5, timeliness: 3 });
+    expect(prisma.review.create.mock.calls[0][0].data).toMatchObject({ quality: 5, timeliness: 3 });
+  });
+
+  it('leaves omitted factors null rather than inventing a score', async () => {
+    const { service, prisma } = makeService();
+    await service.create('camp-1', BRAND, { rating: 4 });
+    expect(prisma.review.create.mock.calls[0][0].data.quality).toBeNull();
+  });
+});
+
+describe('the reviewed party replies once', () => {
+  const review = { id: 'rev-1', revieweeId: CREATOR, response: '' };
+
+  it('lets the subject reply', async () => {
+    const { service, prisma } = makeService({ review });
+    await service.respond('rev-1', CREATOR, 'Thanks — good brief.');
+    expect(prisma.review.update.mock.calls[0][0].data.response).toBe('Thanks — good brief.');
+  });
+
+  it('does not let anyone else reply', async () => {
+    const { service } = makeService({ review });
+    await expect(service.respond('rev-1', BRAND, 'no')).rejects.toThrow(ForbiddenException);
+  });
+
+  it('refuses a second reply', async () => {
+    const { service } = makeService({ review: { ...review, response: 'already said' } });
+    await expect(service.respond('rev-1', CREATOR, 'again')).rejects.toThrow('already replied');
+  });
+
+  it('refuses an empty reply', async () => {
+    const { service } = makeService({ review });
+    await expect(service.respond('rev-1', CREATOR, '   ')).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('eligibility proves money moved', () => {
+  it('only counts a RELEASED escrow', async () => {
+    const { service, prisma } = makeService();
+    await service.eligibility('camp-1', BRAND);
+    expect(prisma.escrow.findFirst.mock.calls[0][0].where.status).toBe(EscrowStatus.RELEASED);
+  });
+});
