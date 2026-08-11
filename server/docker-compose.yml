@@ -54,13 +54,79 @@ services:
       # `environment` overrides `env_file`, which is what makes this work.
       DATABASE_URL: postgresql://instilify:instilify_dev_2026@postgres:5432/instilify
       REDIS_URL: redis://redis:6379
+      # Same host-vs-network problem as the two above: from inside the network
+      # these are service names, not localhost.
+      S3_ENDPOINT: http://minio:9000
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     volumes:
       - ./uploads:/app/uploads
+
+  # S3, locally.
+  #
+  # `S3Storage` already speaks to any S3-compatible endpoint, but nothing had
+  # ever exercised that path: without credentials the app silently fell back to
+  # local disk, so the storage code that will actually run in production was
+  # the one code path never tested. MinIO closes that gap without an AWS
+  # account — same API, same SDK, same signing.
+  #
+  # This is a development substitute, not a production store. Real deployments
+  # point S3_* at R2, Spaces or AWS.
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: instilify
+      MINIO_ROOT_PASSWORD: instilify_dev_2026
+    ports:
+      # 9000 is the S3 API, 9001 the browser console.
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Creates the bucket once and exits. Without this the app's first upload
+  # fails on NoSuchBucket, which reads like a broken integration rather than an
+  # empty one.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 instilify instilify_dev_2026 &&
+      mc mb --ignore-existing local/instilify-uploads &&
+      echo 'bucket ready'
+      "
+
+  # SMTP, locally.
+  #
+  # Same reasoning as MinIO: `EmailService` was written and never observed,
+  # because an empty SMTP_USER meant nothing was ever sent. Mailpit accepts
+  # every message and shows it at http://localhost:8025, so verification and
+  # password-reset mail can actually be read rather than assumed.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    environment:
+      MP_MAX_MESSAGES: 500
 
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -76,3 +142,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  miniodata:

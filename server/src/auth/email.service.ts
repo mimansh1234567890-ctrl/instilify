@@ -7,15 +7,35 @@ export class EmailService {
   private transporter: nodemailer.Transporter;
 
   constructor(private config: ConfigService) {
+    const user = config.get<string>('SMTP_USER', '');
+    const port = Number(config.get('SMTP_PORT', 587));
     this.transporter = nodemailer.createTransport({
       host: config.get('SMTP_HOST', 'smtp.gmail.com'),
-      port: config.get<number>('SMTP_PORT', 587),
-      secure: false,
-      auth: {
-        user: config.get('SMTP_USER', ''),
-        pass: config.get('SMTP_PASS', ''),
-      },
+      port,
+      // 465 is implicit TLS; 587 and 1025 upgrade with STARTTLS or run plain.
+      secure: port === 465,
+      /**
+       * Only authenticate when there is something to authenticate with.
+       *
+       * This passed `user: ''` unconditionally, so nodemailer advertised AUTH
+       * with empty credentials and a server that does not want authentication
+       * — a local mail catcher, or a relay on an allow-listed IP — refused the
+       * message. It is also why nothing could ever be sent in development:
+       * there was no way to run this without real credentials, so the whole
+       * email path went unobserved.
+       */
+      ...(user && { auth: { user, pass: config.get<string>('SMTP_PASS', '') } }),
     });
+  }
+
+  /** Whether mail can actually leave. Used by the health probe. */
+  isConfigured(): boolean {
+    return !!this.config.get('SMTP_HOST');
+  }
+
+  /** Proves the transport can reach its server, without sending anything. */
+  verify(): Promise<true> {
+    return this.transporter.verify();
   }
 
   async sendOTP(email: string, otp: string, name?: string) {

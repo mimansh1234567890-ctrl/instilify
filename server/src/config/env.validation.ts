@@ -86,6 +86,26 @@ export function validateEnv(config: Env): Env {
     require('SMTP_HOST');
     require('SMTP_USER');
     require('SMTP_PASS');
+
+    /**
+     * Uploads must go somewhere that outlives the container.
+     *
+     * Without these the app writes deliverables to container disk, where they
+     * survive exactly until the next deploy. `StorageModule` refuses to build
+     * in production for the same reason, but that happens during module
+     * initialisation — reporting it here puts it in the same list as every
+     * other missing variable, so an operator fixes them in one pass instead of
+     * discovering this one after the others are done.
+     */
+    require('S3_BUCKET');
+    require('S3_ACCESS_KEY_ID');
+    require('S3_SECRET_ACCESS_KEY');
+
+    if (config.S3_ENDPOINT && /localhost|127\.0\.0\.1/.test(config.S3_ENDPOINT)) {
+      // A production build pointed at a developer's MinIO would appear to work
+      // and then lose every file the moment that laptop closed.
+      errors.push('S3_ENDPOINT points at localhost in production');
+    }
   }
 
   if (errors.length) {

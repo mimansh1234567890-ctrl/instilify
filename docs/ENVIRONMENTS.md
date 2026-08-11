@@ -30,6 +30,8 @@ lists all seven problems together.
 | `METRICS_TOKEN` | – | ✅ | ✅ | required in production; the endpoint fails closed without it |
 | `CORS_ORIGIN` | – | ✅ | ✅ | must be explicit and non-localhost in production |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | – | ✅ | ✅ | without these, password reset generates an OTP that is never delivered |
+| `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | – | ✅ | ✅ | without these, uploads go to container disk and vanish on the next deploy |
+| `S3_ENDPOINT` | MinIO | optional | optional | set for any non-AWS S3 (R2, Spaces, MinIO). **Rejected in production if it points at localhost.** |
 | `SENTRY_DSN` | – | ○ | ○ | optional; errors go to the console without it |
 | `TERMS_VERSION` / `PRIVACY_VERSION` | ○ | ○ | ○ | default to `2026-08-01`; bump to require re-consent |
 
@@ -83,3 +85,49 @@ CI provisions both as service containers.
 There is no deployed staging or production environment — this documents the
 contract they must satisfy, not something that exists. Standing them up, with a
 secret store rather than `.env` files, is the open P1 in the gap report.
+
+---
+
+## Development runs the production code paths
+
+Two integrations used to be untestable locally, which meant the code that runs
+in production was the code least likely to have ever run at all:
+
+- **Object storage** fell back to local disk without credentials, so `S3Storage`
+  — the class that will serve every real deliverable — was never exercised.
+- **Email** silently sent nothing with an empty `SMTP_USER`, so the whole mail
+  path was unobserved.
+
+`docker compose up` now brings up **MinIO** (S3-compatible, on `:9000`, console
+at `:9001`) and **Mailpit** (SMTP on `:1025`, inbox at
+**http://localhost:8025**). `.env` points at both. The same SDK, the same
+signing, the same code — a different endpoint.
+
+Verify both with:
+
+```
+npx ts-node --transpile-only -P tsconfig.json scripts/verify-infra.ts
+```
+
+**What this does not prove.** MinIO is not AWS and Mailpit is not a mail relay
+that has to get past spam filters. This shows the *code* is correct against a
+real S3 API and a real SMTP server. A production bucket and a production relay
+are different endpoints with different credentials, and remain unverified until
+something runs against them.
+
+## Cashfree
+
+Still never executed — no order, no payment, no webhook with a real signature,
+no payout. `scripts/verify-cashfree.ts` is ready and **refuses to run without
+credentials** rather than simulating anything:
+
+```
+CASHFREE_CLIENT_ID=xxx CASHFREE_CLIENT_SECRET=yyy \
+  npx ts-node --transpile-only -P tsconfig.json scripts/verify-cashfree.ts
+```
+
+It checks credentials, order creation, the rupee-decimal amount conversion (the
+place a hundredfold error would appear), and the webhook signature shape.
+Completing a payment needs a human on the hosted checkout, and receiving a
+webhook needs a public URL — both are printed as remaining steps rather than
+counted as passes.

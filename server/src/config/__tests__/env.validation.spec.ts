@@ -28,6 +28,11 @@ const prodBase = {
   SMTP_HOST: 'smtp.example.com',
   SMTP_USER: 'user',
   SMTP_PASS: 'pass',
+  // Uploads have to outlive the container; without these, deliverables are
+  // written to container disk and lost on the next deploy.
+  S3_BUCKET: 'instilify-prod',
+  S3_ACCESS_KEY_ID: 'AKIAEXAMPLE',
+  S3_SECRET_ACCESS_KEY: 'secret',
 };
 
 describe('development', () => {
@@ -100,5 +105,36 @@ describe('production', () => {
     expect(err!.message).toMatch(/JWT_SECRET/);
     expect(err!.message).toMatch(/CASHFREE_CLIENT_ID/);
     expect(err!.message).toMatch(/SMTP_HOST/);
+  });
+});
+
+describe('uploads must survive a deploy', () => {
+  it.each(['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'])(
+    'refuses production without %s',
+    (key) => {
+      expect(() => validateEnv({ ...prodBase, [key]: '' })).toThrow(
+        new RegExp(`${key} is required`),
+      );
+    },
+  );
+
+  it('refuses a production build pointed at a local MinIO', () => {
+    // It would appear to work and then lose every file the moment that
+    // machine went away.
+    expect(() =>
+      validateEnv({ ...prodBase, S3_ENDPOINT: 'http://localhost:9000' }),
+    ).toThrow(/S3_ENDPOINT points at localhost/);
+  });
+
+  it('allows a non-AWS S3 endpoint that is not local', () => {
+    // R2, Spaces and self-hosted MinIO are all legitimate production stores.
+    expect(() =>
+      validateEnv({ ...prodBase, S3_ENDPOINT: 'https://xyz.r2.cloudflarestorage.com' }),
+    ).not.toThrow();
+  });
+
+  it('does not demand object storage locally', () => {
+    // Otherwise nobody could run the app without an AWS account.
+    expect(() => validateEnv(devBase)).not.toThrow();
   });
 });
