@@ -283,7 +283,7 @@ export class DisputesService {
     // can fail for reasons nothing here controls. Doing it after the ledger
     // move is how a resolution ends with the creator paid, the brand not
     // refunded, and the dispute still sitting in UNDER_REVIEW — which is what
-    // happened the first time this ran against a server with no Stripe key.
+    // happened the first time this ran against a server with no provider credentials.
     // Failing here instead leaves nothing moved and the dispute retryable.
     //
     // Both calls are keyed on the dispute, so retrying after a partial failure

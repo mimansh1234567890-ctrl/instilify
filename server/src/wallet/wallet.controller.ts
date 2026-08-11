@@ -4,7 +4,18 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
+import { IsEmail, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { WalletService } from './wallet.service';
+
+/** Either a bank account with IFSC, or a UPI id. Validated before it leaves. */
+class PayoutAccountDto {
+  @IsString() @Length(6, 20) phone: string;
+  @IsOptional() @IsString() @Length(2, 100) name?: string;
+  @IsOptional() @IsEmail() email?: string;
+  @IsOptional() @IsString() @Length(6, 20) bankAccount?: string;
+  @IsOptional() @IsString() @Matches(/^[A-Z]{4}0[A-Z0-9]{6}$/, { message: 'IFSC looks invalid' }) ifsc?: string;
+  @IsOptional() @IsString() @Matches(/^[\w.-]+@[\w.-]+$/, { message: 'UPI id looks invalid' }) vpa?: string;
+}
 
 @ApiTags('wallet')
 @ApiBearerAuth()
@@ -61,13 +72,18 @@ export class WalletController {
     return this.walletService.payoutStatus(req.user.id);
   }
 
+  /**
+   * Registers a payout destination.
+   *
+   * Cashfree has no hosted onboarding page, so this takes the account details
+   * directly rather than returning a redirect URL as the Stripe version did.
+   * A DTO, not `@Body() any`: these are bank details, and the pipe rejecting
+   * anything unlisted is what keeps a stray field out of the provider call.
+   */
   @Roles(UserRole.CREATOR)
-  @Post('payout/onboarding')
-  async startPayoutOnboarding(@Req() req: any, @Body() body: { returnUrl?: string }) {
-    // The return URL is where Stripe sends the creator back to. Defaulted
-    // rather than trusted blindly, since it is a redirect target.
-    const returnUrl = this.safeReturnUrl(body?.returnUrl);
-    return this.walletService.startPayoutOnboarding(req.user.id, returnUrl);
+  @Post('payout/account')
+  async registerPayoutAccount(@Req() req: any, @Body() body: PayoutAccountDto) {
+    return this.walletService.registerPayoutAccount(req.user.id, body);
   }
 
   // Creators withdraw what they have earned.
@@ -83,18 +99,4 @@ export class WalletController {
     return this.walletService.requestPayout(req.user.id, body.amount);
   }
 
-  /**
-   * Only our own deep link or configured web origin. An attacker-supplied
-   * return URL turns onboarding into an open redirect carrying the creator
-   * straight off a page they trusted.
-   */
-  private safeReturnUrl(candidate?: string) {
-    const fallback = process.env.PAYOUT_RETURN_URL ?? 'instilify://wallet';
-    if (!candidate) return fallback;
-    const allowed = (process.env.PAYOUT_RETURN_URL_ALLOWLIST ?? 'instilify://')
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean);
-    return allowed.some((prefix) => candidate.startsWith(prefix)) ? candidate : fallback;
-  }
 }

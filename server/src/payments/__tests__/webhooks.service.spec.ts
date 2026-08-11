@@ -43,7 +43,7 @@ const paymentSucceeded: NormalisedEvent = {
 describe('handle', () => {
   it('posts a funding event to the ledger', async () => {
     const { service, ledger } = makeService();
-    const out = await service.handle('stripe', paymentSucceeded);
+    const out = await service.handle('cashfree', paymentSucceeded);
 
     expect(out.status).toBe('processed');
     const posted = ledger.post.mock.calls[0][0];
@@ -58,13 +58,13 @@ describe('handle', () => {
     // This is the second line of defence: even if two deliveries race past the
     // WebhookEvent check, the ledger can only post once for this key.
     const { service, ledger } = makeService();
-    await service.handle('stripe', paymentSucceeded);
-    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('stripe:evt_1');
+    await service.handle('cashfree', paymentSucceeded);
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('cashfree:evt_1');
   });
 
   it('does nothing the second time the same event arrives', async () => {
     const { service, ledger } = makeService({ existing: { status: 'PROCESSED' } });
-    const out = await service.handle('stripe', paymentSucceeded);
+    const out = await service.handle('cashfree', paymentSucceeded);
 
     expect(out.status).toBe('duplicate');
     expect(ledger.post).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe('handle', () => {
   it('records the event before acting on it', async () => {
     // If processing throws, the row is the evidence it arrived.
     const { service, prisma } = makeService();
-    await service.handle('stripe', paymentSucceeded);
+    await service.handle('cashfree', paymentSucceeded);
     expect(prisma.webhookEvent.create).toHaveBeenCalled();
   });
 
@@ -81,7 +81,7 @@ describe('handle', () => {
     // Swallowing the error would tell the provider it was handled, and the
     // money movement would be lost with no retry.
     const { service, prisma } = makeService({ postThrows: true });
-    await expect(service.handle('stripe', paymentSucceeded)).rejects.toThrow('ledger refused');
+    await expect(service.handle('cashfree', paymentSucceeded)).rejects.toThrow('ledger refused');
 
     const update = prisma.webhookEvent.update.mock.calls[0][0];
     expect(update.data.status).toBe('FAILED');
@@ -94,7 +94,7 @@ describe('handle', () => {
     // event's key — a different key, so not deduplicated — and the creator's
     // available balance was debited twice for one payout.
     const { service, ledger, prisma } = makeService();
-    const outcome = await service.handle('stripe', {
+    const outcome = await service.handle('cashfree', {
       id: 'evt_2',
       type: 'payout.paid',
       providerRef: 'tr_1',
@@ -110,7 +110,7 @@ describe('handle', () => {
 
   it('ignores a settled payout it cannot match to a pending withdrawal', async () => {
     const { service, ledger } = makeService({ withdrawals: 0 });
-    const outcome = await service.handle('stripe', {
+    const outcome = await service.handle('cashfree', {
       id: 'evt_2b',
       type: 'payout.paid',
       providerRef: 'tr_unknown',
@@ -124,7 +124,7 @@ describe('handle', () => {
 
   it('reverses escrow on a refund', async () => {
     const { service, ledger } = makeService();
-    await service.handle('stripe', {
+    await service.handle('cashfree', {
       id: 'evt_3',
       type: 'refund.succeeded',
       providerRef: 're_1',
@@ -137,7 +137,7 @@ describe('handle', () => {
 
   it('records failed payments without posting — nothing moved', async () => {
     const { service, ledger } = makeService();
-    const out = await service.handle('stripe', {
+    const out = await service.handle('cashfree', {
       id: 'evt_4',
       type: 'payment.failed',
       metadata: {},
@@ -149,7 +149,7 @@ describe('handle', () => {
 
   it('stores an unmodelled event rather than guessing at money movement', async () => {
     const { service, ledger, prisma } = makeService();
-    const out = await service.handle('stripe', { id: 'evt_5', type: 'unknown', metadata: {}, raw: {} });
+    const out = await service.handle('cashfree', { id: 'evt_5', type: 'unknown', metadata: {}, raw: {} });
 
     expect(out.status).toBe('ignored');
     expect(ledger.post).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe('handle', () => {
 
   it('ignores a payout with no user attached rather than crediting nobody', async () => {
     const { service, ledger } = makeService();
-    const out = await service.handle('stripe', {
+    const out = await service.handle('cashfree', {
       id: 'evt_6',
       type: 'payout.paid',
       money: { amount: 100n, currency: 'INR' },

@@ -5,7 +5,7 @@ import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
-import { StripeService } from './stripe.service';
+import { CashfreePayoutsService, type BeneficiaryDetails } from './cashfree-payouts.service';
 import { DisputeStatus, LedgerAccountType, LedgerDirection } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus } from '@prisma/client';
 
@@ -24,8 +24,9 @@ export class WalletService {
     @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
     private ledger: LedgerService,
     // Connect onboarding is not part of the payment interface — it is
-    // Stripe-specific account setup, so it stays on the Stripe service.
-    private stripe: StripeService,
+    // Beneficiary registration is provider-specific account setup and is not
+    // part of the PaymentProvider interface, so it stays on its own service.
+    private payouts: CashfreePayoutsService,
   ) {}
 
   /** Get wallet balance for a user. */
@@ -369,19 +370,20 @@ export class WalletService {
   }
 
   /**
-   * Start or resume the creator's payout onboarding.
+   * Registers the creator's payout destination.
    *
-   * `StripeService` could create a Connect account and an onboarding link, and
-   * nothing called either: there was no route, and no way for a creator to set
-   * `stripeAccountId`. Every payout therefore failed on "Stripe account not
-   * connected", with no path out of it — the last step of the money loop was
-   * unreachable.
+   * Cashfree has no hosted onboarding page — unlike Stripe Connect, which
+   * redirected the creator away and back. The app collects a bank account or a
+   * UPI id and registers a beneficiary; payouts are then addressed to the
+   * beneficiary id that comes back.
    *
-   * The account id is taken from Stripe's response and never from the client;
-   * accepting it from a request body would let one creator direct payouts to
-   * another's account.
+   * The id is derived from the user server-side and never accepted from the
+   * client: a client-supplied beneficiary id would let one creator point
+   * another's payouts at themselves. The bank details are passed straight to
+   * the provider and never stored here, so this service does not become a
+   * store of account numbers.
    */
-  async startPayoutOnboarding(userId: string, returnUrl: string) {
+  async registerPayoutAccount(userId: string, details: Omit<BeneficiaryDetails, 'name' | 'email'> & { name?: string; email?: string }) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, name: true },
@@ -394,28 +396,29 @@ export class WalletService {
       update: {},
     });
 
-    let accountId = wallet.stripeAccountId;
-    if (!accountId) {
-      const account = await this.stripe.createConnectAccount(user.email, user.name ?? user.email);
-      accountId = account.id;
-      await this.prisma.wallet.update({
-        where: { id: wallet.id },
-        data: { stripeAccountId: accountId },
-      });
-    }
+    const beneficiaryId = await this.payouts.createBeneficiary(userId, {
+      name: details.name ?? user.name ?? user.email,
+      email: details.email ?? user.email,
+      phone: details.phone,
+      bankAccount: details.bankAccount,
+      ifsc: details.ifsc,
+      vpa: details.vpa,
+    });
 
-    // Links are single-use and expire, so this is generated per request rather
-    // than stored. Resuming a half-finished onboarding reuses the account.
-    const link = await this.stripe.getOnboardingLink(accountId, returnUrl);
-    return { accountId, onboardingUrl: link.url, expiresAt: link.expires_at };
+    await this.prisma.wallet.update({
+      where: { id: wallet.id },
+      data: { payoutAccountId: beneficiaryId, payoutOnboarded: true },
+    });
+
+    return { connected: true, accountId: beneficiaryId };
   }
 
   /** Whether this creator can actually be paid yet. */
   async payoutStatus(userId: string) {
     const wallet = await this.prisma.wallet.findUnique({ where: { userId } });
     return {
-      connected: Boolean(wallet?.stripeAccountId),
-      accountId: wallet?.stripeAccountId ?? null,
+      connected: Boolean(wallet?.payoutAccountId),
+      accountId: wallet?.payoutAccountId ?? null,
     };
   }
 
@@ -435,7 +438,7 @@ export class WalletService {
       create: { userId },
       update: {},
     });
-    if (!wallet.stripeAccountId) throw new BadRequestException('Stripe account not connected');
+    if (!wallet.payoutAccountId) throw new BadRequestException('Payout account not connected');
 
     const available = await this.ledger.accountFor({
       type: LedgerAccountType.USER_AVAILABLE,
@@ -453,7 +456,7 @@ export class WalletService {
         walletId: wallet.id,
         amount: minor,
         netAmount: minor,
-        provider: 'STRIPE',
+        provider: 'CASHFREE',
         status: TransactionStatus.PENDING,
       },
     });
@@ -483,7 +486,7 @@ export class WalletService {
     try {
       transfer = await this.payments.createTransfer({
         money: { amount: minor, currency: 'INR' },
-        destinationAccountId: wallet.stripeAccountId,
+        destinationAccountId: wallet.payoutAccountId,
         description: 'Creator payout',
         // Same key as the ledger posting, so a retry cannot transfer twice.
         idempotencyKey: `withdrawal:${withdrawal.id}`,
@@ -532,7 +535,7 @@ export class WalletService {
           fee: 0n,
           netAmount: -minor,
           description: `Payout to bank account`,
-          provider: 'STRIPE',
+          provider: 'CASHFREE',
           providerTxId: transfer.providerRef,
         },
       }),

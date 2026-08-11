@@ -153,6 +153,7 @@ function RootLayoutNav() {
         <Stack.Screen name="withdraw" />
         <Stack.Screen name="escrow" />
         <Stack.Screen name="disputes" />
+        <Stack.Screen name="payout-account" />
         <Stack.Screen name="team" />
         <Stack.Screen name="brand-detail" />
         <Stack.Screen name="content-library" />

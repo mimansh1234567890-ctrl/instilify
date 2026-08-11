@@ -1,19 +1,20 @@
 import { Module } from '@nestjs/common';
 
+import { CashfreeProvider } from './cashfree.provider';
 import { PAYMENT_PROVIDER } from './payment-provider.interface';
-import { StripeProvider } from './stripe.provider';
 import { WebhooksController } from './webhooks.controller';
 import { WebhooksService } from './webhooks.service';
 
 @Module({
   controllers: [WebhooksController],
   providers: [
-    StripeProvider,
+    CashfreeProvider,
     WebhooksService,
-    // The one place that picks an adapter. Razorpay slots in here without
-    // any consumer changing.
-    { provide: PAYMENT_PROVIDER, useExisting: StripeProvider },
+    // The one place that picks an adapter. Everything else depends on
+    // PAYMENT_PROVIDER, which is how Stripe was removed and Cashfree put in
+    // without a single consumer changing.
+    { provide: PAYMENT_PROVIDER, useExisting: CashfreeProvider },
   ],
-  exports: [StripeProvider, PAYMENT_PROVIDER],
+  exports: [CashfreeProvider, PAYMENT_PROVIDER],
 })
 export class PaymentsModule {}

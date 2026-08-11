@@ -21,8 +21,8 @@ const prodBase = {
   NODE_ENV: 'production',
   DATABASE_URL: 'postgresql://user:pw@db.internal:5432/instilify',
   JWT_SECRET: STRONG_SECRET,
-  STRIPE_SECRET_KEY: 'sk_live_xxx',
-  STRIPE_WEBHOOK_SECRET: 'whsec_xxx',
+  CASHFREE_CLIENT_ID: 'cf_client_xxx',
+  CASHFREE_CLIENT_SECRET: 'cf_secret_xxx',
   METRICS_TOKEN: 'metrics-token',
   CORS_ORIGIN: 'https://app.instilify.com',
   SMTP_HOST: 'smtp.example.com',
@@ -62,8 +62,8 @@ describe('production', () => {
   });
 
   it('refuses to start without payment credentials', () => {
-    expect(() => validateEnv({ ...prodBase, STRIPE_SECRET_KEY: '' })).toThrow(/STRIPE_SECRET_KEY/);
-    expect(() => validateEnv({ ...prodBase, STRIPE_WEBHOOK_SECRET: '' })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+    expect(() => validateEnv({ ...prodBase, CASHFREE_CLIENT_ID: '' })).toThrow(/CASHFREE_CLIENT_ID/);
+    expect(() => validateEnv({ ...prodBase, CASHFREE_CLIENT_SECRET: '' })).toThrow(/CASHFREE_CLIENT_SECRET/);
   });
 
   it('refuses an unauthenticated metrics endpoint', () => {
@@ -98,7 +98,7 @@ describe('production', () => {
     // A single boot should tell an operator everything that is wrong.
     expect(err!.message).toMatch(/DATABASE_URL/);
     expect(err!.message).toMatch(/JWT_SECRET/);
-    expect(err!.message).toMatch(/STRIPE_SECRET_KEY/);
+    expect(err!.message).toMatch(/CASHFREE_CLIENT_ID/);
     expect(err!.message).toMatch(/SMTP_HOST/);
   });
 });

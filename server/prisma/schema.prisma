@@ -161,7 +161,10 @@ enum SubscriptionTier {
 }
 
 enum PaymentProvider {
-  STRIPE
+  /// India, and the only one implemented. Stripe was removed: it cannot pay
+  /// Indian creators out from an Indian platform, so it could never close the
+  /// loop this product needs.
+  CASHFREE
   RAZORPAY
   PAYPAL
   WISE
@@ -209,7 +212,8 @@ model Organization {
   size             String?
   website          String?
   tier             SubscriptionTier @default(FREE)
-  stripeCustomerId String?
+  /// Provider's customer reference (Cashfree today).
+  providerCustomerId String?
   settings         Json             @default("{}")
   metadata         Json             @default("{}")
   createdAt        DateTime         @default(now())
@@ -739,10 +743,13 @@ model Wallet {
   totalEarned           BigInt          @default(0)
   totalWithdrawn        BigInt          @default(0)
   currency              String          @default("INR")
-  stripeAccountId       String?
-  stripeOnboarded       Boolean         @default(false)
-  razorpayAccountId     String?
-  payoutMethod          PaymentProvider @default(STRIPE)
+  /// The provider's id for this creator's payout destination — a Cashfree
+  /// beneficiary id today. Deliberately provider-neutral: the columns were
+  /// named for Stripe, which meant swapping providers needed a migration to
+  /// rename them. Never holds bank details, only the provider's reference.
+  payoutAccountId       String?
+  payoutOnboarded       Boolean         @default(false)
+  payoutMethod          PaymentProvider @default(CASHFREE)
   autoWithdraw          Boolean         @default(false)
   autoWithdrawThreshold BigInt          @default(50000)
   createdAt             DateTime        @default(now())
@@ -1121,7 +1128,8 @@ model Subscription {
   org                Organization?    @relation(fields: [orgId], references: [id])
   tier               SubscriptionTier
   status             String           @default("active") // active, past_due, cancelled, trialing
-  stripeSubId        String?
+  /// Provider's subscription reference.
+  providerSubId      String?
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
   cancelAt           DateTime?

@@ -1,10 +1,12 @@
 /**
  * The boundary between Instilify and whoever moves the money.
  *
- * Stripe is not available in every market Instilify targets, and India needs
- * Razorpay. Coding the application against this interface rather than against
- * one SDK is what lets a second provider be added without touching the
- * campaign, wallet or ledger code.
+ * The application codes against this, never against a provider SDK, which is
+ * what let Stripe be removed and Cashfree put in its place without the
+ * campaign, wallet, dispute or ledger code changing at all.
+ *
+ * Cashfree is the India provider: Stripe cannot pay Indian creators out from
+ * an Indian platform, so it could never have closed the loop here.
  *
  * Amounts are integers in the currency's minor unit, matching the ledger.
  */
@@ -28,7 +30,7 @@ export type TransferResult = {
  * A provider event, normalised.
  *
  * Each provider names things differently; the rest of the system should not
- * have to know that Stripe says `payment_intent.succeeded` and Razorpay says
+ * have to know that Cashfree says `PAYMENT_SUCCESS_WEBHOOK` and Razorpay says
  * `payment.captured`.
  */
 export type NormalisedEventType =
@@ -78,8 +80,11 @@ export interface PaymentProvider {
    * Verifies the signature over the *raw* body and returns the normalised
    * event. Must throw when the signature does not match — an unverified
    * webhook is an unauthenticated request that moves money.
+   *
+   * `timestamp` is passed through for providers that sign it alongside the
+   * body (Cashfree does; it is what stops an old body being replayed).
    */
-  verifyWebhook(rawBody: Buffer, signature: string): NormalisedEvent;
+  verifyWebhook(rawBody: Buffer, signature: string, timestamp?: string): NormalisedEvent;
 }
 
 /** Thrown when a provider is called without credentials configured. */

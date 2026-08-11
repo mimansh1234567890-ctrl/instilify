@@ -61,8 +61,8 @@ export function validateEnv(config: Env): Env {
 
     // Money cannot move without these, and a server that starts without them
     // presents a working checkout that fails at the last step.
-    require('STRIPE_SECRET_KEY');
-    require('STRIPE_WEBHOOK_SECRET');
+    require('CASHFREE_CLIENT_ID');
+    require('CASHFREE_CLIENT_SECRET');
 
     // Metrics describe request volumes and route names. The controller already
     // fails closed without a token; this makes it a boot error rather than a

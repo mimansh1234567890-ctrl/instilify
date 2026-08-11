@@ -10,14 +10,14 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 
+import { CashfreeProvider } from './cashfree.provider';
 import { ProviderNotConfiguredError } from './payment-provider.interface';
-import { StripeProvider } from './stripe.provider';
 import { WebhooksService } from './webhooks.service';
 
 /**
  * Provider callbacks.
  *
- * Deliberately outside JwtAuthGuard: the caller is Stripe, not a user. The
+ * Deliberately outside JwtAuthGuard: the caller is Cashfree, not a user. The
  * signature over the raw body *is* the authentication, so an unverified
  * request must never reach the ledger.
  *
@@ -28,14 +28,15 @@ import { WebhooksService } from './webhooks.service';
 @Controller('webhooks')
 export class WebhooksController {
   constructor(
-    private stripe: StripeProvider,
+    private cashfree: CashfreeProvider,
     private webhooks: WebhooksService,
   ) {}
 
-  @Post('stripe')
-  async stripeWebhook(
+  @Post('cashfree')
+  async cashfreeWebhook(
     @Req() req: RawBodyRequest<Request>,
-    @Headers('stripe-signature') signature?: string,
+    @Headers('x-webhook-signature') signature?: string,
+    @Headers('x-webhook-timestamp') timestamp?: string,
   ) {
     if (!signature) throw new BadRequestException('Missing signature');
     if (!req.rawBody) {
@@ -46,7 +47,7 @@ export class WebhooksController {
 
     let event;
     try {
-      event = this.stripe.verifyWebhook(req.rawBody, signature);
+      event = this.cashfree.verifyWebhook(req.rawBody, signature, timestamp);
     } catch (err) {
       if (err instanceof ProviderNotConfiguredError) {
         // Our problem, not theirs — 503 invites a retry once we are set up.
@@ -57,6 +58,6 @@ export class WebhooksController {
       throw new BadRequestException('Invalid signature');
     }
 
-    return this.webhooks.handle(this.stripe.name, event);
+    return this.webhooks.handle(this.cashfree.name, event);
   }
 }

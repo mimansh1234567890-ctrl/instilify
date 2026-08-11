@@ -67,14 +67,11 @@ function makeService(overrides: {
       return Promise.resolve({ id: 'post-1' });
     }),
   };
-  // Connect onboarding: Stripe-specific account setup, kept off the payment
-  // interface, so the service takes it separately.
-  const connect = {
-    createConnectAccount: jest.fn().mockResolvedValue({ id: 'acct_new' }),
-    getOnboardingLink: jest.fn().mockResolvedValue({ url: 'https://connect.stripe.com/x', expires_at: 123 }),
-  };
-  const service = new WalletService(prisma as never, stripe as never, ledger as never, connect as never);
-  return { service, prisma, stripe, ledger, connect };
+  // Beneficiary registration is provider-specific account setup, kept off the
+  // payment interface, so the service takes it separately.
+  const payouts = { createBeneficiary: jest.fn().mockResolvedValue('creator_beneficiary') };
+  const service = new WalletService(prisma as never, stripe as never, ledger as never, payouts as never);
+  return { service, prisma, stripe, ledger, payouts };
 }
 
 /**
@@ -247,7 +244,7 @@ describe('requestPayout', () => {
   it('refuses a payout larger than the balance', async () => {
     // The balance now comes from the ledger, checked under a row lock.
     const { service } = makeService({
-      wallet: { id: 'w1', balance: 1000, stripeAccountId: 'acct_1' },
+      wallet: { id: 'w1', balance: 1000, payoutAccountId: 'acct_1' },
       ledgerBalance: 1000,
     });
     await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/Insufficient balance/);
@@ -257,7 +254,7 @@ describe('requestPayout', () => {
     // Read-then-write let two concurrent payouts both pass the check and
     // spend the same money.
     const { service, ledger } = makeService({
-      wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
+      wallet: { id: 'w1', balance: 50000, payoutAccountId: 'acct_1' },
     });
     await service.requestPayout(CREATOR, 5000);
     expect(ledger.postIfSufficient).toHaveBeenCalled();
@@ -267,7 +264,7 @@ describe('requestPayout', () => {
   it('keys the posting by the withdrawal, so a retry cannot pay twice', async () => {
     // The key used to include Date.now(), so every retry looked new.
     const { service, ledger } = makeService({
-      wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
+      wallet: { id: 'w1', balance: 50000, payoutAccountId: 'acct_1' },
     });
     await service.requestPayout(CREATOR, 5000);
     expect(ledger.postIfSufficient.mock.calls[0][0].idempotencyKey).toBe('withdrawal:wd-1');
@@ -275,14 +272,14 @@ describe('requestPayout', () => {
 
   it('refuses zero, negative and non-finite amounts', async () => {
     // A negative payout would have *credited* the wallet.
-    const { service } = makeService({ wallet: { id: 'w1', balance: 10000, stripeAccountId: 'acct_1' } });
+    const { service } = makeService({ wallet: { id: 'w1', balance: 10000, payoutAccountId: 'acct_1' } });
     for (const bad of [0, -1000, NaN, Infinity]) {
       await expect(service.requestPayout(CREATOR, bad)).rejects.toThrow(BadRequestException);
     }
   });
 
   it('still requires a connected payout account', async () => {
-    const { service } = makeService({ wallet: { id: 'w1', balance: 100, stripeAccountId: null } });
+    const { service } = makeService({ wallet: { id: 'w1', balance: 100, payoutAccountId: null } });
     await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/not connected/);
   });
 
@@ -297,7 +294,7 @@ describe('requestPayout', () => {
 
   it('pays out when the balance covers it', async () => {
     const { service, stripe } = makeService({
-      wallet: { id: 'w1', balance: 50000, stripeAccountId: 'acct_1' },
+      wallet: { id: 'w1', balance: 50000, payoutAccountId: 'acct_1' },
     });
     await service.requestPayout(CREATOR, 5000);
     expect(stripe.createTransfer).toHaveBeenCalledWith(
@@ -358,7 +355,7 @@ describe('requestPayout when the transfer fails', () => {
     // The debit stood, the money sat in platform cash with no payout to
     // explain it, and the withdrawal stayed PENDING forever.
     const { service, prisma, stripe, ledger } = makeService({
-      wallet: { id: 'w1', balance: 500000, stripeAccountId: 'acct_1' },
+      wallet: { id: 'w1', balance: 500000, payoutAccountId: 'acct_1' },
     });
     stripe.createTransfer.mockRejectedValue(new Error('provider unavailable'));
 
@@ -375,31 +372,41 @@ describe('requestPayout when the transfer fails', () => {
   });
 });
 
-describe('payout onboarding', () => {
-  // There was no route and no way for a creator to set stripeAccountId, so
-  // requestPayout always failed on "not connected" with no path out of it.
-  it('creates a connected account the first time and stores the id', async () => {
-    const { service, prisma, connect } = makeService({ wallet: { id: 'w1', stripeAccountId: null } });
-    const result = await service.startPayoutOnboarding(CREATOR, 'instilify://wallet');
+describe('payout account registration', () => {
+  // Cashfree has no hosted onboarding page — the app registers a beneficiary
+  // and payouts are addressed to the id that comes back.
+  const bank = { phone: '9876543210', bankAccount: '000123456789', ifsc: 'HDFC0001234' };
 
-    expect(connect.createConnectAccount).toHaveBeenCalled();
-    expect(prisma.wallet.update.mock.calls[0][0].data.stripeAccountId).toBe('acct_new');
-    expect(result.onboardingUrl).toContain('connect.stripe.com');
+  it('registers a beneficiary and stores the id it is given', async () => {
+    const { service, prisma, payouts } = makeService({ wallet: { id: 'w1', payoutAccountId: null } });
+    const result = await service.registerPayoutAccount(CREATOR, bank);
+
+    expect(payouts.createBeneficiary).toHaveBeenCalled();
+    const written = prisma.wallet.update.mock.calls[0][0].data;
+    expect(written.payoutAccountId).toBe('creator_beneficiary');
+    expect(written.payoutOnboarded).toBe(true);
+    expect(result.connected).toBe(true);
   });
 
-  it('resumes an existing account rather than opening a second one', async () => {
-    const { service, prisma, connect } = makeService({ wallet: { id: 'w1', stripeAccountId: 'acct_existing' } });
-    await service.startPayoutOnboarding(CREATOR, 'instilify://wallet');
+  it('derives the beneficiary id from the user, never from the request', async () => {
+    // A client-supplied id would let one creator address another's payouts.
+    const { service, payouts } = makeService({ wallet: { id: 'w1', payoutAccountId: null } });
+    await service.registerPayoutAccount(CREATOR, bank);
+    expect(payouts.createBeneficiary.mock.calls[0][0]).toBe(CREATOR);
+  });
 
-    expect(connect.createConnectAccount).not.toHaveBeenCalled();
-    expect(prisma.wallet.update).not.toHaveBeenCalled();
-    expect(connect.getOnboardingLink.mock.calls[0][0]).toBe('acct_existing');
+  it('falls back to the account name and email when none are given', async () => {
+    const { service, payouts } = makeService({ wallet: { id: 'w1', payoutAccountId: null } });
+    await service.registerPayoutAccount(CREATOR, bank);
+    const details = payouts.createBeneficiary.mock.calls[0][1];
+    expect(details.email).toBe('c@x.com');
+    expect(details.name).toBe('C');
   });
 
   it('reports whether payouts are possible yet', async () => {
-    const off = makeService({ wallet: { id: 'w1', stripeAccountId: null } });
+    const off = makeService({ wallet: { id: 'w1', payoutAccountId: null } });
     await expect(off.service.payoutStatus(CREATOR)).resolves.toEqual({ connected: false, accountId: null });
-    const on = makeService({ wallet: { id: 'w1', stripeAccountId: 'acct_1' } });
-    await expect(on.service.payoutStatus(CREATOR)).resolves.toEqual({ connected: true, accountId: 'acct_1' });
+    const on = makeService({ wallet: { id: 'w1', payoutAccountId: 'creator_x' } });
+    await expect(on.service.payoutStatus(CREATOR)).resolves.toEqual({ connected: true, accountId: 'creator_x' });
   });
 });

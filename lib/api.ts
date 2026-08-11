@@ -264,9 +264,23 @@ class ApiClient {
   /** Whether the creator has a connected account payouts can reach. */
   payoutStatus() { return this.request('/wallet/payout/status'); }
 
-  /** Starts or resumes Connect onboarding; returns a single-use Stripe URL. */
-  startPayoutOnboarding(returnUrl?: string) {
-    return this.request('/wallet/payout/onboarding', { method: 'POST', body: { returnUrl } });
+  /**
+   * Registers where a creator gets paid.
+   *
+   * Cashfree has no hosted onboarding page — the details are collected in the
+   * app and registered as a beneficiary. Supply either a bank account with
+   * IFSC, or a UPI id. Nothing is stored on the device or on our server; only
+   * the provider's beneficiary id comes back.
+   */
+  registerPayoutAccount(details: {
+    phone: string;
+    name?: string;
+    email?: string;
+    bankAccount?: string;
+    ifsc?: string;
+    vpa?: string;
+  }) {
+    return this.request('/wallet/payout/account', { method: 'POST', body: details });
   }
 
   requestPayout(amount: number) {

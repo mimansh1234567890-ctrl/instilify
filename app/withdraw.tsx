@@ -8,7 +8,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import * as Linking from 'expo-linking';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -145,15 +144,7 @@ export default function WithdrawScreen() {
           {connected === false && (
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={async () => {
-                try {
-                  const res = (await api.startPayoutOnboarding()) as any;
-                  if (res?.onboardingUrl) await Linking.openURL(res.onboardingUrl);
-                } catch (err) {
-                  showToast('error', 'Could not start setup',
-                    err instanceof Error ? err.message : 'Try again in a moment.');
-                }
-              }}
+              onPress={() => router.push('/payout-account')}
               style={s.connectCard}>
               <Ionicons name="link-outline" size={18} color={palette.amber} />
               <View style={{ flex: 1 }}>

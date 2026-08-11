@@ -29,7 +29,7 @@ const INTEGRATIONS: Integration[] = [
   { id: '3', name: 'TikTok', icon: 'logo-tiktok', color: '#ffffff', category: 'social', description: 'Connect TikTok for follower insights and content tracking', connected: false },
   { id: '4', name: 'Twitter / X', icon: 'logo-twitter', color: '#1DA1F2', category: 'social', description: 'Share campaign updates and track mentions', connected: false },
   { id: '5', name: 'Razorpay', icon: 'card-outline', color: '#0066FF', category: 'payment', description: 'Process payments, manage escrow, and handle payouts', connected: true, account: 'Verified' },
-  { id: '6', name: 'Stripe', icon: 'card-outline', color: '#635BFF', category: 'payment', description: 'International payments and subscription billing', connected: false },
+  { id: '6', name: 'Cashfree', icon: 'card-outline', color: '#5B4BFF', category: 'payment', description: 'India payments and creator payouts', connected: false },
   { id: '7', name: 'PayPal', icon: 'logo-paypal', color: '#00457C', category: 'payment', description: 'Accept and send international payments', connected: true, account: 'mimansh@gmail.com' },
   { id: '8', name: 'Google Analytics', icon: 'analytics-outline', color: '#F9AB00', category: 'analytics', description: 'Track campaign landing page performance', connected: false },
   { id: '9', name: 'Meta Business Suite', icon: 'logo-facebook', color: '#1877F2', category: 'analytics', description: 'Access ad insights and audience targeting data', connected: true, account: 'Instilify Business' },

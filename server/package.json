@@ -1,7 +1,7 @@
 {
   "name": "instilify-server",
   "version": "1.0.0",
-  "description": "Instilify \u2014 Creator Commerce API",
+  "description": "Instilify — Creator Commerce API",
   "scripts": {
     "dev": "nest start --watch",
     "start": "node dist/main",
@@ -47,7 +47,6 @@
     "prom-client": "^15.1.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "stripe": "^17.0.0",
     "uuid": "^10.0.0"
   },
   "devDependencies": {

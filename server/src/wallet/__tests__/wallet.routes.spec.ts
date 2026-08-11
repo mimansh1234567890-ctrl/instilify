@@ -38,7 +38,7 @@ describe('wallet routes', () => {
       'POST escrow/fund',
       'POST escrow/release',
       'POST payout',
-      'POST payout/onboarding',
+      'POST payout/account',
     ]);
   });
 
