@@ -1,5 +1,12 @@
 # Instilify — Extreme Red Team Report
 
+> **Superseded in part.** A remediation pass on 11 Aug 2026 fixed RT-P0-1,
+> RT-P1-1, RT-P2-1, RT-P2-2, RT-P2-3 and RT-P3-1, each re-verified by re-running
+> the original attack. RT-P0-2, RT-P1-2 and RT-P1-3 remain open and blocked on a
+> credential or a hosting decision. Verdict is still **NO-GO**; score 46 → 63.
+> See `docs/REMEDIATION_REPORT.md`. The findings below are preserved as the
+> original evidence.
+
 **Commit:** `662c71b` · **Branch:** `main` · **Date:** 11 August 2026
 **Target:** isolated `instilify_e2e` database — dev data was never attacked
 **Code modified during this pass:** none (`git status` clean throughout)

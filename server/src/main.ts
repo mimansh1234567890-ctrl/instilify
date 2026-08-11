@@ -16,6 +16,23 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   const isProd = config.get('NODE_ENV') === 'production';
 
+  /**
+   * How many proxies sit in front of this process.
+   *
+   * Unset, Express reports the socket address, so behind a load balancer every
+   * user resolves to the balancer's IP: one shared rate-limit bucket that a
+   * single noisy client can exhaust for everyone, and `lastLoginIp` recording
+   * the proxy rather than the user.
+   *
+   * A hop count, never `true`. `trust proxy: true` tells Express to believe the
+   * left-most X-Forwarded-For entry, which the client writes — that would let
+   * anyone forge an IP and get a fresh rate-limit bucket per request. A count
+   * makes Express take the Nth address from the right, which only our own
+   * infrastructure controls. Default 0: direct exposure, trust nothing.
+   */
+  const proxyHops = Number(config.get('TRUSTED_PROXY_HOPS') ?? 0);
+  app.set('trust proxy', Number.isFinite(proxyHops) && proxyHops > 0 ? proxyHops : false);
+
   // Everything that validates a request lives in one place, shared with the
   // e2e bootstrap so the tested app and the shipped app cannot drift.
   configureApp(app);

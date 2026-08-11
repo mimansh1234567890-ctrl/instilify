@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, HttpStatus, NotFoundException 
 import { Prisma } from '@prisma/client';
 
 import { AllExceptionsFilter } from '../all-exceptions.filter';
+import { ProviderNotConfiguredError } from '../../payments/payment-provider.interface';
 import { redact } from '../error-reporter.interface';
 import { MetricsController } from '../metrics.controller';
 import { MetricsService } from '../metrics.service';
@@ -104,6 +105,27 @@ describe('AllExceptionsFilter', () => {
     const e = Object.assign(new Error('boom'), { status: 400 });
     filter.catch(e, host as never);
 
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(reporter.captureException).toHaveBeenCalled();
+  });
+
+  it('answers 503 for an unconfigured provider, and does not page anyone', () => {
+    // RT-P2-2: this was a 500 reported as a server fault, so an unconfigured
+    // sandbox manufactured alerts and told the caller nothing useful.
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(new ProviderNotConfiguredError('cashfree'), host as never);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(body(res).message).toMatch(/not configured/i);
+    expect(reporter.captureException).not.toHaveBeenCalled();
+  });
+
+  it('still reports a genuine provider failure as a 500', () => {
+    // The mapping is deliberately narrow — only the configuration case.
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(new Error('cashfree returned 502'), host as never);
     expect(res.status).toHaveBeenCalledWith(500);
     expect(reporter.captureException).toHaveBeenCalled();
   });

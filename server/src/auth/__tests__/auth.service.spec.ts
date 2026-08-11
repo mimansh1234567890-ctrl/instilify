@@ -295,3 +295,52 @@ describe('refresh tokens', () => {
     expect(prisma.refreshToken.updateMany.mock.calls[0][0].where).toEqual({ tokenHash: HASH, revokedAt: null });
   });
 });
+
+describe('per-account login lockout', () => {
+  const HASH_ROUNDS = 4;
+
+  async function userWithPassword(pw: string) {
+    return { id: 'u1', email: EMAIL, passwordHash: await bcrypt.hash(pw, HASH_ROUNDS), role: 'CREATOR' };
+  }
+
+  it('locks the account after repeated failures, from any address', async () => {
+    // The global throttler caps per IP and does nothing about one account being
+    // ground down from many addresses — which is how credential stuffing works.
+    const { service } = makeService({ user: await userWithPassword('correct-password') });
+    for (let i = 0; i < 10; i++) {
+      await service.login(EMAIL, 'wrong').catch(() => {});
+    }
+    // Even the *correct* password is refused once locked.
+    await expect(service.login(EMAIL, 'correct-password')).rejects.toThrow(UnauthorizedException);
+  }, 30_000);
+
+  it('answers a locked account identically to a wrong password', async () => {
+    // Saying "locked" tells an attacker they found a real account.
+    const { service } = makeService({ user: await userWithPassword('correct-password') });
+    const wrong = await service.login(EMAIL, 'wrong').catch((e) => e);
+    for (let i = 0; i < 10; i++) await service.login(EMAIL, 'wrong').catch(() => {});
+    const locked = await service.login(EMAIL, 'correct-password').catch((e) => e);
+    expect(locked.message).toBe(wrong.message);
+  }, 30_000);
+
+  it('counts failures for an unknown email too, so probing is not cheaper', async () => {
+    const { service, counters } = makeService({ user: null });
+    await service.login('nobody@example.com', 'x').catch(() => {});
+    expect(counters['login:fail:nobody@example.com']).toBe(1);
+  }, 30_000);
+
+  it('clears the record on a correct password', async () => {
+    const { service, counters } = makeService({ user: await userWithPassword('correct-password') });
+    await service.login(EMAIL, 'wrong').catch(() => {});
+    expect(counters[`login:fail:${EMAIL}`]).toBe(1);
+    await service.login(EMAIL, 'correct-password');
+    expect(counters[`login:fail:${EMAIL}`]).toBeUndefined();
+  }, 30_000);
+
+  it('locks per account, so one account being attacked does not lock another', async () => {
+    const { service } = makeService({ user: await userWithPassword('correct-password') });
+    for (let i = 0; i < 10; i++) await service.login('victim@example.com', 'wrong').catch(() => {});
+    // A different email is unaffected.
+    await expect(service.login(EMAIL, 'correct-password')).resolves.toBeDefined();
+  }, 30_000);
+});

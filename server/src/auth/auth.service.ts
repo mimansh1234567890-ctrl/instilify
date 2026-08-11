@@ -28,6 +28,18 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/**
+ * Per-account login limits.
+ *
+ * Ten failures inside fifteen minutes locks the account for fifteen. Generous
+ * enough that a person mistyping a password never notices, tight enough that
+ * an online guessing attack is not viable — and short enough that a locked-out
+ * user waits rather than contacting support.
+ */
+const LOGIN_MAX_FAILURES = 10;
+const LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
+const LOGIN_LOCK_SECONDS = 15 * 60;
+
 @Injectable()
 export class AuthService {
   private googleClient?: OAuth2Client;
@@ -118,12 +130,29 @@ export class AuthService {
   // ── Email/Password Login ──
 
   async login(email: string, password: string): Promise<TokenPair> {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-
-    // One message for both "no such account" and "wrong password". Saying
-    // which it was turns login into a way to test whether an email is
-    // registered — the same leak forgotPassword had.
+    // One message for every failure. Saying which it was turns login into a way
+    // to test whether an email is registered — the same leak forgotPassword
+    // had, and the reason the lockout below must answer identically for an
+    // account that does not exist.
     const INVALID = 'Incorrect email or password';
+
+    // Per-account lockout, keyed on the email being attempted.
+    //
+    // The global throttler caps requests per IP; it does nothing about one
+    // account being ground down from many addresses, which is exactly how
+    // credential stuffing works. This caps attempts against a *single account*
+    // regardless of where they come from. Redis-backed, so it survives a
+    // restart and holds across instances rather than resetting per process.
+    const lockKey = `login:lock:${email.toLowerCase()}`;
+    const failKey = `login:fail:${email.toLowerCase()}`;
+    if (await this.redis.get(lockKey)) {
+      // Deliberately the same message and shape as a wrong password: telling an
+      // attacker they found a real account worth locking is the enumeration
+      // leak this whole path exists to avoid.
+      throw new UnauthorizedException(INVALID);
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.passwordHash) {
       if (user && !user.passwordHash) {
@@ -134,13 +163,39 @@ export class AuthService {
       // Hash anyway so a missing account does not return measurably faster
       // than a wrong password.
       await bcrypt.compare(password, '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin');
+      // Counted even for an unknown email, so probing a non-existent account
+      // is not measurably cheaper than probing a real one.
+      await this.recordLoginFailure(failKey, lockKey);
       throw new UnauthorizedException(INVALID);
     }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
-    if (!valid) throw new UnauthorizedException(INVALID);
+    if (!valid) {
+      await this.recordLoginFailure(failKey, lockKey);
+      throw new UnauthorizedException(INVALID);
+    }
 
+    // A correct password clears the record — a legitimate user who mistyped a
+    // few times is not carrying that history around.
+    await this.redis.del(failKey);
     return this.issueTokens(user.id, user.email, user.role);
+  }
+
+  /**
+   * Counts a failed attempt and locks the account once there have been too
+   * many.
+   *
+   * A temporary lock, never permanent: a permanent one hands an attacker a
+   * denial-of-service against any account whose email they know. The window
+   * expires on its own, so there is no support path needed to get back in.
+   */
+  private async recordLoginFailure(failKey: string, lockKey: string): Promise<void> {
+    const attempts = await this.redis.incr(failKey);
+    if (attempts === 1) await this.redis.expire(failKey, LOGIN_FAIL_WINDOW_SECONDS);
+    if (attempts >= LOGIN_MAX_FAILURES) {
+      await this.redis.set(lockKey, '1', 'EX', LOGIN_LOCK_SECONDS);
+      await this.redis.del(failKey);
+    }
   }
 
   // ── Google OAuth ──

@@ -283,6 +283,42 @@ describe('requestPayout', () => {
     await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/not connected/);
   });
 
+  it('never leaves a PENDING withdrawal when the balance is refused', async () => {
+    // Red team RT-P1-1: the row was created before the balance check, so a
+    // refusal left a payout that looks in flight and never was. One user
+    // typing too large a number fabricated one.
+    const { service, prisma } = makeService({
+      wallet: { id: 'w1', payoutAccountId: 'benef_1' },
+      ledgerBalance: 1000,
+    });
+    await expect(service.requestPayout(CREATOR, 999_999)).rejects.toThrow(/Insufficient/);
+
+    const marked = prisma.withdrawal.update.mock.calls[0][0];
+    expect(marked.data.status).toBe('FAILED');
+    expect(marked.data.failedReason).toMatch(/Insufficient/);
+  });
+
+  it('rejects sub-paise amounts instead of rounding them up', async () => {
+    // RT-P3-1: 0.5 passed the > 0 guard and Math.round made it 1 paise.
+    const { service, prisma } = makeService({ wallet: { id: 'w1', payoutAccountId: 'benef_1' } });
+    for (const bad of [0.5, 0.1, 0.99, 1.005]) {
+      await expect(service.requestPayout(CREATOR, bad)).rejects.toThrow(/whole number of paise/);
+    }
+    // Refused before anything is written.
+    expect(prisma.withdrawal.create).not.toHaveBeenCalled();
+  });
+
+  it('still accepts every whole-paise amount the product charges', async () => {
+    for (const good of [1, 10, 100, 5000, 500_000]) {
+      const { service, prisma } = makeService({
+        wallet: { id: 'w1', payoutAccountId: 'benef_1' },
+        ledgerBalance: 5_000_000,
+      });
+      await service.requestPayout(CREATOR, good).catch(() => {});
+      expect(prisma.withdrawal.create).toHaveBeenCalled();
+    }
+  });
+
   it('tells a walletless creator to connect an account, not that the wallet is missing', async () => {
     // A creator who has never received money has no wallet row. 404 "Wallet
     // not found" is a confusing answer to "why can't I withdraw"; the real

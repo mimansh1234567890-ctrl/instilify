@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 
 import { ERROR_REPORTER, type ErrorReporter } from './error-reporter.interface';
+import { ProviderNotConfiguredError } from '../payments/payment-provider.interface';
 
 /**
  * The last thing that runs before a client sees a failure.
@@ -69,6 +70,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         // 4xx is the client's problem and would drown out real faults; only
         // server-side failures are worth reporting.
         report: status >= 500,
+      };
+    }
+
+    // A provider with no credentials is a deployment state, not a crash. It
+    // was a 500 reported to error monitoring, so an unconfigured sandbox
+    // manufactured server-fault alerts and told the caller nothing. 503
+    // describes it honestly and invites a retry once configured. Deliberately
+    // narrow: only this error type, so a genuine provider failure still
+    // surfaces as the 500 it is.
+    if (exception instanceof ProviderNotConfiguredError) {
+      return {
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        body: { message: 'This payment provider is not configured on this server' },
+        report: false,
       };
     }
 

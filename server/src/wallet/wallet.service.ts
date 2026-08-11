@@ -428,6 +428,12 @@ export class WalletService {
       // A negative amount would have *credited* the wallet via `decrement`.
       throw new BadRequestException('Amount must be greater than zero');
     }
+    // Paise are the smallest unit there is; a fraction of one is not an amount
+    // that can be paid. This used to pass and `Math.round(0.5)` silently made
+    // it 1 paise — money input must never be rounded on the caller's behalf.
+    if (!Number.isInteger(amount)) {
+      throw new BadRequestException('Amount must be a whole number of paise');
+    }
 
     // Get-or-create, like getBalance: a creator who has never received money
     // has no wallet row, and 404 "Wallet not found" is a confusing answer to
@@ -445,7 +451,7 @@ export class WalletService {
       userId,
     });
     const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH });
-    const minor = BigInt(Math.round(amount));
+    const minor = BigInt(amount);
 
     // Persist the intent first, so its id can be the idempotency key. The key
     // used to include Date.now(), which defeated the point entirely: a retried
@@ -464,18 +470,37 @@ export class WalletService {
     // Balance is checked and debited inside one locked transaction. Reading
     // the balance and then posting let two concurrent payouts both pass the
     // check and both spend the same money.
-    await this.ledger.postIfSufficient({
-      accountId: available,
-      required: minor,
-      idempotencyKey: `withdrawal:${withdrawal.id}`,
-      description: 'Payout requested',
-      refType: 'withdrawal',
-      refId: withdrawal.id,
-      legs: [
-        { accountId: available, direction: LedgerDirection.DEBIT, amount: minor },
-        { accountId: cash, direction: LedgerDirection.CREDIT, amount: minor },
-      ],
-    });
+    //
+    // A refusal here used to leave the row above PENDING for ever: no ledger
+    // posting, no provider call, nothing to resolve it — a payout that appears
+    // to be in flight and never was. One user typing too large a number
+    // fabricated one. The row is kept rather than deleted, because its id is
+    // the idempotency key and reusing it later must stay impossible, but it is
+    // marked FAILED with the reason so no operator, reconciliation or creator
+    // ever sees a phantom pending payout.
+    try {
+      await this.ledger.postIfSufficient({
+        accountId: available,
+        required: minor,
+        idempotencyKey: `withdrawal:${withdrawal.id}`,
+        description: 'Payout requested',
+        refType: 'withdrawal',
+        refId: withdrawal.id,
+        legs: [
+          { accountId: available, direction: LedgerDirection.DEBIT, amount: minor },
+          { accountId: cash, direction: LedgerDirection.CREDIT, amount: minor },
+        ],
+      });
+    } catch (err) {
+      await this.prisma.withdrawal.update({
+        where: { id: withdrawal.id },
+        data: {
+          status: TransactionStatus.FAILED,
+          failedReason: err instanceof Error ? err.message : String(err),
+        },
+      });
+      throw err;
+    }
 
     // The debit above is a reservation. If the transfer never happens it has to
     // be given back, or the creator's money is simply gone: it left their
