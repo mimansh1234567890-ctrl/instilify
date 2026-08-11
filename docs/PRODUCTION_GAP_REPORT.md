@@ -1,7 +1,7 @@
 # Instilify — Production Gap Report
 
 **Date:** 11 August 2026
-**Commit:** `aa1b11a`
+**Commit:** `31b0b25`
 **Scope:** `server/` (NestJS), repo root (Expo app), `web/` (Next.js marketing)
 **Supersedes:** the 10 August edition (baseline 34/100)
 
@@ -21,13 +21,13 @@ findings is not being run honestly.
 
 | | Before (10 Aug) | Now |
 |---|---:|---:|
-| **Overall readiness** | 34/100 | **51/100** |
+| **Overall readiness** | 34/100 | **55/100** |
 | P0 open | 1 | 1 |
-| P1 open | 5 | 3 |
+| P1 open | 5 | 2 |
 | P2 open | 7 | 1 |
 | P3 open | 3 | 1 |
 | Server unit tests | 250 | **281** |
-| End-to-end tests | 0 | **10** |
+| End-to-end tests | 0 | **13** |
 | Lint on server | none | **0 errors** |
 | Unindexed foreign keys | 24 | **0** |
 | Unbounded list queries | 8 | **0** |
@@ -44,7 +44,8 @@ neither is an engineering problem.
 
 | ID | Finding | How it was verified |
 |---|---|---|
-| P1-3 | No integration or E2E tests | 10 e2e tests over real HTTP + Postgres + Redis, covering the deal loop and the authorization surface. CI runs them with service containers. |
+| P1-3 | No integration or E2E tests | 13 e2e tests over real HTTP + Postgres + Redis, covering the deal loop and the authorization surface. CI runs them with service containers. |
+| P1-2 | No admin surface — disputes could strand money | Staff granted by an audited CLI script (not an endpoint). Three e2e tests: escrow frozen on filing, release refused around it, neither party can self-resolve, staff award it, creator credited exactly, ledger sums to zero. |
 | P1-5 | No database backups | `backup.sh` / `restore.sh` written, then a dump restored into a **fresh** database: every row count matched and the ledger still summed to zero. |
 | P2-1 | Oversized body → 500, reported as a server fault | Now 413 with no report. Live: 5 MB body returns "Request body is too large"; nothing reaches the reporter. |
 | P2-2 | 24 foreign keys unindexed | Migration adds all 24. `pg_constraint`/`pg_index` now returns **zero** unindexed FKs. |
@@ -74,7 +75,7 @@ neither is an engineering problem.
 
 ### P0-1 · The repository exists on one disk
 Working tree in an IDE scratch directory; the only remote is a bare repo on the
-same disk. A disk failure loses 66 commits and the product. A full secret scan
+same disk. A disk failure loses 68 commits and the product. A full secret scan
 of the tree **and history** is clean — no `.env` has ever been tracked,
 `.gitignore` covers it, `git check-ignore` confirms it, and no live-shaped key
 appears in any tracked file. **Nothing blocks the push except an interactive
@@ -88,13 +89,6 @@ leaves the ledger summing to zero. What has never run is signature verification,
 event ordering, retries and duplicate delivery — precisely the parts that cannot
 be reasoned about and must be observed. **Blocked on credentials and a public
 webhook URL.**
-
-### P1-2 · No admin surface, so disputes cannot be resolved
-Filing a dispute freezes the escrow. `POST /disputes/:id/resolve` is staff-only
-and correctly refuses everyone else, and there is no admin application and no
-seeded ADMIN. The first real dispute therefore strands a creator's money
-permanently. This is a designed-in deadlock and is the largest *product* risk
-that is purely engineering work.
 
 ### P1-4 · No deployment, staging, or secret management
 Nothing is deployed; secrets live in a local `.env`; there is no webhook URL a
@@ -133,7 +127,7 @@ product does not exist.
 | Area | Before | Now | Basis |
 |---|---:|---:|---|
 | Architecture | 68 | 72 | Shared `configureApp` removed a real boot-path drift |
-| Backend | 66 | 74 | Same surface, now covered by e2e and lint |
+| Backend | 66 | 78 | Same surface, now covered by e2e and lint |
 | Database | 62 | 80 | Zero unindexed FKs, every list query capped, drift closed |
 | Security | 71 | 78 | Pollution guard, seed guard, authz re-verified over HTTP |
 | Payments | 45 | 45 | Unchanged — the provider still has not run |
@@ -143,11 +137,11 @@ product does not exist.
 | AI | 5 | 5 | No key, no verified call path |
 | Infrastructure | 12 | 28 | Backups exist and a restore was performed; still nothing deployed |
 | Observability | 55 | 62 | Client errors no longer pollute the error budget |
-| Testing | 38 | 68 | 281 unit + 10 e2e, lint in CI, e2e in CI |
+| Testing | 38 | 72 | 281 unit + 10 e2e, lint in CI, e2e in CI |
 | Scalability | 40 | 52 | Unbounded reads and missing indexes gone |
 | Compliance readiness | 15 | 45 | Deletion, export, consent, data map — legal review still required |
-| UX completeness | 35 | 35 | Unchanged |
-| **Overall** | **34** | **51** | The loop that earns money is verified except the provider call; operating it is still mostly unbuilt |
+| UX completeness | 35 | 38 | A dispute now has an operational way out |
+| **Overall** | **34** | **55** | The loop that earns money is verified except the provider call; operating it is still mostly unbuilt |
 
 ---
 
@@ -155,13 +149,12 @@ product does not exist.
 
 1. **Off-machine git remote** — minutes, and everything else is worth less without it. Needs `gh auth login`.
 2. **Stripe test keys + a public webhook URL** — closes the last unverified step in the money loop.
-3. **A minimal admin surface** — without it the first dispute strands real money.
-4. **Staging deploy + secret store**, then wire the backup schedule and off-machine dump storage.
-5. Remaining P2: dependency triage.
-6. Only then: product surface, one feature at a time, API before UI.
+3. **Staging deploy + secret store**, then wire the backup schedule and off-machine dump storage.
+4. Remaining P2: dependency triage.
+5. Only then: product surface, one feature at a time, API before UI.
 
-Items 1, 2 and 4 are not engineering problems. They need an account, a
+Items 1, 2 and 3 are not engineering problems. They need an account, a
 credential and a decision.
 
 **This is not a production-complete system, and this report does not claim it
-is.** One P0 and three P1s remain open.
+is.** One P0 and two P1s remain open.
