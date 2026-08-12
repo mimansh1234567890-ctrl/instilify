@@ -1,4 +1,6 @@
 import { ConfigService } from '@nestjs/config';
+
+import { S3Storage } from '../s3.storage';
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -109,3 +111,60 @@ function parse(url: string) {
   const q = new URLSearchParams(url.split('?')[1]);
   return { expires: Number(q.get('expires')), sig: q.get('sig')! };
 }
+
+/**
+ * Signed links have to be openable by whoever receives them.
+ *
+ * Inside compose the app reaches storage at `http://minio:9000`, which
+ * resolves on the docker network and nowhere else. A link signed with that
+ * host is valid and useless. Because the signature covers the host, rewriting
+ * the URL afterwards breaks it — it has to be signed against the address the
+ * client will really use.
+ */
+describe('S3Storage signs links a client can actually open', () => {
+  const base = {
+    S3_BUCKET: 'instilify-uploads',
+    S3_ACCESS_KEY_ID: 'key',
+    S3_SECRET_ACCESS_KEY: 'secret',
+    S3_REGION: 'ap-south-1',
+  } as Record<string, string>;
+
+  function storageWith(extra: Record<string, string>) {
+    const values = { ...base, ...extra };
+    const config = { get: (k: string, d?: unknown) => values[k] ?? d };
+    return new S3Storage(config as unknown as ConfigService);
+  }
+
+  it('signs against the public endpoint when the app reaches storage elsewhere', async () => {
+    const storage = storageWith({
+      S3_ENDPOINT: 'http://minio:9000',
+      S3_PUBLIC_ENDPOINT: 'http://localhost:9000',
+    });
+    const url = await storage.signedUrl('u/abc');
+    expect(url).toContain('localhost:9000');
+    expect(url).not.toContain('minio:9000');
+  });
+
+  it('falls back to the one endpoint when there is only one', async () => {
+    // AWS, R2 and Spaces are all reachable at the same address from both
+    // sides, so the second variable is never set there.
+    const storage = storageWith({ S3_ENDPOINT: 'https://xyz.r2.cloudflarestorage.com' });
+    const url = await storage.signedUrl('u/abc');
+    expect(url).toContain('xyz.r2.cloudflarestorage.com');
+  });
+
+  it('still produces a signature, not a bare URL', async () => {
+    const storage = storageWith({
+      S3_ENDPOINT: 'http://minio:9000',
+      S3_PUBLIC_ENDPOINT: 'http://localhost:9000',
+    });
+    const url = await storage.signedUrl('u/abc');
+    expect(url).toMatch(/X-Amz-Signature=/);
+  });
+
+  it('honours the expiry it is given', async () => {
+    const storage = storageWith({ S3_ENDPOINT: 'http://minio:9000' });
+    const url = await storage.signedUrl('u/abc', 60);
+    expect(url).toContain('X-Amz-Expires=60');
+  });
+});

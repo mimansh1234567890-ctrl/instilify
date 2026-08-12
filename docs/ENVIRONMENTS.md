@@ -32,6 +32,7 @@ lists all seven problems together.
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | – | ✅ | ✅ | without these, password reset generates an OTP that is never delivered |
 | `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | – | ✅ | ✅ | without these, uploads go to container disk and vanish on the next deploy |
 | `S3_ENDPOINT` | MinIO | optional | optional | set for any non-AWS S3 (R2, Spaces, MinIO). **Rejected in production if it points at localhost.** |
+| `S3_PUBLIC_ENDPOINT` | `localhost:9000` | – | – | only needed when the app reaches storage at a different address than the client does. On AWS the two are the same and this stays unset. |
 | `SENTRY_DSN` | – | ○ | ○ | optional; errors go to the console without it |
 | `TERMS_VERSION` / `PRIVACY_VERSION` | ○ | ○ | ○ | default to `2026-08-01`; bump to require re-consent |
 
@@ -102,6 +103,14 @@ in production was the code least likely to have ever run at all:
 at `:9001`) and **Mailpit** (SMTP on `:1025`, inbox at
 **http://localhost:8025**). `.env` points at both. The same SDK, the same
 signing, the same code — a different endpoint.
+
+One wrinkle worth knowing about, because it is invisible until a file fails to
+load: inside compose the API reaches MinIO at `http://minio:9000`, a hostname
+that resolves only on the docker network. A URL signed with it is valid and
+unreachable from a phone. The signature covers the host, so it cannot be
+rewritten afterwards — it has to be *signed* against the address the client
+will use. That is what `S3_PUBLIC_ENDPOINT` is for. On AWS, where the app and
+the client use the same address, it stays unset.
 
 Verify both with:
 

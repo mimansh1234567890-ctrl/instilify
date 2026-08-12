@@ -57,6 +57,10 @@ services:
       # Same host-vs-network problem as the two above: from inside the network
       # these are service names, not localhost.
       S3_ENDPOINT: http://minio:9000
+      # Signed links are opened by a phone or a browser on the host, where
+      # `minio` does not resolve. The signature covers the host, so the link
+      # has to be signed against the address the client will really use.
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     depends_on:
