@@ -25,7 +25,7 @@ function makeService(overrides: {
   ledgerBalance?: number;
   claimed?: number;
   /** Milestones on the campaign. Empty = a campaign that does not use them. */
-  milestones?: { id: string; status: MilestoneStatus; amount: bigint }[];
+  milestones?: { id: string; status: MilestoneStatus; amount: bigint; title?: string }[];
   /** An accepted price on the application, if the two sides negotiated one. */
   agreedAmount?: bigint | null;
 } = {}) {
@@ -621,5 +621,86 @@ describe('escrow honours the agreed price', () => {
     await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 100.5)).rejects.toThrow(
       'whole number of paise',
     );
+  });
+});
+
+/**
+ * What the app is allowed to ask for.
+ *
+ * The client used to compute the release amount itself, which meant the fee
+ * split existed in two places. It also could not know which milestone to name,
+ * so every release from the UI failed once the server started requiring one.
+ */
+describe('what this escrow can pay out', () => {
+  it('names each approved milestone and what it pays, net of the fee', async () => {
+    const { service } = makeService({
+      escrow: heldEscrow,
+      milestones: [
+        { id: 'ms-1', status: MilestoneStatus.APPROVED, amount: 5000n, title: 'First cut' },
+        { id: 'ms-2', status: MilestoneStatus.SUBMITTED, amount: 5000n, title: 'Final' },
+      ],
+    });
+    const result = await service.releasableFor('esc-1', BRAND);
+    // 5,000 of a 10,000 deal, from a 9,500 creator pool.
+    expect(result.items).toEqual([{ milestoneId: 'ms-1', title: 'First cut', payable: 4750n }]);
+  });
+
+  it('leaves out work that has not been approved', async () => {
+    const { service } = makeService({
+      escrow: heldEscrow,
+      milestones: [{ id: 'ms-1', status: MilestoneStatus.SUBMITTED, amount: 5000n }],
+    });
+    await expect(service.releasableFor('esc-1', BRAND)).resolves.toMatchObject({ items: [] });
+  });
+
+  it('offers the whole remainder on a deal with no milestones', async () => {
+    const { service } = makeService({ escrow: heldEscrow, milestones: [] });
+    const result = await service.releasableFor('esc-1', BRAND);
+    expect(result.usesMilestones).toBe(false);
+    expect(result.items).toEqual([{ milestoneId: null, title: expect.any(String), payable: 9500n }]);
+  });
+
+  it('says why nothing can move when the escrow is disputed', async () => {
+    const { service } = makeService({
+      escrow: { ...heldEscrow, status: EscrowStatus.DISPUTED },
+      milestones: [{ id: 'ms-1', status: MilestoneStatus.APPROVED, amount: 5000n }],
+    });
+    const result = await service.releasableFor('esc-1', BRAND);
+    expect(result.blocked).toMatch(/disputed/);
+    expect(result.items).toEqual([]);
+  });
+
+  it('says so when the escrow is already empty', async () => {
+    const { service } = makeService({
+      escrow: { ...heldEscrow, releasedAmount: 9500n },
+      milestones: [],
+    });
+    await expect(service.releasableFor('esc-1', BRAND)).resolves.toMatchObject({
+      blocked: expect.stringMatching(/paid out in full/),
+    });
+  });
+
+  it('lets the creator see it too', async () => {
+    const { service } = makeService({ escrow: heldEscrow, milestones: [] });
+    await expect(service.releasableFor('esc-1', CREATOR)).resolves.toBeDefined();
+  });
+
+  it('hides it from anyone who is not a party', async () => {
+    const { service } = makeService({ escrow: heldEscrow, milestones: [] });
+    await expect(service.releasableFor('esc-1', OTHER)).rejects.toThrow(NotFoundException);
+  });
+
+  it('agrees with what releaseEscrow will actually accept', async () => {
+    // The point of the endpoint: whatever it offers must be releasable.
+    const milestones = [
+      { id: 'ms-1', status: MilestoneStatus.APPROVED, amount: 5000n },
+      { id: 'ms-2', status: MilestoneStatus.APPROVED, amount: 5000n },
+    ];
+    const { service } = makeService({ escrow: heldEscrow, milestones });
+    const { items } = await service.releasableFor('esc-1', BRAND);
+    const first = items[0];
+    await expect(
+      service.releaseEscrow(BRAND, 'esc-1', CREATOR, Number(first.payable), first.milestoneId!),
+    ).resolves.toBeDefined();
   });
 });

@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -89,6 +89,16 @@ export class WalletController {
   @Post('escrow/fund')
   async fundEscrow(@Req() req: any, @Body() body: FundEscrowDto) {
     return this.walletService.fundEscrow(body.campaignId, req.user.id, body.creatorUserId, body.amount);
+  }
+
+  @Get('escrow/:escrowId/releasable')
+  @ApiOperation({
+    summary: 'What can be released from this escrow, and for exactly how much',
+    description:
+      'So the app does not have to reimplement the fee split to know what amount a release will accept.',
+  })
+  async releasable(@Req() req: any, @Param('escrowId') escrowId: string) {
+    return this.walletService.releasableFor(escrowId, req.user.id);
   }
 
   @Roles(UserRole.BRAND)

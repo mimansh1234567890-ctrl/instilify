@@ -258,6 +258,88 @@ export class WalletService {
   }
 
   /** Release escrow to creator (milestone completion). */
+  /**
+   * What can be released from this escrow right now, and for how much.
+   *
+   * The app had to work the amount out for itself, which meant reimplementing
+   * the fee split on the client — the same arithmetic in two places, free to
+   * drift, and wrong the moment either changed. Worse, it could not know which
+   * milestone to name, so every release from the UI now fails.
+   *
+   * So the server answers the question instead. Each entry is a milestone that
+   * is approved, unpaid, and covered by what the escrow still holds, together
+   * with the exact figure `releaseEscrow` will accept for it.
+   */
+  async releasableFor(escrowId: string, callerUserId: string) {
+    const escrow = await this.prisma.escrow.findUnique({
+      where: { id: escrowId },
+      select: {
+        id: true,
+        brandId: true,
+        creatorId: true,
+        campaignId: true,
+        amount: true,
+        creatorAmount: true,
+        releasedAmount: true,
+        status: true,
+      },
+    });
+    if (!escrow) throw new NotFoundException('Escrow not found');
+    // Either party may look; only the brand can act on it.
+    if (escrow.brandId !== callerUserId && escrow.creatorId !== callerUserId) {
+      throw new NotFoundException('Escrow not found');
+    }
+
+    const remaining = escrow.creatorAmount - escrow.releasedAmount;
+    const blocked =
+      escrow.status === EscrowStatus.DISPUTED
+        ? 'This escrow is disputed and frozen until that is resolved'
+        : escrow.status === EscrowStatus.PENDING_PAYMENT
+          ? 'This escrow has not been paid for yet'
+          : remaining <= 0n
+            ? 'This escrow has already paid out in full'
+            : null;
+
+    const milestones = await this.prisma.milestone.findMany({
+      where: { campaignId: escrow.campaignId, creatorId: escrow.creatorId },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, title: true, status: true, amount: true },
+    });
+
+    // A one-shot deal has no milestones; the whole remainder is releasable and
+    // `releaseEscrow` takes no milestone id.
+    if (milestones.length === 0) {
+      return {
+        escrowId,
+        remaining,
+        blocked,
+        usesMilestones: false,
+        items: blocked ? [] : [{ milestoneId: null, title: 'Full remaining amount', payable: remaining }],
+      };
+    }
+
+    const unpaid = milestones.filter((m) => m.status !== MilestoneStatus.PAID);
+    return {
+      escrowId,
+      remaining,
+      blocked,
+      usesMilestones: true,
+      items: blocked
+        ? []
+        : milestones
+            .filter((m) => m.status === MilestoneStatus.APPROVED)
+            .map((m) => ({
+              milestoneId: m.id,
+              title: m.title,
+              // Mirrors releaseEscrow exactly: the last unpaid milestone
+              // sweeps the remainder so integer division strands nothing.
+              payable:
+                unpaid.length === 1 ? remaining : (m.amount * escrow.creatorAmount) / escrow.amount,
+            }))
+            .filter((m) => m.payable <= remaining && m.payable > 0n),
+    };
+  }
+
   async releaseEscrow(
     callerUserId: string,
     escrowId: string,

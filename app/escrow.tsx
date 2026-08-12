@@ -80,8 +80,33 @@ export default function EscrowScreen() {
   const release = async (item: EscrowItem) => {
     setBusyId(item.id);
     try {
-      await api.releaseEscrow(item.id, item.creatorId, item.heldMinor);
-      showToast('success', 'Released', `${money(fromMinor(item.heldMinor))} sent to the creator`);
+      /**
+       * Ask the server what is releasable rather than sending the whole held
+       * balance.
+       *
+       * A release settles one approved milestone, at that milestone's value
+       * net of the platform fee taken at funding. Sending `heldMinor` with no
+       * milestone named is now rejected — correctly, but it would read as a
+       * broken button.
+       */
+      const releasable = await api.getReleasable(item.id);
+      if (releasable.blocked) {
+        showToast('error', 'Nothing to release', releasable.blocked);
+        return;
+      }
+      const next = releasable.items[0];
+      if (!next) {
+        showToast(
+          'info',
+          'Nothing approved yet',
+          'Approve a milestone first — money is released against accepted work.',
+        );
+        return;
+      }
+
+      const amount = Number(next.payable);
+      await api.releaseEscrow(item.id, item.creatorId, amount, next.milestoneId ?? undefined);
+      showToast('success', 'Released', `${money(fromMinor(amount))} sent for "${next.title}"`);
       reload();
     } catch (err) {
       showToast('error', 'Could not release', err instanceof Error ? err.message : 'Try again.');

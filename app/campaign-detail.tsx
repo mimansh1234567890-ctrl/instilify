@@ -68,10 +68,34 @@ export default function CampaignDetailScreen() {
     setReleasingId(escrow.id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      const remainingMinor = Number(escrow.creatorAmount) - Number(escrow.releasedAmount ?? 0);
-      await api.releaseEscrow(escrow.id, escrow.creatorId, remainingMinor);
+      /**
+       * The server decides what is releasable, and for how much.
+       *
+       * This used to send the whole remaining balance with no milestone named.
+       * A release must now settle one approved milestone, at that milestone's
+       * value net of the fee withheld at funding — so the old call fails on
+       * any campaign with milestones, and the correct figure is not something
+       * the app should be recomputing anyway.
+       */
+      const releasable = await api.getReleasable(escrow.id);
+      if (releasable.blocked) {
+        showToast('error', 'Nothing to release', releasable.blocked);
+        return;
+      }
+      const next = releasable.items[0];
+      if (!next) {
+        showToast(
+          'info',
+          'Nothing approved yet',
+          'Approve a milestone first — money is released against accepted work.',
+        );
+        return;
+      }
+
+      const amount = Number(next.payable);
+      await api.releaseEscrow(escrow.id, escrow.creatorId, amount, next.milestoneId ?? undefined);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', 'Escrow released', `${money(fromMinor(remainingMinor))} is on its way to the creator`);
+      showToast('success', 'Released', `${money(fromMinor(amount))} sent for "${next.title}"`);
       const refreshed = await api.getCampaign(String(id));
       setRemote(refreshed);
     } catch (err) {

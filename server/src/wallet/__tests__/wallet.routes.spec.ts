@@ -32,6 +32,9 @@ describe('wallet routes', () => {
   it('exposes exactly the endpoints the app calls', () => {
     expect(routesOf(WalletController)).toEqual([
       'GET balance',
+      // Tells the app exactly what a release will accept, so the fee split is
+      // not reimplemented on the client.
+      'GET escrow/:escrowId/releasable',
       'GET escrows',
       'GET payout/status',
       'GET transactions',

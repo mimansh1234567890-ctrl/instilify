@@ -339,6 +339,25 @@ class ApiClient {
       body: { escrowId, creatorUserId, amount, ...(milestoneId && { milestoneId }) },
     });
   }
+  /**
+   * What this escrow can pay out right now, and the exact figure for each.
+   *
+   * The amount is net of the platform fee withheld at funding, and the server
+   * is the only thing that computes it — working it out on the client would be
+   * the same money arithmetic in two places.
+   */
+  getReleasable(escrowId: string): Promise<{
+    escrowId: string;
+    /** Paise still held for the creator. */
+    remaining: string;
+    /** Why nothing can be released, if that is the case. */
+    blocked: string | null;
+    usesMilestones: boolean;
+    items: { milestoneId: string | null; title: string; payable: string }[];
+  }> {
+    return this.request(`/wallet/escrow/${escrowId}/releasable`);
+  }
+
   /** Whether the creator has a connected account payouts can reach. */
   payoutStatus() { return this.request('/wallet/payout/status'); }
 

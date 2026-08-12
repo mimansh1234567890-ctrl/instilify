@@ -178,11 +178,48 @@ async function main() {
   );
 
   await api(`/milestones/${milestoneId}/approve`, { method: 'POST', token: brand.token });
-  await api('/wallet/escrow/release', {
+
+  // ── escrow.tsx / campaign-detail.tsx release flow ──
+  //
+  // Both screens now ask the server what is releasable rather than computing
+  // the fee split themselves. This walks exactly that sequence.
+  console.log('\nrelease flow (escrow.tsx, campaign-detail.tsx)');
+  const releasable = (await api(`/wallet/escrow/${escrow.id}/releasable`, { token: brand.token })).body;
+  for (const f of ['remaining', 'blocked', 'usesMilestones', 'items']) {
+    check('releasable', f, has(releasable, f));
+  }
+  const next = releasable?.items?.[0];
+  for (const f of ['milestoneId', 'title', 'payable']) {
+    check('releasable', `items[].${f}`, has(next, f), f === 'payable' ? String(next?.payable) : '');
+  }
+  check(
+    'the payable amount is net of the platform fee',
+    Number(next?.payable) === 285_000,
+    `${next?.payable} (gross milestone was 300000)`,
+  );
+
+  const released = await api('/wallet/escrow/release', {
     method: 'POST',
     token: brand.token,
-    body: { escrowId: escrow.id, creatorUserId: creator.id, amount: 285_000, milestoneId },
+    body: {
+      escrowId: escrow.id,
+      creatorUserId: creator.id,
+      amount: Number(next.payable),
+      milestoneId: next.milestoneId,
+    },
   });
+  check(
+    'what the server offered is what the server accepts',
+    released.status === 201,
+    `HTTP ${released.status}: ${JSON.stringify(released.body)}`,
+  );
+
+  const afterRelease = (await api(`/wallet/escrow/${escrow.id}/releasable`, { token: brand.token })).body;
+  check(
+    'nothing is left to release afterwards',
+    afterRelease?.items?.length === 0,
+    afterRelease?.blocked ?? `${afterRelease?.items?.length} items`,
+  );
 
   // ── financial-centre.tsx ──
   console.log('\nfinancial-centre.tsx');
