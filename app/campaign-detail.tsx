@@ -35,6 +35,8 @@ export default function CampaignDetailScreen() {
   const [fundingId, setFundingId] = useState<string | null>(null);
 
   const [remote, setRemote] = useState<any>(null);
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [savingId, setSavingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // The route id used to be ignored entirely and this screen rendered a Nike
@@ -46,6 +48,13 @@ export default function CampaignDetailScreen() {
       try {
         const data = await api.getCampaign(String(id));
         if (!cancelled) setRemote(data);
+        // So the bookmark reflects reality rather than always starting empty.
+        try {
+          const list = (await api.getSavedCreators()) as any[];
+          if (!cancelled) setSaved(new Set(list.map((c) => c.linkedUserId).filter(Boolean)));
+        } catch {
+          // A brand-only endpoint; creators get a 403 and simply see no icon.
+        }
       } catch {
         // Leave `remote` null; the screen falls back to showing nothing rather
         // than to someone else's campaign.
@@ -190,6 +199,38 @@ export default function CampaignDetailScreen() {
 
   const escrows: any[] = remote?.escrows ?? [];
   const applications: any[] = remote?.applications ?? [];
+  const milestones: any[] = remote?.milestones ?? [];
+
+  /**
+   * Saving a creator, which nothing called.
+   *
+   * `saved-creators` listed and un-saved but there was no way to add anyone,
+   * so the list was permanently empty and rebooking — the retention loop the
+   * whole reputation system feeds — was unreachable.
+   */
+  const saveCreator = async (app: any) => {
+    setSavingId(app.creatorId);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      if (saved.has(app.creatorId)) {
+        await api.unsaveCreator(app.creatorId);
+        setSaved((prev) => {
+          const next = new Set(prev);
+          next.delete(app.creatorId);
+          return next;
+        });
+        showToast('info', 'Removed from saved');
+      } else {
+        await api.saveCreator(app.creatorId);
+        setSaved((prev) => new Set(prev).add(app.creatorId));
+        showToast('success', 'Saved', 'You can rebook them from Saved Creators.');
+      }
+    } catch (err) {
+      showToast('error', 'Could not save', err instanceof Error ? err.message : undefined);
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const progress = campaign.budget > 0 ? (campaign.spent / campaign.budget) * 100 : 0;
 
@@ -313,6 +354,55 @@ export default function CampaignDetailScreen() {
             to an endpoint that expects an escrow. */}
         {activeTab === 'milestones' && (
           <View style={s.tabContent}>
+            {/* The work itself, which had no way in from the app at all: a
+                creator could not submit and a brand could not approve, so a
+                funded deal simply stopped here. */}
+            {milestones.length > 0 && <Text style={s.sectionLabel}>Work</Text>}
+            {milestones.map((m: any) => {
+              const done = m.status === 'APPROVED' || m.status === 'PAID';
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({
+                      pathname: '/milestone',
+                      params: { milestoneId: m.id, campaignId: String(id) },
+                    });
+                  }}
+                  style={s.workRow}>
+                  <Ionicons
+                    name={done ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={18}
+                    color={done ? palette.mint : palette.textDim}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.workTitle} numberOfLines={1}>{m.title}</Text>
+                    <Text style={s.workMeta}>
+                      {m.status.replace('_', ' ').toLowerCase()}
+                      {m.creator?.name ? ` · ${m.creator.name}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={s.workAmount}>{money(fromMinor(Number(m.amount)))}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+                </TouchableOpacity>
+              );
+            })}
+
+            {canRunCampaigns && (
+              <TouchableOpacity
+                style={s.addWork}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({ pathname: '/milestone-new', params: { campaignId: String(id) } });
+                }}>
+                <Ionicons name="add" size={16} color={palette.primary} />
+                <Text style={s.addWorkText}>Add a milestone</Text>
+              </TouchableOpacity>
+            )}
+
+            {escrows.length > 0 && <Text style={s.sectionLabel}>Money held</Text>}
             {loading && <ActivityIndicator size="small" color={palette.textDim} style={{ marginTop: spacing.lg }} />}
             {!loading && escrows.length === 0 && (
               <Text style={s.milestoneMeta}>Nothing is held in escrow for this campaign yet.</Text>
@@ -372,6 +462,22 @@ export default function CampaignDetailScreen() {
               const busy = decidingId === app.id;
               return (
                 <View key={app.id} style={s.creatorCard}>
+                  {/* Saving is what makes rebooking possible later; without it
+                      the saved-creators list could never have anything in it. */}
+                  {canRunCampaigns && (
+                    <TouchableOpacity
+                      onPress={() => saveCreator(app)}
+                      hitSlop={8}
+                      disabled={savingId === app.creatorId}
+                      style={s.saveBtn}
+                      accessibilityLabel={`Save ${name}`}>
+                      <Ionicons
+                        name={saved.has(app.creatorId) ? 'bookmark' : 'bookmark-outline'}
+                        size={18}
+                        color={saved.has(app.creatorId) ? palette.primary : palette.textDim}
+                      />
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity onPress={() => notReady('Creator profile')} activeOpacity={0.7} style={s.creatorRow}>
                     <View style={s.creatorAvatar}>
                       <Text style={s.creatorAvatarText}>{name[0]}</Text>
@@ -583,6 +689,20 @@ const s = StyleSheet.create({
     flex: 1, paddingVertical: 10, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
+  saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: 4 },
+  workRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.border,
+  },
+  workTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
+  workMeta: { color: palette.textDim, fontSize: 12, marginTop: 2, textTransform: 'capitalize' },
+  workAmount: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  addWork: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 14 },
+  addWorkText: { color: palette.primary, fontSize: 14, fontWeight: '600' },
   negotiateBtn: { backgroundColor: alpha(palette.primary, 0.12), marginTop: 10 },
   acceptBtn: { backgroundColor: alpha(palette.mint, 0.12), borderColor: alpha(palette.mint, 0.3) },
   rejectBtn: { backgroundColor: palette.surfaceRaised, borderColor: 'transparent' },

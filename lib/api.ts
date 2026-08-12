@@ -72,6 +72,33 @@ export type Offer = {
   proposedBy?: { id: string; name: string; handle: string; avatarUrl: string | null };
 };
 
+export type MilestoneStatus =
+  | 'PENDING'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'REVISION_REQUESTED'
+  | 'APPROVED'
+  | 'PAID';
+
+export type Milestone = {
+  id: string;
+  campaignId: string;
+  creatorId: string | null;
+  title: string;
+  description: string | null;
+  /** Paise. The deal value; a release pays this net of the platform fee. */
+  amount: string;
+  status: MilestoneStatus;
+  dueDate: string | null;
+  deliverableUrl: string | null;
+  revisionNotes: string;
+  revisionCount: number;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  paidAt: string | null;
+  creator?: { id: string; name: string; handle: string; avatarUrl: string | null };
+};
+
 export type DeliverableVersion = {
   id: string;
   version: number;
@@ -437,6 +464,11 @@ class ApiClient {
   }
 
   // ── Milestones ──
+
+  /** Milestones on a campaign the caller is party to. */
+  getCampaignMilestones(campaignId: string): Promise<Milestone[]> {
+    return this.request(`/campaigns/${campaignId}/milestones`);
+  }
 
   addMilestone(campaignId: string, data: { title: string; amount: number; dueDate?: string }) {
     return this.request(`/campaigns/${campaignId}/milestones`, { method: 'POST', body: data });

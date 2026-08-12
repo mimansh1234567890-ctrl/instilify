@@ -146,9 +146,26 @@ async function main() {
     },
   });
 
+  // ── milestone.tsx / milestone-new.tsx ──
+  //
+  // The screens that were missing entirely: a creator delivering and a brand
+  // accepting. This walks exactly the calls they make.
+  console.log('\nmilestone.tsx (the work itself)');
+  const milestoneList = (await api(`/campaigns/${campaignId}/milestones`, { token: brand.token })).body;
+  const row = milestoneList?.find((m: any) => m.id === milestoneId);
+  for (const f of ['id', 'title', 'amount', 'status', 'dueDate', 'revisionCount', 'revisionNotes']) {
+    check('milestone', f, has(row, f), f === 'status' ? row?.status : '');
+  }
+  check('milestone', 'creator.name (for the brand-side list)', has(row, 'creator.name'), row?.creator?.name);
+
+  const started = await api(`/milestones/${milestoneId}/start`, { method: 'POST', token: creator.token });
+  check('creator can start the work', started.status === 201, `HTTP ${started.status}`);
+
+  const brandCannotStart = await api(`/milestones/${milestoneId}/start`, { method: 'POST', token: brand.token });
+  check('the brand cannot start it for them', brandCannotStart.status >= 400, `HTTP ${brandCannotStart.status}`);
+
   // ── deliverable-history.tsx ──
   console.log('\ndeliverable-history.tsx');
-  await api(`/milestones/${milestoneId}/start`, { method: 'POST', token: creator.token });
   await api(`/milestones/${milestoneId}/submit`, {
     method: 'POST',
     token: creator.token,
@@ -263,6 +280,22 @@ async function main() {
   for (const f of ['campaignsCompleted', 'distinctBrands', 'repeatBrands', 'milestonesDelivered', 'milestonesOnTime', 'disputes', 'reviewCount', 'averageRating']) {
     check('creator-score', `history.${f}`, has(rep?.history, f));
   }
+
+  // ── save creator, from campaign-detail ──
+  console.log('\nsave creator (campaign-detail.tsx)');
+  const savedOne = await api(`/saved-creators/${creator.id}`, { method: 'POST', token: brand.token, body: {} });
+  check('a brand can save a creator with no note', savedOne.status === 201, `HTTP ${savedOne.status}`);
+  const savedList = (await api('/saved-creators', { token: brand.token })).body;
+  check(
+    'the saved list can now actually contain someone',
+    Array.isArray(savedList) && savedList.length > 0,
+    `${savedList?.length} saved`,
+  );
+  check(
+    'linkedUserId is what the bookmark icon matches on',
+    has(savedList?.[0], 'linkedUserId'),
+    savedList?.[0]?.linkedUserId,
+  );
 
   // ── saved-creators.tsx ──
   console.log('\nsaved-creators.tsx');
