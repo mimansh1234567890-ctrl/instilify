@@ -98,6 +98,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  /**
+   * Broadcasts a message that was persisted somewhere else.
+   *
+   * The HTTP send path uses this so a message posted over HTTP still reaches
+   * everyone already sitting in the room. Without it, the fallback would save
+   * the message and nobody else would see it until they reloaded — which is
+   * the same "it vanished" bug the room-join race caused, arriving a different
+   * way.
+   */
+  broadcastMessage(conversationId: string, message: unknown) {
+    this.server?.to(`convo:${conversationId}`).emit('newMessage', message);
+  }
+
   @SubscribeMessage('sendMessage')
   async handleMessage(
     @ConnectedSocket() client: Socket,

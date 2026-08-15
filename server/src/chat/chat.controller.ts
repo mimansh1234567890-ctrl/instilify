@@ -1,14 +1,25 @@
 import { Controller, Get, Post, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
+
+import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
+
+class SendMessageDto {
+  @IsString() @Length(1, 4000) text: string;
+  @IsOptional() @IsUrl({ require_tld: false }) attachmentUrl?: string;
+}
 
 @ApiTags('chat')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('chat')
 export class ChatController {
-  constructor(private chatService: ChatService) {}
+  constructor(
+    private chatService: ChatService,
+    private gateway: ChatGateway,
+  ) {}
 
   @Get('conversations')
   async getConversations(@Req() req: any) {
@@ -18,6 +29,30 @@ export class ChatController {
   @Post('conversations')
   async createConversation(@Req() req: any, @Body() body: { userId: string }) {
     return this.chatService.getOrCreateConversation(req.user.id, body.userId);
+  }
+
+  /**
+   * Sends a message over HTTP.
+   *
+   * Sending was websocket-only, so a user whose socket had dropped — a flaky
+   * train, a backgrounded app, a proxy that does not pass upgrades — could
+   * read a conversation and had no way to reply. The socket stays the fast
+   * path; this is the one that still works when it is not there.
+   *
+   * Deliberately the same service call the gateway makes, so membership is
+   * checked identically and there is one definition of what sending means.
+   */
+  @Post('conversations/:id/messages')
+  async sendMessage(@Req() req: any, @Param('id') id: string, @Body() body: SendMessageDto) {
+    const message = await this.chatService.sendMessage(
+      id,
+      req.user.id,
+      body.text,
+      body.attachmentUrl,
+    );
+    // Everyone already in the room should see it now, not on next reload.
+    this.gateway.broadcastMessage(id, message);
+    return message;
   }
 
   @Get('conversations/:id/messages')

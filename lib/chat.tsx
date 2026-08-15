@@ -234,9 +234,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (chatSocket.isConnected) {
       chatSocket.sendMessage(id, trimmed);
     } else {
-      // Say so rather than leaving a message that looks sent. There is no HTTP
-      // send endpoint to fall back to — the gateway is the only write path.
-      showToast('error', 'Not connected', 'Reconnecting — your message was not sent yet.');
+      /**
+       * Fall back to HTTP.
+       *
+       * The gateway used to be the only write path, so a dropped socket — a
+       * flaky train, a backgrounded app, a proxy that will not upgrade — meant
+       * a user could read a conversation and simply not reply. The optimistic
+       * row above already looks sent; this makes it true. The server
+       * broadcasts it to anyone still connected, so the other side sees it
+       * without reloading.
+       */
+      api
+        .sendMessageHttp(id, trimmed)
+        .catch(() =>
+          showToast('error', 'Not sent', 'No connection — try again when you are back online.'),
+        );
     }
   }, [setThreads, setConversations]);
 

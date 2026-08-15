@@ -83,3 +83,5 @@ psql "$RESTORE_TARGET_URL" -c \
 None of the above is claimed as working. What is claimed — a dump that restores
 into a clean database with matching row counts and a balanced ledger — has been
 performed and checked.
+
+Staff access and dispute handling: `docs/STAFF_OPERATIONS.md`.

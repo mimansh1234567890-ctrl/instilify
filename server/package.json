@@ -16,7 +16,8 @@
     "lint": "eslint \"src/**/*.ts\"",
     "lint:ci": "eslint \"src/**/*.ts\" --max-warnings 20",
     "test:e2e": "jest --config jest-e2e.config.js --runInBand",
-    "grant-admin": "ts-node scripts/grant-admin.ts"
+    "grant-admin": "ts-node scripts/grant-admin.ts",
+    "migrate:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",

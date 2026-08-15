@@ -336,6 +336,19 @@ class ApiClient {
 
   getConversations() { return this.request('/chat/conversations'); }
   createConversation(userId: string) { return this.request('/chat/conversations', { method: 'POST', body: { userId } }); }
+  /**
+   * Sends over HTTP, for when the socket is not there.
+   *
+   * The websocket is the fast path and stays the default; this is what makes a
+   * dropped connection a slower send rather than no send at all.
+   */
+  sendMessageHttp(conversationId: string, text: string, attachmentUrl?: string) {
+    return this.request(`/chat/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: { text, ...(attachmentUrl && { attachmentUrl }) },
+    });
+  }
+
   getMessages(conversationId: string, cursor?: string) {
     return this.request(`/chat/conversations/${conversationId}/messages${cursor ? `?cursor=${cursor}` : ''}`);
   }
