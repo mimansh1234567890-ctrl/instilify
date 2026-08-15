@@ -251,6 +251,17 @@ export default function CampaignDetailScreen() {
           accessibilityLabel="Deal history">
           <Ionicons name="time-outline" size={20} color={palette.text} />
         </TouchableOpacity>
+        {canRunCampaigns && (
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push({ pathname: '/campaign-edit', params: { id: String(id) } });
+            }}
+            style={s.moreBtn}
+            accessibilityLabel="Edit campaign">
+            <Ionicons name="create-outline" size={20} color={palette.text} />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity onPress={() => notReady('More options')} style={s.moreBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>

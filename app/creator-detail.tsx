@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
 } from 'react-native';
@@ -15,6 +15,7 @@ function compactCount(n: number): string {
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   return String(n);
 }
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
@@ -40,6 +41,42 @@ export default function CreatorDetailScreen() {
     null as any,
   );
   const p = remote?.creatorProfile;
+
+  /**
+   * The reputation and reviews, which are the whole point of a profile.
+   *
+   * Both are computed from settled deals — a released escrow, an approved
+   * milestone, a review that required both. Nothing here can be moved by
+   * anything other than work that actually happened.
+   */
+  const { data: rep } = useServerData(
+    () => (id ? api.getReputation(String(id)) : Promise.resolve(null as any)),
+    null as any,
+  );
+  const { data: reviews } = useServerData(
+    () => (id ? (api.getReviews(String(id)) as Promise<any[]>) : Promise.resolve([])),
+    [] as any[],
+  );
+
+  const [savedHere, setSavedHere] = useState(false);
+  const toggleSave = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      if (savedHere) {
+        await api.unsaveCreator(String(id));
+        setSavedHere(false);
+        showToast('info', 'Removed from saved');
+      } else {
+        await api.saveCreator(String(id));
+        setSavedHere(true);
+        showToast('success', 'Saved', 'Rebook them from Saved Creators.');
+      }
+    } catch (err) {
+      // Creators get a 403 here; that is the endpoint being brand-only, not a
+      // failure worth alarming anyone about.
+      showToast('error', 'Could not save', err instanceof Error ? err.message : undefined);
+    }
+  };
 
   const creator = {
     id: remote?.id ?? '',
@@ -77,7 +114,7 @@ export default function CreatorDetailScreen() {
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => notReady('Save')} style={s.backBtn}>
+        <TouchableOpacity onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator">
           <Ionicons name="bookmark-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -151,16 +188,110 @@ export default function CreatorDetailScreen() {
 
         {/* Performance and "Brands Worked With" used to sit here as four
             invented figures — 24 campaigns, 98% completion, 2h response, 4.9
-            rating — and five brand chips. Nothing measures any of them, so
-            they are gone rather than fabricated per creator. They come back
-            when campaign history and reviews have an API. */}
+            rating — and five brand chips. Nothing measured any of them, so
+            they were removed rather than fabricated. They are back now that
+            they are computed from settled deals: every number below has a row
+            behind it, and a creator with no history is shown as unrated
+            rather than given a midpoint. */}
+        {rep && (
+          <View style={s.repSection}>
+            <View style={s.repHead}>
+              <Text style={s.sectionTitle}>Track record</Text>
+              {rep.rated && (
+                <TouchableOpacity
+                  onPress={() => router.push({ pathname: '/creator-score', params: { userId: creator.id } })}
+                  hitSlop={6}>
+                  <Text style={s.repScore}>{rep.score}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {!rep.rated ? (
+              <Text style={s.repUnrated}>
+                No completed campaigns on Instilify yet, so there is nothing to score.
+              </Text>
+            ) : (
+              <View style={s.repGrid}>
+                <RepFact label="Campaigns completed" value={rep.history.campaignsCompleted} />
+                <RepFact label="Brands worked with" value={rep.history.distinctBrands} />
+                <RepFact label="Brands who rebooked" value={rep.history.repeatBrands} />
+                <RepFact
+                  label="Delivered on time"
+                  value={
+                    rep.history.milestonesDelivered > 0
+                      ? `${rep.history.milestonesOnTime}/${rep.history.milestonesDelivered}`
+                      : '—'
+                  }
+                />
+                <RepFact label="Average rating" value={rep.history.averageRating ?? '—'} />
+                <RepFact label="Disputes" value={rep.history.disputes} />
+              </View>
+            )}
+          </View>
+        )}
+
+        {reviews.length > 0 && (
+          <View style={s.repSection}>
+            <Text style={s.sectionTitle}>What brands said</Text>
+            {reviews.map((r: any) => (
+              <View key={r.id} style={s.review}>
+                <View style={s.reviewHead}>
+                  <Text style={s.reviewer}>{r.reviewer?.name ?? 'A brand'}</Text>
+                  <View style={s.stars}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Ionicons
+                        key={n}
+                        name={n <= r.rating ? 'star' : 'star-outline'}
+                        size={12}
+                        color={n <= r.rating ? palette.amber : palette.textGhost}
+                      />
+                    ))}
+                  </View>
+                </View>
+                {!!r.campaign?.title && <Text style={s.reviewCampaign}>{r.campaign.title}</Text>}
+                {!!r.comment && <Text style={s.reviewText}>{r.comment}</Text>}
+                {!!r.response && (
+                  <View style={s.reply}>
+                    <Text style={s.replyLabel}>Their reply</Text>
+                    <Text style={s.reviewText}>{r.response}</Text>
+                  </View>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+function RepFact({ label, value }: { label: string; value: number | string }) {
+  return (
+    <View style={s.repFact}>
+      <Text style={s.repFactValue}>{value}</Text>
+      <Text style={s.repFactLabel}>{label}</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
+  repSection: { paddingHorizontal: spacing.lg, marginTop: spacing.xl },
+  repHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  repScore: { color: palette.mint, fontSize: 22, fontWeight: '800' },
+  repUnrated: { color: palette.textDim, fontSize: 13, lineHeight: 20, marginTop: 6 },
+  repGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  repFact: { width: '47%', padding: 12, borderRadius: radius.md, backgroundColor: palette.surfaceRaised },
+  repFactValue: { color: palette.text, fontSize: 19, fontWeight: '800' },
+  repFactLabel: { color: palette.textDim, fontSize: 11, marginTop: 2 },
+  review: { padding: 14, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, marginTop: 10 },
+  reviewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  reviewer: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  stars: { flexDirection: 'row', gap: 2 },
+  reviewCampaign: { color: palette.textDim, fontSize: 12, marginTop: 2 },
+  reviewText: { color: palette.textMuted, fontSize: 13, lineHeight: 20, marginTop: 6 },
+  reply: { marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
+  replyLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,

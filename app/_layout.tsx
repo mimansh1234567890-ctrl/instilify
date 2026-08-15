@@ -141,6 +141,7 @@ function RootLayoutNav() {
         <Stack.Screen name="deal-timeline" />
         <Stack.Screen name="deliverable-history" />
         <Stack.Screen name="milestone" />
+        <Stack.Screen name="campaign-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="milestone-new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="financial-centre" />
         <Stack.Screen name="creator-score" />

@@ -323,6 +323,38 @@ async function main() {
   for (const f of ['at', 'action', 'label']) check('deal-timeline', `events[].${f}`, has(ev, f));
   check('deal-timeline', 'events[].actor.name', has(ev, 'actor.name'), ev?.actor?.name);
 
+  // ── creator-detail.tsx (reputation + reviews on a profile) ──
+  console.log('\ncreator-detail.tsx');
+  const publicReviews = (await api(`/users/${creator.id}/reviews`, { token: brand.token })).body;
+  check(
+    'reviews of a creator are readable',
+    Array.isArray(publicReviews) && publicReviews.length > 0,
+    `${publicReviews?.length} review(s)`,
+  );
+  if (publicReviews?.[0]) {
+    for (const f of ['id', 'rating', 'comment', 'response']) {
+      check('creator-detail', `reviews[].${f}`, has(publicReviews[0], f));
+    }
+    check('creator-detail', 'reviews[].reviewer.name', has(publicReviews[0], 'reviewer.name'));
+    check('creator-detail', 'reviews[].campaign.title', has(publicReviews[0], 'campaign.title'));
+  }
+
+  // ── campaign-edit.tsx ──
+  console.log('\ncampaign-edit.tsx');
+  const renamed = await api(`/campaigns/${campaignId}`, {
+    method: 'PUT',
+    token: brand.token,
+    body: { title: `UI check ${stamp} (edited)` },
+  });
+  check('a brand can edit its own campaign', renamed.status === 200, `HTTP ${renamed.status}`);
+
+  const paused = await api(`/campaigns/${campaignId}`, {
+    method: 'PUT',
+    token: brand.token,
+    body: { status: 'PAUSED' },
+  });
+  check('status can be changed to a non-terminal one', paused.status === 200, `HTTP ${paused.status}`);
+
   console.log(`\n════ ${pass} passed, ${fail} failed ════`);
   console.log('NOT COVERED: layout, rendering, gestures — needs the app on a real device.');
   await prisma.$disconnect();
