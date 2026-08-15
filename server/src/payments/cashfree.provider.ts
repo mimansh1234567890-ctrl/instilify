@@ -451,7 +451,11 @@ export class CashfreeProvider implements PaymentProvider {
          * every other unidentifiable event under the unique index and silently
          * drop all but the first.
          */
-        id: String(data.cf_transfer_id ?? data.transfer_id ?? `${rawType}:${event.event_time ?? ''}`),
+        id: String(
+          data.cf_transfer_id ??
+            data.transfer_id ??
+            `${rawType}:${createHash('sha256').update(rawBody).digest('hex').slice(0, 32)}`,
+        ),
         type,
         // The merchant id, which is what `withdrawal.providerTxId` holds.
         providerRef: data.transfer_id != null ? String(data.transfer_id) : undefined,
@@ -481,7 +485,22 @@ export class CashfreeProvider implements PaymentProvider {
       type === 'refund.succeeded' ? refundData.refund_amount : (payment.payment_amount ?? order.order_amount);
 
     return {
-      id: String(payment.cf_payment_id ?? refundData.cf_refund_id ?? order.order_id ?? event.event_time ?? ''),
+      /**
+       * Never empty.
+       *
+       * This fell through to `''`, and the idempotency index is
+       * `(provider, eventId)` — so two events that both failed to identify
+       * themselves shared the key `''`, and the second was recorded as a
+       * duplicate of the first and silently never processed. Hashing the body
+       * gives an unidentifiable event a stable id of its own: a genuine
+       * redelivery still deduplicates, two different events no longer collide.
+       */
+      id: String(
+        payment.cf_payment_id ??
+          refundData.cf_refund_id ??
+          order.order_id ??
+          `${rawType}:${createHash('sha256').update(rawBody).digest('hex').slice(0, 32)}`,
+      ),
       type,
       // The merchant order id — the same value stored as escrow.paymentIntentId.
       providerRef: String(order.order_id ?? refundData.refund_id ?? ''),

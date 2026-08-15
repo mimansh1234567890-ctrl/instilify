@@ -868,7 +868,12 @@ model Escrow {
   /// PaymentIntent the provider had already deduplicated.
   fundingKey      String?      @unique
   status          EscrowStatus @default(PENDING_PAYMENT)
-  fundedAt        DateTime     @default(now())
+  /// Null until the provider confirms the payment.
+  ///
+  /// This defaulted to now(), so every PENDING_PAYMENT row carried a funding
+  /// date equal to its creation date — an unpaid escrow that reads as funded to
+  /// anyone sorting or reporting on this column. The webhook sets it.
+  fundedAt        DateTime?
   releasedAt      DateTime?
   refundedAt      DateTime?
   paymentIntentId String?

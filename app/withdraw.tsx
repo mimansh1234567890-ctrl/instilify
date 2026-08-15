@@ -15,20 +15,25 @@ import { fromMinor, money, toMinor } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 
-const METHODS = [
-  { id: 'upi', label: 'UPI', sub: 'mimansh@paytm', icon: 'phone-portrait-outline', color: palette.primary },
-  { id: 'bank', label: 'Bank Account', sub: 'HDFC ****4521', icon: 'card-outline', color: palette.mint },
-  { id: 'paypal', label: 'PayPal', sub: 'mimansh@gmail.com', icon: 'globe-outline', color: palette.blue },
-];
+/**
+ * There is no method picker any more, because there is nothing to pick.
+ *
+ * This listed three destinations — a UPI id, an HDFC account and a PayPal
+ * address — all hardcoded, none belonging to the person looking at the screen,
+ * and PayPal not something the platform can pay to at all. The payout goes to
+ * the single beneficiary the creator registered, so the screen shows that and
+ * says where it came from.
+ */
 
 const QUICK_AMOUNTS = ['₹1,000', '₹5,000', '₹10,000', '₹25,000', '₹50,000'];
 
 export default function WithdrawScreen() {
   const router = useRouter();
   const [amount, setAmount] = useState('');
-  const [selectedMethod, setSelectedMethod] = useState('upi');
+  const [destination, setDestination] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [reference, setReference] = useState<string | null>(null);
 
   // The balance was hardcoded to ₹1,24,500, so the screen validated the
   // amount against a number that had nothing to do with the creator's actual
@@ -48,6 +53,8 @@ export default function WithdrawScreen() {
         if (cancelled) return;
         setBalance(fromMinor(Number(wallet?.available ?? 0)));
         setConnected(Boolean(payout?.connected));
+        // The server's own record of where this creator gets paid.
+        setDestination(payout?.accountId ?? null);
       } catch {
         if (!cancelled) setConnected(false);
       }
@@ -71,8 +78,10 @@ export default function WithdrawScreen() {
       // Real payout. Previously this was a 2s setTimeout that always
       // "succeeded", so a failing payout still showed the success screen.
       // The user typed rupees; the API and ledger work in paise.
-      await api.requestPayout(toMinor(numericAmount));
+      const res: any = await api.requestPayout(toMinor(numericAmount));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // The server's reference, not one invented on the device.
+      setReference(res?.transferId ?? null);
       setSuccess(true);
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -93,21 +102,31 @@ export default function WithdrawScreen() {
           <LinearGradient colors={gradients.brand} style={s.successIcon}>
             <Ionicons name="checkmark" size={40} color="#fff" />
           </LinearGradient>
-          <Text style={s.successTitle}>Withdrawal Initiated!</Text>
-          <Text style={s.successSub}>₹{numericAmount.toLocaleString('en-IN')} will be credited to your account within 1-3 business days.</Text>
+          {/* "Requested", not "Sent". The transfer has been queued with the
+              provider; it is confirmed by their webhook, and until that arrives
+              this screen must not claim the money has moved. */}
+          <Text style={s.successTitle}>Withdrawal requested</Text>
+          <Text style={s.successSub}>
+            ₹{numericAmount.toLocaleString('en-IN')} has left your Instilify balance and is on its way
+            to your bank. You will be told when it lands — usually within 1–3 business days.
+          </Text>
           <View style={s.successDetails}>
             <View style={s.successRow}>
               <Text style={s.successLabel}>Amount</Text>
               <Text style={s.successValue}>₹{numericAmount.toLocaleString('en-IN')}</Text>
             </View>
-            <View style={s.successRow}>
-              <Text style={s.successLabel}>Method</Text>
-              <Text style={s.successValue}>{METHODS.find(m => m.id === selectedMethod)?.label}</Text>
-            </View>
-            <View style={s.successRow}>
-              <Text style={s.successLabel}>Transaction ID</Text>
-              <Text style={s.successValue}>TXN{Date.now().toString().slice(-8)}</Text>
-            </View>
+            {destination && (
+              <View style={s.successRow}>
+                <Text style={s.successLabel}>To</Text>
+                <Text style={s.successValue} numberOfLines={1}>{destination}</Text>
+              </View>
+            )}
+            {reference && (
+              <View style={s.successRow}>
+                <Text style={s.successLabel}>Reference</Text>
+                <Text style={s.successValue} numberOfLines={1}>{reference}</Text>
+              </View>
+            )}
           </View>
           <TouchableOpacity onPress={() => router.back()} style={{ marginTop: spacing.xl }}>
             <LinearGradient colors={gradients.brand} style={s.doneBtn}>
@@ -196,30 +215,28 @@ export default function WithdrawScreen() {
           </ScrollView>
 
           {/* Payout Method */}
-          <Text style={s.sectionTitle}>Payout Method</Text>
+          <Text style={s.sectionTitle}>Where this goes</Text>
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {METHODS.map(method => (
-              <TouchableOpacity
-                key={method.id}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSelectedMethod(method.id);
-                }}
-                style={[s.methodCard, selectedMethod === method.id && s.methodCardActive]}
-                activeOpacity={0.7}
-              >
-                <View style={[s.methodIcon, { backgroundColor: alpha(method.color, 0.12) }]}>
-                  <Ionicons name={method.icon as any} size={20} color={method.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.methodLabel}>{method.label}</Text>
-                  <Text style={s.methodSub}>{method.sub}</Text>
-                </View>
-                <View style={[s.radio, selectedMethod === method.id && s.radioActive]}>
-                  {selectedMethod === method.id ? <View style={s.radioDot} /> : null}
-                </View>
-              </TouchableOpacity>
-            ))}
+            <View style={[s.methodCard, s.methodCardActive]}>
+              <View style={[s.methodIcon, { backgroundColor: alpha(palette.primary, 0.12) }]}>
+                <Ionicons name="business-outline" size={20} color={palette.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.methodLabel}>
+                  {connected ? 'Your registered payout account' : 'No payout account yet'}
+                </Text>
+                <Text style={s.methodSub} numberOfLines={1}>
+                  {connected
+                    ? (destination ?? 'Registered with the payment provider')
+                    : 'Add a bank account or UPI id before withdrawing'}
+                </Text>
+              </View>
+              {!connected && (
+                <TouchableOpacity onPress={() => router.push('/payouts')}>
+                  <Text style={s.addAccount}>Add</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
 
           {/* Summary */}
@@ -369,5 +386,6 @@ const s = StyleSheet.create({
   successLabel: { fontSize: 13, color: palette.textDim },
   successValue: { fontSize: 13, fontWeight: '700', color: palette.text },
   doneBtn: { paddingHorizontal: 40, paddingVertical: 14, borderRadius: radius.lg },
+  addAccount: { color: palette.primary, fontSize: 13, fontWeight: '700' },
   doneBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
 });

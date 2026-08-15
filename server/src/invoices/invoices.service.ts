@@ -125,23 +125,46 @@ export class InvoicesService {
     const taxAmount = (taxable * BigInt(Math.round(taxRate * 100))) / 10000n;
     const total = taxable + taxAmount;
 
-    return this.prisma.invoice.create({
+    /**
+     * Retried, because the number is derived from a count.
+     *
+     * Two creates in the same moment read the same count and build the same
+     * `INV-2026-0001`; the unique index refuses the second, and that surfaced
+     * as a 500 on an ordinary request. Recomputing and retrying is the fix that
+     * keeps numbering gapless — a Postgres sequence would not, because it burns
+     * a value on every rollback and invoices are expected to run consecutively.
+     *
+     * Bounded at three: beyond that the contention is the story, not the
+     * number, and an unbounded loop would hang the request.
+     */
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.prisma.invoice.create({
       data: {
-        number: await this.nextNumber(),
-        fromUserId,
-        toUserId: data.toUserId,
-        campaignId: data.campaignId,
-        status: InvoiceStatus.DRAFT,
-        subtotal,
-        taxRate,
-        taxAmount,
-        discount,
-        total,
-        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
-        notes: data.notes ?? '',
-        lineItems: data.lineItems as never,
-      },
-    });
+            number: await this.nextNumber(),
+            fromUserId,
+            toUserId: data.toUserId,
+            campaignId: data.campaignId,
+            status: InvoiceStatus.DRAFT,
+            subtotal,
+            taxRate,
+            taxAmount,
+            discount,
+            total,
+            dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+            notes: data.notes ?? '',
+            lineItems: data.lineItems as never,
+          },
+        });
+      } catch (err) {
+        const duplicateNumber =
+          typeof err === 'object' &&
+          err !== null &&
+          (err as { code?: string }).code === 'P2002' &&
+          String((err as { meta?: { target?: unknown } }).meta?.target ?? '').includes('number');
+        if (!duplicateNumber || attempt >= 2) throw err;
+      }
+    }
   }
 
   /** Issuer sends it; recipient marks it paid. Neither can do the other's half. */
@@ -174,6 +197,18 @@ export class InvoicesService {
   }
 
   /** INV-2026-0001, restarting each year. */
+  /**
+   * The next invoice number for this year.
+   *
+   * `count + 1` with no lock: two creates at the same moment both read the same
+   * count, both build `INV-2026-0001`, and the unique index turns the loser
+   * into a 500 on a perfectly ordinary request. Postgres has no gap-free
+   * sequence that survives rollbacks anyway, and invoice numbering is expected
+   * to be gapless, so the honest fix is to retry rather than to pretend a
+   * sequence solves it.
+   *
+   * Bounded, because an unbounded retry under real contention is a hang.
+   */
   private async nextNumber(): Promise<string> {
     const year = new Date().getFullYear();
     const count = await this.prisma.invoice.count({
@@ -181,4 +216,5 @@ export class InvoicesService {
     });
     return `INV-${year}-${String(count + 1).padStart(4, '0')}`;
   }
+
 }

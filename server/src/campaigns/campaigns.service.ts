@@ -537,6 +537,44 @@ export class CampaignsService {
     const wasAccepted = app.status === ApplicationStatus.ACCEPTED;
     const nowAccepted = status === ApplicationStatus.ACCEPTED;
 
+    /**
+     * An acceptance with money behind it cannot be taken back.
+     *
+     * Rejecting an already-accepted creator gave the slot back and left the
+     * escrow untouched — so a creator was "not on the campaign" while money was
+     * held in their name. Every downstream rule then disagreed with itself:
+     * campaign completion still counts the escrow, release still pays them, and
+     * `readyToFund` refuses because the application is no longer ACCEPTED, so
+     * nobody can move it forward or unwind it.
+     *
+     * Terminal escrows are fine to leave behind — a RELEASED or REFUNDED deal
+     * is finished, and the acceptance is history rather than a live claim.
+     */
+    if (wasAccepted && !nowAccepted) {
+      const liveEscrow = await this.prisma.escrow.findFirst({
+        where: {
+          campaignId: app.campaignId,
+          creatorId: app.creatorId,
+          status: {
+            in: [
+              EscrowStatus.PENDING_PAYMENT,
+              EscrowStatus.FUNDED,
+              EscrowStatus.PARTIAL_RELEASE,
+              EscrowStatus.DISPUTED,
+            ],
+          },
+        },
+        select: { id: true, status: true },
+      });
+      if (liveEscrow) {
+        throw new BadRequestException(
+          liveEscrow.status === EscrowStatus.PENDING_PAYMENT
+            ? 'There is a payment open for this creator — cancel or complete it before removing them'
+            : 'Money is held in escrow for this creator — release or refund it before removing them',
+        );
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       if (nowAccepted && !wasAccepted) {
         const claimed = await tx.campaign.updateMany({

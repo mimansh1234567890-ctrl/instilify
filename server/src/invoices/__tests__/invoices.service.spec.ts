@@ -14,7 +14,17 @@ const ISSUER = 'creator-1';
 const RECIPIENT = 'brand-1';
 const STRANGER = 'someone-else';
 
-function makeService(opts: { invoice?: unknown; recipientExists?: boolean; count?: number } = {}) {
+function makeService(
+  opts: {
+    invoice?: unknown;
+    recipientExists?: boolean;
+    count?: number;
+    /** The campaign an invoice is being attached to, or null if it does not exist. */
+    campaign?: { brandId: string } | null;
+    /** An ACCEPTED application tying one of the parties to that campaign. */
+    application?: unknown;
+  } = {},
+) {
   const prisma = {
     invoice: {
       findUnique: jest.fn().mockResolvedValue(opts.invoice ?? null),
@@ -25,6 +35,12 @@ function makeService(opts: { invoice?: unknown; recipientExists?: boolean; count
     },
     user: {
       findUnique: jest.fn().mockResolvedValue(opts.recipientExists === false ? null : { id: RECIPIENT }),
+    },
+    campaign: {
+      findUnique: jest.fn().mockResolvedValue(opts.campaign === undefined ? null : opts.campaign),
+    },
+    campaignApplication: {
+      findFirst: jest.fn().mockResolvedValue(opts.application ?? null),
     },
   };
   return { service: new InvoicesService(prisma as never), prisma };
@@ -188,5 +204,50 @@ describe('units', () => {
     expect(inv.total).toBe(1_416_00_00_000n);
     // The invariant that matters: the parts add up to the whole, exactly.
     expect(inv.subtotal - 0n + inv.taxAmount).toBe(inv.total);
+  });
+});
+
+/**
+ * A campaign id is not a field the caller gets to choose freely.
+ *
+ * `campaignId` came straight off the body and was stored unchecked, so anyone
+ * authenticated could hang an invoice off any brand's campaign — it then shows
+ * up in that campaign's records and exports, attributed to a deal its owner
+ * never made. No money moves, which is exactly why it went unnoticed: it is an
+ * integrity hole in the records the money is reconciled against.
+ */
+describe('attaching an invoice to a campaign', () => {
+  const ISSUER = 'issuer-1';
+  const withCampaign = { toUserId: RECIPIENT, campaignId: 'camp-1', lineItems: items };
+
+  it("refuses a campaign the issuer has nothing to do with", async () => {
+    const { service } = makeService({ campaign: { brandId: 'some-other-brand' } });
+    await expect(service.create(ISSUER, withCampaign)).rejects.toThrow('Campaign not found');
+  });
+
+  it('refuses a campaign id that does not exist', async () => {
+    // 404 rather than 403 — a stranger should not learn the id is real.
+    const { service } = makeService({ campaign: null });
+    await expect(service.create(ISSUER, withCampaign)).rejects.toThrow('Campaign not found');
+  });
+
+  it('allows the brand who owns the campaign', async () => {
+    const { service } = makeService({ campaign: { brandId: ISSUER } });
+    await expect(service.create(ISSUER, withCampaign)).resolves.toBeDefined();
+  });
+
+  it('allows a creator who was accepted onto it', async () => {
+    // The usual direction: a creator billing the brand they worked for.
+    const { service } = makeService({
+      campaign: { brandId: 'some-brand' },
+      application: { id: 'app-1' },
+    });
+    await expect(service.create(ISSUER, withCampaign)).resolves.toBeDefined();
+  });
+
+  it('leaves an invoice with no campaign alone', async () => {
+    const { service, prisma } = makeService();
+    await expect(service.create(ISSUER, { toUserId: RECIPIENT, lineItems: items })).resolves.toBeDefined();
+    expect(prisma.campaign.findUnique).not.toHaveBeenCalled();
   });
 });

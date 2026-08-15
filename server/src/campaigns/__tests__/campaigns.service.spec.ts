@@ -81,7 +81,11 @@ function makeService(
       findFirst: jest.fn().mockResolvedValue((opts as any).creatorUser ?? { id: CREATOR, role: 'CREATOR', name: 'A Creator' }),
     },
     // Settlement gates on a terminal status. Nothing outstanding by default.
-    escrow: { findMany: jest.fn().mockResolvedValue(opts.openEscrows ?? []) },
+    escrow: {
+      findMany: jest.fn().mockResolvedValue(opts.openEscrows ?? []),
+      // An acceptance with live money behind it cannot be taken back.
+      findFirst: jest.fn().mockResolvedValue((opts as any).liveEscrow ?? null),
+    },
     dispute: { findFirst: jest.fn().mockResolvedValue(opts.openDispute ?? null) },
     // findMany/count paths want a tuple; updateApplication passes a callback.
     $transaction: jest.fn().mockImplementation((arg: unknown) =>
@@ -343,6 +347,17 @@ describe('updateApplication keeps the slot count honest', () => {
       service.updateApplication('app-1', BRAND_ID, ApplicationStatus.ACCEPTED),
     ).rejects.toThrow('no places left');
     expect(tx.campaignApplication.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to remove a creator who has money held for them', async () => {
+    // Rejecting an accepted creator gave the slot back and left the escrow
+    // alone, so they were "not on the campaign" while money sat in their name —
+    // and nobody could move it forward or unwind it.
+    const accepted = { ...application, status: ApplicationStatus.ACCEPTED };
+    const { service } = makeService({ application: accepted, liveEscrow: { id: 'esc-1', status: 'FUNDED' } } as never);
+    await expect(
+      service.updateApplication('app-1', BRAND_ID, ApplicationStatus.REJECTED),
+    ).rejects.toThrow(/held in escrow/i);
   });
 
   it('gives the slot back when an acceptance is withdrawn', async () => {

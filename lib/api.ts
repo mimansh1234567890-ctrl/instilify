@@ -480,7 +480,14 @@ class ApiClient {
     return this.request('/wallet/payout/account', { method: 'POST', body: details });
   }
 
-  requestPayout(amount: number) {
+  /**
+   * Withdraw to the registered payout account.
+   *
+   * `transferId` is the provider's reference for the transfer. The screen shows
+   * it instead of inventing one — a made-up "TXN12345678" is worse than no
+   * reference, because it looks like something support could trace.
+   */
+  requestPayout(amount: number): Promise<{ transferId: string; amount: string }> {
     return this.request('/wallet/payout', { method: 'POST', body: { amount } });
   }
 
