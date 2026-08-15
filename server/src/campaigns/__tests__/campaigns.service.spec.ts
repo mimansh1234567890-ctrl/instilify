@@ -70,6 +70,8 @@ function makeService(
       // Budget allocation check: nothing allocated unless a test says so.
       aggregate: jest.fn().mockResolvedValue({ _sum: { amount: opts.allocated ?? null } }),
     },
+    // Applying notifies the campaign's brand, so the applicant is looked up.
+    user: { findUnique: jest.fn().mockResolvedValue({ name: 'A Creator' }) },
     // Settlement gates on a terminal status. Nothing outstanding by default.
     escrow: { findMany: jest.fn().mockResolvedValue(opts.openEscrows ?? []) },
     dispute: { findFirst: jest.fn().mockResolvedValue(opts.openDispute ?? null) },
@@ -83,7 +85,14 @@ function makeService(
     prisma.campaignApplication.findUnique = jest.fn().mockResolvedValue(opts.application);
   }
   const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined) };
-  return { service: new CampaignsService(prisma as never, audit as never), prisma, tx, audit };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  return {
+    service: new CampaignsService(prisma as never, audit as never, notifier as never),
+    prisma,
+    tx,
+    audit,
+    notifier,
+  };
 }
 
 describe('apply', () => {

@@ -107,6 +107,69 @@ export class EmailService {
     });
   }
 
+  /**
+   * Tells someone a deal moved while they were not looking.
+   *
+   * The whole marketplace ran on in-app notifications, which only work for
+   * people who open the app — and nobody opens a marketplace app daily until
+   * it has already made them money. A brand did not learn a creator had
+   * applied; a creator did not learn they had been paid. Both sides waited on
+   * each other and the deal simply stopped.
+   *
+   * One template for every deal event, on purpose: eight bespoke emails would
+   * drift apart, and the thing that matters is that the message is true and
+   * arrives, not that it is individually art-directed.
+   */
+  async sendDealEvent(
+    email: string,
+    payload: { name: string; title: string; body: string; actionLabel?: string; actionUrl?: string },
+  ) {
+    const { name, title, body, actionLabel, actionUrl } = payload;
+    const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        body { font-family: -apple-system, sans-serif; background: #0c0c1d; color: #e8e8f0; margin: 0; padding: 0; }
+        .container { max-width: 480px; margin: 0 auto; padding: 40px 30px; }
+        .logo { text-align: center; margin-bottom: 32px; }
+        .logo-text { font-size: 28px; font-weight: 800; color: #e8e8f0; }
+        .logo-accent { color: #7c5cfc; }
+        .card { background: #14142e; border-radius: 20px; padding: 32px; border: 1px solid #1e1e3a; }
+        .title { font-size: 20px; font-weight: 700; margin: 0 0 12px 0; }
+        .desc { color: #8888aa; font-size: 14px; line-height: 22px; }
+        .cta { display: inline-block; margin-top: 20px; background: #7c5cfc; color: #ffffff;
+               text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 14px; }
+        .footer { text-align: center; color: #555577; font-size: 12px; margin-top: 32px; line-height: 18px; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="logo">
+          <span class="logo-text">Insti<span class="logo-accent">lify</span></span>
+        </div>
+        <div class="card">
+          <h2 class="title">${escapeHtml(title)}</h2>
+          <p class="desc">Hi ${escapeHtml(name || 'there')},</p>
+          <p class="desc">${escapeHtml(body)}</p>
+          ${actionUrl ? `<a class="cta" href="${escapeHtml(actionUrl)}">${escapeHtml(actionLabel || 'Open Instilify')}</a>` : ''}
+        </div>
+        <div class="footer">
+          You are getting this because you are part of a deal on Instilify.<br />
+          &copy; ${new Date().getFullYear()} Instilify
+        </div>
+      </div>
+    </body>
+    </html>`;
+
+    await this.transporter.sendMail({
+      from: `"Instilify" <${this.config.get('SMTP_FROM', 'noreply@instilify.com')}>`,
+      to: email,
+      subject: title,
+      html,
+    });
+  }
+
   async sendWelcome(email: string, name: string) {
     const html = `
     <!DOCTYPE html>

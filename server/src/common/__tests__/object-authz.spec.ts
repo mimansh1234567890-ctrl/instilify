@@ -108,7 +108,8 @@ describe('campaigns', () => {
       },
     };
     const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined) };
-    return { service: new CampaignsService(prisma as never, audit as never), prisma };
+    const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+    return { service: new CampaignsService(prisma as never, audit as never, notifier as never), prisma };
   }
 
   it('shows the owning brand everything', async () => {

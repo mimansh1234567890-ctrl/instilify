@@ -14,9 +14,11 @@ import {
   TransactionStatus,
   TransactionType,
   UserRole,
+  NotificationType,
 } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import { fromMinor } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
@@ -66,6 +68,7 @@ export class DisputesService {
     private ledger: LedgerService,
     private audit: AuditService,
     @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
+    private notifier: DealNotifier,
   ) {}
 
   /** Disputes the caller is party to. Admins see all of them. */
@@ -123,7 +126,7 @@ export class DisputesService {
 
     const against = escrow.brandId === userId ? escrow.creatorId : escrow.brandId;
 
-    return this.prisma.$transaction(async (tx) => {
+    const filed = await this.prisma.$transaction(async (tx) => {
       const dispute = await tx.dispute.create({
         data: {
           campaignId: escrow.campaignId,
@@ -156,6 +159,21 @@ export class DisputesService {
 
       return dispute;
     });
+
+    /**
+     * The other party's money just froze; they should not find out by trying
+     * to release it.
+     */
+    await this.notifier.notify({
+      userId: against,
+      key: `dispute.filed:${filed.id}`,
+      type: NotificationType.SYSTEM,
+      title: 'A dispute was raised on your deal',
+      body: 'The escrow is frozen until it is resolved. Open the dispute to add your side — every deliverable version and comment is on record.',
+      data: { disputeId: filed.id, escrowId: escrow.id },
+    });
+
+    return filed;
   }
 
   /** Moves a dispute through the states that do not touch money. */

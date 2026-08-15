@@ -1,4 +1,6 @@
-import { Global, Module } from '@nestjs/common';
+import { Global, Module, forwardRef } from '@nestjs/common';
+
+import { AuthModule } from '../auth/auth.module';
 
 import { DealNotifier } from './deal-notifier.service';
 import { NotificationsController } from './notifications.controller';
@@ -10,6 +12,9 @@ import { NotificationsService } from './notifications.service';
  */
 @Global()
 @Module({
+  // AuthModule exports EmailService; forwardRef because auth also reaches
+  // for notifications.
+  imports: [forwardRef(() => AuthModule)],
   controllers: [NotificationsController],
   providers: [NotificationsService, DealNotifier],
   exports: [NotificationsService, DealNotifier],

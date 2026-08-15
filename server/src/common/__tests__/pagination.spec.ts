@@ -52,7 +52,7 @@ describe('critical list services always bound their query', () => {
   it('disputes.findAll passes a bounded take', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const svc = new DisputesService(
-      { dispute: { findMany } } as never, {} as never, {} as never, {} as never,
+      { dispute: { findMany } } as never, {} as never, {} as never, {} as never, {} as never,
     );
     await svc.findAll({ id: 'u', role: UserRole.CREATOR });
     expect(takeOf(findMany)).toBe(DEFAULT_PAGE_SIZE);

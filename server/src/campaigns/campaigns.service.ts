@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus } from '@prisma/client';
+import { DealNotifier } from '../notifications/deal-notifier.service';
+import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus, NotificationType } from '@prisma/client';
 import { fromMinor } from '../common/money';
 
 @Injectable()
@@ -9,6 +10,7 @@ export class CampaignsService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private notifier: DealNotifier,
   ) {}
 
   async create(brandId: string, data: {
@@ -250,6 +252,27 @@ export class CampaignsService {
       resourceId: created.id,
       metadata: { campaignId },
     });
+
+    // The brand is the one waiting on this, and nothing told them.
+    const owner = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { brandId: true, title: true },
+    });
+    const applicant = await this.prisma.user.findUnique({
+      where: { id: creatorId },
+      select: { name: true },
+    });
+    if (owner) {
+      await this.notifier.notify({
+        userId: owner.brandId,
+        key: `application.created:${created.id}`,
+        type: NotificationType.APPLICATION,
+        title: 'New application',
+        body: `${applicant?.name ?? 'A creator'} applied to "${owner.title}". Open it to view their pitch and make an offer.`,
+        data: { campaignId, applicationId: created.id },
+      });
+    }
+
     return created;
   }
 

@@ -8,11 +8,16 @@ import { DealNotifier } from '../deal-notifier.service';
  * down the thing it was announcing.
  */
 
-function makeNotifier(opts: { duplicate?: unknown; createThrows?: boolean } = {}) {
+function makeNotifier(opts: { duplicate?: unknown; createThrows?: boolean; recipient?: { email: string; name: string } | null } = {}) {
   const prisma = {
     notification: { findFirst: jest.fn().mockResolvedValue(opts.duplicate ?? null) },
     campaign: { findUnique: jest.fn().mockResolvedValue({ brandId: 'brand-1' }) },
     campaignApplication: { findFirst: jest.fn().mockResolvedValue({ creatorId: 'creator-1' }) },
+    user: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(opts.recipient === undefined ? { email: 'c@example.com', name: 'Creator' } : opts.recipient),
+    },
   };
   const notifications = {
     create: jest.fn().mockImplementation(() => {
@@ -20,7 +25,13 @@ function makeNotifier(opts: { duplicate?: unknown; createThrows?: boolean } = {}
       return Promise.resolve({ id: 'n1' });
     }),
   };
-  return { notifier: new DealNotifier(prisma as never, notifications as never), prisma, notifications };
+  const email = { sendDealEvent: jest.fn().mockResolvedValue(undefined) };
+  return {
+    notifier: new DealNotifier(prisma as never, notifications as never, email as never),
+    prisma,
+    notifications,
+    email,
+  };
 }
 
 const event = {

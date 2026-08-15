@@ -314,6 +314,22 @@ export class WalletService {
       metadata: { campaignId, creatorId: creatorUserId, amount: minor.toString() },
     });
 
+    /**
+     * The creator can now safely start.
+     *
+     * Knowing the money is actually held is the whole reason escrow exists —
+     * and nothing told them, so a creator either started on trust or waited on
+     * a message that was never coming.
+     */
+    await this.notifier.notify({
+      userId: creatorUserId,
+      key: `escrow.funded:${escrow.id}`,
+      type: NotificationType.ESCROW,
+      title: 'The money is in escrow',
+      body: `${fromMinor(creatorAmount)} is being held for you on this campaign. It is released as your work is approved.`,
+      data: { escrowId: escrow.id, campaignId },
+    });
+
     await this.prisma.transaction.create({
       data: {
         userId: brandUserId,

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
 
+import { EmailService } from '../auth/email.service';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationsService } from './notifications.service';
 
@@ -34,6 +35,15 @@ type DealEvent = {
   title: string;
   body: string;
   data?: Record<string, unknown>;
+  /**
+   * Send an email too. On by default, because the point of a deal event is
+   * reaching someone who is not currently looking at the app. Set false for
+   * anything that only makes sense in context.
+   */
+  email?: boolean;
+  /** Optional deep link for the email's button. */
+  actionUrl?: string;
+  actionLabel?: string;
 };
 
 /** Two of the same event inside this window is a duplicate, not two events. */
@@ -46,6 +56,7 @@ export class DealNotifier {
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
+    private email: EmailService,
   ) {}
 
   async notify(event: DealEvent): Promise<void> {
@@ -68,6 +79,29 @@ export class DealNotifier {
         ...event.data,
         key: event.key,
       });
+
+      /**
+       * And an email, because in-app only reaches people already looking.
+       *
+       * A marketplace nobody opens daily cannot rely on a badge nobody sees.
+       * Sent after the in-app record so a mail failure cannot cost the
+       * notification, and inside the same dedup so a retry does not send twice.
+       */
+      if (event.email !== false) {
+        const recipient = await this.prisma.user.findUnique({
+          where: { id: event.userId },
+          select: { email: true, name: true },
+        });
+        if (recipient?.email) {
+          await this.email.sendDealEvent(recipient.email, {
+            name: recipient.name,
+            title: event.title,
+            body: event.body,
+            actionUrl: event.actionUrl,
+            actionLabel: event.actionLabel,
+          });
+        }
+      }
     } catch (err) {
       // Deliberately swallowed. See the note above: the deal matters more than
       // the announcement of it.

@@ -80,9 +80,13 @@ function makeService(over: {
     accountFor: jest.fn().mockImplementation((ref) => Promise.resolve(`acct-${ref.type}`)),
     post: jest.fn().mockResolvedValue({}),
   };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
   const payments = { refund: jest.fn().mockResolvedValue({ providerRef: 're_1' }) };
 
-  const service = new DisputesService(prisma as never, ledger as never, audit as never, payments as never);
+  const service = new DisputesService(
+      prisma as never, ledger as never, audit as never, payments as never,
+      notifier as never,
+    );
   return { service, prisma, tx, audit, ledger, payments };
 }
 

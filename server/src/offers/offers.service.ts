@@ -185,7 +185,7 @@ export class OffersService {
       throw new BadRequestException('You cannot accept your own offer — the other party has to');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const accepted = await this.prisma.$transaction(async (tx) => {
       // Conditional on still being PENDING: if it was countered or withdrawn
       // between the read and here, this claims nothing.
       const claimed = await tx.offer.updateMany({
@@ -240,6 +240,18 @@ export class OffersService {
 
       return { ...application, acceptedOfferId: offerId };
     });
+
+    // The other side proposed it and has been waiting on an answer.
+    await this.notifier.notify({
+      userId: offer.proposedById,
+      key: `offer.accepted:${offerId}`,
+      type: NotificationType.APPLICATION,
+      title: 'Your offer was accepted',
+      body: `${fromMinor(offer.amount)} is the agreed price. The escrow has to be funded at exactly that before work starts.`,
+      data: { offerId, applicationId: offer.applicationId },
+    });
+
+    return accepted;
   }
 
   /** Declines the live offer without countering it. */
