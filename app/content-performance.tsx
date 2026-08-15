@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const POSTS = [
   { id: '1', type: 'reel', title: 'Summer Morning Routine', platform: 'instagram', views: '2.4M', likes: '145K', comments: '3.2K', shares: '12K', engagement: '6.8%', rating: 'exceptional' },
@@ -14,7 +15,7 @@ const POSTS = [
   { id: '4', type: 'reel', title: 'Gym Fails Part 3', platform: 'instagram', views: '4.5M', likes: '320K', comments: '12K', shares: '45K', engagement: '8.3%', rating: 'exceptional' },
 ];
 
-export default function ContentPerformanceScreen() {
+function ContentPerformanceScreenContent() {
   const router = useRouter();
 
   const getRatingColor = (rating: string) => {
@@ -121,3 +122,14 @@ const s = StyleSheet.create({
   engagementLabel: { fontSize: 11, color: palette.textDim, fontWeight: '600' },
   engagementValue: { fontSize: 14, fontWeight: '800', color: palette.primary },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function ContentPerformanceScreen() {
+  return (
+    <FeatureGate feature="contentPerformance">
+      <ContentPerformanceScreenContent />
+    </FeatureGate>
+  );
+}

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -19,7 +20,7 @@ const DEALS: Deal[] = [
   { id: '6', brand: 'L\'Oréal', amount: '₹95K', stage: 'closed', probability: 100, expectedDate: 'Jul 28' },
 ];
 
-export default function DealTrackerScreen() {
+function DealTrackerScreenContent() {
   const router = useRouter();
   const stages = ['lead', 'negotiation', 'contract', 'active', 'closed'];
   const stageLabels = { lead: 'Leads', negotiation: 'Negotiating', contract: 'Contracts', active: 'Active', closed: 'Closed Won' };
@@ -147,3 +148,14 @@ const s = StyleSheet.create({
   probBarBg: { height: 4, backgroundColor: palette.surfaceHigh, borderRadius: 2, overflow: 'hidden' },
   probBarFill: { height: 4, borderRadius: 2 },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function DealTrackerScreen() {
+  return (
+    <FeatureGate feature="dealTracker">
+      <DealTrackerScreenContent />
+    </FeatureGate>
+  );
+}

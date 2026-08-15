@@ -24,7 +24,16 @@ export type Feature =
   | 'competitorAnalysis'
   | 'hashtagResearch'
   | 'growthTracker'
-  | 'socialAnalytics';
+  | 'socialAnalytics'
+  | 'revenueAnalytics'
+  | 'contentPerformance'
+  | 'campaignAnalytics'
+  | 'dealTracker'
+  | 'brandDirectory'
+  | 'savedContent'
+  | 'mockMilestones'
+  | 'mockReviews'
+  | 'mockProposals';
 
 /**
  * Everything here is off because none of it has a server behind it.
@@ -44,6 +53,22 @@ const ENABLED: Record<Feature, boolean> = {
   hashtagResearch: false,
   growthTracker: false,
   socialAnalytics: false,
+  // Every one of these renders invented figures. `socialAnalytics` was already
+  // false while the screens it describes shipped anyway, which is the exact
+  // gap this flag exists to close.
+  revenueAnalytics: false,
+  contentPerformance: false,
+  campaignAnalytics: false,
+  dealTracker: false,
+  brandDirectory: false,
+  savedContent: false,
+  // These three are worse than merely fake: real equivalents now exist
+  // (`milestone`, `leave-review` / `creator-detail`), so leaving them
+  // reachable shows a user hardcoded work and hardcoded reviews next to their
+  // real ones.
+  mockMilestones: false,
+  mockReviews: false,
+  mockProposals: false,
 };
 
 /** Why each one is off, shown to the user rather than hidden in a comment. */
@@ -58,6 +83,15 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   hashtagResearch: 'This needs a social data source that is not connected.',
   growthTracker: 'This needs social analytics ingestion, which does not exist.',
   socialAnalytics: 'Social platform data is not ingested yet.',
+  revenueAnalytics: 'Revenue reporting needs completed campaigns to report on. The Financial Centre shows what is real.',
+  contentPerformance: 'Post performance needs social data the platform does not collect.',
+  campaignAnalytics: 'Campaign reporting is not computed yet. The deal timeline shows what actually happened.',
+  dealTracker: 'Your live deals are on the campaign screen; this duplicate was never wired up.',
+  brandDirectory: 'Brand profiles are not built yet.',
+  savedContent: 'Saved Creators is the real version of this.',
+  mockMilestones: 'Open a campaign and use its milestones — this older screen showed placeholder work.',
+  mockReviews: 'Reviews live on a creator profile now, built from completed deals.',
+  mockProposals: 'Offers replaced this. Negotiate from the application instead.',
 };
 
 export function isEnabled(feature: Feature): boolean {

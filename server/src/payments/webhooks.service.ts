@@ -90,6 +90,29 @@ export class WebhooksService {
         // A brand funded a campaign. Money arrives at the provider and is held
         // against the campaign until a milestone is approved.
         if (!money) return 'IGNORED';
+
+        /**
+         * The amount has to be the amount we asked for.
+         *
+         * The signature already proves the provider sent this, so this is not
+         * about forgery — it is about the two systems having drifted. A
+         * mismatch means the order was created for one figure and paid at
+         * another, and posting the paid figure would fund an escrow the deal
+         * never agreed to and leave `ESCROW_HELD` unable to empty to zero when
+         * it settles. Refusing is recoverable; a silently wrong escrow is not.
+         */
+        if (metadata.escrowId) {
+          const row = await this.prisma.escrow.findUnique({
+            where: { id: String(metadata.escrowId) },
+            select: { amount: true },
+          });
+          if (!row) return 'IGNORED';
+          if (row.amount !== money.amount) {
+            throw new Error(
+              `Paid amount ${money.amount} does not match escrow ${metadata.escrowId} at ${row.amount}`,
+            );
+          }
+        }
         const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH, currency: money.currency });
         const escrow = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD, currency: money.currency });
 

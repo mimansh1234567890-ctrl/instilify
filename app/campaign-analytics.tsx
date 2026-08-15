@@ -9,10 +9,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline } from '@/components/Charts';
 import { shareText } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function CampaignAnalyticsScreen() {
+function CampaignAnalyticsScreenContent() {
   const router = useRouter();
   const { name } = useLocalSearchParams<{ name: string }>();
   const [period, setPeriod] = useState<'7d' | '30d' | '90d'>('30d');
@@ -257,3 +258,14 @@ const s = StyleSheet.create({
   roiLabel: { fontSize: 13, color: palette.textDim },
   roiValue: { fontSize: 14, fontWeight: '700', color: palette.text },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function CampaignAnalyticsScreen() {
+  return (
+    <FeatureGate feature="campaignAnalytics">
+      <CampaignAnalyticsScreenContent />
+    </FeatureGate>
+  );
+}

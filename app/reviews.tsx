@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -32,7 +33,7 @@ const REVIEWS: Review[] = [
   { id: '6', reviewer: 'Swiggy', role: 'brand', campaign: 'Food Campaign', rating: 5, comment: 'The food content was mouth-watering! Amazing visual storytelling and engagement was through the roof.', date: '2026-07-10', helpful: 22, tags: ['Visual', 'Engaging', 'On Time'] },
 ];
 
-export default function ReviewsScreen() {
+function ReviewsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'brand' | 'creator'>('all');
 
@@ -171,3 +172,14 @@ const s = StyleSheet.create({
   helpfulBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4 },
   helpfulText: { fontSize: 11, color: palette.textDim },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function ReviewsScreen() {
+  return (
+    <FeatureGate feature="mockReviews">
+      <ReviewsScreenContent />
+    </FeatureGate>
+  );
+}

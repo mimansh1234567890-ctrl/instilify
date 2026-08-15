@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -37,7 +38,7 @@ const typeConfig: Record<string, { icon: string; color: string; label: string }>
   content: { icon: 'play-circle', color: palette.pink, label: 'Content' },
 };
 
-export default function SavedScreen() {
+function SavedScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [items, setItems] = useState(SAVED);
@@ -138,3 +139,14 @@ const s = StyleSheet.create({
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: spacing.md },
   emptyText: { fontSize: 14, color: palette.textGhost },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function SavedScreen() {
+  return (
+    <FeatureGate feature="savedContent">
+      <SavedScreenContent />
+    </FeatureGate>
+  );
+}

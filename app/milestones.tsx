@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { moneyShort } from '../lib/money';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -58,7 +59,7 @@ const statusConfig: Record<string, { color: string; icon: string; label: string 
   overdue: { color: palette.danger, icon: 'alert-circle', label: 'Overdue' },
 };
 
-export default function MilestonesScreen() {
+function MilestonesScreenContent() {
   const router = useRouter();
   const { campaign } = useLocalSearchParams<{ campaign: string }>();
   const [expandedId, setExpandedId] = useState<string | null>('3');
@@ -208,3 +209,14 @@ const s = StyleSheet.create({
   submitBtnGrad: { paddingVertical: 10, alignItems: 'center', borderRadius: radius.lg },
   submitBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function MilestonesScreen() {
+  return (
+    <FeatureGate feature="mockMilestones">
+      <MilestonesScreenContent />
+    </FeatureGate>
+  );
+}

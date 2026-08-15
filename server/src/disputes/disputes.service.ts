@@ -343,6 +343,27 @@ export class DisputesService {
           create: { userId: dispute.escrow.creatorId },
           update: {},
         });
+
+        /**
+         * The wallet cache has to move with the ledger.
+         *
+         * The award posted to the ledger and wrote a transaction row, and left
+         * `wallet.balance` untouched — so the two books disagreed by exactly
+         * the awarded amount from that moment on. No money was lost: payouts
+         * check the ledger, so a creator could still withdraw it. But
+         * `getBalance` reads this column, so the app showed them less than they
+         * had, which is the kind of discrepancy that ends in a support thread
+         * nobody can win. `releaseEscrow` has always kept the two in step; this
+         * did not.
+         */
+        await tx.wallet.update({
+          where: { id: wallet.id },
+          data: {
+            balance: { increment: toCreator },
+            totalEarned: { increment: toCreator },
+          },
+        });
+
         await tx.transaction.create({
           data: {
             userId: dispute.escrow.creatorId,

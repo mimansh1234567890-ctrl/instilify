@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -41,7 +42,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: string 
   expired: { label: 'Expired', color: palette.textDim, icon: 'time' },
 };
 
-export default function ProposalsScreen() {
+function ProposalsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
 
@@ -191,3 +192,14 @@ const s = StyleSheet.create({
   actionBtn: { flex: 1, paddingVertical: 8, borderRadius: radius.md, alignItems: 'center' },
   actionBtnText: { fontSize: 12, fontWeight: '700' },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function ProposalsScreen() {
+  return (
+    <FeatureGate feature="mockProposals">
+      <ProposalsScreenContent />
+    </FeatureGate>
+  );
+}

@@ -55,7 +55,12 @@ function makeService(over: {
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...disputeRow, ...data })),
     },
     escrow: { update: jest.fn().mockResolvedValue(escrowRow) },
-    wallet: { upsert: jest.fn().mockResolvedValue({ id: 'w-1' }) },
+    wallet: {
+      upsert: jest.fn().mockResolvedValue({ id: 'w-1' }),
+      // The award has to move the cache with the ledger, or the two books
+      // disagree by exactly the awarded amount from that moment on.
+      update: jest.fn().mockResolvedValue({}),
+    },
     transaction: { create: jest.fn().mockResolvedValue({}) },
     auditLog: { create: jest.fn() },
   };
@@ -273,5 +278,37 @@ describe('visibility', () => {
     ]);
     await service.findAll(STAFF);
     expect(prisma.dispute.findMany.mock.calls[1][0].where.OR).toBeUndefined();
+  });
+});
+
+/**
+ * An award has to move both books.
+ *
+ * The ledger was credited and `wallet.balance` was not, so the two disagreed
+ * by exactly the awarded amount from that moment on. No money was lost —
+ * payouts check the ledger — but `getBalance` reads the column, so the app
+ * showed the creator less than they had.
+ */
+describe('a dispute award keeps the wallet cache in step', () => {
+  it('increments the balance by what was awarded', async () => {
+    const { service, tx } = makeService();
+    await service.resolve('dsp-1', STAFF, award);
+    expect(tx.wallet.update.mock.calls[0][0].data.balance).toEqual({ increment: 5_000_000n });
+  });
+
+  it('counts it towards lifetime earnings, like a release does', async () => {
+    const { service, tx } = makeService();
+    await service.resolve('dsp-1', STAFF, award);
+    expect(tx.wallet.update.mock.calls[0][0].data.totalEarned).toEqual({ increment: 5_000_000n });
+  });
+
+  it('leaves the cache alone when the whole award goes back to the brand', async () => {
+    const { service, tx } = makeService();
+    await service.resolve('dsp-1', STAFF, {
+      amountBrand: 5000000,
+      amountCreator: 0,
+      resolution: 'Work was not delivered.',
+    });
+    expect(tx.wallet.update).not.toHaveBeenCalled();
   });
 });

@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function RevenueAnalyticsScreen() {
+function RevenueAnalyticsScreenContent() {
   const router = useRouter();
   const [period, setPeriod] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
 
@@ -178,3 +179,14 @@ const s = StyleSheet.create({
   streamAmount: { fontSize: 12, fontWeight: '600', color: palette.text },
   streamPct: { fontSize: 11, fontWeight: '700', color: palette.textGhost, width: 32, textAlign: 'right' },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function RevenueAnalyticsScreen() {
+  return (
+    <FeatureGate feature="revenueAnalytics">
+      <RevenueAnalyticsScreenContent />
+    </FeatureGate>
+  );
+}

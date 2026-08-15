@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -14,7 +15,7 @@ const PLATFORMS = [
   { name: 'LinkedIn', icon: 'logo-linkedin', color: '#0A66C2', followers: '145K', growth: '+45%', avgViews: '85K', engagement: '4.1%' },
 ];
 
-export default function PlatformBreakdownScreen() {
+function PlatformBreakdownScreenContent() {
   const router = useRouter();
 
   return (
@@ -104,3 +105,14 @@ const s = StyleSheet.create({
   platStatValue: { fontSize: 16, fontWeight: '800', color: palette.text },
   platStatLabel: { fontSize: 10, color: palette.textGhost, marginTop: 4, textTransform: 'uppercase' },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function PlatformBreakdownScreen() {
+  return (
+    <FeatureGate feature="socialAnalytics">
+      <PlatformBreakdownScreenContent />
+    </FeatureGate>
+  );
+}

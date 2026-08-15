@@ -9,10 +9,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function BrandDetailScreen() {
+function BrandDetailScreenContent() {
   const router = useRouter();
   const { name } = useLocalSearchParams<{ name: string }>();
   const [activeTab, setActiveTab] = useState<'overview' | 'campaigns' | 'creators'>('overview');
@@ -239,3 +240,14 @@ const s = StyleSheet.create({
   creatorEarned: { fontSize: 14, fontWeight: '700', color: palette.mint },
   creatorCamps: { fontSize: 10, color: palette.textDim, marginTop: 2 },
 });
+
+/**
+ * Gated: this screen renders invented figures. See `lib/features.ts`.
+ */
+export default function BrandDetailScreen() {
+  return (
+    <FeatureGate feature="brandDirectory">
+      <BrandDetailScreenContent />
+    </FeatureGate>
+  );
+}

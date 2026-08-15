@@ -16,6 +16,8 @@ function makeService(
     existing?: unknown;
     postThrows?: boolean;
     withdrawals?: number;
+    /** The escrow row a payment webhook is checked against. */
+    escrowRow?: { amount: bigint } | null;
     /** The withdrawal a payout webhook matches on, or null if none. */
     withdrawal?: {
       id: string;
@@ -41,7 +43,12 @@ function makeService(
       ),
     },
     wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    escrow: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    escrow: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(opts.escrowRow === undefined ? { amount: 1_000_000n } : opts.escrowRow),
+    },
     transaction: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const ledger = {
@@ -268,5 +275,66 @@ describe('payout.failed returns the reservation', () => {
     const { service, ledger } = makeService();
     await service.handle('cashfree', { ...payoutFailed, providerRef: undefined as never });
     expect(ledger.post).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A paid amount that is not the amount we asked for.
+ *
+ * The signature already proves the provider sent it, so this is not forgery —
+ * it is the order and the escrow having drifted apart. Posting the paid figure
+ * would fund an escrow the deal never agreed to, and leave ESCROW_HELD unable
+ * to empty to zero when it settles.
+ */
+describe('a payment must match the escrow it claims to fund', () => {
+  const funding: NormalisedEvent = {
+    id: 'evt_fund',
+    type: 'payment.succeeded',
+    providerRef: 'pi_2',
+    money: { amount: 1_000_000n, currency: 'INR' },
+    metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
+    raw: {},
+  };
+
+  it('posts when the amount is what the escrow says', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', funding);
+    expect(ledger.post).toHaveBeenCalled();
+  });
+
+  it('refuses a mismatched amount rather than funding the wrong figure', async () => {
+    // Rethrown on purpose: a mismatch is not transient, so the provider
+    // retrying and the event sitting FAILED is how an operator finds out.
+    // Silently accepting the paid figure, or silently dropping a real payment,
+    // are both worse than a loud stuck event.
+    const { service, ledger } = makeService({ escrowRow: { amount: 900_000n } });
+    await expect(service.handle('cashfree', funding)).rejects.toThrow('does not match escrow');
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('records the mismatch on the event so it is findable', async () => {
+    const { service, prisma } = makeService({ escrowRow: { amount: 900_000n } });
+    await expect(service.handle('cashfree', funding)).rejects.toThrow();
+    const update = prisma.webhookEvent.update.mock.calls.at(-1)[0];
+    expect(update.data.status).toBe('FAILED');
+    expect(update.data.error).toMatch(/does not match escrow/);
+  });
+
+  it('does not mark the escrow funded on a mismatch', async () => {
+    const { service, prisma } = makeService({ escrowRow: { amount: 900_000n } });
+    await expect(service.handle('cashfree', funding)).rejects.toThrow();
+    expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('ignores an event naming an escrow that does not exist', async () => {
+    const { service, ledger } = makeService({ escrowRow: null });
+    await service.handle('cashfree', funding);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('still handles an event with no escrow id, as older ones had', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', { ...funding, metadata: { campaignId: 'camp-1' } });
+    expect(ledger.post).toHaveBeenCalled();
   });
 });
