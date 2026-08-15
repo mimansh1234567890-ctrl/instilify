@@ -196,9 +196,37 @@ export class OffersService {
         throw new BadRequestException('That offer is no longer open');
       }
 
+      /**
+       * Accepting an offer accepts the creator onto the campaign.
+       *
+       * This wrote only `agreedAmount`, which was survivable until funding
+       * started requiring an ACCEPTED application — after that, agreeing a
+       * price and then trying to pay it returned a 400, and the brand had to
+       * go and tap Accept somewhere else to unstick a deal both sides had
+       * already agreed. Two steps for one decision, and the second one
+       * invisible.
+       *
+       * Written conditionally, and the slot claim goes with it: a campaign
+       * with one place left must not be able to accept two creators because
+       * they each happened to accept an offer.
+       */
+      // Only claim a place if this creator does not already hold one.
+      if (offer.application.status !== ApplicationStatus.ACCEPTED) {
+        const place = await tx.campaign.updateMany({
+          where: {
+            id: offer.application.campaignId,
+            acceptedCount: { lt: offer.application.campaign.maxCreators },
+          },
+          data: { acceptedCount: { increment: 1 } },
+        });
+        if (place.count === 0) {
+          throw new BadRequestException('This campaign has no places left');
+        }
+      }
+
       const application = await tx.campaignApplication.update({
         where: { id: offer.applicationId },
-        data: { agreedAmount: offer.amount },
+        data: { agreedAmount: offer.amount, status: ApplicationStatus.ACCEPTED },
       });
 
       await this.audit.recordIn(tx, {
@@ -256,7 +284,19 @@ export class OffersService {
   }
 
   private async loadOffer(offerId: string, userId: string) {
-    const offer = await this.prisma.offer.findUnique({ where: { id: offerId } });
+    const offer = await this.prisma.offer.findUnique({
+      where: { id: offerId },
+      // The campaign comes along because accepting claims one of its places.
+      include: {
+        application: {
+          select: {
+            campaignId: true,
+            status: true,
+            campaign: { select: { maxCreators: true } },
+          },
+        },
+      },
+    });
     if (!offer) throw new NotFoundException('Offer not found');
     await this.loadApplication(offer.applicationId, userId);
     return this.lapseIfDue(offer);

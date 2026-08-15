@@ -1,12 +1,70 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch } from 'react-native';
+import { Alert, Share, View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { showToast } from '@/components/Toast';
 
 export default function PrivacySettingsScreen() {
+  const { signOut } = useAuth();
+  const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
+
+  /**
+   * Both endpoints have worked since they were written and the screen could
+   * only say notReady, so the two rights a privacy screen exists to offer were
+   * the two things it could not do.
+   */
+  const exportData = async () => {
+    setBusy('export');
+    try {
+      const data = await api.exportAccount();
+      // Sharing rather than writing to disk: the export contains everything
+      // held about the person, and the share sheet lets them choose where it
+      // goes instead of this deciding for them.
+      await Share.share({
+        title: 'Your Instilify data',
+        message: JSON.stringify(data, null, 2).slice(0, 100_000),
+      });
+    } catch (err) {
+      showToast('error', 'Could not prepare it', err instanceof Error ? err.message : undefined);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete your account?',
+      'This removes your profile, campaigns and history. It cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setBusy('delete');
+            try {
+              await api.deleteAccount();
+              showToast('success', 'Account deleted');
+              await signOut();
+              router.replace('/login');
+            } catch (err) {
+              // The server refuses while an escrow still holds money. That is
+              // the useful answer, so show it rather than a generic failure.
+              showToast('error', 'Could not delete', err instanceof Error ? err.message : undefined);
+            } finally {
+              setBusy(null);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const router = useRouter();
   
   const [settings, setSettings] = useState({
@@ -65,13 +123,23 @@ export default function PrivacySettingsScreen() {
           <SettingRow title="Anonymous Data Sharing" desc="Share anonymous usage data to help improve our AI algorithms." value={settings.dataSharing} onToggle={() => toggle('dataSharing')} />
         </View>
 
-        <TouchableOpacity onPress={() => notReady('Request Data Archive')} style={s.dangerBtn}>
-          <Text style={s.dangerText}>Request Data Archive</Text>
+        <TouchableOpacity onPress={exportData} disabled={busy !== null} style={s.dangerBtn}>
+          <Text style={s.dangerText}>{busy === 'export' ? 'Preparing…' : 'Request Data Archive'}</Text>
         </TouchableOpacity>
-        
-        <TouchableOpacity onPress={() => notReady('Delete Account', 'This is destructive and is not wired up yet — it will ask for confirmation once it is.')} style={[s.dangerBtn, { marginTop: spacing.md, borderWidth: 0, backgroundColor: alpha(palette.danger, 0.1) }]}>
-          <Text style={[s.dangerText, { color: palette.danger }]}>Delete Account</Text>
+
+        <TouchableOpacity
+          onPress={confirmDelete}
+          disabled={busy !== null}
+          style={[s.dangerBtn, { marginTop: spacing.md, borderWidth: 0, backgroundColor: alpha(palette.danger, 0.1) }]}>
+          <Text style={[s.dangerText, { color: palette.danger }]}>
+            {busy === 'delete' ? 'Deleting…' : 'Delete Account'}
+          </Text>
         </TouchableOpacity>
+
+        <Text style={s.dangerNote}>
+          Deleting is permanent. If money is still held in escrow for you, the server will refuse
+          until it is settled — leaving with an unreleased payment would strand it.
+        </Text>
 
       </ScrollView>
     </SafeAreaView>
@@ -89,5 +157,9 @@ const s = StyleSheet.create({
   settingTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: 4 },
   settingDesc: { fontSize: 12, color: palette.textDim, lineHeight: 18 },
   dangerBtn: { marginHorizontal: spacing.lg, marginTop: spacing.xl, paddingVertical: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, alignItems: 'center' },
+  dangerNote: {
+    color: palette.textGhost, fontSize: 12, lineHeight: 18,
+    marginTop: spacing.md, paddingHorizontal: spacing.xs,
+  },
   dangerText: { fontSize: 14, fontWeight: '700', color: palette.text },
 });

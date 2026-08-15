@@ -238,15 +238,21 @@ export class AuthService {
     const payload = ticket.getPayload();
     if (!payload?.email) throw new UnauthorizedException('Invalid Google token');
 
-    let user = await this.prisma.user.findUnique({ where: { email: payload.email } });
+    // Same normalisation as password signup, or a Google token carrying a
+    // capitalised address creates a second account for someone who already has
+    // one.
+    const googleEmail = normaliseEmail(payload.email);
+    let user = await this.prisma.user.findFirst({
+      where: { email: { equals: googleEmail, mode: 'insensitive' } },
+    });
     let isNew = false;
 
     if (!user) {
       isNew = true;
-      const handle = this.generateHandle(payload.name || '', payload.email);
+      const handle = this.generateHandle(payload.name || '', googleEmail);
       user = await this.prisma.user.create({
         data: {
-          email: payload.email,
+          email: googleEmail,
           name: payload.name || 'User',
           handle,
           avatarUrl: payload.picture,
@@ -283,7 +289,9 @@ export class AuthService {
       throw new BadRequestException('Too many reset attempts. Please try again in an hour.');
     }
 
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: normaliseEmail(email), mode: 'insensitive' } },
+    });
 
     // Answer identically whether or not the account exists. Saying "no account
     // found" turns this endpoint into a way to test which emails are
@@ -341,7 +349,9 @@ export class AuthService {
 
     if (newPassword.length < 8) throw new BadRequestException('Password must be at least 8 characters');
 
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: normaliseEmail(email), mode: 'insensitive' } },
+    });
     if (!user) throw new NotFoundException('User not found');
 
     const passwordHash = await bcrypt.hash(newPassword, 12);

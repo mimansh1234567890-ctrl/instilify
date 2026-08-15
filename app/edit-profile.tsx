@@ -40,6 +40,14 @@ export default function EditProfileScreen() {
   const [handle, setHandle] = useState(user?.handle ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
   const [role, setRole] = useState<Role>(user?.role ?? 'CREATOR');
+  /**
+   * A brand cannot fund an escrow without one.
+   *
+   * Onboarding collects it, so anyone who signed up before that — or skipped
+   * setup — had no way to add one and would hit a wall at the only step that
+   * matters. This is that way.
+   */
+  const [phone, setPhone] = useState(user?.phone ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,11 +66,23 @@ export default function EditProfileScreen() {
       return;
     }
 
+    if (role === 'BRAND' && phone.replace(/\D/g, '').length < 10) {
+      setError('Brands need a phone number — funding an escrow requires one.');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+
     setError(null);
     setSaving(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      await updateUser({ name: cleanName, handle: cleanHandle, bio: bio.trim(), role });
+      await updateUser({
+        name: cleanName,
+        handle: cleanHandle,
+        bio: bio.trim(),
+        role,
+        ...(phone.trim() && { phone: phone.trim() }),
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('success', 'Profile updated!', 'Your changes have been saved');
       router.back();
@@ -152,6 +172,25 @@ export default function EditProfileScreen() {
           />
         </View>
 
+        <Text style={s.label}>Phone{role === 'BRAND' ? '' : ' (optional)'}</Text>
+        <View style={s.inputWrap}>
+          <TextInput
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="10-digit mobile number"
+            placeholderTextColor={palette.textGhost}
+            keyboardType="phone-pad"
+            editable={!saving}
+            style={s.input}
+            accessibilityLabel="Phone number"
+          />
+        </View>
+        <Text style={s.hint}>
+          {role === 'BRAND'
+            ? 'Required to fund an escrow — the payment provider will not create an order without it.'
+            : 'Used for payout verification.'}
+        </Text>
+
         <Text style={s.label}>I am a</Text>
         <View style={s.roleRow}>
           {ROLES.map((r) => (
@@ -214,6 +253,7 @@ const s = StyleSheet.create({
   avatarText: { color: palette.text, fontSize: 28, fontWeight: '800' },
   avatarHint: { color: palette.textGhost, fontSize: 12 },
 
+  hint: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: -4, marginBottom: 4 },
   label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
   inputWrap: {
     backgroundColor: palette.fill,

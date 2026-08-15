@@ -513,6 +513,31 @@ class ApiClient {
     return this.request(`/invoices/${id}/status`, { method: 'PUT', body: { status } });
   }
 
+  // ── Account (GDPR) ──
+  //
+  // Both endpoints have worked since they were written and neither had a
+  // client method, so the screens offering them could only say notReady.
+
+  /** Everything held about the caller, as JSON. */
+  exportAccount() {
+    return this.request('/account/export');
+  }
+
+  /**
+   * Deletes the account.
+   *
+   * Irreversible, and the server refuses while money is still held — which is
+   * the right answer, not an obstacle: leaving with an unreleased escrow would
+   * strand a creator's payment.
+   */
+  deleteAccount() {
+    return this.request('/account', { method: 'DELETE' });
+  }
+
+  getConsents() {
+    return this.request('/account/consents');
+  }
+
   // ── Notifications ──
 
   getNotifications(type?: string, page?: number) {

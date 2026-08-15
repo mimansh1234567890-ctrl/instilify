@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   Animated,
   Image,
@@ -173,9 +174,29 @@ export default function ProfileSetupScreen() {
     // Final step — submit
     setLoading(true);
     try {
+      /**
+       * Upload the picture before saving the profile.
+       *
+       * The image sat in local state and was never sent, so "Tap to upload"
+       * uploaded nothing — the avatar appeared for the rest of the session and
+       * was gone on next launch. Failing to upload should not lose the rest of
+       * the profile, so a failure here is reported and the save continues
+       * without a picture.
+       */
+      let avatarUrl: string | undefined;
+      if (avatar) {
+        try {
+          const uploaded = await api.uploadFile(avatar, 'image/jpeg');
+          avatarUrl = uploaded.url;
+        } catch {
+          showToast('info', 'Picture not uploaded', 'You can add one later from your profile.');
+        }
+      }
+
       await api.updateMe({
         handle: handle.trim(),
         bio: bio.trim(),
+        ...(avatarUrl && { avatarUrl }),
         ...(!isCreator && phone.trim() && { phone: phone.trim() }),
       });
 
@@ -200,12 +221,35 @@ export default function ProfileSetupScreen() {
         });
       }
 
-      // Offer biometric setup
-      const biometricAvailable = await isBiometricAvailable();
-      if (biometricAvailable) {
-        await setBiometricEnabled(true);
+      /**
+       * Ask before turning biometrics on.
+       *
+       * This enabled Face ID silently at the end of onboarding and told the
+       * user afterwards. Whatever the intent, a security setting that switches
+       * itself on is one the user did not choose — and the toast saying
+       * "enabled!" made it look like something they had agreed to.
+       */
+      if (await isBiometricAvailable()) {
         const type = await getBiometricType();
-        showToast('success', `${type === 'face' ? 'Face ID' : 'Touch ID'} enabled!`, 'You can sign in with biometrics next time');
+        const label = type === 'face' ? 'Face ID' : 'Touch ID';
+        await new Promise<void>((resolve) => {
+          Alert.alert(
+            `Use ${label} to sign in?`,
+            'You can change this any time in Settings.',
+            [
+              { text: 'Not now', style: 'cancel', onPress: () => resolve() },
+              {
+                text: `Use ${label}`,
+                onPress: async () => {
+                  await setBiometricEnabled(true);
+                  showToast('success', `${label} on`, 'You can sign in with it next time.');
+                  resolve();
+                },
+              },
+            ],
+            { onDismiss: () => resolve() },
+          );
+        });
       }
 
       await completeProfileSetup();

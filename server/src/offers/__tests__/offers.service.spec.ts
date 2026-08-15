@@ -29,6 +29,12 @@ const pendingOffer = {
   amount: 500_000n,
   status: OfferStatus.PENDING,
   expiresAt: null as Date | null,
+  // Accepting claims a place on the campaign, so the offer carries it.
+  application: {
+    campaignId: 'camp-1',
+    status: ApplicationStatus.PENDING,
+    campaign: { maxCreators: 3 },
+  },
 };
 
 function makeService(
@@ -37,6 +43,8 @@ function makeService(
     offer?: unknown;
     /** Rows the lapse write claims. */
     lapsed?: number;
+    /** Rows the campaign slot claim matches. 0 = the campaign is full. */
+    slotClaimed?: number;
     /** Rows the conditional accept claim matches. 0 = superseded meanwhile. */
     claimed?: number;
   } = {},
@@ -51,6 +59,10 @@ function makeService(
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'app-1', ...data })),
       // Marking the application NEGOTIATING when an offer is made.
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    campaign: {
+      // The conditional slot claim; 0 means the campaign is full.
+      updateMany: jest.fn().mockResolvedValue({ count: opts.slotClaimed ?? 1 }),
     },
   };
   const prisma = {
@@ -164,8 +176,37 @@ describe('accepting', () => {
     await service.accept('off-1', CREATOR);
     expect(tx.campaignApplication.update).toHaveBeenCalledWith({
       where: { id: 'app-1' },
-      data: { agreedAmount: 500_000n },
+      // ACCEPTED comes with it: funding requires an accepted applicant, so
+      // agreeing a price and then being unable to pay it was two steps for one
+      // decision, with the second one invisible.
+      data: { agreedAmount: 500_000n, status: ApplicationStatus.ACCEPTED },
     });
+  });
+
+  it('takes one of the campaign places', async () => {
+    const { service, tx } = makeService();
+    await service.accept('off-1', CREATOR);
+    expect(tx.campaign.updateMany.mock.calls[0][0].data).toEqual({
+      acceptedCount: { increment: 1 },
+    });
+  });
+
+  it('refuses when the campaign is already full', async () => {
+    // Otherwise two creators each accepting an offer could both take the last
+    // place.
+    const { service } = makeService({ slotClaimed: 0 });
+    await expect(service.accept('off-1', CREATOR)).rejects.toThrow('no places left');
+  });
+
+  it('does not take a second place for a creator already accepted', async () => {
+    const { service, tx } = makeService({
+      offer: {
+        ...pendingOffer,
+        application: { ...pendingOffer.application, status: ApplicationStatus.ACCEPTED },
+      },
+    });
+    await service.accept('off-1', CREATOR);
+    expect(tx.campaign.updateMany).not.toHaveBeenCalled();
   });
 
   it('claims the offer conditionally, so a counter that landed first wins', async () => {

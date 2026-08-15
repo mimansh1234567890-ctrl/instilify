@@ -46,7 +46,8 @@ type AuthState = {
   signOut: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
   completeProfileSetup: () => Promise<void>;
-  updateUser: (patch: Partial<User>) => void;
+  /** Optimistic, then persisted. Throws and rolls back if the write fails. */
+  updateUser: (patch: Partial<User>) => Promise<void>;
   refreshUser: () => Promise<void>;
 };
 
@@ -209,9 +210,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch { /* will sync later */ }
   }, []);
 
-  const updateUser = useCallback((patch: Partial<User>) => {
-    setUser(prev => prev ? { ...prev, ...patch } : null);
-  }, []);
+  /**
+   * Saves a profile change, then reflects it.
+   *
+   * This only patched React state, so every screen calling it showed the new
+   * name immediately and lost it on the next launch — the edit looked like it
+   * worked and never left the device. The optimistic update is kept because
+   * the screen should feel instant; what is new is that it is followed by a
+   * write, and rolled back if the write fails rather than lying about it.
+   */
+  const updateUser = useCallback(async (patch: Partial<User>) => {
+    const previous = user;
+    setUser(prev => (prev ? { ...prev, ...patch } : null));
+    try {
+      const saved = await api.updateMe(patch as Record<string, unknown>);
+      setUser(saved as User);
+      await setItem(USER_CACHE_KEY, JSON.stringify(saved));
+    } catch (err) {
+      setUser(previous);
+      throw err;
+    }
+  }, [user]);
 
   const refreshUser = useCallback(async () => {
     try {
