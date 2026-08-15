@@ -173,6 +173,33 @@ export function paymentWebhook(
 }
 
 /**
+ * A Cashfree payout webhook for a transfer the application actually requested.
+ *
+ * The money-out half. Same rule as `paymentWebhook`: the amount comes from the
+ * recorded transfer, so a settlement event cannot confirm a payout nobody asked
+ * for.
+ */
+export function transferWebhook(
+  transfer: { transferId: string; amount: bigint },
+  outcome: 'success' | 'failed',
+  over: { amount?: bigint; eventId?: string } = {},
+): Record<string, unknown> {
+  const amount = over.amount ?? transfer.amount;
+  return {
+    type: outcome === 'success' ? 'TRANSFER_SUCCESS' : 'TRANSFER_FAILED',
+    event_time: new Date().toISOString(),
+    data: {
+      transfer: {
+        transfer_id: transfer.transferId,
+        cf_transfer_id: over.eventId ?? `cftr_${transfer.transferId}`,
+        transfer_amount: Number(paiseToRupeeString(amount)),
+        status: outcome === 'success' ? 'SUCCESS' : 'FAILED',
+      },
+    },
+  };
+}
+
+/**
  * Signs a payload the way Cashfree does: HMAC-SHA256 over `timestamp + rawBody`,
  * base64.
  *

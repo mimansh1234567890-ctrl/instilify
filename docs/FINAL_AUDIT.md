@@ -1,6 +1,6 @@
 # Instilify — Final Audit and Dependency Plan
 
-**Date:** 15 August 2026 · **HEAD:** `81cf701`
+**Date:** 15 August 2026 · **HEAD:** `4a272df`+
 **Scope:** §0 (verify current state), §94 (dependency plan), §93 (go / no-go)
 
 This is the first three steps of the master prompt, done honestly. It is not
@@ -27,22 +27,24 @@ Everything else in this document is subordinate to that.
 
 | | Count |
 |---|---:|
-| Mobile screens | 102 |
-| …calling the API | 31 |
-| …behind an honest "not built" gate | 23 |
-| …still containing a `notReady` control | 56 |
+| Mobile screens | 104 |
+| …behind an honest "not built" gate | 39 |
+| …still containing a `notReady` control | 52 |
+| …of those, reachable rather than gated | 13 |
 | Web screens | 3 |
 | Server modules | 28 |
-| HTTP routes | 108 |
 | Schema models | 52 |
-| …touched by server code | 29 |
-| …untouched | 23 |
-| Unit tests | 572 |
-| e2e tests | 13 |
-| Live verification assertions | 254 |
+| Unit tests | 633 |
+| e2e tests | 44 |
+| Live verification assertions | 311 |
 
-Live assertions: 61 journey · 106 UI contract · 26 creator card · 20 document ·
-9 email · 9 infrastructure · 7 discover · 5 payment state · 11 receipt.
+Live assertions: 106 UI contract · 61 journey · 32 product P0 · 26 creator
+card · 25 invite · 20 receipt · 12 payment flow · 11 ready-to-fund · 9 email ·
+9 infrastructure.
+
+**Counted on the date above, not carried forward.** The previous revision of
+this table said 572 unit tests, 13 e2e and 56 `notReady` screens, all of which
+had stopped being true.
 
 ---
 
@@ -101,8 +103,13 @@ invented signed-in devices, four fabricated login attempts and a 2FA toggle
 defaulting to on. The one page whose job is telling the truth about account
 safety was the biggest lie in the product.
 
-**56 screens still contain a `notReady` control.** That number has not fallen
-and is not reported as though it has.
+**52 screens still contain a `notReady` control**, 124 controls in all. 39 of
+those screens sit behind a gate; **13 are reachable**, carrying 23 live
+controls: activity-timeline, audit-logs, campaign-apply, campaign-detail,
+campaign-marketplace, contract-detail, help-center, invoice-detail, invoices,
+media-kit, payouts, search, support. Counted, not estimated, and the reachable
+figure is the one that matters — a gated control is honest, a reachable one is
+a dead button.
 
 ---
 
@@ -112,7 +119,7 @@ and is not reported as though it has.
 
 | # | Blocker | What it needs |
 |---|---|---|
-| 1 | **No payment has ever executed.** Cashfree adapter, webhook verification and payout code are written and never run. | Sandbox credentials + a public HTTPS webhook URL. `scripts/verify-cashfree.ts` refuses to run without them rather than simulating a pass. |
+| 1 | **No payment has ever executed against Cashfree.** The adapter's request shapes have never been sent to their API, and no real webhook has ever been received. | Sandbox credentials + a public HTTPS webhook URL. `scripts/verify-cashfree.ts` refuses to run without them rather than simulating a pass. |
 | 2 | **Checkout sheet missing.** Cashfree returns a `payment_session_id` only their native SDK can open — no hosted URL. The SDK cannot run in Expo Go or be tested without credentials. | Credentials + a dev build. Or a decision to use Cashfree's payment-links API instead, which returns an openable URL and avoids the native SDK — fewer dependencies, worse checkout. That trade is the owner's to make. |
 | 3 | **Nothing is deployed.** No staging, no production, no CD, no secret store. | A host and an account. |
 | 4 | **Repo on one disk.** Only remote is a bare repo on the same machine. | `gh auth login` — interactive, cannot be run from here. Secret scan is clean; the push is ready. |
@@ -192,13 +199,65 @@ for an amount it never agreed.
 
 ---
 
+## The funding and payout lifecycle — closed on our side
+
+The previous revision listed "no payment has ever executed" as blocker 1 and
+left it there. That conflated two different things, and only one of them needs
+a credential.
+
+**What needed credentials and still does:** whether Cashfree accepts our
+request shapes, and whether their real webhooks look like the ones we parse.
+Untested. Unchanged.
+
+**What did not, and had been left untested anyway:** everything on our side of
+that boundary. The e2e provider stub's `verifyWebhook` threw, so the suite
+funded escrows by calling `ledger.post()` itself — meaning signature
+verification, event normalisation, the amount check, the escrow transition and
+the notifications were covered by unit tests with a mocked Prisma and by
+nothing else. The HMAC that is the *only* authentication on an
+unauthenticated, money-moving endpoint had no test at all.
+
+That is now driven end to end. `MockPaymentProvider` records the orders the
+application asks for and builds Cashfree-shaped webhooks from them, signed with
+the documented scheme, so the real `CashfreeProvider.verifyWebhook`
+authenticates them. Only the outbound HTTP call is replaced; the security
+boundary is not. 30 e2e cases across funding and payout.
+
+Four defects it surfaced, all of the same kind — a system claiming money had
+moved before it had:
+
+| | |
+|---|---|
+| The creator was told "₹X is being held for you" when the *order* was created, against a `PENDING_PAYMENT` row | An abandoned checkout told a creator to start work |
+| The audit wrote `escrow.funded` at the same moment | The record you would open to investigate a payment dispute asserted money had arrived |
+| The payout `Transaction` was written `COMPLETED` when Cashfree *accepted* the transfer | A queue acknowledgement read as a settlement; the `Withdrawal` beside it correctly said `PENDING`, so one payout read as two different things |
+| `payment.failed` shared a branch with `payout.failed` | A failed escrow payment looked for a withdrawal, found none, did nothing — the brand sat on "waiting for payment" forever |
+
+And one that was never a false claim, only a silent hole: the webhook checked
+the paid amount against the escrow but not the **currency** — and the currency
+selects the ledger account. A USD event would have credited a USD `ESCROW_HELD`
+account, marked the INR escrow `FUNDED`, and left the INR books short by the
+whole charge with no posting to explain it.
+
+`scripts/verify-payment-flow.ts` asserts the narrower thing that matters on a
+running server: **nothing can reach `FUNDED` without a payment.** With no
+credentials it proves the server fails closed — 503, not a quiet success — and
+prints the rest as BLOCKED.
+
+---
+
 ## The honest summary
 
 The spine is real and well tested. The product cannot take a rupee. Those two
 facts are not in tension — the second is a credential away, and until that
 credential exists, everything built on top of it is unverified by definition.
 
-**Do not read the test count as readiness.** 572 passing tests and 254 live
-assertions say the code does what it claims *up to the provider boundary*. What
-happens past that boundary has never been observed, and no amount of testing on
-this side of it will change that.
+**Do not read the test count as readiness.** 633 passing tests, 44 e2e and 311
+live assertions say the code does what it claims *up to the provider boundary*.
+What happens past that boundary has never been observed, and no amount of
+testing on this side of it will change that.
+
+What has changed since the first revision is where that boundary sits. It used
+to sit at "an escrow row was created"; everything after it was unverified. It
+now sits at Cashfree's own API. That is a real narrowing, and it is not the
+same thing as being able to take a rupee.

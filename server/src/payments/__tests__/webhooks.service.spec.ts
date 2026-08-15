@@ -65,6 +65,7 @@ function makeService(
       ),
     },
     transaction: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    notification: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const ledger = {
     accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
@@ -518,5 +519,53 @@ describe('a failed escrow payment', () => {
     const { service, ledger } = makeService();
     await service.handle('cashfree', { ...failed, metadata: {} });
     expect(ledger.post).toHaveBeenCalled();
+  });
+});
+
+/**
+ * A payout that settled.
+ *
+ * `requestPayout` wrote its Transaction row as COMPLETED the moment Cashfree
+ * *accepted* the transfer — a queue acknowledgement, not a settlement. The
+ * Withdrawal beside it correctly stayed PENDING, so one payout read as two
+ * different things, and a transfer that failed asynchronously left a COMPLETED
+ * row for money that came straight back.
+ */
+describe('a settled payout', () => {
+  const paid: NormalisedEvent = {
+    id: 'evt_paid',
+    type: 'payout.paid',
+    providerRef: 'tr_1',
+    money: { amount: 285_000n, currency: 'INR' },
+    metadata: {},
+    raw: {},
+  };
+
+  it('moves the transaction to COMPLETED alongside the withdrawal', async () => {
+    const { service, prisma } = makeService();
+    await service.handle('cashfree', paid);
+    expect(prisma.transaction.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { providerTxId: 'tr_1', type: 'PAYOUT', status: 'PENDING' },
+      data: expect.objectContaining({ status: 'COMPLETED' }),
+    });
+  });
+
+  it('posts nothing — the money moved when it was reserved', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', paid);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('tells the creator it reached their bank', async () => {
+    const { service, notifier } = makeService();
+    await service.handle('cashfree', paid);
+    expect(notifier.notify.mock.calls[0][0].title).toBe('Your payout has landed');
+  });
+
+  it('touches nothing when no pending withdrawal matches', async () => {
+    const { service, prisma } = makeService({ withdrawals: 0 });
+    const res = await service.handle('cashfree', paid);
+    expect(res.status).toBe('ignored');
+    expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
   });
 });

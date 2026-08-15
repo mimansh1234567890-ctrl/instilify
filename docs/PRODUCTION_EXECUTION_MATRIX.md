@@ -91,7 +91,9 @@ so nothing may be layered on an unproven payment path.
 rewritten to remove an invented security score, three fabricated devices and a
 2FA toggle that defaulted to on.
 
-**56 screens still contain a `notReady` control.** Not reported as improved.
+**52 screens still contain a `notReady` control** (124 controls). 39 screens
+are gated; 13 remain reachable, carrying 23 controls. See FINAL_AUDIT.md for
+the list. Not reported as improved beyond what was counted.
 
 ## Web
 

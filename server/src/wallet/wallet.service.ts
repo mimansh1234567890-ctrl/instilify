@@ -1033,7 +1033,19 @@ export class WalletService {
           userId,
           walletId: wallet.id,
           type: TransactionType.PAYOUT,
-          status: TransactionStatus.COMPLETED,
+          /**
+           * PENDING, because the money has not landed.
+           *
+           * This said COMPLETED, written the moment Cashfree *accepted* the
+           * transfer — which is a queue acknowledgement, not a settlement. The
+           * withdrawal row beside it correctly stayed PENDING until the
+           * `payout.paid` webhook, so the same payout read as "completed" in
+           * the creator's transaction list and "pending" in their withdrawals,
+           * and a transfer that failed asynchronously left a COMPLETED row for
+           * money that came straight back. Exactly the mistake escrow funding
+           * used to make in the other direction.
+           */
+          status: TransactionStatus.PENDING,
           // BigInt throughout. Prisma types these columns as `bigint | number`,
           // so passing the raw request number compiles and quietly relies on
           // the caller having sent paise — the same gap that produced a

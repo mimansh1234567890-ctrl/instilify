@@ -249,14 +249,18 @@ async function main() {
     },
   });
 
+  // Naming the milestone, because a release must settle a specific piece of
+  // work. This script predated that rule and sent no milestone, so it was
+  // getting its 400 for a missing field rather than for unapproved work —
+  // passing for the wrong reason, then failing once the field became required.
   const earlyRelease = await api('/wallet/escrow/release', {
     method: 'POST',
     token: brand.token,
-    body: { escrowId: escrow.id, creatorUserId: creator.id, amount: 285_000 },
+    body: { escrowId: escrow.id, creatorUserId: creator.id, amount: 285_000, milestoneId },
   });
   check(
     'money cannot be released before any work is approved',
-    earlyRelease.status === 400 && /Approve a milestone/.test(earlyRelease.body?.message ?? ''),
+    earlyRelease.status === 400 && /approve/i.test(earlyRelease.body?.message ?? ''),
     `HTTP ${earlyRelease.status}: ${earlyRelease.body?.message}`,
   );
 
@@ -403,10 +407,25 @@ async function main() {
     `HTTP ${closeEarly.status}: ${closeEarly.body?.message}`,
   );
 
+  // The server decides what is releasable and for exactly how much — the same
+  // call the app makes, rather than this script reimplementing the fee split.
+  const releasable = await api(`/wallet/escrow/${escrow.id}/releasable`, { token: brand.token });
+  const next = releasable.body?.items?.[0];
+  check(
+    'the server names the approved milestone as releasable',
+    !!next?.milestoneId,
+    JSON.stringify(releasable.body)?.slice(0, 160),
+  );
+
   const release = await api('/wallet/escrow/release', {
     method: 'POST',
     token: brand.token,
-    body: { escrowId: escrow.id, creatorUserId: creator.id, amount: 285_000 },
+    body: {
+      escrowId: escrow.id,
+      creatorUserId: creator.id,
+      amount: Number(next?.amount ?? 285_000),
+      milestoneId: next?.milestoneId ?? milestoneId,
+    },
   });
   check('release goes through once the work is approved', release.status === 201, `HTTP ${release.status}: ${JSON.stringify(release.body)}`);
 

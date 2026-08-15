@@ -5,6 +5,7 @@ import {
   LedgerDirection,
   NotificationType,
   TransactionStatus,
+  TransactionType,
 } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
@@ -279,7 +280,35 @@ export class WebhooksService {
           where: { providerTxId: event.providerRef, status: TransactionStatus.PENDING },
           data: { status: TransactionStatus.COMPLETED, completedAt: new Date() },
         });
-        return updated.count > 0 ? 'PROCESSED' : 'IGNORED';
+        if (updated.count === 0) return 'IGNORED';
+
+        // The creator's transaction list is the other half of the same fact,
+        // and it used to be left saying COMPLETED from the moment the transfer
+        // was queued. Now both rows change here, together.
+        await this.prisma.transaction.updateMany({
+          where: {
+            providerTxId: event.providerRef,
+            type: TransactionType.PAYOUT,
+            status: TransactionStatus.PENDING,
+          },
+          data: { status: TransactionStatus.COMPLETED, completedAt: new Date() },
+        });
+
+        await this.notifier.notify({
+          userId: (await this.prisma.withdrawal.findFirst({
+            where: { providerTxId: event.providerRef },
+            select: { userId: true },
+          }))!.userId,
+          key: `payout.paid:${event.providerRef}`,
+          type: NotificationType.PAYMENT,
+          title: 'Your payout has landed',
+          body: money
+            ? `${fromMinor(money.amount)} has been sent to your bank account.`
+            : 'Your withdrawal has been sent to your bank account.',
+          data: { providerTxId: event.providerRef },
+        });
+
+        return 'PROCESSED';
       }
 
       case 'refund.succeeded': {
@@ -441,6 +470,16 @@ export class WebhooksService {
         status: TransactionStatus.FAILED,
         failedReason: 'The payout failed at the provider. The amount is back in your balance.',
       },
+    });
+
+    // And the transaction row, which is what the creator's history shows.
+    await this.prisma.transaction.updateMany({
+      where: {
+        providerTxId: event.providerRef,
+        type: TransactionType.PAYOUT,
+        status: TransactionStatus.PENDING,
+      },
+      data: { status: TransactionStatus.FAILED },
     });
 
     // The wallet cache mirrors the ledger; leaving it down would show the

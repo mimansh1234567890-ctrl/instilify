@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app-setup';
 import { PrismaService } from '../src/common/prisma.service';
 import { PAYMENT_PROVIDER } from '../src/payments/payment-provider.interface';
+import { CashfreePayoutsService } from '../src/wallet/cashfree-payouts.service';
 import { MockPaymentProvider } from './payment-provider.mock';
 
 /**
@@ -15,6 +16,27 @@ import { MockPaymentProvider } from './payment-provider.mock';
  * direction matters.
  */
 export const mockProvider = new MockPaymentProvider();
+
+/**
+ * Beneficiary registration, which does not go through PAYMENT_PROVIDER.
+ *
+ * `CashfreePayoutsService` is injected into WalletService directly, so
+ * overriding the provider left one live HTTP call to Cashfree in the middle of
+ * the payout path — which is why nothing had ever tested past "connect a payout
+ * account". Standing it in here rather than folding beneficiaries into the
+ * PaymentProvider interface: one implementation does not justify an
+ * abstraction, and the real question this unblocks is what happens *after* a
+ * creator is connected.
+ *
+ * It returns an id and nothing else, exactly as the real one does — it never
+ * held the bank details.
+ */
+const mockPayouts = {
+  isConfigured: () => true,
+  async createBeneficiary(userId: string) {
+    return `bene_${userId}`;
+  },
+};
 
 /**
  * Boots the whole application the way main.ts does — the same ValidationPipe,
@@ -31,6 +53,8 @@ export async function bootE2E(): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PAYMENT_PROVIDER)
     .useValue(mockProvider)
+    .overrideProvider(CashfreePayoutsService)
+    .useValue(mockPayouts)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
 

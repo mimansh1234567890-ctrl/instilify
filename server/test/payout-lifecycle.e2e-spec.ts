@@ -1,0 +1,322 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request = require('supertest');
+
+import { PrismaService } from '../src/common/prisma.service';
+import { LedgerService } from '../src/ledger/ledger.service';
+import { LedgerAccountType } from '@prisma/client';
+import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
+import { paymentWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
+
+assertTestDatabase();
+
+/**
+ * Money out: the other half of the loop, and the half where a mistake is
+ * unrecoverable.
+ *
+ * A funding bug leaves an escrow wrong and a brand annoyed. A payout bug takes
+ * money out of a creator's balance and does not put it back — which is exactly
+ * what `payout.failed` did before it was fixed, and the fix had only unit tests
+ * with a mocked Prisma behind it.
+ *
+ * This runs the whole thing over HTTP: fund by signed webhook, approve, release,
+ * connect a payout account, withdraw, and settle by signed webhook. The ledger
+ * is asserted to balance after every one of them, because that is the property
+ * that catches money appearing or vanishing regardless of which step did it.
+ */
+describe('payout lifecycle (e2e)', () => {
+  let app: NestExpressApplication;
+  let http: request.SuperTest<request.Test>;
+  let prisma: PrismaService;
+  let ledger: LedgerService;
+
+  const AGREED = 300_000; // ₹3,000.
+
+  beforeAll(async () => {
+    app = await bootE2E();
+    http = request(app.getHttpServer());
+    prisma = app.get(PrismaService);
+    ledger = app.get(LedgerService);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  beforeEach(async () => {
+    await resetDb(app);
+    mockProvider.reset();
+  });
+
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const idOf = (token: string) =>
+    JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString()).sub as string;
+
+  const register = async (email: string, role: 'BRAND' | 'CREATOR') => {
+    const res = await http
+      .post('/auth/register')
+      .send({ name: email.split('@')[0], email, password: 'password123', role })
+      .expect(201);
+    const token = res.body.accessToken as string;
+    if (role === 'BRAND') {
+      await http.put('/users/me').set(auth(token)).send({ phone: '9999999999' });
+    }
+    return token;
+  };
+
+  const deliver = (payload: unknown) => {
+    const { body, signature, timestamp } = signWebhook(payload);
+    return http
+      .post('/webhooks/cashfree')
+      .set('Content-Type', 'application/json')
+      .set('x-webhook-signature', signature)
+      .set('x-webhook-timestamp', timestamp)
+      .send(body);
+  };
+
+  const availableFor = async (userId: string) =>
+    ledger.balanceOf(await ledger.accountFor({ type: LedgerAccountType.USER_AVAILABLE, userId }));
+
+  /**
+   * A creator with money they have actually earned.
+   *
+   * Every step is a real request by the right actor — no seeded balance,
+   * because a seeded balance would skip the release arithmetic that decides how
+   * much there is to withdraw in the first place.
+   */
+  async function creatorWithBalance(suffix: string) {
+    const brand = await register(`brand-${suffix}@instilify.com`, 'BRAND');
+    const creator = await register(`creator-${suffix}@instilify.com`, 'CREATOR');
+    const creatorId = idOf(creator);
+
+    const campaign = await http
+      .post('/campaigns')
+      .set(auth(brand))
+      .send({ title: `Payout ${suffix}`, description: 'one reel', budgetTotal: 1_000_000, maxCreators: 1 })
+      .expect(201);
+    const campaignId = campaign.body.id as string;
+    await http.put(`/campaigns/${campaignId}`).set(auth(brand)).send({ status: 'ACTIVE' }).expect(200);
+
+    await http
+      .post(`/campaigns/${campaignId}/invite`)
+      .set(auth(brand))
+      .send({ creatorId, message: 'One 30s reel for our launch, please.', amount: AGREED })
+      .expect(201);
+    const inbox = await http.get('/campaigns/applications/mine').set(auth(creator)).expect(200);
+    await http.post(`/offers/${inbox.body[0].offers[0].id}/accept`).set(auth(creator)).expect(201);
+
+    // Fund it for real: order, then signed webhook.
+    const funded = await http
+      .post('/wallet/escrow/fund')
+      .set(auth(brand))
+      .send({ campaignId, creatorUserId: creatorId, amount: AGREED })
+      .expect(201);
+    const escrowId = funded.body.escrow.id as string;
+    await deliver(paymentWebhook(mockProvider.orderForEscrow(escrowId)!, 'success')).expect(201);
+
+    // Release the whole escrow — no milestones on this campaign, so it is a
+    // one-shot deal and the release names none.
+    const releasable = await http.get(`/wallet/escrow/${escrowId}/releasable`).set(auth(brand)).expect(200);
+    const amount = Number(releasable.body.remaining ?? releasable.body.releasable ?? 0);
+    expect(amount).toBeGreaterThan(0);
+    await http
+      .post('/wallet/escrow/release')
+      .set(auth(brand))
+      .send({ escrowId, creatorUserId: creatorId, amount })
+      .expect(201);
+
+    // Connect somewhere to be paid.
+    await http
+      .post('/wallet/payout/account')
+      .set(auth(creator))
+      .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' })
+      .expect(201);
+
+    return { brand, creator, creatorId, campaignId, escrowId, earned: BigInt(amount) };
+  }
+
+  it('runs release → withdraw → settled, and the creator is paid exactly once', async () => {
+    const { creator, creatorId, earned } = await creatorWithBalance('happy');
+
+    // Net of the platform fee withheld at funding — asserted rather than
+    // assumed, because this is the number the creator actually receives.
+    expect(await availableFor(creatorId)).toBe(earned);
+    expect(earned).toBeLessThan(BigInt(AGREED));
+
+    const payout = await http
+      .post('/wallet/payout')
+      .set(auth(creator))
+      .send({ amount: Number(earned) })
+      .expect(201);
+    expect(payout.status).toBe(201);
+
+    // Requesting reserves the money: it leaves the creator's balance now, and
+    // comes back if the transfer never happens.
+    expect(await availableFor(creatorId)).toBe(0n);
+    const withdrawal = await prisma.withdrawal.findFirst({ where: { userId: creatorId } });
+    expect(withdrawal?.status).toBe('PENDING');
+    expect(withdrawal?.amount).toBe(earned);
+
+    // A queued transfer is not a settled one, so neither row says COMPLETED.
+    const txnBefore = await prisma.transaction.findFirst({
+      where: { userId: creatorId, type: 'PAYOUT' },
+    });
+    expect(txnBefore?.status).toBe('PENDING');
+
+    const transfer = mockProvider.transfers.at(-1)!;
+    expect(transfer.amount).toBe(earned);
+
+    const res = await deliver(transferWebhook(transfer, 'success')).expect(201);
+    expect(res.body.status).toBe('processed');
+
+    const settled = await prisma.withdrawal.findFirst({ where: { userId: creatorId } });
+    expect(settled?.status).toBe('COMPLETED');
+    expect(settled?.completedAt).not.toBeNull();
+    const txnAfter = await prisma.transaction.findFirst({
+      where: { userId: creatorId, type: 'PAYOUT' },
+    });
+    expect(txnAfter?.status).toBe('COMPLETED');
+
+    // Settling moves nothing: the reservation at request time was the movement.
+    expect(await availableFor(creatorId)).toBe(0n);
+    expect((await ledger.reconcile()).balanced).toBe(true);
+
+    // Distinct from the "you have been paid" sent when escrow was released:
+    // that was money reaching their Instilify balance, this is money reaching
+    // their bank.
+    const note = await prisma.notification.findFirst({
+      where: { userId: creatorId, title: 'Your payout has landed' },
+    });
+    expect(note).not.toBeNull();
+  });
+
+  it('does not pay twice when the settlement webhook is redelivered', async () => {
+    const { creator, creatorId, earned } = await creatorWithBalance('dup');
+    await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+    const payload = transferWebhook(mockProvider.transfers.at(-1)!, 'success');
+
+    await deliver(payload).expect(201);
+    const postings = await prisma.ledgerPosting.count();
+
+    for (let i = 0; i < 5; i++) {
+      const again = await deliver(payload).expect(201);
+      expect(again.body.status).toBe('duplicate');
+    }
+
+    expect(await prisma.ledgerPosting.count()).toBe(postings);
+    expect(await availableFor(creatorId)).toBe(0n);
+    expect((await ledger.reconcile()).balanced).toBe(true);
+  });
+
+  describe('when the transfer fails at the provider', () => {
+    it('gives the creator their money back', async () => {
+      // The bug this replaced: the debit at request time was a reservation, an
+      // asynchronous failure undid nothing, and the creator's money was simply
+      // gone — out of their balance, into platform cash, with no payout to
+      // explain either.
+      const { creator, creatorId, earned } = await creatorWithBalance('failed');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      expect(await availableFor(creatorId)).toBe(0n);
+
+      await deliver(transferWebhook(mockProvider.transfers.at(-1)!, 'failed')).expect(201);
+
+      expect(await availableFor(creatorId)).toBe(earned);
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+
+    it('marks both rows failed, with a reason the creator can read', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('rows');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      await deliver(transferWebhook(mockProvider.transfers.at(-1)!, 'failed')).expect(201);
+
+      const withdrawal = await prisma.withdrawal.findFirst({ where: { userId: creatorId } });
+      expect(withdrawal?.status).toBe('FAILED');
+      expect(withdrawal?.failedReason).toMatch(/back in your balance/i);
+      const txn = await prisma.transaction.findFirst({ where: { userId: creatorId, type: 'PAYOUT' } });
+      expect(txn?.status).toBe('FAILED');
+    });
+
+    it('puts the wallet cache back too, so the screen agrees with the ledger', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('cache');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      await deliver(transferWebhook(mockProvider.transfers.at(-1)!, 'failed')).expect(201);
+
+      const balance = await http.get('/wallet/balance').set(auth(creator)).expect(200);
+      expect(String(balance.body.available)).toBe(String(earned));
+    });
+
+    it('credits back exactly once when the failure is redelivered', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('failtwice');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      const payload = transferWebhook(mockProvider.transfers.at(-1)!, 'failed');
+
+      await deliver(payload).expect(201);
+      for (let i = 0; i < 5; i++) await deliver(payload).expect(201);
+
+      // Not five times the money.
+      expect(await availableFor(creatorId)).toBe(earned);
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+
+    it('lets the creator withdraw again afterwards', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('again');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      await deliver(transferWebhook(mockProvider.transfers.at(-1)!, 'failed')).expect(201);
+
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      await deliver(transferWebhook(mockProvider.transfers.at(-1)!, 'success')).expect(201);
+
+      expect(await availableFor(creatorId)).toBe(0n);
+      expect(
+        await prisma.withdrawal.count({ where: { userId: creatorId, status: 'COMPLETED' } }),
+      ).toBe(1);
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+  });
+
+  describe('refusals', () => {
+    it('refuses to withdraw more than has been earned', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('greedy');
+      const res = await http
+        .post('/wallet/payout')
+        .set(auth(creator))
+        .send({ amount: Number(earned) + 100_000 })
+        .expect(400);
+      expect(res.body.message).toMatch(/insufficient/i);
+
+      // And the refusal leaves nothing behind: no reservation, no phantom
+      // pending payout.
+      expect(await availableFor(creatorId)).toBe(earned);
+      expect(await prisma.withdrawal.count({ where: { status: 'PENDING' } })).toBe(0);
+    });
+
+    it('refuses a brand trying to withdraw', async () => {
+      const { brand } = await creatorWithBalance('brand');
+      await http.post('/wallet/payout').set(auth(brand)).send({ amount: 1000 }).expect(403);
+    });
+
+    it('ignores a settlement for a transfer it does not know', async () => {
+      await creatorWithBalance('ghost');
+      const res = await deliver(
+        transferWebhook({ transferId: 'no_such_transfer', amount: 100_000n }, 'success'),
+      ).expect(201);
+      expect(res.body.status).toBe('ignored');
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+
+    it('ignores a failure for a payout that already settled', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('late');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      const transfer = mockProvider.transfers.at(-1)!;
+
+      await deliver(transferWebhook(transfer, 'success')).expect(201);
+      const res = await deliver(
+        transferWebhook(transfer, 'failed', { eventId: 'cftr_late_failure' }),
+      ).expect(201);
+      expect(res.body.status).toBe('ignored');
+
+      // The creator is not credited back money that genuinely left.
+      expect(await availableFor(creatorId)).toBe(0n);
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+  });
+});

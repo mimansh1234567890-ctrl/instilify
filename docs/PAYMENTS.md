@@ -25,7 +25,7 @@ campaign / wallet / dispute / ledger code
 Nothing outside `src/payments` and `src/wallet/cashfree-payouts.service.ts`
 names a provider. That is what let Stripe be removed and Cashfree put in its
 place with **no change to campaign, wallet, dispute or ledger logic** — the 282
-unit tests and 13 e2e tests covering the money loop passed throughout.
+unit tests and the e2e suites covering the money loop passed throughout.
 
 The ledger remains the accounting source of truth. The provider is told what
 happened; it is never asked what the balance is.
@@ -108,6 +108,31 @@ exactly, ledger summing to zero); dispute resolution moving money correctly.
 credentials. Endpoints, request shapes and the signature scheme are written to
 Cashfree's documented API but have never been exercised against the sandbox.
 Treat the adapter as **ready to test, not tested.**
+
+## What *is* tested, and how
+
+Everything on our side of the provider boundary now runs end to end. The e2e
+suites (`test/payment-lifecycle.e2e-spec.ts`, `test/payout-lifecycle.e2e-spec.ts`)
+drive the application into creating a real order through `MockPaymentProvider`,
+then build a Cashfree-shaped webhook **from the order the application actually
+asked for** and sign it with the documented HMAC scheme. The real
+`CashfreeProvider.verifyWebhook` authenticates it; only the outbound HTTP call
+is replaced.
+
+The mock is deliberately not a shortcut. It records what it was asked for, so a
+test cannot confirm a payment for an amount nobody requested — doing that takes
+a deliberate override, which is what the mismatch tests use. And it refuses to
+verify webhooks itself, so the signature check cannot be mocked away.
+
+Covered: funding, duplicate and racing deliveries, forged and tampered and
+replayed signatures, wrong amount, wrong currency, unknown escrow, failed
+payment and retry, release, withdrawal, settlement, failed transfer and its
+reversal, and the authorization rules on all of it.
+
+**Not covered, and not claimable:** that Cashfree accepts these request shapes,
+and that their real webhooks match what we parse. Only sandbox credentials can
+answer that. `scripts/verify-cashfree.ts` refuses to run without them rather
+than simulating a pass.
 
 Before going live, against the Cashfree sandbox:
 1. Order creation → checkout → `PAYMENT_SUCCESS_WEBHOOK` → escrow `FUNDED`.
