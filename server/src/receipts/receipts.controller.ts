@@ -1,15 +1,39 @@
 import { Controller, Get, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { CreatorCardService } from './creator-card.service';
 import { ReceiptsService } from './receipts.service';
 
 @ApiTags('receipts')
 @Controller()
 export class ReceiptsController {
-  constructor(private receipts: ReceiptsService) {}
+  constructor(
+    private receipts: ReceiptsService,
+    private cards: CreatorCardService,
+    private config: ConfigService,
+  ) {}
+
+  /**
+   * A creator's public card, by handle.
+   *
+   * Public because the whole point is forwarding it to a brand who has no
+   * account. Everything on it is derived from settled deals; what is
+   * deliberately absent is listed on the page itself.
+   */
+  @Get('c/:handle')
+  @ApiOperation({ summary: 'Public creator card' })
+  async creatorCard(@Param('handle') handle: string, @Res() res: Response) {
+    const data = await this.cards.byHandle(handle);
+    const base = this.config.get<string>('PUBLIC_URL', 'http://localhost:3001');
+    // Cached briefly: a card that is forwarded around should not hit the
+    // database once per recipient, and it changes only when a deal settles.
+    res.set('Cache-Control', 'public, max-age=300');
+    res.type('html').send(this.cards.html(data, base));
+  }
 
   /**
    * The page itself, opened by whoever was sent the link.

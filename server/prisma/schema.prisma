@@ -1615,23 +1615,29 @@ model Offer {
 /// revision overwrote what came before. The revision counter survived and the
 /// evidence did not — which is exactly what a dispute needs to look at.
 model MilestoneDeliverable {
-  id             String            @id @default(uuid())
-  milestoneId    String
-  milestone      Milestone         @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  version        Int
-  url            String
-  note           String            @default("")
-  submittedById  String
-  submittedBy    User              @relation("deliverableAuthor", fields: [submittedById], references: [id])
+  id                String            @id @default(uuid())
+  milestoneId       String
+  milestone         Milestone         @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  version           Int
+  url               String
+  note              String            @default("")
+  submittedById     String
+  submittedBy       User              @relation("deliverableAuthor", fields: [submittedById], references: [id])
   /// The verdict on *this* version, not on the milestone as a whole.
-  status         DeliverableStatus @default(SUBMITTED)
+  status            DeliverableStatus @default(SUBMITTED)
   /// What the brand said when sending this version back, kept with the version
   /// it refers to rather than overwritten on the milestone.
-  reviewComments String            @default("")
-  reviewedById   String?
-  reviewedBy     User?             @relation("deliverableReviewer", fields: [reviewedById], references: [id])
-  reviewedAt     DateTime?
-  createdAt      DateTime          @default(now())
+  reviewComments    String            @default("")
+  reviewedById      String?
+  reviewedBy        User?             @relation("deliverableReviewer", fields: [reviewedById], references: [id])
+  reviewedAt        DateTime?
+  /// Whether the creator has chosen to show this on their public card.
+  ///
+  /// Off by default and never inferred. A deliverable is work a brand paid for,
+  /// so publishing it is the creator's decision and nobody else's — and only
+  /// once the campaign is finished, which the query enforces separately.
+  featuredOnProfile Boolean           @default(false)
+  createdAt         DateTime          @default(now())
 
   @@unique([milestoneId, version])
   @@index([milestoneId])

@@ -203,6 +203,29 @@ export class MilestonesService {
     return submitted;
   }
 
+  /**
+   * The creator chooses whether a version appears on their public card.
+   *
+   * Off by default and only theirs to set: the file is work a brand paid for,
+   * so nobody else gets to publish it — and the card additionally requires the
+   * campaign to be finished and the work approved before it will show it.
+   */
+  async setFeatured(deliverableId: string, userId: string, featured: boolean) {
+    const row = await this.prisma.milestoneDeliverable.findUnique({
+      where: { id: deliverableId },
+      select: { id: true, submittedById: true },
+    });
+    if (!row) throw new NotFoundException('Submission not found');
+    if (row.submittedById !== userId) {
+      throw new ForbiddenException('Only the creator who submitted this can feature it');
+    }
+    return this.prisma.milestoneDeliverable.update({
+      where: { id: deliverableId },
+      data: { featuredOnProfile: featured },
+      select: { id: true, featuredOnProfile: true },
+    });
+  }
+
   /** Every submission of this milestone, newest first. Parties only. */
   async deliverables(id: string, userId: string) {
     const milestone = await this.load(id);

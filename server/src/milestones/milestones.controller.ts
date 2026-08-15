@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUrl, Length } from 'class-validator';
 import type { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -9,6 +9,10 @@ import { MilestonesService } from './milestones.service';
 
 class SubmitDto {
   @IsOptional() @IsUrl({ require_tld: false }) deliverableUrl?: string;
+}
+
+class FeaturedDto {
+  @IsBoolean() featured: boolean;
 }
 
 class RevisionDto {
@@ -78,6 +82,20 @@ export class MilestonesController {
   })
   deliverables(@Param('id') id: string, @Req() req: any) {
     return this.milestones.deliverables(id, req.user.id);
+  }
+
+  @Post('deliverables/:deliverableId/featured')
+  @ApiOperation({
+    summary: 'Show or hide this submission on your public card',
+    description:
+      'The creator who submitted it decides. The card also requires the campaign to be complete and the work approved.',
+  })
+  setFeatured(
+    @Param('deliverableId') deliverableId: string,
+    @Req() req: any,
+    @Body() body: FeaturedDto,
+  ) {
+    return this.milestones.setFeatured(deliverableId, req.user.id, body.featured);
   }
 
   @Post('milestones/:id/approve')
