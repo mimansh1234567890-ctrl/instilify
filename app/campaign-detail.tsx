@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator, View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -355,6 +356,32 @@ export default function CampaignDetailScreen() {
         </View>
 
         {/* Tab Content */}
+        {/* One page both sides can point at. Offered as soon as a price is
+            agreed, because that is when "what did we actually say" starts
+            mattering — not after something goes wrong. */}
+        {activeTab === 'overview' && applications.some((a: any) => a.agreedAmount) && (
+          <TouchableOpacity
+            style={s.rebookCta}
+            onPress={async () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              try {
+                const { url } = await api.getAgreementLink(String(id));
+                await Share.share({ message: url, url });
+              } catch (err) {
+                showToast('error', 'Not available yet', err instanceof Error ? err.message : undefined);
+              }
+            }}>
+            <Ionicons name="document-text-outline" size={18} color={palette.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.rebookCtaTitle}>Share what we agreed</Text>
+              <Text style={s.rebookCtaBody}>
+                Price, brief, terms and milestones on one page. Openable without an account.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+          </TouchableOpacity>
+        )}
+
         {/* Repeat business starts here, not in a discovery feed. A brand that
             just finished a good campaign is the likeliest buyer of the next
             one, and completion used to be a dead end. */}

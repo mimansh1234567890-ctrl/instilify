@@ -94,11 +94,233 @@ export class ReceiptsService {
     return this.html(escrow);
   }
 
+  /**
+   * A shareable one-pager of what the two sides agreed.
+   *
+   * Not a contract with signatures on it — e-signature does not exist and
+   * pretending otherwise would be worse than a plain document. What both sides
+   * actually lack is a single page saying "this is the deal": the price, the
+   * brief, the milestones and their dates, the usage rights. Today that lives
+   * across an offer, a campaign and a milestone list, so neither party can
+   * point at one thing, and a disagreement starts with reconstructing what was
+   * meant.
+   *
+   * Signing comes later. Paper that is true comes first.
+   */
+  async agreementLinkFor(campaignId: string, userId: string, ttlSeconds = DEFAULT_TTL_SECONDS) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { id: true, brandId: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+
+    if (campaign.brandId !== userId) {
+      const onIt = await this.prisma.campaignApplication.findFirst({
+        where: { campaignId, creatorId: userId },
+        select: { id: true },
+      });
+      if (!onIt) throw new NotFoundException('Campaign not found');
+    }
+
+    const expires = Math.floor(Date.now() / 1000) + ttlSeconds;
+    const base = this.config.get<string>('PUBLIC_URL', 'http://localhost:3001');
+    return {
+      url: `${base}/api/agreements/${campaignId}?expires=${expires}&signature=${this.signAgreement(campaignId, expires)}`,
+      expiresAt: new Date(expires * 1000).toISOString(),
+    };
+  }
+
+  async renderAgreement(campaignId: string, expires: string, signature: string): Promise<string> {
+    this.assertSignature(this.signAgreement(campaignId, Number(expires)), expires, signature);
+
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: {
+        id: true,
+        title: true,
+        brief: true,
+        description: true,
+        startDate: true,
+        endDate: true,
+        brand: { select: { name: true, email: true } },
+      },
+    });
+    if (!campaign) throw new NotFoundException('Agreement not found');
+
+    // The accepted application is the deal: it carries the agreed price, and
+    // the accepted offer carries the terms the two sides actually discussed.
+    const application = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId, status: 'ACCEPTED' },
+      select: {
+        agreedAmount: true,
+        creatorId: true,
+        creator: { select: { name: true, handle: true, email: true } },
+      },
+    });
+    if (!application) {
+      throw new BadRequestException('Nothing has been agreed on this campaign yet');
+    }
+
+    const offer = await this.prisma.offer.findFirst({
+      where: { application: { campaignId, creatorId: application.creatorId }, status: 'ACCEPTED' },
+      select: { deliverables: true, usageRights: true, revisionLimit: true, exclusivityDays: true, deadline: true },
+    });
+
+    const milestones = await this.prisma.milestone.findMany({
+      where: { campaignId, creatorId: application.creatorId },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { title: true, description: true, amount: true, dueDate: true },
+    });
+
+    return this.agreementHtml({ campaign, application, offer, milestones });
+  }
+
   // ── internals ───────────────────────────────────────────────────────────
 
   private sign(escrowId: string, expires: number): string {
     const secret = this.config.get<string>('JWT_SECRET')!;
     return createHmac('sha256', secret).update(`receipt:${escrowId}:${expires}`).digest('hex');
+  }
+
+  /** A different prefix, so a receipt link cannot be replayed as an agreement. */
+  private signAgreement(campaignId: string, expires: number): string {
+    const secret = this.config.get<string>('JWT_SECRET')!;
+    return createHmac('sha256', secret).update(`agreement:${campaignId}:${expires}`).digest('hex');
+  }
+
+  private assertSignature(expected: string, expires: string, signature: string) {
+    const exp = Number(expires);
+    if (!Number.isFinite(exp) || exp * 1000 < Date.now()) {
+      throw new BadRequestException('This link has expired. Open the deal to get a new one.');
+    }
+    const a = Buffer.from(expected);
+    const b = Buffer.from(signature ?? '');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      throw new NotFoundException('Not found');
+    }
+  }
+
+  /**
+   * The one-pager.
+   *
+   * Reads as a summary rather than a contract, on purpose: nobody has signed
+   * anything, and dressing it as a legal instrument would be the same lie the
+   * fake e-sign wizard told. It says plainly that it records what was agreed
+   * on the platform.
+   */
+  private agreementHtml(d: {
+    campaign: {
+      id: string;
+      title: string;
+      brief: string | null;
+      description: string | null;
+      startDate: Date | null;
+      endDate: Date | null;
+      brand: { name: string; email: string } | null;
+    };
+    application: { agreedAmount: bigint | null; creator: { name: string; handle: string | null; email: string } | null };
+    offer: {
+      deliverables: string;
+      usageRights: string;
+      revisionLimit: number | null;
+      exclusivityDays: number | null;
+      deadline: Date | null;
+    } | null;
+    milestones: { title: string; description: string | null; amount: bigint; dueDate: Date | null }[];
+  }): string {
+    const esc = (v: string) =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const date = (x: Date | null) =>
+      x ? new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+    const rupees = (v: bigint) => `₹${fromMinor(v).toLocaleString('en-IN')}`;
+
+    const terms: [string, string][] = [];
+    if (d.offer?.deliverables) terms.push(['Deliverables', d.offer.deliverables]);
+    if (d.offer?.usageRights) terms.push(['Usage rights', d.offer.usageRights]);
+    if (d.offer?.revisionLimit != null) terms.push(['Revisions included', String(d.offer.revisionLimit)]);
+    if (d.offer?.exclusivityDays != null) terms.push(['Exclusivity', `${d.offer.exclusivityDays} days`]);
+    if (d.offer?.deadline) terms.push(['Deadline', date(d.offer.deadline)]);
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agreement · ${esc(d.campaign.title)}</title>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+           background: #f4f4f7; color: #14142e; margin: 0; padding: 32px 16px; }
+    .sheet { max-width: 680px; margin: 0 auto; background: #fff; border-radius: 14px;
+             padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .brandmark { font-size: 20px; font-weight: 800; }
+    .accent { color: #7c5cfc; }
+    h1 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #6b6b8d;
+         margin: 28px 0 6px; font-weight: 700; }
+    .campaign { font-size: 26px; font-weight: 700; margin: 0 0 6px; }
+    .price { font-size: 30px; font-weight: 800; margin: 18px 0 4px; }
+    .priceNote { color: #6b6b8d; font-size: 13px; }
+    .parties { display: flex; gap: 32px; flex-wrap: wrap; margin: 24px 0; }
+    .party { flex: 1; min-width: 200px; }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: #6b6b8d; font-weight: 700; }
+    .value { font-size: 15px; margin-top: 4px; }
+    .muted { color: #6b6b8d; font-size: 13px; }
+    p.body { font-size: 14px; line-height: 22px; white-space: pre-wrap; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    td { padding: 11px 0; border-bottom: 1px solid #ececf2; font-size: 14px; vertical-align: top; }
+    td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .note { margin-top: 28px; font-size: 12px; line-height: 19px; color: #6b6b8d;
+            border-top: 1px solid #ececf2; padding-top: 18px; }
+    @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="brandmark">Insti<span class="accent">lify</span></div>
+
+    <h1>What we agreed</h1>
+    <p class="campaign">${esc(d.campaign.title)}</p>
+    <div class="price">${d.application.agreedAmount != null ? rupees(d.application.agreedAmount) : '—'}</div>
+    <div class="priceNote">Agreed price. Held in escrow and released as work is approved.</div>
+
+    <div class="parties">
+      <div class="party">
+        <div class="label">Brand</div>
+        <div class="value">${esc(d.campaign.brand?.name ?? '—')}</div>
+        <div class="muted">${esc(d.campaign.brand?.email ?? '')}</div>
+      </div>
+      <div class="party">
+        <div class="label">Creator</div>
+        <div class="value">${esc(d.application.creator?.name ?? '—')}</div>
+        <div class="muted">${d.application.creator?.handle ? '@' + esc(d.application.creator.handle) : esc(d.application.creator?.email ?? '')}</div>
+      </div>
+    </div>
+
+    ${d.campaign.brief ? `<h1>Brief</h1><p class="body">${esc(d.campaign.brief)}</p>` : ''}
+
+    ${terms.length ? `<h1>Terms</h1><table>${terms
+      .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`)
+      .join('')}</table>` : ''}
+
+    ${d.milestones.length ? `<h1>Milestones</h1><table>${d.milestones
+      .map(
+        (m) =>
+          `<tr><td><strong>${esc(m.title)}</strong>${m.dueDate ? `<br /><span class="muted">Due ${date(m.dueDate)}</span>` : ''}</td><td>${rupees(m.amount)}</td></tr>`,
+      )
+      .join('')}</table>` : ''}
+
+    <div class="note">
+      <p>
+        This records what both sides agreed on Instilify on the dates shown. It is a summary, not a
+        signed contract — Instilify does not provide e-signature, and neither party has signed
+        anything here. The money is held in escrow by Instilify and released to the creator against
+        work the brand approves.
+      </p>
+      <p>Campaign reference: ${esc(d.campaign.id)}</p>
+    </div>
+  </div>
+</body>
+</html>`;
   }
 
   /**

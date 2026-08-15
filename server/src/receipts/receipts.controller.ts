@@ -19,6 +19,18 @@ export class ReceiptsController {
    * and it expires, so it never becomes a permanent public record of someone's
    * earnings.
    */
+  @Get('agreements/:campaignId')
+  @ApiOperation({ summary: 'Printable one-pager of what the two sides agreed (signed link)' })
+  async agreement(
+    @Param('campaignId') campaignId: string,
+    @Query('expires') expires: string,
+    @Query('signature') signature: string,
+    @Res() res: Response,
+  ) {
+    const html = await this.receipts.renderAgreement(campaignId, expires, signature);
+    res.type('html').send(html);
+  }
+
   @Get('receipts/:escrowId')
   @ApiOperation({ summary: 'Printable payment receipt (signed link)' })
   async render(
@@ -35,11 +47,20 @@ export class ReceiptsController {
 @ApiTags('receipts')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller('wallet')
+@Controller()
 export class ReceiptLinksController {
   constructor(private receipts: ReceiptsService) {}
 
-  @Get('escrow/:escrowId/receipt')
+  @Get('campaigns/:campaignId/agreement')
+  @ApiOperation({
+    summary: 'A shareable link to the deal one-pager',
+    description: 'Either party may ask. Signed and time-limited so it can be forwarded.',
+  })
+  agreementLink(@Param('campaignId') campaignId: string, @Req() req: any) {
+    return this.receipts.agreementLinkFor(campaignId, req.user.id);
+  }
+
+  @Get('wallet/escrow/:escrowId/receipt')
   @ApiOperation({
     summary: 'A shareable link to this escrow’s receipt',
     description: 'Either party may ask. Signed and time-limited so it can be forwarded.',

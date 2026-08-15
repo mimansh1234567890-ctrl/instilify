@@ -63,12 +63,48 @@ async function reg(role: string, tag: string) {
   ok('it shows the platform fee', html.includes('150'), 'fee line present');
   ok('it does not claim to be a tax invoice', !/tax invoice(?!,)/i.test(html.replace('not a tax invoice','')), 'no tax-invoice wording');
 
-  const tampered = link.body.url.replace(/signature=\w/, 'signature=0');
+  const flip = (u: string) => {
+    const sig = new URL(u).searchParams.get('signature')!;
+    // Deterministic: the last hex digit becomes something it is not.
+    const changed = sig.slice(0, -1) + (sig.at(-1) === 'a' ? 'b' : 'a');
+    return u.replace(sig, changed);
+  };
+  const tampered = flip(link.body.url);
   const bad = await fetch(tampered);
   ok('a tampered signature is refused', bad.status === 404, `HTTP ${bad.status}`);
   const expired = link.body.url.replace(/expires=\d+/, 'expires=1000000');
   const old = await fetch(expired);
   ok('an expired link is refused', old.status === 400, `HTTP ${old.status}`);
+
+  // ── the deal one-pager ──
+  console.log('\n── deal one-pager ──');
+  const ag = await api(`/campaigns/${camp.body.id}/agreement`, { token: c.token });
+  ok('either party can get a link', ag.status === 200 && !!ag.body?.url, String(ag.body?.url).slice(0, 56) + '…');
+  const agOut = await api(`/campaigns/${camp.body.id}/agreement`, { token: out.token });
+  ok('an outsider cannot', agOut.status === 404, `HTTP ${agOut.status}`);
+
+  const agPage = await fetch(ag.body.url);
+  const agHtml = await agPage.text();
+  ok('the page opens with no login', agPage.status === 200, `HTTP ${agPage.status}`);
+  ok('it shows the agreed price', agHtml.includes('3,000'), '₹3,000');
+  ok('it lists the milestone', agHtml.includes('The reel'), 'milestone present');
+  ok('it names both sides', agHtml.includes('Receipt b') && agHtml.includes('Receipt c'), 'both present');
+  // Collapsed first: the sentence wraps in the markup, so a raw regex would
+  // fail on the line break rather than on the wording.
+  const agText = agHtml.replace(/\s+/g, ' ');
+  ok(
+    'it does not claim anyone signed anything',
+    /not a signed contract/i.test(agText) && /neither party has signed/i.test(agText),
+    'states plainly that it is a summary',
+  );
+
+  const agTampered = await fetch(flip(ag.body.url));
+  ok('a tampered signature is refused', agTampered.status === 404, `HTTP ${agTampered.status}`);
+
+  // A receipt link must not open an agreement: different prefix, different doc.
+  const crossed = ag.body.url.replace('/agreements/', '/receipts/');
+  const cross = await fetch(crossed);
+  ok('a link for one document cannot open the other', cross.status >= 400, `HTTP ${cross.status}`);
 
   console.log(`\n══ ${pass} passed, ${fail} failed ══`);
   await prisma.$disconnect();

@@ -414,6 +414,17 @@ class ApiClient {
     return this.request(`/wallet/escrow/${escrowId}/receipt`);
   }
 
+  /**
+   * A shareable one-pager of what the two sides agreed.
+   *
+   * Not a contract — nobody has signed anything and the page says so. It is
+   * the single place the price, brief, terms and milestones appear together,
+   * which is what neither party could point at before.
+   */
+  getAgreementLink(campaignId: string): Promise<{ url: string; expiresAt: string }> {
+    return this.request(`/campaigns/${campaignId}/agreement`);
+  }
+
   /** Whether the creator has a connected account payouts can reach. */
   payoutStatus() { return this.request('/wallet/payout/status'); }
 
