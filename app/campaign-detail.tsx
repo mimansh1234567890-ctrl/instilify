@@ -355,6 +355,38 @@ export default function CampaignDetailScreen() {
         </View>
 
         {/* Tab Content */}
+        {/* Repeat business starts here, not in a discovery feed. A brand that
+            just finished a good campaign is the likeliest buyer of the next
+            one, and completion used to be a dead end. */}
+        {activeTab === 'overview' && canRunCampaigns && remote?.status === 'COMPLETED' && (
+          <TouchableOpacity
+            style={s.rebookCta}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              const accepted = applications.find((a: any) => a.status === 'ACCEPTED');
+              router.push({
+                pathname: '/campaign-new',
+                params: {
+                  rebookTitle: campaign.title,
+                  rebookBudget: String(
+                    fromMinor(Number(accepted?.agreedAmount ?? remote?.budgetTotal ?? 0)),
+                  ),
+                  ...(accepted?.creatorId && { rebookCreator: accepted.creatorId }),
+                  rebookCreatorName: accepted?.creator?.name ?? 'this creator',
+                },
+              });
+            }}>
+            <Ionicons name="repeat" size={18} color={palette.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.rebookCtaTitle}>Book them again</Text>
+              <Text style={s.rebookCtaBody}>
+                Starts a new campaign with the price you agreed last time, ready to change.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+          </TouchableOpacity>
+        )}
+
         {activeTab === 'overview' && reviewable?.canReview && (
           <TouchableOpacity
             style={s.reviewCta}
@@ -746,6 +778,17 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
   saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: 4 },
+  rebookCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: alpha(palette.primary, 0.08),
+    marginBottom: spacing.md,
+  },
+  rebookCtaTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  rebookCtaBody: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 2 },
   reviewCta: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -30,6 +30,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { CrmModule } from './crm/crm.module';
 import { TimelineModule } from './timeline/timeline.module';
 import { FinancialModule } from './financial/financial.module';
+import { ReceiptsModule } from './receipts/receipts.module';
 import { validateEnv } from './config/env.validation';
 
 @Module({
@@ -64,6 +65,7 @@ import { validateEnv } from './config/env.validation';
     CrmModule,
     TimelineModule,
     FinancialModule,
+    ReceiptsModule,
     LedgerModule,
     PaymentsModule,
     HealthModule,

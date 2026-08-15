@@ -12,6 +12,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Share } from 'react-native';
+
+import { showToast } from '@/components/Toast';
 import { palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
@@ -212,6 +215,22 @@ function BrandView({ data }: { data: any }) {
       <Transactions items={data.transactions} />
     </>
   );
+}
+
+/**
+ * Shares the receipt for a settled escrow.
+ *
+ * Both sides need this and for different reasons — the brand's accounts team
+ * needs proof of what was paid, the creator needs proof of what they earned —
+ * so it is offered on the same row to whoever is looking at it.
+ */
+async function shareReceipt(escrowId: string) {
+  try {
+    const { url } = await api.getReceiptLink(escrowId);
+    await Share.share({ message: url, url });
+  } catch (err) {
+    showToast('error', 'No receipt yet', err instanceof Error ? err.message : undefined);
+  }
 }
 
 function Transactions({ items }: { items: any[] }) {

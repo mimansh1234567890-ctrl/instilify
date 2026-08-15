@@ -138,8 +138,23 @@ export default function SavedCreatorsScreen() {
           <Text style={s.sheetNote}>{rebook.note}</Text>
           <TouchableOpacity
             style={s.sheetBtn}
-            onPress={() => { setRebook(null); router.push('/campaign-new'); }}>
-            <Text style={s.sheetBtnText}>Start a new campaign</Text>
+            onPress={() => {
+              const creator = rebook.creatorId;
+              const name = saved.find((c) => c.linkedUserId === creator)?.name ?? 'them';
+              setRebook(null);
+              // Carried as a starting point, not applied: the brand still sees
+              // and confirms every number before anything is agreed or funded.
+              router.push({
+                pathname: '/campaign-new',
+                params: {
+                  rebookTitle: rebook.previousCampaign?.title ?? '',
+                  rebookBudget: String(fromMinor(Number(rebook.previousTerms?.agreedAmount ?? 0))),
+                  rebookCreator: creator,
+                  rebookCreatorName: name,
+                },
+              });
+            }}>
+            <Text style={s.sheetBtnText}>Book again with these terms</Text>
           </TouchableOpacity>
         </View>
       )}

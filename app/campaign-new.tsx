@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -27,7 +27,28 @@ export default function NewCampaignScreen() {
   const insets = useSafeAreaInsets();
   const { addCampaign } = useCampaigns();
 
-  const [form, setForm] = useState({ title: '', brand: '', budget: '', slots: '' });
+  /**
+   * Prefilled when this came from "Book again".
+   *
+   * Rebooking used to open an empty form, so "same creator, same terms" meant
+   * the brand typing everything out again from a sheet they had just closed —
+   * which is exactly the friction that stops a second deal happening. The
+   * previous price is carried in as a starting point and is fully editable;
+   * nothing is reused without the brand seeing it.
+   */
+  const prefill = useLocalSearchParams<{
+    rebookTitle?: string;
+    rebookBudget?: string;
+    rebookCreator?: string;
+    rebookCreatorName?: string;
+  }>();
+
+  const [form, setForm] = useState({
+    title: prefill.rebookTitle ? `${prefill.rebookTitle} (repeat)` : '',
+    brand: '',
+    budget: prefill.rebookBudget ?? '',
+    slots: prefill.rebookCreator ? '1' : '',
+  });
   const [status, setStatus] = useState<CampaignStatus>('Draft');
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +77,16 @@ export default function NewCampaignScreen() {
 
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[s.header, { paddingTop: insets.top + 10 }]}>
+      {!!prefill.rebookCreatorName && (
+        <View style={[s.rebookBanner, { marginTop: insets.top + 8 }]}>
+          <Ionicons name="repeat" size={16} color={palette.primary} />
+          <Text style={s.rebookText}>
+            Booking {prefill.rebookCreatorName} again — their last price is filled in. Change
+            anything you like; you will still agree it with them before funding.
+          </Text>
+        </View>
+      )}
+      <View style={[s.header, { paddingTop: prefill.rebookCreatorName ? 8 : insets.top + 10 }]}>
         <TouchableOpacity
           onPress={() => router.back()}
           style={s.backBtn}
@@ -161,6 +191,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const s = StyleSheet.create({
+  rebookBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    marginHorizontal: 16, padding: 12, borderRadius: 12,
+    backgroundColor: alpha(palette.primary, 0.1),
+  },
+  rebookText: { flex: 1, color: palette.textMuted, fontSize: 12, lineHeight: 18 },
   container: { flex: 1, backgroundColor: palette.bg },
 
   header: {

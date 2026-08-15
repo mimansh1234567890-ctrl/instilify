@@ -403,6 +403,17 @@ class ApiClient {
     return this.request(`/wallet/escrow/${escrowId}/releasable`);
   }
 
+  /**
+   * A shareable receipt for money that actually moved.
+   *
+   * Signed and time-limited, so a brand can forward it to an accountant who
+   * has no Instilify login without it becoming a permanent public record of
+   * someone's earnings.
+   */
+  getReceiptLink(escrowId: string): Promise<{ url: string; expiresAt: string }> {
+    return this.request(`/wallet/escrow/${escrowId}/receipt`);
+  }
+
   /** Whether the creator has a connected account payouts can reach. */
   payoutStatus() { return this.request('/wallet/payout/status'); }
 
