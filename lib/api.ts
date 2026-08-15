@@ -556,6 +556,22 @@ class ApiClient {
     return this.request('/campaigns/brief-templates');
   }
 
+  /**
+   * A brand approaches a creator with an opening offer.
+   *
+   * Creates the application and the first offer together; the existing
+   * negotiation flow continues from there, so there is no second deal system
+   * to keep in step.
+   */
+  inviteCreator(campaignId: string, body: { creatorId: string; message: string; amount: number }) {
+    return this.request(`/campaigns/${campaignId}/invite`, { method: 'POST', body });
+  }
+
+  /** The caller's own applications and invitations, newest activity first. */
+  myApplications(cursor?: string) {
+    return this.request(`/campaigns/applications/mine${cursor ? `?cursor=${cursor}` : ''}`);
+  }
+
   /** Milestones on a campaign the caller is party to. */
   getCampaignMilestones(campaignId: string): Promise<Milestone[]> {
     return this.request(`/campaigns/${campaignId}/milestones`);

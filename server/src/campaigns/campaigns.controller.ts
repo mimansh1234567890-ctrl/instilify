@@ -39,6 +39,13 @@ class CreateCampaignDto extends CampaignBodyDto {
   @IsString() @Length(1, 140) declare title: string;
 }
 
+class InviteDto {
+  @IsString() @Length(1, 64) creatorId: string;
+  @IsString() @Length(10, 2000) message: string;
+  /** Paise. The opening offer; the creator can counter it. */
+  @IsInt() @Min(1) amount: number;
+}
+
 class ApplyDto {
   @IsString() @Length(1, 2000) pitch: string;
   /** Paise. */
@@ -118,6 +125,17 @@ export class CampaignsController {
     return this.campaignsService.apply(id, req.user.id, body.pitch, body.proposedRate);
   }
 
+  @Roles(UserRole.CREATOR)
+  @Get('applications/mine')
+  @ApiOperation({
+    summary: 'Your applications and invitations',
+    description:
+      'A creator had no list of their own. An invitation is useless if it arrives somewhere nobody looks.',
+  })
+  myApplications(@Req() req: any, @Query('cursor') cursor?: string, @Query('take') take?: number) {
+    return this.campaignsService.myApplications(req.user.id, cursor, take);
+  }
+
   @Get('applications/:appId')
   @ApiOperation({
     summary: 'One application',
@@ -126,6 +144,17 @@ export class CampaignsController {
   })
   findApplication(@Param('appId') appId: string, @Req() req: any) {
     return this.campaignsService.findApplication(appId, req.user.id);
+  }
+
+  @Roles(UserRole.BRAND)
+  @Post(':id/invite')
+  @ApiOperation({
+    summary: 'Invite a creator to this campaign with an opening offer',
+    description:
+      'Creates the application and the first offer together. The existing negotiation, contract and escrow flow continues unchanged from there.',
+  })
+  invite(@Param('id') id: string, @Req() req: any, @Body() body: InviteDto) {
+    return this.campaignsService.invite(id, req.user.id, body, { ipAddress: (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() ?? req.ip ?? null, userAgent: (req.headers['user-agent'] as string) ?? null });
   }
 
   // The brand accepts or rejects applications to its own campaign.

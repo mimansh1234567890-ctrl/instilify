@@ -49,7 +49,11 @@ function makeService(
       updateMany: jest.fn().mockResolvedValue({ count: opts.slotClaimed ?? 1 }),
       update: jest.fn().mockResolvedValue({}),
     },
-    campaignApplication: { update: jest.fn().mockImplementation(({ data }) => Promise.resolve(data)) },
+    campaignApplication: {
+      update: jest.fn().mockImplementation(({ data }) => Promise.resolve(data)),
+      create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'app-new', ...data })),
+    },
+    offer: { create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'off-new', ...data })) },
   };
   const prisma = {
     campaign: {
@@ -60,6 +64,7 @@ function makeService(
       count: jest.fn().mockResolvedValue(0),
     },
     campaignApplication: {
+      findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(opts.existingApplication ?? null),
       create: jest.fn().mockResolvedValue({ id: 'app-1' }),
       update: jest.fn().mockResolvedValue({}),
@@ -70,8 +75,11 @@ function makeService(
       // Budget allocation check: nothing allocated unless a test says so.
       aggregate: jest.fn().mockResolvedValue({ _sum: { amount: opts.allocated ?? null } }),
     },
-    // Applying notifies the campaign's brand, so the applicant is looked up.
-    user: { findUnique: jest.fn().mockResolvedValue({ name: 'A Creator' }) },
+    // Applying notifies the campaign's brand; inviting validates the target.
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ name: 'A Creator' }),
+      findFirst: jest.fn().mockResolvedValue((opts as any).creatorUser ?? { id: CREATOR, role: 'CREATOR', name: 'A Creator' }),
+    },
     // Settlement gates on a terminal status. Nothing outstanding by default.
     escrow: { findMany: jest.fn().mockResolvedValue(opts.openEscrows ?? []) },
     dispute: { findFirst: jest.fn().mockResolvedValue(opts.openDispute ?? null) },
@@ -422,4 +430,93 @@ describe('application lifecycle', () => {
       void prisma;
     },
   );
+});
+
+/**
+ * A brand approaching a creator.
+ *
+ * Not a parallel proposal system: an invitation is an ordinary application the
+ * brand created, plus the first offer, so the existing negotiation, contract
+ * and escrow flow continues unchanged. The interesting assertions are the
+ * refusals — this creates a record on someone else's behalf and puts money on
+ * the table.
+ */
+describe('inviting a creator', () => {
+  const invite = { creatorId: CREATOR, message: 'Please make us one reel for the launch.', amount: 300_000 };
+
+  function inviting(over: Record<string, unknown> = {}) {
+    return makeService({
+      campaign: { ...openCampaign, ...over },
+      creatorUser: { id: CREATOR, role: 'CREATOR', name: 'A Creator' },
+    } as never);
+  }
+
+  it('refuses a brand that does not own the campaign', async () => {
+    const { service } = inviting({ brandId: 'another-brand' });
+    await expect(service.invite('camp-1', BRAND, invite)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('refuses a campaign that is not open', async () => {
+    const { service } = inviting({ status: CampaignStatus.DRAFT });
+    await expect(service.invite('camp-1', BRAND, invite)).rejects.toThrow('not open');
+  });
+
+  it('refuses when the campaign is full', async () => {
+    const { service } = inviting({ acceptedCount: 10, maxCreators: 10 });
+    await expect(service.invite('camp-1', BRAND, invite)).rejects.toThrow('no places left');
+  });
+
+  it('refuses an account that is not a creator', async () => {
+    const { service } = makeService({
+      campaign: openCampaign,
+      creatorUser: { id: CREATOR, role: 'BRAND', name: 'Not a creator' },
+    } as never);
+    await expect(service.invite('camp-1', BRAND, invite)).rejects.toThrow('not a creator');
+  });
+
+  it('refuses a zero or negative offer', async () => {
+    const { service } = inviting();
+    await expect(service.invite('camp-1', BRAND, { ...invite, amount: 0 })).rejects.toThrow(
+      'greater than zero',
+    );
+  });
+
+  it('refuses a bare number with no message', async () => {
+    // A creator cannot judge a price with nothing attached to it.
+    const { service } = inviting();
+    await expect(service.invite('camp-1', BRAND, { ...invite, message: '  ' })).rejects.toThrow(
+      'Say what you are proposing',
+    );
+  });
+
+  it('records who started it', async () => {
+    const { service, tx } = inviting();
+    await service.invite('camp-1', BRAND, invite);
+    expect(tx.campaignApplication.create.mock.calls[0][0].data.invitedById).toBe(BRAND);
+  });
+
+  it('opens it as a negotiation, because an offer is already on it', async () => {
+    const { service, tx } = inviting();
+    await service.invite('camp-1', BRAND, invite);
+    expect(tx.campaignApplication.create.mock.calls[0][0].data.status).toBe(
+      ApplicationStatus.NEGOTIATING,
+    );
+  });
+
+  it('creates the first offer in the same transaction', async () => {
+    // An invitation with no offer is an application the creator did not make,
+    // sitting in their list meaning nothing.
+    const { service, tx } = inviting();
+    await service.invite('camp-1', BRAND, invite);
+    expect(tx.offer.create.mock.calls[0][0].data).toMatchObject({
+      proposedById: BRAND,
+      amount: 300_000n,
+    });
+  });
+
+  it('tells the creator', async () => {
+    const { service, notifier } = inviting();
+    await service.invite('camp-1', BRAND, invite);
+    expect(notifier.notify.mock.calls[0][0].userId).toBe(CREATOR);
+  });
 });

@@ -19,7 +19,6 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
@@ -153,7 +152,16 @@ export default function CreatorDetailScreen() {
 
         {/* Action Buttons */}
         <View style={s.actionRow}>
-          <TouchableOpacity onPress={() => notReady('Send')} style={{ flex: 1 }}>
+          {/* Was a toast. A brand could find a creator and had no way to say
+              so — every deal had to start from the creator's side. */}
+          <TouchableOpacity
+            onPress={() =>
+              router.push({
+                pathname: '/send-proposal',
+                params: { creatorId: creator.id, creatorName: creator.name },
+              })
+            }
+            style={{ flex: 1 }}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtn}>
               <Ionicons name="send" size={16} color="#fff" />
               <Text style={s.primaryBtnText}>Send Proposal</Text>

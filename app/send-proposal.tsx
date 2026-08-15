@@ -1,0 +1,240 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { showToast } from '@/components/Toast';
+import { alpha, palette } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
+import { proposalPayload, validateProposal } from '@/lib/proposal';
+
+/**
+ * A brand approaches a creator.
+ *
+ * Until now every deal started with the creator: a brand could search, find
+ * someone, read their verified record — and then had no way to say so. The
+ * only button was a toast.
+ *
+ * This is deliberately not a new kind of object. It creates an ordinary
+ * application with the first offer attached, so from the creator's side it
+ * arrives as a negotiation like any other and the whole existing lifecycle —
+ * counter, accept, contract, escrow — continues unchanged.
+ *
+ * A composer rather than a one-tap send, because the thing being sent is a
+ * priced commercial offer. Tapping a button on a profile and finding money on
+ * the table is not a flow anyone should ship.
+ */
+export default function SendProposalScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { creatorId, creatorName } = useLocalSearchParams<{ creatorId?: string; creatorName?: string }>();
+
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [campaignId, setCampaignId] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res: any = await api.getCampaigns({ status: 'ACTIVE' });
+      const mine: any[] = res?.campaigns ?? [];
+      setCampaigns(mine);
+      if (mine.length === 1) setCampaignId(mine[0].id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your campaigns.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const submit = async () => {
+    const draft = { campaignId, amount, message };
+    const invalid = validateProposal(draft);
+    if (invalid) return setError(invalid);
+
+    setError(null);
+    setBusy(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await api.inviteCreator(campaignId!, proposalPayload(draft, String(creatorId)));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast('success', 'Proposal sent', `${creatorName ?? 'They'} will see it with your offer.`);
+      router.back();
+    } catch (err) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      // The server's answer is the useful one — "you have already approached
+      // this creator" tells the brand something a generic failure does not.
+      setError(err instanceof Error ? err.message : 'Could not send it. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={[s.container, s.centre]}>
+        <ActivityIndicator color={palette.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[s.header, { paddingTop: insets.top + 10 }]}>
+        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
+          <Ionicons name="close" size={22} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle} numberOfLines={1}>
+          Propose to {creatorName ?? 'creator'}
+        </Text>
+        <View style={s.iconBtn} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32 }}>
+        {campaigns.length === 0 ? (
+          <View style={s.emptyCard}>
+            <Ionicons name="megaphone-outline" size={28} color={palette.textDim} />
+            <Text style={s.emptyTitle}>No open campaign</Text>
+            <Text style={s.emptyBody}>
+              A proposal belongs to a campaign — that is what carries the brief, the budget and the
+              escrow. Publish one first.
+            </Text>
+            <TouchableOpacity style={s.emptyBtn} onPress={() => router.replace('/campaign-new')}>
+              <Text style={s.emptyBtnText}>Create a campaign</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            <Text style={s.label}>Which campaign?</Text>
+            {campaigns.map((c) => {
+              const picked = campaignId === c.id;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[s.option, picked && s.optionPicked]}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setCampaignId(c.id);
+                    setError(null);
+                  }}>
+                  <Ionicons
+                    name={picked ? 'radio-button-on' : 'radio-button-off'}
+                    size={18}
+                    color={picked ? palette.primary : palette.textDim}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.optionLabel} numberOfLines={1}>
+                      {c.title}
+                    </Text>
+                    <Text style={s.optionHint}>
+                      Budget {money(fromMinor(Number(c.budgetTotal ?? 0)))}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+
+            <Text style={s.label}>What are you offering?</Text>
+            <View style={s.amountRow}>
+              <Text style={s.currency}>₹</Text>
+              <TextInput
+                value={amount}
+                onChangeText={(v) => {
+                  setAmount(v);
+                  setError(null);
+                }}
+                placeholder="0"
+                placeholderTextColor={palette.textGhost}
+                keyboardType="decimal-pad"
+                style={s.amountInput}
+                accessibilityLabel="Offer amount in rupees"
+              />
+            </View>
+            <Text style={s.hint}>
+              An opening offer, not a final price — they can counter, and nothing is funded until
+              you both agree.
+            </Text>
+
+            <Text style={s.label}>What would you like them to make?</Text>
+            <TextInput
+              value={message}
+              onChangeText={(v) => {
+                setMessage(v);
+                setError(null);
+              }}
+              placeholder="One 30s reel for our launch, posted on your profile."
+              placeholderTextColor={palette.textGhost}
+              multiline
+              style={s.messageInput}
+              accessibilityLabel="What you are proposing"
+            />
+
+            {error && (
+              <View style={s.errorRow}>
+                <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
+                <Text style={s.errorText}>{error}</Text>
+              </View>
+            )}
+
+            <TouchableOpacity style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
+              {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Send proposal</Text>}
+            </TouchableOpacity>
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+
+  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
+  emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
+  emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12, backgroundColor: palette.primary },
+  emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+
+  label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 22, marginBottom: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: palette.surface, marginBottom: 8 },
+  optionPicked: { backgroundColor: alpha(palette.primary, 0.1) },
+  optionLabel: { color: palette.text, fontSize: 15, fontWeight: '600' },
+  optionHint: { color: palette.textDim, fontSize: 12, marginTop: 1 },
+  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface },
+  currency: { color: palette.textDim, fontSize: 20, fontWeight: '700' },
+  amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: 12 },
+  hint: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 6 },
+  messageInput: {
+    padding: 14, minHeight: 110, borderRadius: 12, backgroundColor: palette.surface,
+    color: palette.text, fontSize: 14, textAlignVertical: 'top',
+  },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
+  errorText: { flex: 1, color: palette.danger, fontSize: 13, lineHeight: 19 },
+  btn: { marginTop: 22, paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  btnDisabled: { opacity: 0.6 },
+  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+});

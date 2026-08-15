@@ -145,6 +145,8 @@ function RootLayoutNav() {
         <Stack.Screen name="milestone-new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="financial-centre" />
         <Stack.Screen name="creator-score" />
+        <Stack.Screen name="my-applications" />
+        <Stack.Screen name="send-proposal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="saved-creators" />
         <Stack.Screen name="leave-review" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="creator-detail" />

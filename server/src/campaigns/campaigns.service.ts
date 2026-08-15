@@ -1,9 +1,12 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { clampTake } from '../common/pagination';
 import { DealNotifier } from '../notifications/deal-notifier.service';
-import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus, NotificationType } from '@prisma/client';
+import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus, NotificationType, Prisma, UserRole } from '@prisma/client';
 import { fromMinor } from '../common/money';
+
+type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
 
 @Injectable()
 export class CampaignsService {
@@ -305,6 +308,149 @@ export class CampaignsService {
     }
 
     return created;
+  }
+
+  /**
+   * A brand approaches a creator, rather than waiting to be applied to.
+   *
+   * Deliberately not a parallel "proposal" system. Everything a deal needs
+   * already works from either direction — the application is the join between
+   * a campaign and a creator and says nothing about who created it, the offer
+   * carries its own author, accepting an offer already agrees the price and
+   * claims a campaign slot. So an invitation is an application the brand
+   * created, plus the first offer, and the whole existing lifecycle continues
+   * unchanged from there.
+   *
+   * The single thing the model could not express is which side started it, and
+   * that is one nullable column rather than a second deal system.
+   */
+  async invite(
+    campaignId: string,
+    brandId: string,
+    input: { creatorId: string; message: string; amount: number },
+    ctx: ActorContext = {},
+  ) {
+    if (!Number.isInteger(input.amount) || input.amount <= 0) {
+      throw new BadRequestException('An offer must be a whole number of paise greater than zero');
+    }
+    if (!input.message?.trim()) {
+      throw new BadRequestException('Say what you are proposing — a creator cannot judge a bare number');
+    }
+
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { id: true, brandId: true, title: true, status: true, maxCreators: true, acceptedCount: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+    // Ownership from the session, never the body.
+    if (campaign.brandId !== brandId) {
+      throw new ForbiddenException('Only the brand running this campaign can invite creators to it');
+    }
+
+    const open: CampaignStatus[] = [CampaignStatus.ACTIVE, CampaignStatus.REVIEW];
+    if (!open.includes(campaign.status)) {
+      throw new BadRequestException('This campaign is not open — publish it before inviting creators');
+    }
+    if (campaign.acceptedCount >= campaign.maxCreators) {
+      throw new BadRequestException('This campaign has no places left');
+    }
+
+    const creator = await this.prisma.user.findFirst({
+      where: { id: input.creatorId, deletedAt: null },
+      select: { id: true, role: true, name: true },
+    });
+    if (!creator) throw new NotFoundException('Creator not found');
+    if (creator.role !== UserRole.CREATOR) {
+      throw new BadRequestException('That account is not a creator');
+    }
+    if (creator.id === brandId) throw new BadRequestException('You cannot invite yourself');
+
+    /**
+     * The application and the first offer land together.
+     *
+     * An invitation with no offer is just an application the creator did not
+     * make, which would sit in their list meaning nothing. The `(campaignId,
+     * creatorId)` unique key is what stops a second invitation, so duplicate
+     * protection is the database's rather than a check that races.
+     */
+    const invited = await this.prisma
+      .$transaction(async (tx) => {
+        const application = await tx.campaignApplication.create({
+          data: {
+            campaignId,
+            creatorId: creator.id,
+            invitedById: brandId,
+            pitch: input.message.trim(),
+            status: ApplicationStatus.NEGOTIATING,
+          },
+        });
+
+        const offer = await tx.offer.create({
+          data: {
+            applicationId: application.id,
+            proposedById: brandId,
+            amount: BigInt(input.amount),
+            message: input.message.trim(),
+            status: 'PENDING',
+          },
+        });
+
+        await this.audit.recordIn(tx, {
+          userId: brandId,
+          action: 'application.invited',
+          resourceType: 'application',
+          resourceId: application.id,
+          metadata: { campaignId, creatorId: creator.id, amount: String(input.amount) },
+          ...ctx,
+        });
+
+        return { application, offer };
+      })
+      .catch((e: unknown) => {
+        // The unique key is the duplicate guard; this turns its raw P2002 into
+        // the answer the brand needs.
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          throw new ConflictException('You have already approached this creator on this campaign');
+        }
+        throw e;
+      });
+
+    await this.notifier.notify({
+      userId: creator.id,
+      key: `application.invited:${invited.application.id}`,
+      type: NotificationType.APPLICATION,
+      title: 'A brand wants to work with you',
+      body: `You have been invited to "${campaign.title}" with an offer of ${fromMinor(BigInt(input.amount))}. Open it to accept or counter.`,
+      data: { campaignId, applicationId: invited.application.id, offerId: invited.offer.id },
+    });
+
+    return invited.application;
+  }
+
+  /**
+   * The applications belonging to the caller, invitations included.
+   *
+   * A creator had no list of their own applications at all — the brand could
+   * see who had applied and the creator could not see where they had. An
+   * invitation is useless if it arrives somewhere nobody looks.
+   */
+  async myApplications(creatorId: string, cursor?: string, take?: number) {
+    return this.prisma.campaignApplication.findMany({
+      where: { creatorId },
+      orderBy: { updatedAt: 'desc' },
+      take: clampTake(take),
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      include: {
+        campaign: { select: { id: true, title: true, niche: true, budgetTotal: true } },
+        invitedBy: { select: { id: true, name: true, handle: true, avatarUrl: true } },
+        offers: {
+          where: { status: 'PENDING' },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, amount: true, message: true, proposedById: true, expiresAt: true },
+        },
+      },
+    });
   }
 
   /**

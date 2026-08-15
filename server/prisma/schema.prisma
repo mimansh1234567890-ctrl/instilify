@@ -352,6 +352,7 @@ model User {
 
   // Negotiation & deliverables
   offersMade           Offer[]                @relation("offerAuthor")
+  invitesSent          CampaignApplication[]  @relation("applicationInviter")
   deliverables         MilestoneDeliverable[] @relation("deliverableAuthor")
   deliverablesReviewed MilestoneDeliverable[] @relation("deliverableReviewer")
 
@@ -677,6 +678,15 @@ model CampaignApplication {
   /// from that number meant the agreed price and the funded price were
   /// unrelated.
   agreedAmount     BigInt?
+  /// Set when the brand approached the creator rather than the other way round.
+  ///
+  /// The only thing the existing model could not express. Everything else a
+  /// brand-initiated deal needs — the campaign link, the offer, the agreed
+  /// amount, the slot claim — already works from either direction, so this is
+  /// one nullable column instead of a parallel proposal system. Null means the
+  /// creator applied.
+  invitedById      String?
+  invitedBy        User?             @relation("applicationInviter", fields: [invitedById], references: [id])
   metadata         Json              @default("{}")
   appliedAt        DateTime          @default(now())
   reviewedAt       DateTime?

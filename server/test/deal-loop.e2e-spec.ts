@@ -177,4 +177,56 @@ describe('deal loop (e2e)', () => {
     const second = await http.put(`/campaigns/applications/${a2.body.id}`).set(auth(brand)).send({ status: 'ACCEPTED' }).expect(400);
     expect(second.body.message).toMatch(/no places left/i);
   });
+
+  /**
+   * The other direction: the brand starts it.
+   *
+   * Worth an end-to-end test rather than only unit coverage, because the whole
+   * claim of the feature is that a brand-initiated deal rejoins the ordinary
+   * lifecycle — if the invitation produced something the offer, acceptance and
+   * funding code did not recognise, every unit test would still pass.
+   */
+  it('runs invite → creator accepts → fundable, from the brand side', async () => {
+    const brand = await register('brand4-e2e@instilify.com', 'BRAND');
+    const creator = await register('c4-e2e@instilify.com', 'CREATOR');
+    const creatorId = JSON.parse(
+      Buffer.from(creator.split('.')[1], 'base64').toString(),
+    ).sub as string;
+
+    const campaign = await http
+      .post('/campaigns')
+      .set(auth(brand))
+      .send({ title: 'Approach', description: 'x', budgetTotal: 1_000_000, maxCreators: 1 })
+      .expect(201);
+    await http.put(`/campaigns/${campaign.body.id}`).set(auth(brand)).send({ status: 'ACTIVE' }).expect(200);
+
+    const invite = await http
+      .post(`/campaigns/${campaign.body.id}/invite`)
+      .set(auth(brand))
+      .send({ creatorId, message: 'One 30s reel for our launch, please.', amount: 300_000 })
+      .expect(201);
+    expect(invite.body.invitedById).toBeTruthy();
+    expect(invite.body.status).toBe('NEGOTIATING');
+
+    // The creator finds it where their own applications live, with the offer on it.
+    const inbox = await http.get('/campaigns/applications/mine').set(auth(creator)).expect(200);
+    expect(inbox.body).toHaveLength(1);
+    expect(inbox.body[0].invitedBy.id).toBeTruthy();
+    const offerId = inbox.body[0].offers[0].id;
+    expect(String(inbox.body[0].offers[0].amount)).toBe('300000');
+
+    await http.post(`/offers/${offerId}/accept`).set(auth(creator)).expect(201);
+
+    // And from here it is an ordinary deal: accepted, priced, and fundable.
+    const app = await prisma.campaignApplication.findUnique({ where: { id: invite.body.id } });
+    expect(app?.status).toBe('ACCEPTED');
+    expect(app?.agreedAmount).toBe(300_000n);
+
+    const ready = await http
+      .get('/wallet/escrow/ready')
+      .query({ campaignId: campaign.body.id, creatorUserId: creatorId })
+      .set(auth(brand))
+      .expect(200);
+    expect(ready.body.ready).toBe(true);
+  });
 });

@@ -1,0 +1,155 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { alpha, palette } from '@/constants/theme';
+import { api } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
+
+/**
+ * Where a creator finds out somebody wants to work with them.
+ *
+ * A creator had no list of their own applications at all — the brand could see
+ * who had applied and the creator could not see where they had. That mattered
+ * more once brands could approach creators: an invitation is worthless if it
+ * arrives somewhere nobody looks.
+ *
+ * Invitations and applications are the same object and are shown together on
+ * purpose. What differs is who started it, which is worth saying plainly
+ * because it changes how a creator reads the offer sitting on it.
+ */
+const STATUS: Record<string, { label: string; colour: string }> = {
+  PENDING: { label: 'Waiting to be seen', colour: palette.textDim },
+  VIEWED: { label: 'Seen by the brand', colour: palette.blue },
+  SHORTLISTED: { label: 'Shortlisted', colour: palette.cyan },
+  NEGOTIATING: { label: 'Offer on the table', colour: palette.amber },
+  ACCEPTED: { label: 'Accepted', colour: palette.mint },
+  REJECTED: { label: 'Not taken forward', colour: palette.danger },
+  WITHDRAWN: { label: 'Withdrawn', colour: palette.textGhost },
+  COMPLETED: { label: 'Completed', colour: palette.mint },
+};
+
+export default function MyApplicationsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setRows((await api.myApplications()) as any[]);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your applications.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) {
+    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+  }
+
+  return (
+    <View style={s.container}>
+      <View style={[s.header, { paddingTop: insets.top + 10 }]}>
+        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={24} color={palette.text} />
+        </TouchableOpacity>
+        <Text style={s.headerTitle}>Your applications</Text>
+        <View style={s.iconBtn} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={palette.textDim} />}>
+        {error ? (
+          <Text style={s.error}>{error}</Text>
+        ) : rows.length === 0 ? (
+          <View style={s.emptyCard}>
+            <Ionicons name="paper-plane-outline" size={28} color={palette.textDim} />
+            <Text style={s.emptyTitle}>Nothing yet</Text>
+            <Text style={s.emptyBody}>
+              Campaigns you apply to, and brands who approach you, both appear here.
+            </Text>
+            <TouchableOpacity style={s.emptyBtn} onPress={() => router.push('/campaign-marketplace')}>
+              <Text style={s.emptyBtnText}>Find campaigns</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          rows.map((r) => {
+            const status = STATUS[r.status] ?? STATUS.PENDING;
+            const offer = r.offers?.[0];
+            const invited = !!r.invitedBy;
+            return (
+              <TouchableOpacity
+                key={r.id}
+                activeOpacity={0.85}
+                style={s.card}
+                onPress={() =>
+                  router.push({
+                    pathname: '/negotiate',
+                    params: { applicationId: r.id, title: r.campaign?.title ?? 'Negotiation' },
+                  })
+                }>
+                {invited && (
+                  <View style={s.invitedRow}>
+                    <Ionicons name="mail-open-outline" size={13} color={palette.primary} />
+                    <Text style={s.invitedText}>
+                      {r.invitedBy.name} approached you
+                    </Text>
+                  </View>
+                )}
+                <Text style={s.title} numberOfLines={1}>{r.campaign?.title ?? 'Campaign'}</Text>
+                <Text style={[s.status, { color: status.colour }]}>{status.label}</Text>
+                {offer && (
+                  <Text style={s.offer}>
+                    {money(fromMinor(Number(offer.amount)))} on the table
+                  </Text>
+                )}
+                {!!r.agreedAmount && (
+                  <Text style={s.agreed}>
+                    Agreed at {money(fromMinor(Number(r.agreedAmount)))}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: palette.bg },
+  centre: { alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  error: { color: palette.textMuted, fontSize: 15 },
+  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
+  emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
+  emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12, backgroundColor: palette.primary },
+  emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  card: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, marginBottom: 12 },
+  invitedRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
+    paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999,
+    backgroundColor: alpha(palette.primary, 0.12), marginBottom: 8,
+  },
+  invitedText: { color: palette.primary, fontSize: 11, fontWeight: '700' },
+  title: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  status: { fontSize: 12, fontWeight: '600', marginTop: 3 },
+  offer: { color: palette.text, fontSize: 15, fontWeight: '700', marginTop: 8 },
+  agreed: { color: palette.mint, fontSize: 13, fontWeight: '600', marginTop: 4 },
+});

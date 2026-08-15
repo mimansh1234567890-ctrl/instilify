@@ -40,6 +40,18 @@ export default function CampaignsScreen() {
 
   return (
     <View style={s.container}>
+      {/* A creator's "campaigns" are the ones they applied to or were invited
+          to, which lived nowhere until now. Brands see this tab as the
+          campaigns they run, so the entry is role-scoped rather than a second
+          tab nobody would find. */}
+      {!canRunCampaigns && (
+        <TouchableOpacity style={s.mineRow} onPress={() => router.push('/my-applications')}>
+          <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
+          <Text style={s.mineText}>Your applications and invitations</Text>
+          <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+        </TouchableOpacity>
+      )}
+
       {/* Search */}
       <View style={s.searchBar}>
         <Ionicons name="search" size={18} color={palette.textGhost} />
@@ -167,6 +179,12 @@ export default function CampaignsScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
 
+  mineRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12,
+    backgroundColor: alpha(palette.primary, 0.08),
+  },
+  mineText: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
