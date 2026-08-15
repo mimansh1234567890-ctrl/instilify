@@ -100,11 +100,20 @@ describe('dispute resolution (e2e)', () => {
       .set(auth(creatorToken))
       .send({ pitch: 'I would like to do this work for you.' })
       .expect(201);
-    await http
-      .put(`/campaigns/applications/${application.body.id}`)
+    /**
+     * The price has to be agreed before money can move.
+     *
+     * Funding now requires an accepted offer — without one the brand is
+     * picking an arbitrary number, which is exactly what the negotiation flow
+     * replaced. Accepting the offer also accepts the creator onto the
+     * campaign, so the separate status write is no longer needed.
+     */
+    const offer = await http
+      .post(`/applications/${application.body.id}/offers`)
       .set(auth(brandToken))
-      .send({ status: 'ACCEPTED' })
-      .expect(200);
+      .send({ amount })
+      .expect(201);
+    await http.post(`/offers/${offer.body.id}/accept`).set(auth(creatorToken)).expect(201);
 
     const funded = await http
       .post('/wallet/escrow/fund')

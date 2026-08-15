@@ -76,12 +76,14 @@ Debits equalled credits after every attack and every journey run.
 | Only settled outcomes move reputation | ✅ |
 | Rebooking requires a real prior completed deal | ✅ |
 
-**One is only partly enforced.** §4 asks that the sum of milestone amounts
-*equal* the contract amount. What is enforced is that it cannot *exceed* the
-agreed amount, checked as work is assigned. Exact equality would mean refusing
-to save a campaign mid-build, which makes the product unusable while a brand is
-still planning. Closing it properly means a "deal is ready to fund" check
-rather than a per-assignment rule — named here rather than reported as done.
+**Closed since this was written.** §4's sum-equals-contract invariant is now
+enforced by a `READY_TO_FUND` check at the moment money is about to move,
+rather than on every save — which would have refused to store a campaign
+halfway through being planned. `GET /wallet/escrow/ready` returns the reasons a
+deal is not fundable, and `fundEscrow` calls the same function, so the button
+and the guard cannot disagree. Funding also now requires an accepted offer:
+without one the brand was picking an arbitrary number, which is what the
+negotiation flow exists to replace. 11 live assertions.
 
 ---
 

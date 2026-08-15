@@ -91,6 +91,21 @@ export class WalletController {
     return this.walletService.fundEscrow(body.campaignId, req.user.id, body.creatorUserId, body.amount);
   }
 
+  @Roles(UserRole.BRAND)
+  @Get('escrow/ready')
+  @ApiOperation({
+    summary: 'Whether this deal can be funded, and what is missing if not',
+    description:
+      'Asked before showing a Fund button. Returns reasons rather than a boolean, because the brand needs to know what to fix.',
+  })
+  async readyToFund(
+    @Req() req: any,
+    @Query('campaignId') campaignId: string,
+    @Query('creatorUserId') creatorUserId: string,
+  ) {
+    return this.walletService.readyToFund(campaignId, req.user.id, creatorUserId);
+  }
+
   @Get('escrow/:escrowId/status')
   @ApiOperation({
     summary: 'Whether this escrow has been paid for yet',

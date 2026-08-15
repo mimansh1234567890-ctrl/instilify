@@ -210,18 +210,18 @@ export class WalletService {
      * other people's behalf, paying an account with no link to the deal is the
      * part that matters.
      */
-    const application = await this.prisma.campaignApplication.findFirst({
-      where: { campaignId, creatorId: creatorUserId },
-      select: { agreedAmount: true, status: true },
-    });
-    if (!application) {
-      throw new BadRequestException('That creator has not applied to this campaign');
+    /**
+     * One readiness check, shared with the endpoint the app calls first.
+     *
+     * Written once so the button and the guard can never disagree: a UI that
+     * says "ready" against a server that then refuses is worse than no check
+     * at all.
+     */
+    const readiness = await this.readyToFund(campaignId, brandUserId, creatorUserId);
+    if (!readiness.ready) {
+      throw new BadRequestException(readiness.reasons.join('. '));
     }
-    if (application.status !== ApplicationStatus.ACCEPTED) {
-      throw new BadRequestException(
-        'Accept this creator onto the campaign before funding their escrow',
-      );
-    }
+    const application = { agreedAmount: readiness.agreedAmount };
     /**
      * The escrow funds the agreed price exactly.
      *
@@ -349,6 +349,95 @@ export class WalletService {
   }
 
   /** Release escrow to creator (milestone completion). */
+  /**
+   * Is this deal ready to be funded?
+   *
+   * The invariant §4 asks for is that milestone amounts sum to the agreed
+   * amount. Enforcing that on every save would refuse to store a campaign
+   * halfway through being planned, which makes the product unusable while a
+   * brand is still thinking. So it is enforced at the moment it starts
+   * mattering: money about to move.
+   *
+   * Returned as a list of reasons rather than a single boolean because the
+   * brand needs to know *what* is missing. A 400 saying "not ready" is a
+   * puzzle; "milestones add up to ₹2,000 of the ₹3,000 agreed" is an
+   * instruction.
+   */
+  async readyToFund(campaignId: string, brandUserId: string, creatorUserId: string) {
+    const reasons: string[] = [];
+
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { brandId: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+    if (campaign.brandId !== brandUserId) {
+      throw new ForbiddenException('Only the brand running this campaign can fund it');
+    }
+
+    const brand = await this.prisma.user.findUnique({
+      where: { id: brandUserId },
+      select: { phone: true },
+    });
+    if (!brand?.phone) {
+      reasons.push('Add a phone number to your account — the payment provider requires one');
+    }
+
+    const application = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId, creatorId: creatorUserId },
+      select: { agreedAmount: true, status: true },
+    });
+    if (!application) {
+      reasons.push('That creator has not applied to this campaign');
+    } else if (application.status !== ApplicationStatus.ACCEPTED) {
+      reasons.push('Accept this creator onto the campaign first');
+    }
+
+    const agreed = application?.agreedAmount ?? null;
+    if (application && agreed == null) {
+      reasons.push('Agree a price with this creator before funding');
+    }
+
+    /**
+     * The milestone sum, checked here and nowhere earlier.
+     *
+     * A campaign with no milestones is a one-shot deal and legitimate — the
+     * release path already handles it — so only a campaign that uses them has
+     * to add up.
+     */
+    const milestones = await this.prisma.milestone.findMany({
+      where: { campaignId, creatorId: creatorUserId },
+      select: { amount: true },
+    });
+    const allocated = milestones.reduce((sum, m) => sum + m.amount, 0n);
+    if (agreed != null && milestones.length > 0 && allocated !== agreed) {
+      reasons.push(
+        allocated < agreed
+          ? `Milestones add up to ${fromMinor(allocated)} of the ${fromMinor(agreed)} agreed — assign the remaining ${fromMinor(agreed - allocated)}`
+          : `Milestones add up to ${fromMinor(allocated)}, more than the ${fromMinor(agreed)} agreed`,
+      );
+    }
+
+    // An escrow already funded for this pair is not a second deal.
+    const existing = await this.prisma.escrow.findFirst({
+      where: {
+        campaignId,
+        creatorId: creatorUserId,
+        status: { in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE, EscrowStatus.DISPUTED] },
+      },
+      select: { id: true },
+    });
+    if (existing) reasons.push('This creator already has a funded escrow on this campaign');
+
+    return {
+      ready: reasons.length === 0,
+      agreedAmount: agreed,
+      milestoneTotal: allocated,
+      usesMilestones: milestones.length > 0,
+      reasons,
+    };
+  }
+
   /**
    * Has this escrow actually been paid for?
    *

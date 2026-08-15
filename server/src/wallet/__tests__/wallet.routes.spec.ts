@@ -38,6 +38,9 @@ describe('wallet routes', () => {
       // Polled after checkout: the payer returning proves they came back, not
       // that the payment settled.
       'GET escrow/:escrowId/status',
+      // Asked before the Fund button is shown, so the button and the guard
+      // cannot disagree.
+      'GET escrow/ready',
       'GET escrows',
       'GET payout/status',
       'GET transactions',

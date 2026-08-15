@@ -1,0 +1,100 @@
+# Production execution matrix
+
+**HEAD:** `2c37aef` · 15 August 2026
+
+Status vocabulary, used strictly:
+
+- **VERIFIED** — exercised against something real, with evidence
+- **UNVERIFIED** — implemented, never exercised outside our own code
+- **ENG-COMPLETE** — nothing left to build; blocked only on an account
+- **DEPLOY-BLOCKED** — needs infrastructure that does not exist
+- **NOT BUILT** — deliberately, with the reason stated
+
+**UNVERIFIED never becomes VERIFIED without evidence.**
+
+---
+
+## Deal engine — the dependency chain
+
+| Feature | State | Test | Blocker | Priority |
+|---|---|---|---|---|
+| Application lifecycle (PENDING→VIEWED→SHORTLISTED→NEGOTIATING→ACCEPTED/REJECTED/WITHDRAWN) | VERIFIED | unit + live | — | done |
+| Structured negotiation (offer/counter/accept/reject/withdraw/expire) | VERIFIED | 40 unit + live | — | done |
+| Accepted offer authoritative | VERIFIED | unit + live | — | done |
+| Contract bound to agreed amount | VERIFIED | unit + live | — | done |
+| **READY_TO_FUND validation** | **VERIFIED** | unit + live | — | **this session** |
+| Escrow funds exactly the agreed amount | VERIFIED | unit + live | — | done |
+| Milestones ≤ agreed amount, ≤ campaign budget | VERIFIED | unit + live | — | done |
+| Deliverable versions, immutable, per-version verdict | VERIFIED | unit + live | — | done |
+| Release names one approved funded unpaid milestone | VERIFIED | unit + live | — | done |
+| Campaign completion gates | VERIFIED | unit + live | — | done |
+| Mutual reviews, gated on paid deal | VERIFIED | 25 unit + live | — | done |
+| Creator score from settled outcomes | VERIFIED | 46 unit + live | — | done |
+| Rebooking | VERIFIED | 16 unit + live | — | done |
+| Saved creators (light CRM) | VERIFIED | unit + live | — | done |
+
+## Money
+
+| Feature | State | Test | Blocker | Priority |
+|---|---|---|---|---|
+| Double-entry ledger, integer paise | VERIFIED | unit + attack | — | done |
+| Concurrency (release, payout) | VERIFIED | red team | — | done |
+| Webhook idempotency + amount check | VERIFIED | 34 unit | — | done |
+| `payout.failed` reverses the reservation | VERIFIED | unit | — | done |
+| Financial centre (read model, no second ledger) | VERIFIED | live | — | done |
+| Shareable receipt | VERIFIED | 20 live | — | done |
+| **Cashfree order/webhook/payout** | **UNVERIFIED** | script ready, refuses to fake | **credentials** | **P0** |
+| **Checkout sheet** | **NOT BUILT** | — | **credentials + SDK decision** | **P0** |
+| Post-checkout pending→funded | VERIFIED | 5 live | — | done |
+
+## Platform
+
+| Feature | State | Test | Blocker | Priority |
+|---|---|---|---|---|
+| Auth, sessions, rotation, lockout | VERIFIED | 46 unit + red team | — | done |
+| Object authorization / IDOR | VERIFIED | red team | — | done |
+| Object storage (S3 path) | VERIFIED locally | 9 infra | prod bucket | P1 |
+| Email (SMTP path) | VERIFIED locally | 9 email | prod relay | P1 |
+| Deal emails on 8 events | VERIFIED | 9 live | — | done |
+| Chat (socket + HTTP fallback) | VERIFIED | unit + live | — | done |
+| Discovery filters, server-side | VERIFIED | 7 live | — | done |
+| Public creator card | VERIFIED | 26 live | — | done |
+| Brief templates | VERIFIED | live | — | done |
+| Staff operations (CLI) | ENG-COMPLETE | — | — | done |
+| Backup / restore | VERIFIED once | manual | off-site schedule | P1 |
+| **Push notifications** | **NOT BUILT** | — | **device + token** | P2 |
+| **Google sign-in** | **UNVERIFIED** | server side exists | **credentials** | P2 |
+| **Sentry** | **UNVERIFIED** | reporter written | **DSN** | P1 |
+| **Deployment / CI-CD** | **DEPLOY-BLOCKED** | CI runs locally | **host + GitHub** | **P0** |
+| **EAS build** | **DEPLOY-BLOCKED** | — | **`eas init`** | P1 |
+
+## Deliberately not built
+
+Per §85's dependency rule — the deal system reaches funding and stops there,
+so nothing may be layered on an unproven payment path.
+
+| Domain | Models | Why not now |
+|---|---|---|
+| Organizations / agency | Organization, OrgMember | Gate 4. Tenant isolation is a large security surface; adding it before money works multiplies what must be re-attacked. |
+| Subscriptions / billing | Subscription | Needs a second payment context. Cannot be designed sensibly before the first one has ever run. |
+| CRM beyond saved creators | CrmDeal, CrmActivity | Saved creators is the part the marketplace actually needs. The rest is a CRM product. |
+| Admin console | — | Real need, but disputes are operable today via CLI with an audited reason. A web console is a large authenticated surface over money. |
+| Analytics | CampaignMetric, SavedReport | §28: only on real data. There is none. |
+| AI | AiJob, Automation | §85 forbids it before the deal system is complete. |
+| Auth extras | Passkey, TwoFactor, MagicLink, Session | Password + OTP + lockout + rotation is adequate. These are additive. |
+| Portfolio / media kit | PortfolioItem | The public creator card is the honest subset that exists. |
+| Referrals, badges, calendar, feature flags, system config | 7 models | No user is asking; no data to drive them. |
+
+## Fake features
+
+23 screens gated behind `lib/features.ts`, each stating why. Security screen
+rewritten to remove an invented security score, three fabricated devices and a
+2FA toggle that defaulted to on.
+
+**56 screens still contain a `notReady` control.** Not reported as improved.
+
+## Web
+
+3 screens. Marketing only. Gate 4 — a desktop workspace is a second full
+client, and building it before the mobile deal loop is proven on a device
+doubles the unverified surface.

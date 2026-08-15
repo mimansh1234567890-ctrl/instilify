@@ -85,12 +85,17 @@ describe('deal loop (e2e)', () => {
       .expect(201);
     const applicationId = applied.body.id;
 
-    // 4. Brand accepts — the single slot is claimed.
-    await http
-      .put(`/campaigns/applications/${applicationId}`)
+    // 4. The two sides agree a price, which also accepts the creator onto the
+    //    campaign and claims the single slot. Funding requires this: without an
+    //    accepted offer the brand would be picking an arbitrary number, which
+    //    is what the negotiation flow exists to replace.
+    const offer = await http
+      .post(`/applications/${applicationId}/offers`)
       .set(auth(brand))
-      .send({ status: 'ACCEPTED' })
-      .expect(200);
+      .send({ amount: 2_000_000 })
+      .expect(201);
+    await http.post(`/offers/${offer.body.id}/accept`).set(auth(creator)).expect(201);
+
     const afterAccept = await http.get(`/campaigns/${campaignId}`).set(auth(brand)).expect(200);
     expect(afterAccept.body.acceptedCount).toBe(1);
 
