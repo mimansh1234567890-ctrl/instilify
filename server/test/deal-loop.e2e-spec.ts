@@ -46,7 +46,14 @@ describe('deal loop (e2e)', () => {
       .post('/auth/register')
       .send({ name: email.split('@')[0], email, password: 'password123', role })
       .expect(201);
-    return res.body.accessToken as string;
+    const token = res.body.accessToken as string;
+    // A brand cannot fund without a phone: the payment provider requires one on
+    // every order. Registration does not collect it, so this is the same step a
+    // real brand takes on its profile before paying.
+    if (role === 'BRAND') {
+      await http.put('/users/me').set({ Authorization: `Bearer ${token}` }).send({ phone: '9999999999' });
+    }
+    return token;
   };
 
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });

@@ -144,6 +144,44 @@ export class WalletService {
     if (!Number.isInteger(amount)) {
       throw new BadRequestException('Amount must be a whole number of paise');
     }
+
+    /**
+     * Only the brand that owns the campaign may fund it.
+     *
+     * `releaseEscrow` and `addMilestone` both check this and funding did not,
+     * so any BRAND account could open an escrow against a campaign it had
+     * nothing to do with. Nothing was stolen by it — the payer's own money goes
+     * in and the payee is fixed at funding — but it plants an escrow, and a
+     * creator, on someone else's campaign, and every downstream rule (release,
+     * milestone allocation, campaign completion) then reasons about a deal the
+     * campaign's real owner never agreed to.
+     */
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { brandId: true },
+    });
+    if (!campaign) throw new NotFoundException('Campaign not found');
+    if (campaign.brandId !== brandUserId) {
+      throw new ForbiddenException('Only the brand running this campaign can fund it');
+    }
+
+    /**
+     * Cashfree requires a customer phone on every order.
+     *
+     * `createIntent` throws without one, so the moment credentials exist this
+     * whole path fails on the first real call — a bug that could not surface
+     * locally, because the provider is never reached without keys.
+     */
+    const brand = await this.prisma.user.findUnique({
+      where: { id: brandUserId },
+      select: { phone: true, email: true, name: true },
+    });
+    if (!brand?.phone) {
+      throw new BadRequestException(
+        'Add a phone number to your account before funding — the payment provider requires one',
+      );
+    }
+
     const minor = BigInt(amount);
     if (minor <= 0n) throw new BadRequestException('Amount must be greater than zero');
 
@@ -191,7 +229,15 @@ export class WalletService {
       const retry = await this.payments.createIntent({
         money: { amount: minor, currency: 'INR' },
         idempotencyKey: fundingKey,
-        metadata: { campaignId, userId: brandUserId, creatorUserId, escrowId: existing.id, type: 'escrow' },
+        metadata: {
+          campaignId,
+          userId: brandUserId,
+          creatorUserId,
+          escrowId: existing.id,
+          type: 'escrow',
+          customerPhone: brand.phone,
+          customerEmail: brand.email,
+        },
       });
       return { escrow: existing, clientSecret: retry.clientSecret };
     }
@@ -221,7 +267,15 @@ export class WalletService {
     const paymentIntent = await this.payments.createIntent({
       money: { amount: minor, currency: 'INR' },
       idempotencyKey: fundingKey,
-      metadata: { campaignId, userId: brandUserId, creatorUserId, escrowId: escrow.id, type: 'escrow' },
+      metadata: {
+        campaignId,
+        userId: brandUserId,
+        creatorUserId,
+        escrowId: escrow.id,
+        type: 'escrow',
+        customerPhone: brand.phone,
+        customerEmail: brand.email,
+      },
     });
 
     // Stored so the charge can be refunded later — a dispute resolved in the

@@ -67,6 +67,7 @@ async function main() {
   console.log('\n════ PHASE 29 · FULL DEAL JOURNEY ════\n');
 
   const brand = await register('BRAND', 'brand');
+  await api('/users/me', { method: 'PUT', token: brand.token, body: { phone: '9999999999' } });
   const creator = await register('CREATOR', 'creator');
 
   // ── Discover ────────────────────────────────────────────────────────

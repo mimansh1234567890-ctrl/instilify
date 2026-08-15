@@ -28,6 +28,10 @@ function makeService(overrides: {
   milestones?: { id: string; status: MilestoneStatus; amount: bigint; title?: string }[];
   /** An accepted price on the application, if the two sides negotiated one. */
   agreedAmount?: bigint | null;
+  /** The campaign being funded. Defaults to one this brand owns. */
+  campaign?: { brandId: string } | null;
+  /** The paying brand's own record; the provider needs their phone. */
+  brandUser?: { phone: string | null; email: string; name: string } | null;
 } = {}) {
   const prisma = {
     escrow: {
@@ -42,7 +46,22 @@ function makeService(overrides: {
       upsert: jest.fn().mockResolvedValue(overrides.wallet ?? { id: 'w1' }),
       update: jest.fn(),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'creator-1', email: 'c@x.com', name: 'C' }) },
+    user: {
+      findUnique: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where?.id === BRAND
+            ? overrides.brandUser === undefined
+              ? { phone: '9999999999', email: 'b@x.com', name: 'B' }
+              : overrides.brandUser
+            : { id: 'creator-1', email: 'c@x.com', name: 'C' },
+        ),
+      ),
+    },
+    campaign: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(overrides.campaign === undefined ? { brandId: BRAND } : overrides.campaign),
+    },
     milestone: {
       findMany: jest.fn().mockResolvedValue(overrides.milestones ?? []),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -592,33 +611,33 @@ describe('a release pays for one named piece of accepted work', () => {
 describe('escrow honours the agreed price', () => {
   it('refuses to fund below what the two sides accepted', async () => {
     const { service } = makeService({ agreedAmount: 500_000n });
-    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 400_000)).rejects.toThrow(
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 400_000)).rejects.toThrow(
       'fund exactly that',
     );
   });
 
   it('allows funding at the agreed price', async () => {
     const { service } = makeService({ agreedAmount: 500_000n });
-    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 500_000)).resolves.toBeDefined();
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 500_000)).resolves.toBeDefined();
   });
 
   it('refuses funding above it too — the deal is worth one number', async () => {
     // Overfunding was allowed on the reasoning that a brand may pay more than
     // it promised. That leaves the surplus in escrow against no milestone.
     const { service } = makeService({ agreedAmount: 500_000n });
-    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 600_000)).rejects.toThrow(
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 600_000)).rejects.toThrow(
       'fund exactly that',
     );
   });
 
   it('does not constrain a deal where no price was ever agreed', async () => {
     const { service } = makeService({ agreedAmount: null });
-    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 1000)).resolves.toBeDefined();
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).resolves.toBeDefined();
   });
 
   it('rejects a sub-paise funding amount', async () => {
     const { service } = makeService();
-    await expect(service.fundEscrow(BRAND, 'c1', CREATOR, 100.5)).rejects.toThrow(
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 100.5)).rejects.toThrow(
       'whole number of paise',
     );
   });
@@ -702,5 +721,62 @@ describe('what this escrow can pay out', () => {
     await expect(
       service.releaseEscrow(BRAND, 'esc-1', CREATOR, Number(first.payable), first.milestoneId!),
     ).resolves.toBeDefined();
+  });
+});
+
+/**
+ * Funding is a brand acting on its own campaign.
+ *
+ * `releaseEscrow` and `addMilestone` both checked ownership; funding did not,
+ * so any BRAND account could open an escrow against a campaign it had nothing
+ * to do with. Nothing was stolen — the payer's own money goes in — but it
+ * plants a deal on someone else's campaign that every downstream rule then
+ * reasons about.
+ */
+describe('only the owning brand can fund a campaign', () => {
+  it('refuses a brand that does not own the campaign', async () => {
+    const { service } = makeService({ campaign: { brandId: 'another-brand' } });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('creates nothing when it refuses', async () => {
+    const { service, prisma } = makeService({ campaign: { brandId: 'another-brand' } });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow();
+    expect(prisma.escrow.create).not.toHaveBeenCalled();
+  });
+
+  it('404s a campaign that does not exist', async () => {
+    const { service } = makeService({ campaign: null });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow(NotFoundException);
+  });
+
+  it('allows the owner', async () => {
+    const { service } = makeService();
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).resolves.toBeDefined();
+  });
+});
+
+describe('the provider needs a phone before it will take money', () => {
+  it('refuses when the brand has no phone on file', async () => {
+    // Cashfree throws without customer_phone, so this would have failed on the
+    // first real call and could not surface locally without credentials.
+    const { service } = makeService({ brandUser: { phone: null, email: 'b@x.com', name: 'B' } });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow('phone number');
+  });
+
+  it('passes the phone through to the payment intent', async () => {
+    const { service, stripe } = makeService();
+    await service.fundEscrow('c1', BRAND, CREATOR, 1000);
+    expect(stripe.createIntent.mock.calls[0][0].metadata).toMatchObject({
+      customerPhone: '9999999999',
+    });
+  });
+
+  it('creates no escrow when the phone is missing', async () => {
+    const { service, prisma } = makeService({ brandUser: { phone: null, email: 'b@x.com', name: 'B' } });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow();
+    expect(prisma.escrow.create).not.toHaveBeenCalled();
   });
 });

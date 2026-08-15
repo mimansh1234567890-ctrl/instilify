@@ -23,6 +23,14 @@ class UpdateProfileDto {
   @IsOptional() @IsString() @Length(0, 500) bio?: string;
   @IsOptional() @IsUrl() avatarUrl?: string;
   @IsOptional() @IsString() @Length(2, 30) handle?: string;
+  /**
+   * Required before a brand can fund an escrow.
+   *
+   * Cashfree will not create an order without a customer phone, and nothing
+   * collected one — so funding would have failed on the first real call. Kept
+   * loose on format because Indian numbers arrive with and without +91.
+   */
+  @IsOptional() @IsString() @Length(6, 20) phone?: string;
 }
 
 class UpdateCreatorProfileDto {

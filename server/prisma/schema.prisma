@@ -267,6 +267,10 @@ model User {
   orgId        String?
   org          Organization? @relation(fields: [orgId], references: [id])
   email        String        @unique
+  /// Required before a brand can fund an escrow: the payment provider will
+  /// not create an order without a customer phone. Nothing collected one, so
+  /// funding would have failed on the first real call to Cashfree.
+  phone        String?
   passwordHash String?
   name         String
   handle       String        @unique

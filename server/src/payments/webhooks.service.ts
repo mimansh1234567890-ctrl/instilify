@@ -169,9 +169,75 @@ export class WebhooksService {
       }
 
       case 'payment.failed':
-      case 'payout.failed':
-        // Nothing moved, so nothing to post. Recorded so support can see it.
-        return 'IGNORED';
+      case 'payout.failed': {
+        /**
+         * The reservation has to be given back.
+         *
+         * "Nothing moved, so nothing to post" was wrong, and expensively so.
+         * `requestPayout` debits the creator's available balance *before*
+         * calling the provider — that debit is a reservation held against a
+         * payout in flight. A transfer that throws synchronously is already
+         * reversed there. A transfer the provider *accepts* and then fails
+         * asynchronously arrives here, and nothing undid it: the creator's
+         * balance stayed down, platform cash stayed up, and no payout existed
+         * to explain either. Their money was simply gone.
+         *
+         * Keyed off the withdrawal so a redelivered failure cannot credit
+         * twice, and scoped to a withdrawal that is not already resolved.
+         */
+        if (!event.providerRef) return 'IGNORED';
+
+        const withdrawal = await this.prisma.withdrawal.findFirst({
+          where: { providerTxId: event.providerRef },
+          select: { id: true, userId: true, amount: true, currency: true, status: true },
+        });
+        if (!withdrawal) return 'IGNORED';
+        // Already settled or already reversed: leave it alone.
+        if (withdrawal.status !== TransactionStatus.PENDING && withdrawal.status !== TransactionStatus.PROCESSING) {
+          return 'IGNORED';
+        }
+
+        const available = await this.ledger.accountFor({
+          type: LedgerAccountType.USER_AVAILABLE,
+          userId: withdrawal.userId,
+          currency: withdrawal.currency,
+        });
+        const cash = await this.ledger.accountFor({
+          type: LedgerAccountType.PLATFORM_CASH,
+          currency: withdrawal.currency,
+        });
+
+        await this.ledger.post({
+          // The same key `requestPayout` uses for its synchronous reversal, so
+          // the two paths cannot both refund the same withdrawal.
+          idempotencyKey: `withdrawal-reversal:${withdrawal.id}`,
+          description: 'Payout failed at the provider; reservation returned',
+          refType: 'withdrawal',
+          refId: withdrawal.id,
+          currency: withdrawal.currency,
+          legs: [
+            { accountId: cash, direction: LedgerDirection.DEBIT, amount: withdrawal.amount },
+            { accountId: available, direction: LedgerDirection.CREDIT, amount: withdrawal.amount },
+          ],
+        });
+
+        await this.prisma.withdrawal.updateMany({
+          where: { id: withdrawal.id, status: { in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING] } },
+          data: {
+            status: TransactionStatus.FAILED,
+            failedReason: 'The payout failed at the provider. The amount is back in your balance.',
+          },
+        });
+
+        // The wallet cache mirrors the ledger; leaving it down would show the
+        // creator a balance they can no longer spend.
+        await this.prisma.wallet.updateMany({
+          where: { userId: withdrawal.userId },
+          data: { balance: { increment: withdrawal.amount } },
+        });
+
+        return 'PROCESSED';
+      }
 
       default:
         // An event we do not model yet. Stored, not acted on — better than

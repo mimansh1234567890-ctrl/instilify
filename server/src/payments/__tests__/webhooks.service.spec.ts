@@ -11,14 +11,36 @@ import type { NormalisedEvent } from '../payment-provider.interface';
  * guessed at.
  */
 
-function makeService(opts: { existing?: unknown; postThrows?: boolean; withdrawals?: number } = {}) {
+function makeService(
+  opts: {
+    existing?: unknown;
+    postThrows?: boolean;
+    withdrawals?: number;
+    /** The withdrawal a payout webhook matches on, or null if none. */
+    withdrawal?: {
+      id: string;
+      userId: string;
+      amount: bigint;
+      currency: string;
+      status: string;
+    } | null;
+  } = {},
+) {
   const prisma = {
     webhookEvent: {
       findUnique: jest.fn().mockResolvedValue(opts.existing ?? null),
       create: jest.fn().mockResolvedValue({}),
       update: jest.fn().mockResolvedValue({}),
     },
-    withdrawal: { updateMany: jest.fn().mockResolvedValue({ count: opts.withdrawals ?? 1 }) },
+    withdrawal: {
+      updateMany: jest.fn().mockResolvedValue({ count: opts.withdrawals ?? 1 }),
+      findFirst: jest.fn().mockResolvedValue(
+        opts.withdrawal === undefined
+          ? { id: 'wd-1', userId: 'creator-1', amount: 50_000n, currency: 'INR', status: 'PENDING' }
+          : opts.withdrawal,
+      ),
+    },
+    wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     escrow: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     transaction: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
@@ -166,6 +188,85 @@ describe('handle', () => {
       raw: {},
     });
     expect(out.status).toBe('ignored');
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A payout that fails at the provider has to give the money back.
+ *
+ * `requestPayout` debits the creator's available balance *before* calling the
+ * provider — that debit is a reservation. A transfer that throws synchronously
+ * is reversed there. One the provider accepts and then fails asynchronously
+ * arrives here, and this used to return IGNORED with the comment "nothing
+ * moved". Something had moved: the creator's balance was down, platform cash
+ * was up, and no payout existed to explain either.
+ */
+describe('payout.failed returns the reservation', () => {
+  const payoutFailed: NormalisedEvent = {
+    id: 'evt_pf',
+    type: 'payout.failed',
+    providerRef: 'po_1',
+    money: undefined,
+    metadata: {},
+    raw: {},
+  };
+
+  it('credits the creator back for exactly what was reserved', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', payoutFailed);
+    const post = ledger.post.mock.calls[0][0];
+    const credit = post.legs.find((l: any) => l.direction === LedgerDirection.CREDIT);
+    expect(credit.amount).toBe(50_000n);
+    expect(credit.accountId).toBe(`acct-${LedgerAccountType.USER_AVAILABLE}`);
+  });
+
+  it('takes it back out of platform cash, so the ledger still balances', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', payoutFailed);
+    const post = ledger.post.mock.calls[0][0];
+    const debit = post.legs.find((l: any) => l.direction === LedgerDirection.DEBIT);
+    expect(debit.accountId).toBe(`acct-${LedgerAccountType.PLATFORM_CASH}`);
+    expect(debit.amount).toBe(50_000n);
+  });
+
+  it('shares the reversal key with the synchronous path, so it cannot refund twice', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', payoutFailed);
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('withdrawal-reversal:wd-1');
+  });
+
+  it('marks the withdrawal failed with a reason the creator can read', async () => {
+    const { service, prisma } = makeService();
+    await service.handle('cashfree', payoutFailed);
+    const update = prisma.withdrawal.updateMany.mock.calls[0][0];
+    expect(update.data.status).toBe('FAILED');
+    expect(update.data.failedReason).toMatch(/back in your balance/);
+  });
+
+  it('puts the wallet cache back too, so the screen agrees with the ledger', async () => {
+    const { service, prisma } = makeService();
+    await service.handle('cashfree', payoutFailed);
+    expect(prisma.wallet.updateMany.mock.calls[0][0].data.balance).toEqual({ increment: 50_000n });
+  });
+
+  it('does nothing for a withdrawal that already settled', async () => {
+    const { service, ledger } = makeService({
+      withdrawal: { id: 'wd-1', userId: 'creator-1', amount: 50_000n, currency: 'INR', status: 'COMPLETED' },
+    });
+    await service.handle('cashfree', payoutFailed);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when no withdrawal matches', async () => {
+    const { service, ledger } = makeService({ withdrawal: null });
+    await service.handle('cashfree', payoutFailed);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('does nothing without a provider reference to match on', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', { ...payoutFailed, providerRef: undefined as never });
     expect(ledger.post).not.toHaveBeenCalled();
   });
 });

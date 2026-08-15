@@ -202,6 +202,30 @@ export default function CampaignDetailScreen() {
   const milestones: any[] = remote?.milestones ?? [];
 
   /**
+   * Whether this deal can be reviewed, asked of the server.
+   *
+   * `leave-review` was fully wired and completely unreachable — nothing
+   * navigated to it, so the reputation loop ended at the API. Eligibility is
+   * not guessable from campaign status alone: it also needs a released escrow
+   * between these two parties and no existing review, which is exactly what
+   * the endpoint answers.
+   */
+  const [reviewable, setReviewable] = React.useState<{ canReview: boolean; reason?: string } | null>(null);
+  React.useEffect(() => {
+    if (!id || remote?.status !== 'COMPLETED') return;
+    let cancelled = false;
+    api
+      .reviewEligibility(String(id))
+      .then((r) => !cancelled && setReviewable(r))
+      .catch(() => {
+        // Not a party, or not eligible. Either way, no prompt.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, remote?.status]);
+
+  /**
    * Saving a creator, which nothing called.
    *
    * `saved-creators` listed and un-saved but there was no way to add anyone,
@@ -331,6 +355,27 @@ export default function CampaignDetailScreen() {
         </View>
 
         {/* Tab Content */}
+        {activeTab === 'overview' && reviewable?.canReview && (
+          <TouchableOpacity
+            style={s.reviewCta}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push({
+                pathname: '/leave-review',
+                params: { campaignId: String(id), title: campaign.title },
+              });
+            }}>
+            <Ionicons name="star-outline" size={18} color={palette.amber} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.reviewCtaTitle}>This deal is done — leave a review</Text>
+              <Text style={s.reviewCtaBody}>
+                Reviews are what the creator score is built from, and only a paid deal can produce one.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+          </TouchableOpacity>
+        )}
+
         {activeTab === 'overview' && (
           <View style={s.tabContent}>
             <Text style={s.sectionLabel}>Description</Text>
@@ -701,6 +746,17 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
   saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: 4 },
+  reviewCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: alpha(palette.amber, 0.08),
+    marginBottom: spacing.md,
+  },
+  reviewCtaTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  reviewCtaBody: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 2 },
   workRow: {
     flexDirection: 'row',
     alignItems: 'center',

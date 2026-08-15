@@ -67,6 +67,8 @@ async function main() {
   console.log('\n════ UI CONTRACT CHECK ════\n');
 
   const brand = await register('BRAND', 'brand');
+  // A brand must carry a phone before the provider will take money.
+  await api('/users/me', { method: 'PUT', token: brand.token, body: { phone: '9999999999' } });
   const creator = await register('CREATOR', 'creator');
 
   // Build a complete deal so every screen has something real to read.

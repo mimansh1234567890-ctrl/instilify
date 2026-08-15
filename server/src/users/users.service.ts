@@ -64,7 +64,9 @@ export class UsersService {
    * writable that way, which is account takeover and privilege escalation
    * through a profile form.
    */
-  private static readonly EDITABLE_PROFILE_FIELDS = ['name', 'bio', 'avatarUrl', 'handle'] as const;
+  // `phone` is here because the payment provider requires one on every order;
+  // a brand with no phone cannot fund an escrow at all.
+  private static readonly EDITABLE_PROFILE_FIELDS = ['name', 'bio', 'avatarUrl', 'handle', 'phone'] as const;
 
   async updateProfile(id: string, data: Record<string, unknown>) {
     const clean: Record<string, unknown> = {};
