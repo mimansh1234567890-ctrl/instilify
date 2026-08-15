@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, api } from './api';
 import { getItem, setItem, removeItem } from './storage';
+import { registerForPush, type PushRegistration } from './push';
 
 export type Role = 'CREATOR' | 'BRAND';
 
@@ -40,6 +41,11 @@ type AuthState = {
   hasOnboarded: boolean;
   hasProfile: boolean;
   loading: boolean;
+  /**
+   * Whether this device is registered to receive push, and why not if not.
+   * Null until registration has been attempted.
+   */
+  pushState: PushRegistration | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string, role: Role) => Promise<void>;
   googleAuth: (idToken: string) => Promise<{ isNew: boolean }>;
@@ -83,6 +89,8 @@ function checkProfileComplete(user: User): boolean {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  /** Whether this device is actually registered for push, and why not if not. */
+  const [pushState, setPushState] = useState<PushRegistration | null>(null);
   const [hasOnboarded, setHasOnboarded] = useState(false);
   const [hasProfile, setHasProfile] = useState(false);
   const [ready, setReady] = useState(false);
@@ -160,6 +168,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
+  /**
+   * Register this device for push, once there is a user to attach it to.
+   *
+   * Deliberately not awaited by the caller and never allowed to throw: a
+   * failure here must not stop someone signing in. The outcome is kept so the
+   * notifications screen can say *why* push is not arriving instead of leaving
+   * the user to guess — and right now it will say the project has no EAS id,
+   * which is true and is the next thing that has to happen.
+   */
+  const attachPush = useCallback(() => {
+    registerForPush()
+      .then((result) => {
+        setPushState(result);
+        if (!result.ok) console.warn('Push not registered:', result.reason);
+      })
+      .catch(() => {
+        setPushState({ ok: false, reason: 'Could not register for notifications.', fixable: 'unknown' });
+      });
+  }, []);
+
   const signIn = useCallback(async (email: string, password: string) => {
     setLoading(true);
     try {
@@ -170,10 +198,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setHasProfile(complete);
       await setItem(USER_CACHE_KEY, JSON.stringify(me));
       if (complete) await setItem(PROFILE_KEY, 'true');
+      attachPush();
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [attachPush]);
 
   const signUp = useCallback(async (name: string, email: string, password: string, role: Role) => {
     setLoading(true);
@@ -183,10 +212,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(me);
       setHasProfile(false); // New user always needs profile setup
       await setItem(USER_CACHE_KEY, JSON.stringify(me));
+      attachPush();
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [attachPush]);
 
   const googleAuth = useCallback(async (idToken: string) => {
     setLoading(true);
@@ -198,11 +228,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setHasProfile(result.isNew ? false : complete);
       await setItem(USER_CACHE_KEY, JSON.stringify(me));
       if (!result.isNew && complete) await setItem(PROFILE_KEY, 'true');
+      attachPush();
       return { isNew: result.isNew };
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [attachPush]);
 
   const signOut = useCallback(async () => {
     setLoading(true);
@@ -263,8 +294,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, ready, hasOnboarded, hasProfile, loading, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser }),
-    [user, ready, hasOnboarded, hasProfile, loading, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser]
+    () => ({ user, ready, hasOnboarded, hasProfile, loading, pushState, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser }),
+    [user, ready, hasOnboarded, hasProfile, loading, pushState, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

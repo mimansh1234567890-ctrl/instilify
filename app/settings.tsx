@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { registerForPush } from '@/lib/push';
 import {
   authenticateWithBiometric,
   isBiometricAvailable,
@@ -61,10 +62,23 @@ function SettingRow({ item, onToggle }: { item: SettingItem; onToggle?: (v: bool
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { signOut, pushState } = useAuth();
 
-  const [pushNotifs, setPushNotifs] = useState(true);
-  const [emailNotifs, setEmailNotifs] = useState(true);
+  /**
+   * These were two `useState(true)` toggles that persisted nothing and
+   * controlled nothing — the screen simply asserted both were on. Push is now
+   * a real registration with a real outcome, and email is stated rather than
+   * offered, because there is no server-side preference to switch yet.
+   */
+  const [retryingPush, setRetryingPush] = useState(false);
+
+  const pushSublabel = retryingPush
+    ? 'Checking…'
+    : pushState == null
+      ? 'Not checked yet on this device'
+      : pushState.ok
+        ? 'On — this device is registered'
+        : pushState.reason;
   // Was `useState(false)` and nothing else: the switch forgot itself on
   // reload and gated nothing. It now persists, and turning it on asks for a
   // scan first so the lock cannot be armed by someone who cannot pass it.
@@ -143,13 +157,38 @@ export default function SettingsScreen() {
         {/* Notifications */}
         <Text style={s.sectionTitle}>Notifications</Text>
         <View style={s.section}>
+          {/* The real state, and tappable to try again — a toggle here would
+              be claiming a control the app does not have. */}
           <SettingRow
-            item={{ icon: 'notifications-outline', label: 'Push Notifications', type: 'toggle', value: pushNotifs }}
-            onToggle={setPushNotifs}
+            item={{
+              icon: pushState?.ok ? 'notifications-outline' : 'notifications-off-outline',
+              label: 'Push notifications',
+              sublabel: pushSublabel,
+              type: 'link',
+              onPress: async () => {
+                setRetryingPush(true);
+                try {
+                  const result = await registerForPush();
+                  showToast(
+                    result.ok ? 'success' : 'info',
+                    result.ok ? 'Notifications on' : 'Not registered',
+                    result.ok ? 'This device will get deal updates.' : result.reason,
+                  );
+                } finally {
+                  setRetryingPush(false);
+                }
+              },
+            }}
           />
+          {/* Stated, not offered: deal emails do go out, and there is no
+              preference to turn them off yet, so a switch would be a lie. */}
           <SettingRow
-            item={{ icon: 'mail-outline', label: 'Email Notifications', type: 'toggle', value: emailNotifs }}
-            onToggle={setEmailNotifs}
+            item={{
+              icon: 'mail-outline',
+              label: 'Email notifications',
+              sublabel: 'On — deal updates are emailed to you',
+              type: 'link',
+            }}
           />
         </View>
 

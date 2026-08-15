@@ -8,8 +8,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import { palette } from '@/constants/theme';
+import { configureForegroundBehaviour } from '@/lib/push';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CampaignsProvider } from '@/lib/campaigns';
+
+// Must be set before any notification arrives, not when one does.
+configureForegroundBehaviour();
 import { ChatProvider } from '@/lib/chat';
 import { NotificationsProvider } from '@/lib/notifications';
 import { ToastProvider } from '@/components/Toast';
