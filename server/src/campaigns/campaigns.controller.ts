@@ -73,11 +73,13 @@ export class CampaignsController {
   @Get()
   async findAll(
     @Query('status') status?: CampaignStatus,
+    @Query('minBudget') minBudget?: number,
+    @Query('maxBudget') maxBudget?: number,
     @Query('niche') niche?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    return this.campaignsService.findAll({ status, niche, page, limit });
+    return this.campaignsService.findAll({ status, niche, minBudget, maxBudget, page, limit });
   }
 
   @Get('mine')

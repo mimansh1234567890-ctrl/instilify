@@ -46,6 +46,9 @@ export class CampaignsService {
     status?: CampaignStatus;
     niche?: string;
     brandId?: string;
+    /** Paise. A creator's real question is "is this worth my time". */
+    minBudget?: number;
+    maxBudget?: number;
     page?: number;
     limit?: number;
   }) {
@@ -58,6 +61,20 @@ export class CampaignsService {
           ...(filters?.status && { status: filters.status }),
           ...(filters?.niche && { niche: { contains: filters.niche, mode: 'insensitive' as const } }),
           ...(filters?.brandId && { brandId: filters.brandId }),
+          /**
+           * Budget filtering happens here, not on the client.
+           *
+           * The app filtered a page of twenty campaigns it had already
+           * downloaded, so "campaigns over ₹20,000" meant "the ones on this
+           * page over ₹20,000" — which looks like a filter and is closer to a
+           * coincidence.
+           */
+          ...((filters?.minBudget != null || filters?.maxBudget != null) && {
+            budgetTotal: {
+              ...(filters.minBudget != null && { gte: BigInt(filters.minBudget) }),
+              ...(filters.maxBudget != null && { lte: BigInt(filters.maxBudget) }),
+            },
+          }),
         },
         include: {
           brand: { select: { id: true, name: true, avatarUrl: true } },
@@ -72,6 +89,20 @@ export class CampaignsService {
           ...(filters?.status && { status: filters.status }),
           ...(filters?.niche && { niche: { contains: filters.niche, mode: 'insensitive' as const } }),
           ...(filters?.brandId && { brandId: filters.brandId }),
+          /**
+           * Budget filtering happens here, not on the client.
+           *
+           * The app filtered a page of twenty campaigns it had already
+           * downloaded, so "campaigns over ₹20,000" meant "the ones on this
+           * page over ₹20,000" — which looks like a filter and is closer to a
+           * coincidence.
+           */
+          ...((filters?.minBudget != null || filters?.maxBudget != null) && {
+            budgetTotal: {
+              ...(filters.minBudget != null && { gte: BigInt(filters.minBudget) }),
+              ...(filters.maxBudget != null && { lte: BigInt(filters.maxBudget) }),
+            },
+          }),
         },
       }),
     ]);

@@ -13,7 +13,16 @@ export type Source = 'loading' | 'server' | 'offline';
 
 export function useServerData<T>(
   fetcher: () => Promise<T>,
-  fallback: T
+  fallback: T,
+  /**
+   * Values that change what `fetcher` asks for.
+   *
+   * Without this the hook fetched once and never again, so a caller that
+   * moved its filtering to the server would send one request with the initial
+   * filter and then quietly ignore every change — a filter that looks wired
+   * and is not. `nonce` remains the explicit manual reload.
+   */
+  deps: readonly unknown[] = [],
 ): { data: T; source: Source; reload: () => void } {
   const [data, setData] = useState<T>(fallback);
   const [source, setSource] = useState<Source>('loading');
@@ -40,10 +49,11 @@ export function useServerData<T>(
     return () => {
       cancelled = true;
     };
-    // `fetcher` is recreated each render by most callers; `nonce` is the
-    // explicit reload signal instead.
+    // `fetcher` is recreated each render by most callers, so it cannot be a
+    // dependency; `nonce` is the manual reload and `deps` is what the caller
+    // says actually changes the request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nonce]);
+  }, [nonce, ...deps]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 

@@ -8,7 +8,7 @@ import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
-import { fromMinor, moneyShort } from '@/lib/money';
+import { fromMinor, moneyShort, toMinor } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -60,17 +60,37 @@ export default function CampaignMarketplace() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
 
+  const [minBudget, setMinBudget] = useState('');
+
+  /**
+   * Niche and budget are applied by the server.
+   *
+   * Both used to narrow a page of twenty campaigns that had already been
+   * downloaded, so "tech campaigns over ₹20,000" meant "the ones on this page"
+   * — a filter that behaves like a coincidence, and worst exactly when there
+   * are enough campaigns for it to matter.
+   *
+   * Title search stays local: it is a cheap narrowing of what is on screen and
+   * the server has no text search over campaigns.
+   */
+  const rupees = Number(minBudget.replace(/[^0-9.]/g, ''));
   const { data: page } = useServerData(
-    () => api.getCampaigns({ status: 'ACTIVE' }) as Promise<{ campaigns: any[] }>,
-    { campaigns: [] }
+    () =>
+      api.getCampaigns({
+        status: 'ACTIVE',
+        ...(filter !== 'all' && { niche: filter }),
+        ...(rupees > 0 && { minBudget: toMinor(rupees) }),
+      }) as Promise<{ campaigns: any[] }>,
+    { campaigns: [] },
+    [filter, minBudget],
   );
   const briefs: Brief[] = (page?.campaigns ?? []).map(toBrief);
 
-  const filtered = briefs.filter(b => {
-    const matchSearch = b.title.toLowerCase().includes(search.toLowerCase()) || b.brand.toLowerCase().includes(search.toLowerCase());
-    const matchFilter = filter === 'all' || b.niche.toLowerCase() === filter;
-    return matchSearch && matchFilter;
-  });
+  const filtered = briefs.filter(
+    (b) =>
+      b.title.toLowerCase().includes(search.toLowerCase()) ||
+      b.brand.toLowerCase().includes(search.toLowerCase()),
+  );
 
   const niches = ['all', 'fitness', 'beauty', 'food', 'tech', 'fashion', 'music'];
 
@@ -108,6 +128,25 @@ export default function CampaignMarketplace() {
           <View style={s.searchBox}>
             <Ionicons name="search" size={16} color={palette.textGhost} />
             <TextInput style={s.searchInput} placeholder="Search campaigns..." placeholderTextColor={palette.textGhost} value={search} onChangeText={setSearch} />
+          </View>
+        </View>
+
+        {/* The filter a creator actually thinks in: is this worth my time.
+            Sent to the server, so it narrows every open campaign rather than
+            the twenty already downloaded. */}
+        <View style={s.minRow}>
+          <Text style={s.minLabel}>Budget at least</Text>
+          <View style={s.minInputWrap}>
+            <Text style={s.minCurrency}>₹</Text>
+            <TextInput
+              value={minBudget}
+              onChangeText={setMinBudget}
+              placeholder="any"
+              placeholderTextColor={palette.textGhost}
+              keyboardType="number-pad"
+              style={s.minInput}
+              accessibilityLabel="Minimum campaign budget in rupees"
+            />
           </View>
         </View>
 
@@ -199,6 +238,17 @@ const s = StyleSheet.create({
   statLabel: { fontSize: 9, color: palette.textDim, marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.5 },
   searchRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: 10, borderWidth: 1, borderColor: palette.border },
+  minRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: spacing.lg, marginBottom: spacing.md,
+  },
+  minLabel: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
+  minInputWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: 2,
+    paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: palette.surfaceRaised,
+  },
+  minCurrency: { color: palette.textDim, fontSize: 15 },
+  minInput: { color: palette.text, fontSize: 15, paddingVertical: 8, minWidth: 70 },
   searchInput: { flex: 1, fontSize: 14, color: palette.text },
   filterChip: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border, marginRight: spacing.sm },
   filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },

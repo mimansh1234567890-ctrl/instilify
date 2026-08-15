@@ -7,8 +7,9 @@ import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 
-import { creatorCategories, creators as seedCreators, initials, type Creator } from '@/constants/mockData';
+import { creatorCategories, initials, type Creator } from '@/constants/mockData';
 import { api } from '@/lib/api';
+import { toMinor } from '@/lib/money';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
 
@@ -67,18 +68,36 @@ export default function DiscoverScreen() {
   const [activeCat, setActiveCat] = useState<string>('All');
   const [aiMatch, setAiMatch] = useState(params.ai === '1');
   const [refreshing, setRefreshing] = useState(false);
-  const [creators, setCreators] = useState<Creator[]>(seedCreators);
+  /**
+   * Real creators only.
+   *
+   * This started from six seeded ones, so an empty result and a working search
+   * looked identical: a brand who searched something we had nobody for saw a
+   * confident list of invented people. Starting empty means the list is either
+   * real or plainly nothing.
+   */
+  const [creators, setCreators] = useState<Creator[]>([]);
   const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+  const [maxRate, setMaxRate] = useState('');
 
-  // Server-side search: the query goes to the API so results are not limited
-  // to the six seeded creators. Falls back to the seed list when offline.
+  /**
+   * Every filter goes to the server.
+   *
+   * The category chip and the budget used to be applied to whatever page had
+   * already been downloaded, so "fashion under ₹15,000" meant "the ones on
+   * this page that happen to match" — which looks like a filter and behaves
+   * like a coincidence.
+   */
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = (await api.searchCreators({ q: query.trim() || undefined })) as {
-          creators?: ServerCreator[];
-        };
+        const rupees = Number(maxRate.replace(/[^0-9.]/g, ''));
+        const res = (await api.searchCreators({
+          q: query.trim() || undefined,
+          niche: activeCat === 'All' ? undefined : activeCat,
+          maxRate: rupees > 0 ? toMinor(rupees) : undefined,
+        })) as { creators?: ServerCreator[] };
         if (cancelled) return;
         setCreators((res?.creators ?? []).map(creatorFromServer));
         setSource('server');
@@ -90,7 +109,7 @@ export default function DiscoverScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, activeCat, maxRate]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -101,23 +120,16 @@ export default function DiscoverScreen() {
     showToast('success', 'Feed refreshed', `${results.length} creators found`);
   };
 
-  // Search and category chips both used to be inert: state changed, list didn't.
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-
-    const list = creators.filter((c) => {
-      const matchesCat = activeCat === 'All' || c.category === activeCat;
-      const matchesQuery =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.handle.toLowerCase().includes(q) ||
-        c.niche.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
-    });
-
-    return aiMatch ? [...list].sort((a, b) => engagementValue(b) - engagementValue(a)) : list;
-  }, [query, activeCat, aiMatch]);
+  /**
+   * The server has already filtered; this only orders.
+   *
+   * Re-filtering here would silently narrow the result again and hide
+   * creators the server correctly returned.
+   */
+  const results = useMemo(
+    () => (aiMatch ? [...creators].sort((a, b) => engagementValue(b) - engagementValue(a)) : creators),
+    [creators, aiMatch],
+  );
 
   const openCreator = (c: Creator) => {
     router.push({
@@ -170,6 +182,30 @@ export default function DiscoverScreen() {
         {query.length > 0 && (
           <TouchableOpacity onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={18} color={palette.textGhost} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Budget, which is the filter a brand actually thinks in. Sent to the
+          server like the rest, so it narrows the whole set rather than the
+          page already downloaded. */}
+      <View style={s.budgetRow}>
+        <Text style={s.budgetLabel}>Max rate</Text>
+        <View style={s.budgetInputWrap}>
+          <Text style={s.budgetCurrency}>₹</Text>
+          <TextInput
+            value={maxRate}
+            onChangeText={setMaxRate}
+            placeholder="any"
+            placeholderTextColor={palette.textGhost}
+            keyboardType="number-pad"
+            style={s.budgetInput}
+            accessibilityLabel="Maximum rate per post in rupees"
+          />
+        </View>
+        {maxRate.length > 0 && (
+          <TouchableOpacity onPress={() => setMaxRate('')} hitSlop={8} accessibilityLabel="Clear budget">
+            <Ionicons name="close-circle" size={18} color={palette.textDim} />
           </TouchableOpacity>
         )}
       </View>
@@ -308,6 +344,17 @@ const s = StyleSheet.create({
   },
   searchInput: { flex: 1, color: palette.text, fontSize: 14 },
 
+  budgetRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 16, marginTop: 10,
+  },
+  budgetLabel: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
+  budgetInputWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: 2,
+    paddingHorizontal: 12, borderRadius: 10, backgroundColor: palette.surface,
+  },
+  budgetCurrency: { color: palette.textDim, fontSize: 15 },
+  budgetInput: { color: palette.text, fontSize: 15, paddingVertical: 8, minWidth: 70 },
   catRow: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
   catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: palette.surface },
   catChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderWidth: 1, borderColor: alpha(palette.primary, 0.25) },

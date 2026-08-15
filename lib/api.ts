@@ -322,7 +322,20 @@ class ApiClient {
 
   // ── Campaigns ──
 
-  getCampaigns(params?: { status?: string; niche?: string; page?: number }) {
+  /**
+   * Open campaigns, filtered by the server.
+   *
+   * `minBudget` and `maxBudget` are paise. Filtering a downloaded page on the
+   * client meant "campaigns over ₹20,000" really meant "the ones on this page
+   * over ₹20,000", which looks like a filter and behaves like a coincidence.
+   */
+  getCampaigns(params?: {
+    status?: string;
+    niche?: string;
+    minBudget?: number;
+    maxBudget?: number;
+    page?: number;
+  }) {
     const qs = new URLSearchParams(params as any).toString();
     return this.request(`/campaigns${qs ? `?${qs}` : ''}`);
   }
@@ -595,7 +608,17 @@ class ApiClient {
 
   // ── Discover ──
 
-  searchCreators(params?: { q?: string; niche?: string; category?: string; verified?: boolean; page?: number }) {
+  /** Creator search. Every filter is applied by the server, not after. */
+  searchCreators(params?: {
+    q?: string;
+    niche?: string;
+    category?: string;
+    /** Paise. */
+    maxRate?: number;
+    minFollowers?: number;
+    verified?: boolean;
+    page?: number;
+  }) {
     const qs = new URLSearchParams(params as any).toString();
     return this.request(`/discover/creators${qs ? `?${qs}` : ''}`);
   }
