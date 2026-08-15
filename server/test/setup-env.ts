@@ -14,3 +14,16 @@ process.env.REDIS_URL = process.env.E2E_REDIS_URL ?? 'redis://localhost:6380';
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'e2e-test-secret-not-for-production';
 process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '15m';
 process.env.NODE_ENV = 'test';
+
+/**
+ * Cashfree credentials for the webhook signature only.
+ *
+ * These are not real and reach no Cashfree server: the outbound calls go
+ * through MockPaymentProvider. What the secret buys is the ability to run the
+ * *real* `CashfreeProvider.verifyWebhook` against payloads the test signs, so
+ * the authentication on the money-moving endpoint is exercised rather than
+ * mocked out. It must match MOCK_WEBHOOK_SECRET in payment-provider.mock.ts.
+ */
+process.env.CASHFREE_CLIENT_ID = process.env.CASHFREE_CLIENT_ID ?? 'e2e-cashfree-client-id';
+process.env.CASHFREE_CLIENT_SECRET =
+  process.env.CASHFREE_CLIENT_SECRET ?? 'e2e-cashfree-secret-not-for-production';

@@ -417,6 +417,8 @@ class ApiClient {
     campaignId: string;
     status: string;
     funded: boolean;
+    /** The last attempt was refused. Still not funded, but retrying is the fix. */
+    lastPaymentFailed: boolean;
     amount: string;
   }> {
     return this.request(`/wallet/escrow/${escrowId}/status`);

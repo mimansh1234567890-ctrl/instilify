@@ -17,7 +17,9 @@ function makeService(
     postThrows?: boolean;
     withdrawals?: number;
     /** The escrow row a payment webhook is checked against. */
-    escrowRow?: { amount: bigint } | null;
+    escrowRow?: { amount: bigint; currency?: string } | null;
+    /** How many rows the FUNDED claim changed — 0 means a redelivery. */
+    claimed?: number;
     /** The withdrawal a payout webhook matches on, or null if none. */
     withdrawal?: {
       id: string;
@@ -44,10 +46,23 @@ function makeService(
     },
     wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     escrow: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findUnique: jest
-        .fn()
-        .mockResolvedValue(opts.escrowRow === undefined ? { amount: 1_000_000n } : opts.escrowRow),
+      updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
+      findUnique: jest.fn().mockResolvedValue(
+        opts.escrowRow === undefined
+          ? {
+              id: 'esc-1',
+              amount: 1_000_000n,
+              currency: 'INR',
+              brandId: 'brand-1',
+              creatorId: 'creator-1',
+              campaignId: 'camp-1',
+              creatorAmount: 900_000n,
+              status: 'PENDING_PAYMENT',
+              campaign: { title: 'A campaign' },
+              creator: { name: 'A Creator' },
+            }
+          : opts.escrowRow,
+      ),
     },
     transaction: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
@@ -57,7 +72,21 @@ function makeService(
       ? jest.fn().mockRejectedValue(new Error('ledger refused'))
       : jest.fn().mockResolvedValue({ id: 'post-1' }),
   };
-  return { service: new WebhooksService(prisma as never, ledger as never, new MetricsService()), prisma, ledger };
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+  return {
+    service: new WebhooksService(
+      prisma as never,
+      ledger as never,
+      new MetricsService(),
+      audit as never,
+      notifier as never,
+    ),
+    prisma,
+    ledger,
+    audit,
+    notifier,
+  };
 }
 
 const paymentSucceeded: NormalisedEvent = {
@@ -307,13 +336,13 @@ describe('a payment must match the escrow it claims to fund', () => {
     // retrying and the event sitting FAILED is how an operator finds out.
     // Silently accepting the paid figure, or silently dropping a real payment,
     // are both worse than a loud stuck event.
-    const { service, ledger } = makeService({ escrowRow: { amount: 900_000n } });
+    const { service, ledger } = makeService({ escrowRow: { amount: 900_000n, currency: 'INR' } });
     await expect(service.handle('cashfree', funding)).rejects.toThrow('does not match escrow');
     expect(ledger.post).not.toHaveBeenCalled();
   });
 
   it('records the mismatch on the event so it is findable', async () => {
-    const { service, prisma } = makeService({ escrowRow: { amount: 900_000n } });
+    const { service, prisma } = makeService({ escrowRow: { amount: 900_000n, currency: 'INR' } });
     await expect(service.handle('cashfree', funding)).rejects.toThrow();
     const update = prisma.webhookEvent.update.mock.calls.at(-1)[0];
     expect(update.data.status).toBe('FAILED');
@@ -321,7 +350,7 @@ describe('a payment must match the escrow it claims to fund', () => {
   });
 
   it('does not mark the escrow funded on a mismatch', async () => {
-    const { service, prisma } = makeService({ escrowRow: { amount: 900_000n } });
+    const { service, prisma } = makeService({ escrowRow: { amount: 900_000n, currency: 'INR' } });
     await expect(service.handle('cashfree', funding)).rejects.toThrow();
     expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
   });
@@ -335,6 +364,159 @@ describe('a payment must match the escrow it claims to fund', () => {
   it('still handles an event with no escrow id, as older ones had', async () => {
     const { service, ledger } = makeService();
     await service.handle('cashfree', { ...funding, metadata: { campaignId: 'camp-1' } });
+    expect(ledger.post).toHaveBeenCalled();
+  });
+});
+
+describe('the currency has to match too', () => {
+  const funding: NormalisedEvent = {
+    id: 'evt_ccy',
+    type: 'payment.succeeded',
+    providerRef: 'pi_3',
+    money: { amount: 1_000_000n, currency: 'USD' },
+    metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
+    raw: {},
+  };
+
+  it('refuses a payment denominated in something else', async () => {
+    // 1000000 paise and 1000000 cents are the same integer. The amount check
+    // passes on both, and the currency is what selects the ledger account —
+    // so this would have credited a USD escrow account, marked the INR escrow
+    // FUNDED, and left the INR books short by the whole charge.
+    const { service, ledger } = makeService();
+    await expect(service.handle('cashfree', funding)).rejects.toThrow('does not match escrow');
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('does not mark the escrow funded', async () => {
+    const { service, prisma } = makeService();
+    await expect(service.handle('cashfree', funding)).rejects.toThrow();
+    expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Telling people, once the money is real.
+ *
+ * `fundEscrow` used to send "the money is in escrow" at the moment an order was
+ * created — against a PENDING_PAYMENT row, before anything had been paid. A
+ * creator reading that starts work on money that may never arrive, which is the
+ * one promise escrow exists to make honestly.
+ */
+describe('announcing a confirmed payment', () => {
+  const funding: NormalisedEvent = {
+    id: 'evt_announce',
+    type: 'payment.succeeded',
+    providerRef: 'pi_4',
+    money: { amount: 1_000_000n, currency: 'INR' },
+    metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
+    raw: {},
+  };
+
+  it('tells the creator their payment is secured', async () => {
+    const { service, notifier } = makeService();
+    await service.handle('cashfree', funding);
+    const creatorNote = notifier.notify.mock.calls.find((c) => c[0].userId === 'creator-1');
+    expect(creatorNote?.[0].title).toBe('Your payment is secured');
+  });
+
+  it('tells the brand as well, since they are the one who paid', async () => {
+    const { service, notifier } = makeService();
+    await service.handle('cashfree', funding);
+    const brandNote = notifier.notify.mock.calls.find((c) => c[0].userId === 'brand-1');
+    expect(brandNote?.[0].title).toBe('Payment secured');
+  });
+
+  it('writes escrow.funded here, where it became true', async () => {
+    const { service, audit } = makeService();
+    await service.handle('cashfree', funding);
+    expect(audit.record.mock.calls[0][0]).toMatchObject({
+      action: 'escrow.funded',
+      resourceId: 'esc-1',
+      userId: 'brand-1',
+    });
+  });
+
+  it('says nothing when the escrow was already funded', async () => {
+    // A redelivery an hour later. The notifier's own dedup window is a minute,
+    // so the row count from the conditional update is what actually stops a
+    // second announcement.
+    const { service, notifier, audit } = makeService({ claimed: 0 });
+    await service.handle('cashfree', funding);
+    expect(notifier.notify).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the webhook when announcing throws', async () => {
+    // The money is already committed at this point. Returning non-2xx would
+    // make the provider redeliver, and the redelivery finds the escrow already
+    // FUNDED and does nothing — so a flaky email would cost the notification
+    // permanently and gain nothing.
+    const { service, notifier } = makeService();
+    notifier.notify.mockRejectedValue(new Error('smtp down'));
+    await expect(service.handle('cashfree', funding)).resolves.toEqual({ status: 'processed' });
+  });
+});
+
+/**
+ * A payment that did not happen.
+ *
+ * This used to share a branch with payout failures, so an escrow payment
+ * failing looked for a withdrawal, found none, and returned IGNORED. The brand
+ * was left on a screen that said "waiting for payment" with no way to tell a
+ * bank still deciding from a card refused twenty minutes ago.
+ */
+describe('a failed escrow payment', () => {
+  const failed: NormalisedEvent = {
+    id: 'evt_failed',
+    type: 'payment.failed',
+    providerRef: 'pi_5',
+    money: { amount: 1_000_000n, currency: 'INR' },
+    metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
+    raw: {},
+  };
+
+  it('posts nothing, because nothing moved', async () => {
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', failed);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('closes the attempt so the app can say what happened', async () => {
+    const { service, prisma } = makeService();
+    await service.handle('cashfree', failed);
+    expect(prisma.transaction.updateMany.mock.calls[0][0].data.status).toBe('FAILED');
+  });
+
+  it('leaves the escrow fundable rather than stranding the deal', async () => {
+    const { service, prisma } = makeService();
+    await service.handle('cashfree', failed);
+    expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('tells the brand, and only the brand', async () => {
+    const { service, notifier } = makeService();
+    await service.handle('cashfree', failed);
+    expect(notifier.notify).toHaveBeenCalledTimes(1);
+    expect(notifier.notify.mock.calls[0][0]).toMatchObject({
+      userId: 'brand-1',
+      title: 'Payment did not go through',
+    });
+  });
+
+  it('ignores a late failure for an escrow that has already been paid', async () => {
+    const { service, prisma } = makeService({
+      escrowRow: { amount: 1_000_000n, currency: 'INR', status: 'FUNDED' } as never,
+    });
+    const res = await service.handle('cashfree', failed);
+    expect(res.status).toBe('ignored');
+    expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('still reverses a payout when the failure is not about an escrow', async () => {
+    // The branch it used to share. A payout failure has no escrowId.
+    const { service, ledger } = makeService();
+    await service.handle('cashfree', { ...failed, metadata: {} });
     expect(ledger.post).toHaveBeenCalled();
   });
 });

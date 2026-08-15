@@ -4,34 +4,17 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app-setup';
 import { PrismaService } from '../src/common/prisma.service';
-import { PAYMENT_PROVIDER, type PaymentProvider } from '../src/payments/payment-provider.interface';
+import { PAYMENT_PROVIDER } from '../src/payments/payment-provider.interface';
+import { MockPaymentProvider } from './payment-provider.mock';
 
 /**
- * A deterministic stand-in for the payment provider.
+ * The provider stand-in, shared by every suite in a run.
  *
- * This is not faking that payments work — it is standing in for the boundary a
- * real sandbox would occupy, so the deal loop's own logic (escrow rows,
- * ledger postings, releases) can be exercised end to end without live Stripe
- * keys. It returns a stable reference and never claims a charge succeeded; the
- * test applies the funding webhook's effect itself, exactly as the real
- * handler would once a real provider confirmed.
+ * Exported so a test can read back the order the application asked for and
+ * build a webhook from it — see payment-provider.mock.ts for why that
+ * direction matters.
  */
-const stubProvider: PaymentProvider = {
-  name: 'e2e-stub',
-  isConfigured: () => true,
-  async createIntent({ idempotencyKey }) {
-    return { providerRef: `pi_e2e_${idempotencyKey}`, clientSecret: `cs_e2e_${idempotencyKey}`, status: 'processing' };
-  },
-  async createTransfer({ idempotencyKey }) {
-    return { providerRef: `tr_e2e_${idempotencyKey}`, status: 'pending' };
-  },
-  async refund({ idempotencyKey }) {
-    return { providerRef: `re_e2e_${idempotencyKey}` };
-  },
-  verifyWebhook() {
-    throw new Error('e2e stub does not verify webhooks; apply effects directly in the test');
-  },
-};
+export const mockProvider = new MockPaymentProvider();
 
 /**
  * Boots the whole application the way main.ts does — the same ValidationPipe,
@@ -47,7 +30,7 @@ const stubProvider: PaymentProvider = {
 export async function bootE2E(): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PAYMENT_PROVIDER)
-    .useValue(stubProvider)
+    .useValue(mockProvider)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
 

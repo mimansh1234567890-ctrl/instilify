@@ -1,8 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EscrowStatus, LedgerAccountType, LedgerDirection, TransactionStatus } from '@prisma/client';
+import {
+  EscrowStatus,
+  LedgerAccountType,
+  LedgerDirection,
+  NotificationType,
+  TransactionStatus,
+} from '@prisma/client';
 
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
+import { fromMinor } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { MetricsService } from '../observability/metrics.service';
 import type { NormalisedEvent } from './payment-provider.interface';
 
@@ -29,6 +38,8 @@ export class WebhooksService {
     private prisma: PrismaService,
     private ledger: LedgerService,
     private metrics: MetricsService,
+    private audit: AuditService,
+    private notifier: DealNotifier,
   ) {}
 
   /** Counted by outcome: a rise in `failed` is money not moving. */
@@ -82,6 +93,73 @@ export class WebhooksService {
     }
   }
 
+  /**
+   * The audit row and the two messages that follow a confirmed payment.
+   *
+   * Separate from `apply` because none of it may break the handler: a failed
+   * notification would return a non-2xx, the provider would redeliver, and the
+   * redelivery finds the escrow already FUNDED and does nothing — so a
+   * transient email failure would silently cost the ledger nothing and the
+   * creator their notification forever. The money work is committed before any
+   * of this runs, and `DealNotifier` swallows its own failures already; the
+   * try/catch is for the audit write and anything else that might throw.
+   */
+  private async announceFunding(escrowId: string, provider: string, eventId: string) {
+    try {
+      const escrow = await this.prisma.escrow.findUnique({
+        where: { id: escrowId },
+        select: {
+          id: true,
+          brandId: true,
+          creatorId: true,
+          campaignId: true,
+          amount: true,
+          creatorAmount: true,
+          campaign: { select: { title: true } },
+          creator: { select: { name: true } },
+        },
+      });
+      if (!escrow) return;
+
+      await this.audit.record({
+        // The brand's money, so the brand is the actor — but the act was the
+        // provider's confirmation, which is what `provider`/`eventId` record.
+        userId: escrow.brandId,
+        action: 'escrow.funded',
+        resourceType: 'escrow',
+        resourceId: escrow.id,
+        metadata: {
+          campaignId: escrow.campaignId,
+          creatorId: escrow.creatorId,
+          amount: escrow.amount.toString(),
+          provider,
+          eventId,
+        },
+      });
+
+      await this.notifier.notify({
+        userId: escrow.creatorId,
+        key: `escrow.funded:${escrow.id}`,
+        type: NotificationType.ESCROW,
+        title: 'Your payment is secured',
+        body: `${fromMinor(escrow.creatorAmount)} is now held in escrow for ${escrow.campaign.title}. It is released to you as your work is approved.`,
+        data: { escrowId: escrow.id, campaignId: escrow.campaignId },
+      });
+
+      await this.notifier.notify({
+        userId: escrow.brandId,
+        key: `escrow.funded.brand:${escrow.id}`,
+        type: NotificationType.ESCROW,
+        title: 'Payment secured',
+        body: `${fromMinor(escrow.amount)} is held in escrow for ${escrow.creator.name}. They have been told they can start.`,
+        data: { escrowId: escrow.id, campaignId: escrow.campaignId },
+      });
+    } catch (err) {
+      // Logged, never rethrown: the money is already correctly recorded.
+      this.log.error(`Escrow ${escrowId} funded, but announcing it failed: ${String(err)}`);
+    }
+  }
+
   private async apply(provider: string, event: NormalisedEvent): Promise<'PROCESSED' | 'IGNORED'> {
     const { money, metadata } = event;
 
@@ -104,12 +182,27 @@ export class WebhooksService {
         if (metadata.escrowId) {
           const row = await this.prisma.escrow.findUnique({
             where: { id: String(metadata.escrowId) },
-            select: { amount: true },
+            select: { amount: true, currency: true },
           });
           if (!row) return 'IGNORED';
           if (row.amount !== money.amount) {
             throw new Error(
               `Paid amount ${money.amount} does not match escrow ${metadata.escrowId} at ${row.amount}`,
+            );
+          }
+          /**
+           * And in the currency the escrow is denominated in.
+           *
+           * The amount check alone was not enough, because the currency is not
+           * decoration here — it selects the ledger account two lines below.
+           * An event claiming USD would credit a USD ESCROW_HELD account, mark
+           * an INR escrow FUNDED, and leave the INR books short by the whole
+           * charge with no posting anywhere to explain it. 300000 paise and
+           * 300000 cents are the same integer and different money.
+           */
+          if (row.currency.toUpperCase() !== money.currency.toUpperCase()) {
+            throw new Error(
+              `Paid currency ${money.currency} does not match escrow ${metadata.escrowId} in ${row.currency}`,
             );
           }
         }
@@ -136,7 +229,7 @@ export class WebhooksService {
         // Scoped to PENDING_PAYMENT so a redelivered event cannot pull an
         // escrow back out of a later state.
         if (metadata.escrowId) {
-          await this.prisma.escrow.updateMany({
+          const claimed = await this.prisma.escrow.updateMany({
             where: { id: metadata.escrowId, status: EscrowStatus.PENDING_PAYMENT },
             data: { status: EscrowStatus.FUNDED, fundedAt: new Date() },
           });
@@ -146,8 +239,25 @@ export class WebhooksService {
               referenceId: metadata.escrowId,
               status: TransactionStatus.PENDING,
             },
-            data: { status: TransactionStatus.COMPLETED },
+            data: { status: TransactionStatus.COMPLETED, completedAt: new Date() },
           });
+
+          /**
+           * Announced here, because here is where it became true.
+           *
+           * `fundEscrow` used to tell the creator their money was secured while
+           * the escrow was still PENDING_PAYMENT — at the moment a checkout
+           * *opened*. This is the moment it closed.
+           *
+           * `updateMany` reports how many rows it changed, and that count is
+           * the guard: a redelivered event finds the escrow already FUNDED,
+           * changes nothing, and so announces nothing. The notifier
+           * deduplicates too, but only within a minute — a provider retrying an
+           * hour later would otherwise notify a second time.
+           */
+          if (claimed.count > 0) {
+            await this.announceFunding(String(metadata.escrowId), provider, event.id);
+          }
         }
         return 'PROCESSED';
       }
@@ -191,75 +301,71 @@ export class WebhooksService {
         return 'PROCESSED';
       }
 
-      case 'payment.failed':
-      case 'payout.failed': {
+      case 'payment.failed': {
         /**
-         * The reservation has to be given back.
+         * The brand's card was declined, or they closed the sheet.
          *
-         * "Nothing moved, so nothing to post" was wrong, and expensively so.
-         * `requestPayout` debits the creator's available balance *before*
-         * calling the provider — that debit is a reservation held against a
-         * payout in flight. A transfer that throws synchronously is already
-         * reversed there. A transfer the provider *accepts* and then fails
-         * asynchronously arrives here, and nothing undid it: the creator's
-         * balance stayed down, platform cash stayed up, and no payout existed
-         * to explain either. Their money was simply gone.
+         * Nothing to reverse — a failed payment never posted anything, which is
+         * the whole reason the escrow starts at PENDING_PAYMENT. But "nothing
+         * moved, so nothing to do" left the brand staring at a screen that said
+         * *waiting for payment* forever, with no way to tell a bank that is
+         * still deciding from a card that was refused twenty minutes ago.
          *
-         * Keyed off the withdrawal so a redelivered failure cannot credit
-         * twice, and scoped to a withdrawal that is not already resolved.
+         * The escrow stays PENDING_PAYMENT deliberately: the deal is still
+         * fundable and the brand can pay again on the same row. What changes is
+         * the attempt — the brand's PENDING transaction becomes FAILED with a
+         * reason, which is what `escrowStatus` reads back to the app.
+         *
+         * Cashfree maps both PAYMENT_FAILED_WEBHOOK and
+         * PAYMENT_USER_DROPPED_WEBHOOK here, so this covers "declined" and
+         * "abandoned" alike; from the platform's side they are the same fact.
          */
-        if (!event.providerRef) return 'IGNORED';
-
-        const withdrawal = await this.prisma.withdrawal.findFirst({
-          where: { providerTxId: event.providerRef },
-          select: { id: true, userId: true, amount: true, currency: true, status: true },
-        });
-        if (!withdrawal) return 'IGNORED';
-        // Already settled or already reversed: leave it alone.
-        if (withdrawal.status !== TransactionStatus.PENDING && withdrawal.status !== TransactionStatus.PROCESSING) {
-          return 'IGNORED';
+        if (!metadata.escrowId) {
+          // Not an escrow payment. Fall through to the payout reversal below,
+          // which is keyed on a provider reference rather than an escrow.
+          return this.reversePayout(provider, event);
         }
 
-        const available = await this.ledger.accountFor({
-          type: LedgerAccountType.USER_AVAILABLE,
-          userId: withdrawal.userId,
-          currency: withdrawal.currency,
+        const escrow = await this.prisma.escrow.findUnique({
+          where: { id: String(metadata.escrowId) },
+          select: { id: true, brandId: true, status: true, amount: true },
         });
-        const cash = await this.ledger.accountFor({
-          type: LedgerAccountType.PLATFORM_CASH,
-          currency: withdrawal.currency,
-        });
+        if (!escrow) return 'IGNORED';
+        // A payment that already succeeded is not undone by a late failure for
+        // an earlier attempt on the same order.
+        if (escrow.status !== EscrowStatus.PENDING_PAYMENT) return 'IGNORED';
 
-        await this.ledger.post({
-          // The same key `requestPayout` uses for its synchronous reversal, so
-          // the two paths cannot both refund the same withdrawal.
-          idempotencyKey: `withdrawal-reversal:${withdrawal.id}`,
-          description: 'Payout failed at the provider; reservation returned',
-          refType: 'withdrawal',
-          refId: withdrawal.id,
-          currency: withdrawal.currency,
-          legs: [
-            { accountId: cash, direction: LedgerDirection.DEBIT, amount: withdrawal.amount },
-            { accountId: available, direction: LedgerDirection.CREDIT, amount: withdrawal.amount },
-          ],
-        });
-
-        await this.prisma.withdrawal.updateMany({
-          where: { id: withdrawal.id, status: { in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING] } },
-          data: {
-            status: TransactionStatus.FAILED,
-            failedReason: 'The payout failed at the provider. The amount is back in your balance.',
+        await this.prisma.transaction.updateMany({
+          where: {
+            referenceType: 'escrow',
+            referenceId: escrow.id,
+            status: TransactionStatus.PENDING,
           },
+          data: { status: TransactionStatus.FAILED },
         });
 
-        // The wallet cache mirrors the ledger; leaving it down would show the
-        // creator a balance they can no longer spend.
-        await this.prisma.wallet.updateMany({
-          where: { userId: withdrawal.userId },
-          data: { balance: { increment: withdrawal.amount } },
+        await this.audit.record({
+          userId: escrow.brandId,
+          action: 'escrow.payment_failed',
+          resourceType: 'escrow',
+          resourceId: escrow.id,
+          metadata: { provider, eventId: event.id, amount: escrow.amount.toString() },
+        });
+
+        await this.notifier.notify({
+          userId: escrow.brandId,
+          key: `escrow.payment_failed:${escrow.id}:${event.id}`,
+          type: NotificationType.ESCROW,
+          title: 'Payment did not go through',
+          body: `The ${fromMinor(escrow.amount)} payment was not completed, so nothing has been held yet. You can try again from the campaign.`,
+          data: { escrowId: escrow.id, campaignId: metadata.campaignId },
         });
 
         return 'PROCESSED';
+      }
+
+      case 'payout.failed': {
+        return this.reversePayout(provider, event);
       }
 
       default:
@@ -267,5 +373,83 @@ export class WebhooksService {
         // guessing at money movement.
         return 'IGNORED';
     }
+  }
+
+  /**
+   * A creator's withdrawal failed at the provider.
+   *
+   * Lifted out of the switch unchanged so `payment.failed` could stop sharing a
+   * branch with it — the two cases have nothing in common except the word
+   * "failed", and the escrow case was silently reaching this code and finding
+   * no withdrawal to match.
+   */
+  private async reversePayout(provider: string, event: NormalisedEvent): Promise<'PROCESSED' | 'IGNORED'> {
+    /**
+     * The reservation has to be given back.
+     *
+     * "Nothing moved, so nothing to post" was wrong, and expensively so.
+     * `requestPayout` debits the creator's available balance *before*
+     * calling the provider — that debit is a reservation held against a
+     * payout in flight. A transfer that throws synchronously is already
+     * reversed there. A transfer the provider *accepts* and then fails
+     * asynchronously arrives here, and nothing undid it: the creator's
+     * balance stayed down, platform cash stayed up, and no payout existed
+     * to explain either. Their money was simply gone.
+     *
+     * Keyed off the withdrawal so a redelivered failure cannot credit
+     * twice, and scoped to a withdrawal that is not already resolved.
+     */
+    if (!event.providerRef) return 'IGNORED';
+
+    const withdrawal = await this.prisma.withdrawal.findFirst({
+      where: { providerTxId: event.providerRef },
+      select: { id: true, userId: true, amount: true, currency: true, status: true },
+    });
+    if (!withdrawal) return 'IGNORED';
+    // Already settled or already reversed: leave it alone.
+    if (withdrawal.status !== TransactionStatus.PENDING && withdrawal.status !== TransactionStatus.PROCESSING) {
+      return 'IGNORED';
+    }
+
+    const available = await this.ledger.accountFor({
+      type: LedgerAccountType.USER_AVAILABLE,
+      userId: withdrawal.userId,
+      currency: withdrawal.currency,
+    });
+    const cash = await this.ledger.accountFor({
+      type: LedgerAccountType.PLATFORM_CASH,
+      currency: withdrawal.currency,
+    });
+
+    await this.ledger.post({
+      // The same key `requestPayout` uses for its synchronous reversal, so
+      // the two paths cannot both refund the same withdrawal.
+      idempotencyKey: `withdrawal-reversal:${withdrawal.id}`,
+      description: 'Payout failed at the provider; reservation returned',
+      refType: 'withdrawal',
+      refId: withdrawal.id,
+      currency: withdrawal.currency,
+      legs: [
+        { accountId: cash, direction: LedgerDirection.DEBIT, amount: withdrawal.amount },
+        { accountId: available, direction: LedgerDirection.CREDIT, amount: withdrawal.amount },
+      ],
+    });
+
+    await this.prisma.withdrawal.updateMany({
+      where: { id: withdrawal.id, status: { in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING] } },
+      data: {
+        status: TransactionStatus.FAILED,
+        failedReason: 'The payout failed at the provider. The amount is back in your balance.',
+      },
+    });
+
+    // The wallet cache mirrors the ledger; leaving it down would show the
+    // creator a balance they can no longer spend.
+    await this.prisma.wallet.updateMany({
+      where: { userId: withdrawal.userId },
+      data: { balance: { increment: withdrawal.amount } },
+    });
+
+    return 'PROCESSED';
   }
 }

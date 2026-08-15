@@ -1,0 +1,191 @@
+import { createHmac } from 'crypto';
+
+import { paiseToRupeeString } from '../src/payments/cashfree.provider';
+import type {
+  IntentResult,
+  NormalisedEvent,
+  PaymentProvider,
+  TransferResult,
+} from '../src/payments/payment-provider.interface';
+
+/**
+ * A payment provider that behaves like one, for tests.
+ *
+ * The e2e suite used a stub whose `verifyWebhook` threw, so the funding half of
+ * the deal loop was verified by the test calling `ledger.post()` itself. That
+ * proves the ledger works. It proves nothing about the path money actually
+ * takes — signature verification, event normalisation, the webhook handler, the
+ * escrow transition — none of which had ever run end to end.
+ *
+ * Two rules make this a stand-in rather than a shortcut:
+ *
+ * **It records what it was asked for.** A webhook is built from the order the
+ * application created, not from figures the test makes up. So a test cannot
+ * accidentally confirm a payment for an amount nobody requested — that has to
+ * be done deliberately, by overriding, which is exactly what the mismatch tests
+ * do.
+ *
+ * **It signs for real.** The payloads are Cashfree-shaped and signed with the
+ * documented scheme, and the application verifies them with the real
+ * `CashfreeProvider.verifyWebhook`. Nothing about the security boundary is
+ * mocked; only the outbound HTTP call is. That is the part credentials are
+ * needed for, and the part a sandbox would replace.
+ *
+ * What this does NOT prove: that Cashfree's real API accepts our request
+ * shapes, or that their real webhooks look like these. Only a sandbox with
+ * credentials can say that.
+ */
+
+/** The secret both sides use. Test-only; `setup-env.ts` sets the same value. */
+export const MOCK_WEBHOOK_SECRET = 'e2e-cashfree-secret-not-for-production';
+
+type RecordedOrder = {
+  orderId: string;
+  amount: bigint;
+  currency: string;
+  metadata: Record<string, string>;
+};
+
+export class MockPaymentProvider implements PaymentProvider {
+  readonly name = 'cashfree';
+
+  /** Every order the application asked for, keyed the way Cashfree keys them. */
+  readonly orders = new Map<string, RecordedOrder>();
+  readonly transfers: { transferId: string; amount: bigint }[] = [];
+
+  isConfigured(): boolean {
+    return true;
+  }
+
+  /** The same sanitising the real adapter does, so ids match what it would send. */
+  private orderIdFor(idempotencyKey: string): string {
+    return idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 45);
+  }
+
+  async createIntent(params: {
+    money: { amount: bigint; currency: string };
+    metadata: Record<string, string>;
+    idempotencyKey: string;
+  }): Promise<IntentResult> {
+    // Cashfree refuses an order without these, and the real adapter throws
+    // before calling out. Keeping that here is the only reason a missing phone
+    // is caught by a test rather than by the first live payment.
+    if (!params.metadata.userId || !params.metadata.customerPhone) {
+      throw new Error('Cashfree requires customer_id and customer_phone on an order');
+    }
+
+    const orderId = this.orderIdFor(params.idempotencyKey);
+    // A repeated order id is the same order, which is what makes a retry safe.
+    if (!this.orders.has(orderId)) {
+      this.orders.set(orderId, {
+        orderId,
+        amount: params.money.amount,
+        currency: params.money.currency,
+        metadata: params.metadata,
+      });
+    }
+
+    return {
+      providerRef: orderId,
+      clientSecret: `session_${orderId}`,
+      // Never 'succeeded': an order is not a payment.
+      status: 'processing',
+    };
+  }
+
+  async createTransfer(params: {
+    money: { amount: bigint; currency: string };
+    idempotencyKey: string;
+  }): Promise<TransferResult> {
+    const transferId = params.idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+    this.transfers.push({ transferId, amount: params.money.amount });
+    return { providerRef: transferId, status: 'pending' };
+  }
+
+  async refund(params: { idempotencyKey: string }): Promise<{ providerRef: string }> {
+    return { providerRef: `refund_${params.idempotencyKey}` };
+  }
+
+  /**
+   * Never called in the e2e flow.
+   *
+   * The webhook controller depends on the concrete `CashfreeProvider`, so the
+   * real verification runs against these payloads. That is deliberate: the
+   * signature check is the authentication for an unauthenticated,
+   * money-moving endpoint, and mocking it would remove the only thing worth
+   * testing about it.
+   */
+  verifyWebhook(): NormalisedEvent {
+    throw new Error('The real CashfreeProvider verifies these payloads; use signWebhook()');
+  }
+
+  /** The order the application created for this escrow, or undefined. */
+  orderForEscrow(escrowId: string): RecordedOrder | undefined {
+    return [...this.orders.values()].find((o) => o.metadata.escrowId === escrowId);
+  }
+
+  reset(): void {
+    this.orders.clear();
+    this.transfers.length = 0;
+  }
+}
+
+type Overrides = {
+  /** Paise. Defaults to what the order was created for. */
+  amount?: bigint;
+  currency?: string;
+  /** Cashfree's payment id, which is the event's idempotency key. */
+  paymentId?: string;
+  /** Replaces order_tags wholesale, for testing an unknown escrow. */
+  metadata?: Record<string, string>;
+};
+
+/**
+ * A Cashfree payment webhook for an order the application actually created.
+ *
+ * The amount and tags come from the recorded order, so a success webhook says
+ * what the application asked to be paid. Overrides exist for the tests that
+ * need a payload deliberately at odds with it.
+ */
+export function paymentWebhook(
+  order: RecordedOrder,
+  outcome: 'success' | 'failed',
+  over: Overrides = {},
+): Record<string, unknown> {
+  const amount = over.amount ?? order.amount;
+  return {
+    type: outcome === 'success' ? 'PAYMENT_SUCCESS_WEBHOOK' : 'PAYMENT_FAILED_WEBHOOK',
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: order.orderId,
+        order_amount: Number(paiseToRupeeString(amount)),
+        order_currency: over.currency ?? order.currency,
+        order_tags: over.metadata ?? order.metadata,
+      },
+      payment: {
+        cf_payment_id: over.paymentId ?? `cfpay_${order.orderId}`,
+        payment_amount: Number(paiseToRupeeString(amount)),
+        payment_status: outcome === 'success' ? 'SUCCESS' : 'FAILED',
+      },
+    },
+  };
+}
+
+/**
+ * Signs a payload the way Cashfree does: HMAC-SHA256 over `timestamp + rawBody`,
+ * base64.
+ *
+ * Returns the exact bytes to send, because the signature is over those bytes.
+ * Re-serialising the object on the way out — which `supertest.send(object)`
+ * would do — can reorder keys and invalidate a signature that was correct.
+ */
+export function signWebhook(
+  payload: unknown,
+  secret: string = MOCK_WEBHOOK_SECRET,
+  timestamp: string = String(Date.now()),
+): { body: string; signature: string; timestamp: string } {
+  const body = JSON.stringify(payload);
+  const signature = createHmac('sha256', secret).update(timestamp + body).digest('base64');
+  return { body, signature, timestamp };
+}

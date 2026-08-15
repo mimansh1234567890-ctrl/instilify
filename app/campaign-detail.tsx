@@ -38,7 +38,9 @@ export default function CampaignDetailScreen() {
   const [remote, setRemote] = useState<any>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [pendingEscrow, setPendingEscrow] = useState<{ id: string; sessionId: string; amount: number } | null>(null);
+  const [pendingEscrow, setPendingEscrow] = useState<
+    { id: string; sessionId: string; amount: number; failed?: boolean } | null
+  >(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
 
   /**
@@ -58,6 +60,12 @@ export default function CampaignDetailScreen() {
         showToast('success', 'Payment confirmed', 'The money is now held in escrow.');
         setPendingEscrow(null);
         setRemote(await api.getCampaign(String(id)));
+      } else if (status.lastPaymentFailed) {
+        // A refused card and a bank still deciding used to look identical here,
+        // so a brand could wait on a payment that had already failed.
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setPendingEscrow({ ...pendingEscrow, failed: true });
+        showToast('error', 'Payment did not go through', 'Nothing has been held. You can try again.');
       } else {
         showToast(
           'info',
@@ -406,18 +414,25 @@ export default function CampaignDetailScreen() {
         {/* Tab Content */}
         {pendingEscrow && activeTab === 'overview' && (
           <View style={s.pendingCard}>
-            <Ionicons name="hourglass-outline" size={18} color={palette.amber} />
+            <Ionicons
+              name={pendingEscrow.failed ? 'alert-circle-outline' : 'hourglass-outline'}
+              size={18}
+              color={pendingEscrow.failed ? palette.danger : palette.amber}
+            />
             <View style={{ flex: 1 }}>
               <Text style={s.pendingTitle}>
-                {money(fromMinor(pendingEscrow.amount))} reserved — not paid yet
+                {pendingEscrow.failed
+                  ? `${money(fromMinor(pendingEscrow.amount))} — payment did not go through`
+                  : `${money(fromMinor(pendingEscrow.amount))} reserved — not paid yet`}
               </Text>
               <Text style={s.pendingBody}>
-                Card and UPI checkout is not built into the app yet, so this escrow is waiting for
-                payment. Nothing is released to the creator until it arrives.
+                {pendingEscrow.failed
+                  ? 'The provider told us the payment was not completed, so nothing has been held and the creator has not been told to start. You can try funding again.'
+                  : 'Card and UPI checkout is not built into the app yet, so this escrow is waiting for payment. Nothing is released to the creator until it arrives.'}
               </Text>
               <TouchableOpacity onPress={checkPayment} disabled={checkingPayment} style={s.pendingBtn}>
                 <Text style={s.pendingBtnText}>
-                  {checkingPayment ? 'Checking…' : 'I have paid — check now'}
+                  {checkingPayment ? 'Checking…' : pendingEscrow.failed ? 'Check again' : 'I have paid — check now'}
                 </Text>
               </TouchableOpacity>
             </View>

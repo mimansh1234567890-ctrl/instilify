@@ -1,4 +1,7 @@
-import { paiseToRupeeString, rupeesToPaise } from '../cashfree.provider';
+import { createHmac } from 'crypto';
+
+import { CashfreeProvider, paiseToRupeeString, rupeesToPaise } from '../cashfree.provider';
+import { ProviderNotConfiguredError } from '../payment-provider.interface';
 
 /**
  * The unit boundary, which is the sharpest edge in the Cashfree adapter.
@@ -63,5 +66,130 @@ describe('rupeesToPaise', () => {
     for (const paise of [100n, 1_000n, 10_000n, 500_000n, 2_000_000n, 10_000_000n, 1n, 99n, 1_900_000n]) {
       expect(rupeesToPaise(paiseToRupeeString(paise))).toBe(paise);
     }
+  });
+});
+
+/**
+ * The signature is the authentication.
+ *
+ * `/webhooks/cashfree` sits outside every guard — it has to, because the caller
+ * is Cashfree and not a user — and it moves money. So this HMAC is the entire
+ * access control on the funding path, and until now it had no tests at all.
+ *
+ * Cashfree signs `timestamp + rawBody` with the client secret, base64.
+ */
+describe('verifyWebhook', () => {
+  const SECRET = 'test-webhook-secret';
+  const provider = new CashfreeProvider({
+    get: (key: string) =>
+      ({ CASHFREE_CLIENT_ID: 'test-id', CASHFREE_CLIENT_SECRET: SECRET })[key],
+  } as never);
+
+  const payload = {
+    type: 'PAYMENT_SUCCESS_WEBHOOK',
+    data: {
+      order: {
+        order_id: 'order_1',
+        order_amount: 3000,
+        order_currency: 'INR',
+        order_tags: { escrowId: 'esc-1', campaignId: 'camp-1' },
+      },
+      payment: { cf_payment_id: 'cfpay_1', payment_amount: 3000 },
+    },
+  };
+
+  const sign = (body: string, timestamp: string, secret = SECRET) =>
+    createHmac('sha256', secret).update(timestamp + body).digest('base64');
+
+  const deliver = (
+    over: { body?: string; timestamp?: string; signature?: string } = {},
+  ) => {
+    const body = over.body ?? JSON.stringify(payload);
+    const timestamp = over.timestamp ?? '1755000000';
+    return provider.verifyWebhook(
+      Buffer.from(body),
+      over.signature ?? sign(body, timestamp),
+      timestamp,
+    );
+  };
+
+  it('accepts a correctly signed event', () => {
+    expect(deliver().type).toBe('payment.succeeded');
+  });
+
+  it('reads the amount in paise, not rupees', () => {
+    // The whole file exists because these are not the same number.
+    expect(deliver().money).toEqual({ amount: 300_000n, currency: 'INR' });
+  });
+
+  it('carries the order tags through as metadata', () => {
+    // This is how the handler knows which escrow was paid for. Losing it would
+    // fund nothing and look like success.
+    expect(deliver().metadata).toEqual({ escrowId: 'esc-1', campaignId: 'camp-1' });
+  });
+
+  it('uses the provider payment id as the event id', () => {
+    // Which is the idempotency key for a redelivery.
+    expect(deliver().id).toBe('cfpay_1');
+  });
+
+  it('rejects a signature made with a different secret', () => {
+    expect(() => deliver({ signature: sign(JSON.stringify(payload), '1755000000', 'wrong') })).toThrow(
+      'Invalid webhook signature',
+    );
+  });
+
+  it('rejects a body changed after signing', () => {
+    // The attack this exists to stop: a genuine ₹3,000 payload edited to
+    // ₹300,000 in transit.
+    const signature = sign(JSON.stringify(payload), '1755000000');
+    const tampered = JSON.stringify({
+      ...payload,
+      data: { ...payload.data, payment: { cf_payment_id: 'cfpay_1', payment_amount: 300000 } },
+    });
+    expect(() => deliver({ body: tampered, signature })).toThrow('Invalid webhook signature');
+  });
+
+  it('rejects a valid body replayed under a new timestamp', () => {
+    // The timestamp is inside the signed payload, which is the property that
+    // makes an intercepted body worthless later.
+    const signature = sign(JSON.stringify(payload), '1755000000');
+    expect(() => deliver({ timestamp: String(Date.now()), signature })).toThrow(
+      'Invalid webhook signature',
+    );
+  });
+
+  it('rejects an event with no timestamp rather than signing without one', () => {
+    expect(() =>
+      provider.verifyWebhook(Buffer.from(JSON.stringify(payload)), 'whatever', undefined),
+    ).toThrow('Missing webhook timestamp');
+  });
+
+  it('rejects a signature of the wrong length without comparing bytes', () => {
+    // timingSafeEqual throws on mismatched lengths; the guard in front of it is
+    // what turns that into a refusal rather than a 500.
+    expect(() => deliver({ signature: 'short' })).toThrow('Invalid webhook signature');
+  });
+
+  it('refuses to verify anything when no secret is configured', () => {
+    const unconfigured = new CashfreeProvider({ get: () => undefined } as never);
+    expect(() => unconfigured.verifyWebhook(Buffer.from('{}'), 'sig', '1')).toThrow(
+      ProviderNotConfiguredError,
+    );
+  });
+
+  it('normalises a failed payment rather than treating it as unknown', () => {
+    const failed = JSON.stringify({ ...payload, type: 'PAYMENT_FAILED_WEBHOOK' });
+    expect(deliver({ body: failed }).type).toBe('payment.failed');
+  });
+
+  it('treats an abandoned checkout as a failed payment', () => {
+    const dropped = JSON.stringify({ ...payload, type: 'PAYMENT_USER_DROPPED_WEBHOOK' });
+    expect(deliver({ body: dropped }).type).toBe('payment.failed');
+  });
+
+  it('marks an event type it does not model as unknown rather than guessing', () => {
+    const odd = JSON.stringify({ ...payload, type: 'SOME_NEW_WEBHOOK' });
+    expect(deliver({ body: odd }).type).toBe('unknown');
   });
 });

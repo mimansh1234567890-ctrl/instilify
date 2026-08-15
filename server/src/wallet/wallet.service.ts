@@ -306,29 +306,38 @@ export class WalletService {
       data: { paymentIntentId: paymentIntent.providerRef },
     });
 
+    /**
+     * `funding_started`, not `funded`.
+     *
+     * This said `escrow.funded` and ran here, where nothing has been paid — so
+     * the audit log, the one record you would open to investigate a payment
+     * dispute, asserted that money had arrived at the moment an order was
+     * created. The real `escrow.funded` is written by the webhook handler, when
+     * the provider confirms it.
+     */
     await this.audit.record({
       userId: brandUserId,
-      action: 'escrow.funded',
+      action: 'escrow.funding_started',
       resourceType: 'escrow',
       resourceId: escrow.id,
-      metadata: { campaignId, creatorId: creatorUserId, amount: minor.toString() },
+      metadata: {
+        campaignId,
+        creatorId: creatorUserId,
+        amount: minor.toString(),
+        paymentIntentId: paymentIntent.providerRef,
+      },
     });
 
     /**
-     * The creator can now safely start.
+     * The creator is deliberately not told yet.
      *
-     * Knowing the money is actually held is the whole reason escrow exists —
-     * and nothing told them, so a creator either started on trust or waited on
-     * a message that was never coming.
+     * This sent "The money is in escrow — ₹X is being held for you" right here,
+     * against a row that is still PENDING_PAYMENT. Nothing had been paid: the
+     * brand had opened a checkout, and might close it. A creator reading that
+     * starts work on money that does not exist, which is the exact promise
+     * escrow exists to make honestly. The notification now goes out from the
+     * webhook, once the payment is confirmed.
      */
-    await this.notifier.notify({
-      userId: creatorUserId,
-      key: `escrow.funded:${escrow.id}`,
-      type: NotificationType.ESCROW,
-      title: 'The money is in escrow',
-      body: `${fromMinor(creatorAmount)} is being held for you on this campaign. It is released as your work is approved.`,
-      data: { escrowId: escrow.id, campaignId },
-    });
 
     await this.prisma.transaction.create({
       data: {
@@ -456,11 +465,29 @@ export class WalletService {
     if (escrow.brandId !== userId && escrow.creatorId !== userId) {
       throw new NotFoundException('Escrow not found');
     }
+
+    /**
+     * Waiting and refused are different answers.
+     *
+     * `funded: false` covers both, and the screen showed the same "waiting for
+     * payment" for each — so a brand whose card was declined twenty minutes ago
+     * saw exactly what a brand whose bank is still deciding sees, with nothing
+     * to do about it. The escrow itself stays PENDING_PAYMENT either way,
+     * because the deal is still fundable; what differs is the last attempt.
+     */
+    const lastAttempt = await this.prisma.transaction.findFirst({
+      where: { referenceType: 'escrow', referenceId: escrow.id, type: TransactionType.ESCROW_FUND },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true },
+    });
+
     return {
       escrowId: escrow.id,
       campaignId: escrow.campaignId,
       status: escrow.status,
       funded: escrow.status !== EscrowStatus.PENDING_PAYMENT,
+      /** The provider said the payment did not complete. The brand can retry. */
+      lastPaymentFailed: lastAttempt?.status === TransactionStatus.FAILED,
       amount: escrow.amount,
     };
   }

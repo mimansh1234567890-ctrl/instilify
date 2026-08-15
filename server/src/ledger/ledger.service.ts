@@ -123,24 +123,58 @@ export class LedgerService {
       return already;
     }
 
-    this.count(params.refType, 'posted');
-    return this.prisma.ledgerPosting.create({
-      data: {
-        idempotencyKey,
-        description: params.description ?? '',
-        refType: params.refType,
-        refId: params.refId,
-        entries: {
-          create: legs.map((leg) => ({
-            accountId: leg.accountId,
-            direction: leg.direction,
-            amount: leg.amount,
-            currency,
-          })),
+    try {
+      const posting = await this.prisma.ledgerPosting.create({
+        data: {
+          idempotencyKey,
+          description: params.description ?? '',
+          refType: params.refType,
+          refId: params.refId,
+          entries: {
+            create: legs.map((leg) => ({
+              accountId: leg.accountId,
+              direction: leg.direction,
+              amount: leg.amount,
+              currency,
+            })),
+          },
         },
-      },
-      include: { entries: true },
-    });
+        include: { entries: true },
+      });
+      this.count(params.refType, 'posted');
+      return posting;
+    } catch (err) {
+      /**
+       * Two deliveries of the same event, at the same moment.
+       *
+       * The check above is a read, so both see nothing and both insert. The
+       * unique index is what actually stops the second posting — it always
+       * did, and the money was never at risk. What it did *not* do was fail
+       * gracefully: the loser threw P2002 out of the webhook handler as a 500,
+       * the provider read that as "not delivered" and retried, and an
+       * operator reading the logs saw a database error on the funding path
+       * with no way to tell it apart from a real one.
+       *
+       * The constraint stays the protection. This just gives the loser the
+       * same answer the second-arriving delivery would have got a moment
+       * later.
+       */
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (err as { code?: string }).code === 'P2002'
+      ) {
+        const winner = await this.prisma.ledgerPosting.findUnique({
+          where: { idempotencyKey },
+          include: { entries: true },
+        });
+        if (winner) {
+          this.count(params.refType, 'duplicate');
+          return winner;
+        }
+      }
+      throw err;
+    }
   }
 
   /**
