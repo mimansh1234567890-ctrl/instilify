@@ -40,6 +40,8 @@ class UpdateBrandProfileDto {
 }
 
 class UpdateCreatorProfileDto {
+  /** A screenshot of the creator's own analytics, uploaded through /uploads. */
+  @IsOptional() @IsUrl({ require_tld: false }) followerProofUrl?: string;
   @IsOptional() @IsString() @Length(0, 60) niche?: string;
   @IsOptional() @IsString() @Length(0, 60) category?: string;
   @IsOptional() @IsInt() @Min(0) totalFollowers?: number;

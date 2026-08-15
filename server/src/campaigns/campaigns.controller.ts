@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { BRIEF_TEMPLATES } from './brief-templates';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -82,6 +83,19 @@ export class CampaignsController {
   @Get('mine')
   async findMine(@Req() req: any, @Query('page') page?: number) {
     return this.campaignsService.findAll({ brandId: req.user.id, page });
+  }
+
+  // Declared above `:id` on purpose: Nest matches in order, so a literal
+  // segment placed after the wildcard is swallowed by it — the route existed
+  // and answered with a campaign lookup for an id of "brief-templates".
+  @Get('brief-templates')
+  @ApiOperation({
+    summary: 'Starting points for a campaign brief',
+    description:
+      'Plain text a human wrote, not generated copy. A brief becomes a contract term, which is the wrong place for invention.',
+  })
+  briefTemplates() {
+    return BRIEF_TEMPLATES;
   }
 
   @Get(':id')

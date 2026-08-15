@@ -94,6 +94,34 @@ async function reg(role: string, tag: string) {
   const hidden = await fetch(`${API}/c/${handle}`).then((r) => r.text());
   ok('and can be taken down again', !hidden.includes(SECRET_URL), 'asset removed');
 
+  // ── self-declared reach (#7) ──
+  console.log('\n── reach, stated by the creator ──');
+  await api('/users/me/creator-profile', {
+    method: 'PUT',
+    token: c.token,
+    body: { totalFollowers: 52000, instagramHandle: 'cardcreator', followerProofUrl: 'https://cdn.example.com/proof.png' },
+  });
+  const reach = await fetch(`${API}/c/${handle}`).then((r) => r.text());
+  ok('reach appears on the card', reach.includes('52,000'), 'follower figure shown');
+  ok('labelled as not verified', /not verified/i.test(reach), 'stated plainly');
+  ok('says Instilify does not connect to Instagram', /does not connect to Instagram/i.test(reach), 'no implied verification');
+  ok('links the proof screenshot', reach.includes('proof.png'), 'brand can judge it');
+  ok('shows when the claim was last updated', /Last updated/.test(reach), 'staleness visible');
+
+  // ── brief templates (#8) ──
+  console.log('\n── brief templates ──');
+  const tpl = await api('/campaigns/brief-templates', { token: b.token });
+  ok('five templates are offered', Array.isArray(tpl.body) && tpl.body.length === 5, `${tpl.body?.length} templates`);
+  const ugc = (tpl.body ?? []).find((t: any) => t.id === 'ugc-ad');
+  ok('each carries a usable brief', !!ugc?.brief && ugc.brief.length > 200, `${ugc?.brief?.length} chars`);
+  ok('and suggested milestones', Array.isArray(ugc?.milestones) && ugc.milestones.length > 0, `${ugc?.milestones?.length}`);
+  ok(
+    'the brief tells the creator what NOT to do',
+    /PLEASE DO NOT/.test(ugc?.brief ?? ''),
+    'the section that prevents revision rounds',
+  );
+  ok('usage rights are called out', !!ugc?.usageRightsHint, ugc?.usageRightsHint?.slice(0, 40) + '…');
+
   const missing = await fetch(`${API}/c/nobody-${s}`);
   ok('an unknown handle is a 404', missing.status === 404, `HTTP ${missing.status}`);
 

@@ -53,6 +53,8 @@ export class CreatorCardService {
             locationCity: true,
             instagramHandle: true,
             youtubeHandle: true,
+            followerProofUrl: true,
+            followersUpdatedAt: true,
           },
         },
       },
@@ -171,6 +173,24 @@ export class CreatorCardService {
       ${(p?.platforms ?? []).map((x) => `<span class="chip">${esc(String(x))}</span>`).join('')}
       ${p?.ratePerPost && p.ratePerPost > 0n ? `<span class="chip">From ₹${fromMinor(p.ratePerPost).toLocaleString('en-IN')} / post</span>` : ''}
     </div>
+
+    ${
+      p?.totalFollowers
+        ? `<h2>Reach — stated by the creator</h2>
+           <table>
+             <tr><td>Followers${p.instagramHandle ? ' · @' + esc(p.instagramHandle) : ''}</td><td>${p.totalFollowers.toLocaleString('en-IN')}</td></tr>
+             ${p.followersUpdatedAt ? `<tr><td>Last updated</td><td>${new Date(p.followersUpdatedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</td></tr>` : ''}
+           </table>
+           <p class="scoreNote">
+             Instilify does not connect to Instagram or YouTube, so this figure is typed in by the
+             creator and is <strong>not verified</strong>.${
+               p.followerProofUrl
+                 ? ` They have attached <a href="${esc(p.followerProofUrl)}" rel="noopener noreferrer">a screenshot of their analytics</a> — judge it for yourself.`
+                 : ' No screenshot attached.'
+             }
+           </p>`
+        : ''
+    }
 
     ${
       reputation.rated

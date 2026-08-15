@@ -497,13 +497,24 @@ model CreatorProfile {
 
   // Social handles
   instagramHandle    String?
-  instagramFollowers Int     @default(0)
+  instagramFollowers Int       @default(0)
   tiktokHandle       String?
-  tiktokFollowers    Int     @default(0)
+  tiktokFollowers    Int       @default(0)
   youtubeHandle      String?
-  youtubeSubscribers Int     @default(0)
+  youtubeSubscribers Int       @default(0)
   twitterHandle      String?
-  twitterFollowers   Int     @default(0)
+  twitterFollowers   Int       @default(0)
+  /// A screenshot of the creator's own analytics.
+  ///
+  /// Follower counts here are **typed in by the creator**, because Instagram
+  /// data is not connected and pretending otherwise would be the worst kind of
+  /// fake number — one a brand spends money on. The proof image is what makes
+  /// a self-declared figure worth anything: a brand can look at it and decide
+  /// for itself. Nothing on the platform treats these as verified.
+  followerProofUrl   String?
+  /// When the creator last said what their reach was, so a brand can see how
+  /// stale the claim is.
+  followersUpdatedAt DateTime?
   linkedinUrl        String?
 
   // Audience demographics

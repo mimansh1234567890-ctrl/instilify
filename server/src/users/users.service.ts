@@ -85,6 +85,8 @@ export class UsersService {
     'niche', 'category', 'totalFollowers', 'avgEngagement', 'ratePerPost',
     'platforms', 'locationCountry', 'locationCity',
     'instagramHandle', 'tiktokHandle', 'youtubeHandle',
+    // Self-declared reach, with a screenshot a brand can judge for itself.
+    'followerProofUrl',
   ] as const;
 
   /**
@@ -111,6 +113,15 @@ export class UsersService {
 
   async updateCreatorProfile(userId: string, input: Record<string, unknown>) {
     const data: Record<string, unknown> = {};
+    /**
+     * Stamp when a reach claim was last made.
+     *
+     * Follower counts here are typed in by the creator — Instagram data is not
+     * connected, and a number a brand spends money on is the worst possible
+     * place to imply verification. The date is what lets a brand see that a
+     * "500k" claim is eighteen months old.
+     */
+    if (input.totalFollowers !== undefined) data.followersUpdatedAt = new Date();
     for (const field of UsersService.EDITABLE_CREATOR_FIELDS) {
       if (input?.[field] !== undefined) data[field] = input[field];
     }

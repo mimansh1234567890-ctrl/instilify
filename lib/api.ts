@@ -505,6 +505,26 @@ class ApiClient {
 
   // ── Milestones ──
 
+  /**
+   * Starting points for a brief.
+   *
+   * Plain text a human wrote, not generated copy — a brief becomes a contract
+   * term, and that is the wrong place for invention.
+   */
+  getBriefTemplates(): Promise<
+    {
+      id: string;
+      label: string;
+      description: string;
+      brief: string;
+      milestones: { title: string; description: string }[];
+      usageRightsHint: string;
+      revisionsHint: number;
+    }[]
+  > {
+    return this.request('/campaigns/brief-templates');
+  }
+
   /** Milestones on a campaign the caller is party to. */
   getCampaignMilestones(campaignId: string): Promise<Milestone[]> {
     return this.request(`/campaigns/${campaignId}/milestones`);
