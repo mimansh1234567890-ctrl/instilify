@@ -1,6 +1,13 @@
 import { createHmac } from 'crypto';
 
-import { CashfreeProvider, paiseToRupeeString, rupeesToPaise } from '../cashfree.provider';
+import {
+  CashfreeProvider,
+  normalisePhone,
+  paiseToRupeeString,
+  providerRefFor,
+  rupeesToPaise,
+} from '../cashfree.provider';
+import { beneficiaryName } from '../../wallet/cashfree-payouts.service';
 import { ProviderNotConfiguredError } from '../payment-provider.interface';
 
 /**
@@ -191,5 +198,81 @@ describe('verifyWebhook', () => {
   it('marks an event type it does not model as unknown rather than guessing', () => {
     const odd = JSON.stringify({ ...payload, type: 'SOME_NEW_WEBHOOK' });
     expect(deliver({ body: odd }).type).toBe('unknown');
+  });
+});
+
+/**
+ * The identifiers Cashfree will actually accept.
+ *
+ * Every case here is a documented constraint that the adapter violated, and
+ * none of them could fail locally: without credentials the request is never
+ * sent, so the first real sandbox call would have been the first time any of
+ * it was checked.
+ */
+describe('providerRefFor', () => {
+  const camp = '3f2a1b4c-5d6e-7f80-9a1b-2c3d4e5f6071';
+  const key = (creator: string, amount: number) => `escrow-fund:${camp}:${creator}:${amount}`;
+
+  it('does not collide for two creators on one campaign', () => {
+    // The bug: the funding key is 92 characters and slicing to 45 cut off the
+    // creator and the amount, leaving only the prefix and part of the campaign
+    // id. Cashfree deduplicates on order_id, so the second creator's payment
+    // would have collided with the first's.
+    const a = providerRefFor(key('11111111-2222-3333-4444-555555555555', 300_000), 45);
+    const b = providerRefFor(key('99999999-8888-7777-6666-555555555555', 900_000), 45);
+    expect(a).not.toBe(b);
+  });
+
+  it('stays inside the length Cashfree allows', () => {
+    expect(providerRefFor(key('11111111-2222-3333-4444-555555555555', 300_000), 45).length)
+      .toBeLessThanOrEqual(45);
+    expect(providerRefFor(`withdrawal:${camp}`, 40).length).toBeLessThanOrEqual(40);
+  });
+
+  it('is stable, so a retry is the same order rather than a second one', () => {
+    const k = key('11111111-2222-3333-4444-555555555555', 300_000);
+    expect(providerRefFor(k, 45)).toBe(providerRefFor(k, 45));
+  });
+
+  it('leaves a short key readable', () => {
+    expect(providerRefFor('escrow-fund:abc:def:100', 45)).toBe('escrow-fund_abc_def_100');
+  });
+
+  it('emits only characters Cashfree accepts', () => {
+    const long = providerRefFor(key('11111111-2222-3333-4444-555555555555', 300_000), 45);
+    expect(long).toMatch(/^[a-zA-Z0-9_]+$/);
+  });
+});
+
+describe('normalisePhone', () => {
+  it('passes a bare ten-digit number through', () => {
+    expect(normalisePhone('9999999999')).toBe('9999999999');
+  });
+
+  it('strips a country code, which Cashfree rejects', () => {
+    expect(normalisePhone('+91 99999 99999')).toBe('9999999999');
+    expect(normalisePhone('919999999999')).toBe('9999999999');
+  });
+
+  it('strips a leading trunk zero', () => {
+    expect(normalisePhone('09999999999')).toBe('9999999999');
+  });
+
+  it('leaves anything ambiguous alone rather than inventing a number', () => {
+    // Cashfree's own error is more useful than a number this function made up.
+    expect(normalisePhone('12345')).toBe('12345');
+  });
+});
+
+describe('beneficiaryName', () => {
+  it('strips what Cashfree refuses — it allows only letters and spaces', () => {
+    // The caller falls back to the user's email when no name is set, and every
+    // email has an @ and a dot, so those registrations were rejected outright.
+    expect(beneficiaryName('creator@example.com')).toBe('creator example com');
+    expect(beneficiaryName('Priya Sharma 2')).toBe('Priya Sharma');
+  });
+
+  it('never sends an empty name', () => {
+    expect(beneficiaryName('12345')).toBe('Creator');
   });
 });

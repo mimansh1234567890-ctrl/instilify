@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { ProviderNotConfiguredError } from '../payments/payment-provider.interface';
+import { normalisePhone } from '../payments/cashfree.provider';
 
 /**
  * Registering a creator as a payout beneficiary.
@@ -20,6 +21,23 @@ import { ProviderNotConfiguredError } from '../payments/payment-provider.interfa
  * **Not verified against a sandbox** — no credentials exist. Written to the
  * documented API; nothing reports success it did not observe.
  */
+
+/**
+ * Cashfree's `beneficiary_name` accepts **only alphabets and whitespace**.
+ *
+ * The caller falls back to the user's email when no name is set, and an email
+ * always contains `@` and `.` — so those registrations would have been
+ * rejected outright. Names with digits or punctuation would too. Stripping is
+ * safe here because this field is a display label on Cashfree's side; the
+ * account details are what identify the destination.
+ *
+ * An empty result is not sent as an empty string: that would be a different
+ * rejection with a less useful message.
+ */
+export function beneficiaryName(raw: string): string {
+  const cleaned = raw.replace(/[^A-Za-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (cleaned || 'Creator').slice(0, 100);
+}
 
 export type BeneficiaryDetails = {
   name: string;
@@ -40,10 +58,18 @@ export class CashfreePayoutsService {
     return !!this.config.get<string>('CASHFREE_CLIENT_ID') && !!this.config.get<string>('CASHFREE_CLIENT_SECRET');
   }
 
+  /**
+   * Payouts V2. The `payout-gamma` / `payout-api` hosts this used are V1.
+   *
+   * The body below is a V2 body — `beneficiary_instrument_details` does not
+   * exist in V1 — and the header pins a V2 version, so every call was going to
+   * the wrong host. Nothing could surface that locally: without credentials the
+   * request is never made.
+   */
   private base(): string {
     return this.config.get<string>('CASHFREE_ENV') === 'production'
-      ? 'https://payout-api.cashfree.com'
-      : 'https://payout-gamma.cashfree.com';
+      ? 'https://api.cashfree.com/payout'
+      : 'https://sandbox.cashfree.com/payout';
   }
 
   private headers(): Record<string, string> {
@@ -72,20 +98,27 @@ export class CashfreePayoutsService {
       throw new BadRequestException('Provide either a bank account with IFSC, or a UPI ID');
     }
 
-    const beneficiaryId = `creator_${userId}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 50);
+    /**
+     * Cashfree allows alphanumerics, underscore, pipe and dot in a
+     * `beneficiary_id` — **not hyphen**. This kept hyphens, and every id is
+     * `creator_<uuid>`, so every id contained four of them and every
+     * registration would have been rejected. Replacing them keeps the id
+     * deterministic and still one-to-one with the user.
+     */
+    const beneficiaryId = `creator_${userId}`.replace(/[^a-zA-Z0-9_.|]/g, '_').slice(0, 50);
 
     const res = await fetch(`${this.base()}/beneficiary`, {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify({
         beneficiary_id: beneficiaryId,
-        beneficiary_name: details.name,
+        beneficiary_name: beneficiaryName(details.name),
         beneficiary_instrument_details: hasBank
           ? { bank_account_number: details.bankAccount, bank_ifsc: details.ifsc }
           : { vpa: details.vpa },
         beneficiary_contact_details: {
           beneficiary_email: details.email,
-          beneficiary_phone: details.phone,
+          beneficiary_phone: normalisePhone(details.phone),
         },
       }),
     });

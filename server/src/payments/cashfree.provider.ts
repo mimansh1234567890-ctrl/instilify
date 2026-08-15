@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 
 import {
   ProviderNotConfiguredError,
@@ -34,6 +34,49 @@ import {
  * observe; every method surfaces the provider's own response or throws. Treat
  * this as ready-to-test, not as tested — see docs/PAYMENTS.md.
  */
+
+/**
+ * Our idempotency key, as an identifier Cashfree will accept.
+ *
+ * Cashfree caps `order_id` at 45 characters and `transfer_id` at 40, and the
+ * adapter used to meet that with `.slice()`. Our funding key is
+ * `escrow-fund:<campaignId>:<creatorId>:<amount>` — 92 characters, of which the
+ * first 45 are the prefix and part of the campaign id. **The creator and the
+ * amount were being cut off entirely**, so two creators funded on the same
+ * campaign produced the same `order_id`, and Cashfree deduplicates on it: the
+ * second creator's payment would have collided with the first's.
+ *
+ * Hashing keeps the property that actually matters — the same funding attempt
+ * always produces the same identifier, so a retry is the same order rather than
+ * a second one — while fitting the limit. It also stops internal ids being
+ * legible in the provider's dashboard, which they had no reason to be.
+ *
+ * Short keys are passed through unchanged so ids stay readable when they fit.
+ */
+export function providerRefFor(idempotencyKey: string, maxLength: number): string {
+  const safe = idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (safe.length <= maxLength) return safe;
+  // 32 hex characters of SHA-256. Truncated, but a collision needs 2^64 keys.
+  const digest = createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 32);
+  return `if_${digest}`;
+}
+
+/**
+ * Cashfree requires a bare 10-digit Indian mobile number.
+ *
+ * The profile field does not enforce that, so a brand who typed their number
+ * with a country code would have had every order rejected. Only an unambiguous
+ * prefix is removed, and only when what is left is exactly ten digits;
+ * anything else is sent as-is so Cashfree's own error explains the problem
+ * rather than this function silently inventing a number.
+ */
+export function normalisePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) return digits;
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return phone;
+}
 
 /** Cashfree's event names, mapped to ours. */
 const EVENT_MAP: Record<string, NormalisedEventType> = {
@@ -94,10 +137,23 @@ export class CashfreeProvider implements PaymentProvider {
       : 'https://sandbox.cashfree.com/pg';
   }
 
+  /**
+   * Payouts V2, which is not on the host V1 used.
+   *
+   * `payout-gamma.cashfree.com` and `payout-api.cashfree.com` are the **V1**
+   * hosts. This adapter sends a V2 body (`beneficiary_details`,
+   * `beneficiary_instrument_details`) under a V2 `x-api-version` — to a V1
+   * host. Every payout call would have failed on the first real attempt, and
+   * the mismatch is invisible without credentials because the host is never
+   * reached.
+   *
+   * V2 lives under the same domain as the gateway:
+   * <https://www.cashfree.com/docs/api-reference/payouts/v2/beneficiary-v2/create-beneficiary-v2>
+   */
   private payoutBase(): string {
     return this.config.get<string>('CASHFREE_ENV') === 'production'
-      ? 'https://payout-api.cashfree.com'
-      : 'https://payout-gamma.cashfree.com';
+      ? 'https://api.cashfree.com/payout'
+      : 'https://sandbox.cashfree.com/payout';
   }
 
   private async call<T>(url: string, init: { method: string; body?: unknown; headers?: Record<string, string> }): Promise<T> {
@@ -149,12 +205,12 @@ export class CashfreeProvider implements PaymentProvider {
 
     const body = {
       // Deterministic, so a retry is the same order rather than a second one.
-      order_id: params.idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 45),
+      order_id: providerRefFor(params.idempotencyKey, 45),
       order_amount: Number(paiseToRupeeString(params.money.amount)),
       order_currency: params.money.currency.toUpperCase(),
       customer_details: {
         customer_id: customerId,
-        customer_phone: customerPhone,
+        customer_phone: normalisePhone(customerPhone),
         ...(params.metadata.customerEmail && { customer_email: params.metadata.customerEmail }),
       },
       order_meta: {
@@ -195,7 +251,7 @@ export class CashfreeProvider implements PaymentProvider {
   }): Promise<TransferResult> {
     const body = {
       // Cashfree deduplicates on transfer_id, so a retry cannot pay twice.
-      transfer_id: params.idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40),
+      transfer_id: providerRefFor(params.idempotencyKey, 40),
       transfer_amount: Number(paiseToRupeeString(params.money.amount)),
       beneficiary_details: { beneficiary_id: params.destinationAccountId },
       transfer_remarks: params.description.slice(0, 70),
@@ -209,7 +265,21 @@ export class CashfreeProvider implements PaymentProvider {
     return {
       providerRef: String(transfer.cf_transfer_id ?? transfer.transfer_id ?? body.transfer_id),
       // Cashfree settles asynchronously; the webhook confirms it.
-      status: transfer.status === 'SUCCESS' ? 'paid' : transfer.status === 'FAILED' ? 'failed' : 'pending',
+      /**
+       * Cashfree has ten transfer statuses, not three.
+       *
+       * Only SUCCESS was read as paid and only FAILED as failed, so REJECTED,
+       * MANUALLY_REJECTED and REVERSED — all terminal — were reported as
+       * pending. The webhook is still the authority (TRANSFER_REVERSED already
+       * maps to payout.failed), but a synchronous rejection should not be
+       * described as in-flight while we wait for an event that settles it.
+       */
+      status:
+        transfer.status === 'SUCCESS'
+          ? 'paid'
+          : ['FAILED', 'REJECTED', 'MANUALLY_REJECTED', 'REVERSED'].includes(transfer.status ?? '')
+            ? 'failed'
+            : 'pending',
     };
   }
 
@@ -221,7 +291,7 @@ export class CashfreeProvider implements PaymentProvider {
     if (!params.money) {
       throw new Error('Cashfree requires an explicit refund amount');
     }
-    const refundId = params.idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+    const refundId = providerRefFor(params.idempotencyKey, 40);
     const refund = await this.call<{ cf_refund_id?: string | number; refund_id?: string }>(
       `${this.pgBase()}/orders/${params.providerRef}/refunds`,
       {

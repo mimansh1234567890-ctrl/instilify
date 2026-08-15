@@ -569,3 +569,48 @@ describe('a settled payout', () => {
     expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Two deliveries of the same event, at the same instant.
+ *
+ * The lookup is a read, so both see nothing and both insert. The unique index
+ * refuses the second — correctly — but the error escaped as a 500, so Cashfree
+ * read a duplicate it had handled properly as a failed delivery and queued a
+ * retry. Surfaced by the e2e race test, which only failed under the load of a
+ * full suite run.
+ */
+describe('a webhook that races its own redelivery', () => {
+  const funding: NormalisedEvent = {
+    id: 'evt_race',
+    type: 'payment.succeeded',
+    providerRef: 'pi_race',
+    money: { amount: 1_000_000n, currency: 'INR' },
+    metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
+    raw: {},
+  };
+
+  function racing() {
+    const made = makeService();
+    made.prisma.webhookEvent.create.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+    );
+    return made;
+  }
+
+  it('carries on rather than failing the delivery', async () => {
+    const { service } = racing();
+    await expect(service.handle('cashfree', funding)).resolves.toEqual({ status: 'processed' });
+  });
+
+  it('still posts exactly once, because the ledger key is what protects it', async () => {
+    const { service, ledger } = racing();
+    await service.handle('cashfree', funding);
+    expect(ledger.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not swallow a write failure that is not a duplicate', async () => {
+    const { service, prisma } = makeService();
+    prisma.webhookEvent.create.mockRejectedValue(new Error('disk on fire'));
+    await expect(service.handle('cashfree', funding)).rejects.toThrow('disk on fire');
+  });
+});

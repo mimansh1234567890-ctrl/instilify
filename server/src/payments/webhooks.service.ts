@@ -63,14 +63,37 @@ export class WebhooksService {
     }
 
     if (!existing) {
-      await this.prisma.webhookEvent.create({
-        data: {
-          provider,
-          eventId: event.id,
-          type: event.type,
-          payload: event.raw as never,
-        },
-      });
+      try {
+        await this.prisma.webhookEvent.create({
+          data: {
+            provider,
+            eventId: event.id,
+            type: event.type,
+            payload: event.raw as never,
+          },
+        });
+      } catch (err) {
+        /**
+         * Another delivery of the same event got here first.
+         *
+         * The lookup above is a read, so two simultaneous deliveries both see
+         * nothing and both insert; the unique index refuses the second. That
+         * was never a money bug — the ledger key and the status-scoped updates
+         * below make a concurrent `apply` idempotent, which is exactly what
+         * already happens when the second delivery finds a RECEIVED row. But
+         * the P2002 escaped as a 500, so Cashfree read a correctly-handled
+         * duplicate as a delivery failure and queued a retry for it.
+         *
+         * Falling through is the same path the RECEIVED case takes.
+         */
+        if (
+          typeof err === 'object' &&
+          err !== null &&
+          (err as { code?: string }).code !== 'P2002'
+        ) {
+          throw err;
+        }
+      }
     }
 
     try {

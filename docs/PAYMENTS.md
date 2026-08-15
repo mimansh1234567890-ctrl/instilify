@@ -134,6 +134,47 @@ and that their real webhooks match what we parse. Only sandbox credentials can
 answer that. `scripts/verify-cashfree.ts` refuses to run without them rather
 than simulating a pass.
 
+## Contract review against the published API — 15 August 2026
+
+The request shapes were re-read against Cashfree's current documentation rather
+than against memory. Five defects, every one of which would have failed on the
+first real call and none of which any local test could catch, because without
+credentials the request is never sent.
+
+| # | Defect | Consequence |
+|---|---|---|
+| 1 | **Payouts pointed at the V1 hosts** (`payout-gamma` / `payout-api`) while sending a V2 body under a V2 `x-api-version` | Every payout call fails. V2 is `sandbox.cashfree.com/payout` and `api.cashfree.com/payout` |
+| 2 | **`order_id` was `.slice(0, 45)` of a 92-character funding key** | The key is `escrow-fund:<campaignId>:<creatorId>:<amount>`; 45 characters reaches only partway through the campaign id, so the creator and amount were cut off. Two creators on one campaign produced the **same** `order_id`, and Cashfree deduplicates on it — the second creator's payment would have collided with the first's |
+| 3 | **`beneficiary_id` kept hyphens** | Cashfree allows alphanumerics, `_`, `\|` and `.` — not `-`. Every id is `creator_<uuid>`, so every one contained four hyphens and every registration would have been rejected |
+| 4 | **`beneficiary_name` sent unfiltered, falling back to the user's email** | Cashfree allows only alphabets and whitespace; an email always contains `@` and `.` |
+| 5 | **`customer_phone` sent as typed** | Cashfree requires a bare 10-digit number; the profile field allows 6–20 characters, so `+91…` would have been rejected |
+
+Fixed, with tests pinning each. `providerRefFor` hashes an over-long key instead
+of truncating it, which keeps the property that matters — the same funding
+attempt always produces the same identifier, so a retry is the same order rather
+than a second one.
+
+Also corrected while reading: `createTransfer` mapped only `SUCCESS` and
+`FAILED`, so `REJECTED`, `MANUALLY_REJECTED` and `REVERSED` — all terminal —
+were reported as still in flight.
+
+**These fixes are unverified.** They are what the documentation says, not what
+the API was observed to accept. The first sandbox run is still the first real
+test.
+
+Sources: [Create Order](https://www.cashfree.com/docs/api-reference/payments/latest/orders/create) ·
+[Create Beneficiary V2](https://www.cashfree.com/docs/api-reference/payouts/v2/beneficiary-v2/create-beneficiary-v2) ·
+[Standard Transfer V2](https://www.cashfree.com/docs/api-reference/payouts/v2/transfers-v2/standard-transfer-v2)
+
+### Left as an owner decision
+
+`CASHFREE_API_VERSION` defaults to `2023-08-01`; the gateway's current version
+is `2026-01-01`. The response fields we read (`cf_order_id`,
+`payment_session_id`, `order_status`) are stable across both, and pinning an
+older version is legitimate — but it should be a decision, not a default nobody
+revisited. Set it explicitly for whatever the sandbox account is provisioned
+with.
+
 Before going live, against the Cashfree sandbox:
 1. Order creation → checkout → `PAYMENT_SUCCESS_WEBHOOK` → escrow `FUNDED`.
 2. Webhook signature verification with a real signed payload, and rejection of
