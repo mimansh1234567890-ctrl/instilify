@@ -38,6 +38,39 @@ export default function CampaignDetailScreen() {
   const [remote, setRemote] = useState<any>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [pendingEscrow, setPendingEscrow] = useState<{ id: string; sessionId: string; amount: number } | null>(null);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+
+  /**
+   * Asks the server whether the payment landed.
+   *
+   * Deliberately manual rather than a poll on a timer: an unfunded escrow can
+   * sit for a long time, and a screen quietly retrying in the background is
+   * how a phone's battery goes missing. The brand taps when they are back.
+   */
+  const checkPayment = async () => {
+    if (!pendingEscrow) return;
+    setCheckingPayment(true);
+    try {
+      const status = await api.getEscrowStatus(pendingEscrow.id);
+      if (status.funded) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showToast('success', 'Payment confirmed', 'The money is now held in escrow.');
+        setPendingEscrow(null);
+        setRemote(await api.getCampaign(String(id)));
+      } else {
+        showToast(
+          'info',
+          'Not received yet',
+          'Cashfree confirms payments to us directly; it can take a moment after you pay.',
+        );
+      }
+    } catch (err) {
+      showToast('error', 'Could not check', err instanceof Error ? err.message : undefined);
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
   const [loading, setLoading] = useState(true);
 
   // The route id used to be ignored entirely and this screen rendered a Nike
@@ -167,13 +200,28 @@ export default function CampaignDetailScreen() {
         Number(remote?.budgetTotal ?? 0);
       const res: any = await api.fundEscrow(String(id), app.creatorId, minor);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast(
-        res?.clientSecret ? 'info' : 'success',
-        'Escrow created',
-        res?.clientSecret
-          ? `${money(fromMinor(minor))} is reserved — complete the payment to fund it.`
-          : `${money(fromMinor(minor))} escrow opened.`,
-      );
+
+      /**
+       * The escrow exists; the money has not arrived.
+       *
+       * `clientSecret` is Cashfree's `payment_session_id`, which their client
+       * SDK opens. That SDK is a native module — it cannot run in Expo Go and
+       * cannot be exercised without sandbox credentials — so the sheet itself
+       * is the one piece of this flow still missing, and the screen says so
+       * rather than implying the payment is on its way.
+       *
+       * Everything after the sheet is here and works. The escrow becomes
+       * FUNDED when Cashfree's webhook confirms the payment, never when the
+       * payer navigates back, so the app waits on the server rather than on
+       * its own navigation — which is what stops a cancelled payment looking
+       * like a funded one.
+       */
+      const escrowId = res?.escrow?.id;
+      if (res?.clientSecret && escrowId) {
+        setPendingEscrow({ id: escrowId, sessionId: res.clientSecret, amount: minor });
+      } else {
+        showToast('success', 'Escrow opened', `${money(fromMinor(minor))} is held for this creator.`);
+      }
       setRemote(await api.getCampaign(String(id)));
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -356,6 +404,26 @@ export default function CampaignDetailScreen() {
         </View>
 
         {/* Tab Content */}
+        {pendingEscrow && activeTab === 'overview' && (
+          <View style={s.pendingCard}>
+            <Ionicons name="hourglass-outline" size={18} color={palette.amber} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.pendingTitle}>
+                {money(fromMinor(pendingEscrow.amount))} reserved — not paid yet
+              </Text>
+              <Text style={s.pendingBody}>
+                Card and UPI checkout is not built into the app yet, so this escrow is waiting for
+                payment. Nothing is released to the creator until it arrives.
+              </Text>
+              <TouchableOpacity onPress={checkPayment} disabled={checkingPayment} style={s.pendingBtn}>
+                <Text style={s.pendingBtnText}>
+                  {checkingPayment ? 'Checking…' : 'I have paid — check now'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {/* One page both sides can point at. Offered as soon as a price is
             agreed, because that is when "what did we actually say" starts
             mattering — not after something goes wrong. */}
@@ -805,6 +873,14 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
   saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: 4 },
+  pendingCard: {
+    flexDirection: 'row', gap: 10, padding: 14, borderRadius: radius.lg,
+    backgroundColor: alpha(palette.amber, 0.1), marginBottom: spacing.md,
+  },
+  pendingTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  pendingBody: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 3 },
+  pendingBtn: { marginTop: 10, alignSelf: 'flex-start' },
+  pendingBtnText: { color: palette.primary, fontSize: 13, fontWeight: '700' },
   rebookCta: {
     flexDirection: 'row',
     alignItems: 'center',

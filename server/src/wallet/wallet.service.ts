@@ -350,6 +350,33 @@ export class WalletService {
 
   /** Release escrow to creator (milestone completion). */
   /**
+   * Has this escrow actually been paid for?
+   *
+   * The app cannot answer this from the checkout sheet. A payer returning to
+   * the app proves they came back, not that the payment settled — they may
+   * have cancelled, or the bank may still be deciding. The escrow becomes
+   * FUNDED only when the provider's webhook confirms it, so the app has to ask
+   * the server rather than assume from its own navigation.
+   */
+  async escrowStatus(escrowId: string, userId: string) {
+    const escrow = await this.prisma.escrow.findUnique({
+      where: { id: escrowId },
+      select: { id: true, brandId: true, creatorId: true, status: true, amount: true, campaignId: true },
+    });
+    if (!escrow) throw new NotFoundException('Escrow not found');
+    if (escrow.brandId !== userId && escrow.creatorId !== userId) {
+      throw new NotFoundException('Escrow not found');
+    }
+    return {
+      escrowId: escrow.id,
+      campaignId: escrow.campaignId,
+      status: escrow.status,
+      funded: escrow.status !== EscrowStatus.PENDING_PAYMENT,
+      amount: escrow.amount,
+    };
+  }
+
+  /**
    * What can be released from this escrow right now, and for how much.
    *
    * The app had to work the amount out for itself, which meant reimplementing

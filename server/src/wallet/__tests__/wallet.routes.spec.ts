@@ -35,6 +35,9 @@ describe('wallet routes', () => {
       // Tells the app exactly what a release will accept, so the fee split is
       // not reimplemented on the client.
       'GET escrow/:escrowId/releasable',
+      // Polled after checkout: the payer returning proves they came back, not
+      // that the payment settled.
+      'GET escrow/:escrowId/status',
       'GET escrows',
       'GET payout/status',
       'GET transactions',

@@ -91,6 +91,16 @@ export class WalletController {
     return this.walletService.fundEscrow(body.campaignId, req.user.id, body.creatorUserId, body.amount);
   }
 
+  @Get('escrow/:escrowId/status')
+  @ApiOperation({
+    summary: 'Whether this escrow has been paid for yet',
+    description:
+      'Polled after checkout: the escrow becomes FUNDED when the provider webhook confirms the payment, not when the payer returns to the app.',
+  })
+  async escrowStatus(@Req() req: any, @Param('escrowId') escrowId: string) {
+    return this.walletService.escrowStatus(escrowId, req.user.id);
+  }
+
   @Get('escrow/:escrowId/releasable')
   @ApiOperation({
     summary: 'What can be released from this escrow, and for exactly how much',

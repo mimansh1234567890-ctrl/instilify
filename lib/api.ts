@@ -404,6 +404,24 @@ class ApiClient {
    * is the only thing that computes it — working it out on the client would be
    * the same money arithmetic in two places.
    */
+  /**
+   * Whether an escrow has actually been paid for.
+   *
+   * The app cannot answer this itself. A payer returning from checkout proves
+   * they came back, not that the payment settled — they may have cancelled, or
+   * the bank may still be deciding. The escrow becomes FUNDED when the
+   * provider's webhook confirms it, so this is what the app waits on.
+   */
+  getEscrowStatus(escrowId: string): Promise<{
+    escrowId: string;
+    campaignId: string;
+    status: string;
+    funded: boolean;
+    amount: string;
+  }> {
+    return this.request(`/wallet/escrow/${escrowId}/status`);
+  }
+
   getReleasable(escrowId: string): Promise<{
     escrowId: string;
     /** Paise still held for the creator. */
