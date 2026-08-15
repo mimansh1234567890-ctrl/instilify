@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -72,9 +72,15 @@ export default function NegotiateScreen() {
     }
   }, [applicationId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  /**
+   * Reloaded whenever the screen comes back into view.
+   *
+   * Everything loaded on mount only, so with both apps open the other side's
+   * action was invisible: a creator accepted and the brand's campaign still
+   * said NEGOTIATING with no Fund button until the screen was destroyed and
+   * remounted. There was not a single `useFocusEffect` in the app.
+   */
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   // There is only ever one live offer — the server supersedes the previous one
   // in the same transaction as the new one.

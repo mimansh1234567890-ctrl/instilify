@@ -20,10 +20,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { moneyShort } from '../lib/money';
+import { useRole } from '@/lib/useRole';
+import { useAuth } from '@/lib/auth';
 
 const { width } = Dimensions.get('window');
 
 export default function CreatorDetailScreen() {
+  const { canInvite } = useRole();
+  const { user } = useAuth();
   const router = useRouter();
   const { id } = useLocalSearchParams();
 
@@ -152,22 +156,28 @@ export default function CreatorDetailScreen() {
 
         {/* Action Buttons */}
         <View style={s.actionRow}>
-          {/* Was a toast. A brand could find a creator and had no way to say
-              so — every deal had to start from the creator's side. */}
-          <TouchableOpacity
-            onPress={() =>
-              router.push({
-                pathname: '/send-proposal',
-                params: { creatorId: creator.id, creatorName: creator.name },
-              })
-            }
-            style={{ flex: 1 }}>
-            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtn}>
-              <Ionicons name="send" size={16} color="#fff" />
-              <Text style={s.primaryBtnText}>Send Proposal</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={message} style={s.secondaryBtn}>
+          {/* Only a brand can send one, and only to somebody else.
+              `canInvite` existed and was never read, so a creator browsing
+              another creator — or their own profile — was offered a button
+              whose only possible outcome was a 403. Authorisation is enforced
+              server-side either way; this is about not offering an action that
+              cannot work. */}
+          {canInvite && creator.id !== user?.id ? (
+            <TouchableOpacity
+              onPress={() =>
+                router.push({
+                  pathname: '/send-proposal',
+                  params: { creatorId: creator.id, creatorName: creator.name },
+                })
+              }
+              style={{ flex: 1 }}>
+              <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtn}>
+                <Ionicons name="send" size={16} color="#fff" />
+                <Text style={s.primaryBtnText}>Send Proposal</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]}>
             <Ionicons name="chatbubble-outline" size={18} color={palette.primary} />
           </TouchableOpacity>
         </View>

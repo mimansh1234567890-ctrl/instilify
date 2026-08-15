@@ -6,7 +6,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, Toucha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { showToast } from '@/components/Toast';
-import { palette } from '@/constants/theme';
+import { alpha, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
 
@@ -109,10 +109,22 @@ export default function SavedCreatorsScreen() {
               </View>
             )}
 
-            <TouchableOpacity style={s.rebookBtn} onPress={() => openRebook(c.linkedUserId)}>
-              <Ionicons name="repeat" size={16} color={palette.primary} />
-              <Text style={s.rebookText}>Rebook</Text>
-            </TouchableOpacity>
+            <View style={s.actions}>
+              {/* A saved creator with no route to their profile is a bookmark
+                  that cannot be acted on. */}
+              <TouchableOpacity
+                style={s.profileBtn}
+                onPress={() =>
+                  router.push({ pathname: '/creator-detail', params: { id: c.linkedUserId, name: c.name } })
+                }>
+                <Ionicons name="person-outline" size={16} color={palette.textDim} />
+                <Text style={s.profileText}>Profile</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.rebookBtn} onPress={() => openRebook(c.linkedUserId)}>
+                <Ionicons name="repeat" size={16} color={palette.primary} />
+                <Text style={s.rebookText}>Rebook</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ))
       )}
@@ -179,6 +191,13 @@ const s = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   tag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: palette.fill },
   tagText: { color: palette.textMuted, fontSize: 11, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: 8 },
+  profileBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10,
+    backgroundColor: alpha(palette.textDim, 0.1),
+  },
+  profileText: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
   rebookBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   rebookText: { color: palette.primary, fontSize: 14, fontWeight: '700' },
 

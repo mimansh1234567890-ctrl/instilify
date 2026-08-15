@@ -131,16 +131,19 @@ export default function DiscoverScreen() {
     [creators, aiMatch],
   );
 
+  /**
+   * The profile, not a summary of it.
+   *
+   * This opened `/modal` with three lines of text and a close button — a
+   * dead end. `creator-detail` is the screen with the verified record, the
+   * saved-creator toggle and **Send Proposal**, and the only route to it was
+   * from an application row on a campaign the creator had already applied to.
+   * So the entire brand-initiated flow was unreachable from the one screen
+   * built for finding creators: a brand could discover someone and had no way
+   * to say anything to them.
+   */
   const openCreator = (c: Creator) => {
-    router.push({
-      pathname: '/modal',
-      params: {
-        title: c.name,
-        message: `${c.handle} • ${c.niche}\n${c.followers} followers · ${c.engagement} engagement\nStarting at ${c.rate} per campaign.`,
-        icon: 'person-circle',
-        accent: c.colors[0],
-      },
-    });
+    router.push({ pathname: '/creator-detail', params: { id: c.id, name: c.name } });
   };
 
   return (

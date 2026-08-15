@@ -28,10 +28,30 @@ export class CampaignsService {
     // pretending the client can send one.
     startDate?: string | Date;
     endDate?: string | Date;
+    status?: CampaignStatus;
   }) {
+    /**
+     * A campaign created as ACTIVE is published.
+     *
+     * The DTO accepted `status` and this method dropped it, so every campaign
+     * was created DRAFT no matter what the form said — and the app's own toast
+     * announced it was "now active". The brand then could not invite anyone
+     * ("this campaign is not open") or receive applications, with nothing on
+     * screen explaining why, because as far as they had been told it was live.
+     *
+     * Only the two open states may be set at creation; everything else is a
+     * lifecycle transition that belongs to `update`, which has its own rules
+     * about settling escrow before a campaign can be closed.
+     */
+    const opening =
+      data.status === CampaignStatus.ACTIVE || data.status === CampaignStatus.REVIEW
+        ? data.status
+        : CampaignStatus.DRAFT;
+
     return this.prisma.campaign.create({
       data: {
         brandId,
+        status: opening,
         title: data.title,
         description: data.description || '',
         brief: data.brief,

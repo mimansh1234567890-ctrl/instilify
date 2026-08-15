@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -52,10 +52,23 @@ export default function SendProposalScreen() {
 
   const load = useCallback(async () => {
     try {
-      const res: any = await api.getCampaigns({ status: 'ACTIVE' });
-      const mine: any[] = res?.campaigns ?? [];
-      setCampaigns(mine);
-      if (mine.length === 1) setCampaignId(mine[0].id);
+      /**
+       * The brand's own campaigns, not the marketplace.
+       *
+       * This called `getCampaigns({ status: 'ACTIVE' })`, which is the public
+       * list — so the picker offered **other brands'** campaigns, and choosing
+       * one produced a 403 from an endpoint that only the owner may invite on.
+       * A brand with a perfectly good campaign of their own could also be told
+       * "No open campaign" simply because page one of the marketplace had none
+       * of theirs on it.
+       */
+      const res: any = await api.getMyCampaigns();
+      const all: any[] = res?.campaigns ?? res ?? [];
+      // Only the states that can actually take an invitation; the server
+      // refuses the rest, and offering them is offering a 400.
+      const open = all.filter((c) => c.status === 'ACTIVE' || c.status === 'REVIEW');
+      setCampaigns(open);
+      if (open.length === 1) setCampaignId(open[0].id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your campaigns.');
     } finally {
@@ -63,9 +76,13 @@ export default function SendProposalScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Reloaded on focus, not only on mount: the brand may have just published a
+  // campaign from the empty state and come straight back.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   const submit = async () => {
     const draft = { campaignId, amount, message };
@@ -119,7 +136,11 @@ export default function SendProposalScreen() {
               A proposal belongs to a campaign — that is what carries the brief, the budget and the
               escrow. Publish one first.
             </Text>
-            <TouchableOpacity style={s.emptyBtn} onPress={() => router.replace('/campaign-new')}>
+            {/* `replace` dropped this screen and with it the creator we came
+                here to approach, so publishing a campaign left the brand back
+                at square one with no way to return to them. Pushed instead, so
+                going back lands here with `creatorId` intact. */}
+            <TouchableOpacity style={s.emptyBtn} onPress={() => router.push('/campaign-new')}>
               <Text style={s.emptyBtnText}>Create a campaign</Text>
             </TouchableOpacity>
           </View>

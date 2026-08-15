@@ -563,3 +563,40 @@ describe('closing a campaign with a payment still open', () => {
     ).rejects.toThrow(/2 payments/i);
   });
 });
+
+/**
+ * Creating a campaign as Active publishes it.
+ *
+ * The DTO accepted `status` and `create()` dropped it, so every campaign was
+ * DRAFT no matter what the form said — while the app's toast announced it was
+ * "now active". The brand could then not be applied to or invite anyone, and
+ * nothing on screen explained why.
+ */
+describe('creating a campaign with a status', () => {
+  it('publishes when the brand asked for ACTIVE', async () => {
+    const { service, prisma } = makeService();
+    await service.create(BRAND, { title: 'Launch', status: CampaignStatus.ACTIVE });
+    expect(prisma.campaign.create.mock.calls[0][0].data.status).toBe(CampaignStatus.ACTIVE);
+  });
+
+  it('accepts REVIEW, the other open state', async () => {
+    const { service, prisma } = makeService();
+    await service.create(BRAND, { title: 'Launch', status: CampaignStatus.REVIEW });
+    expect(prisma.campaign.create.mock.calls[0][0].data.status).toBe(CampaignStatus.REVIEW);
+  });
+
+  it('defaults to DRAFT when none is given', async () => {
+    const { service, prisma } = makeService();
+    await service.create(BRAND, { title: 'Launch' });
+    expect(prisma.campaign.create.mock.calls[0][0].data.status).toBe(CampaignStatus.DRAFT);
+  });
+
+  it('refuses to create a campaign directly into a closed state', async () => {
+    // COMPLETED and CANCELLED are lifecycle transitions with their own rules —
+    // `update` refuses them while escrow is unsettled, and creation must not be
+    // a way around that.
+    const { service, prisma } = makeService();
+    await service.create(BRAND, { title: 'Launch', status: CampaignStatus.COMPLETED });
+    expect(prisma.campaign.create.mock.calls[0][0].data.status).toBe(CampaignStatus.DRAFT);
+  });
+});

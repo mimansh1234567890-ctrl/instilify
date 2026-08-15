@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,7 +52,15 @@ export default function MyApplicationsScreen() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  /**
+   * Reloaded whenever the screen comes back into view.
+   *
+   * Everything loaded on mount only, so with both apps open the other side's
+   * action was invisible: a creator accepted and the brand's campaign still
+   * said NEGOTIATING with no Fund button until the screen was destroyed and
+   * remounted. There was not a single `useFocusEffect` in the app.
+   */
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (loading) {
     return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;

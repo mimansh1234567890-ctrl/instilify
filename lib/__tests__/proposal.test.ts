@@ -8,7 +8,7 @@ const draft = { campaignId: 'camp-1', amount: '3000', message: 'One 30s reel for
 // typechecking in code that has neither at runtime. Jest runs from the repo
 // root, so the path is relative to it.
 const fs = jest.requireActual<{ readFileSync(p: string, encoding: string): string }>('fs');
-const app = (f: string) => fs.readFileSync(`app/${f}`, 'utf8');
+const app = (f: string) => fs.readFileSync(f.startsWith('../') ? f.slice(3) : `app/${f}`, 'utf8');
 
 describe('validateProposal', () => {
   it('accepts a complete draft', () => {
@@ -49,10 +49,17 @@ describe('proposalPayload', () => {
 });
 
 /**
- * The screens themselves have no render test — this repo has no React Native
- * testing library, and adding one to assert three things would be a bigger
- * change than the feature. What is checked here is the part that was actually
- * wrong before: the button did nothing.
+ * Reachability, not existence.
+ *
+ * The tests below used to assert that `creator-detail.tsx` *contains* the
+ * string `/send-proposal`, and passed — while nothing in the app navigated to
+ * `creator-detail` in the first place. Discover, the one screen built for
+ * finding creators, opened a text modal. So the whole brand-initiated flow was
+ * unreachable and a green test said otherwise: it confirmed my assumption
+ * about the path instead of the path a user actually walks.
+ *
+ * These follow the chain instead — Discover → profile → composer — because a
+ * screen nobody can get to is the same as a screen that does not exist.
  */
 describe('the proposal screens', () => {
   it('no longer answers the brand with a "not built" toast', () => {
@@ -78,5 +85,54 @@ describe('the proposal screens', () => {
     const layout = app('_layout.tsx');
     expect(layout).toMatch(/send-proposal/);
     expect(layout).toMatch(/my-applications/);
+  });
+});
+
+describe('reaching Send Proposal from a standing start', () => {
+  it('opens the profile from Discover, not a summary modal', () => {
+    const discover = app('discover.tsx');
+    expect(discover).toMatch(/pathname: '\/creator-detail'/);
+    // The dead end this replaced.
+    expect(discover).not.toMatch(/pathname: '\/modal'/);
+  });
+
+  it('passes the creator id, so the profile knows who it is showing', () => {
+    expect(app('discover.tsx')).toMatch(/params: \{ id: c\.id/);
+  });
+
+  it('gives a saved creator a route to their profile too', () => {
+    expect(app('saved-creators.tsx')).toMatch(/pathname: '\/creator-detail'/);
+  });
+
+  it('does not offer Send Proposal to someone who cannot send one', () => {
+    // canInvite was defined in useRole and never read, so a creator browsing
+    // another creator got a button whose only outcome was a 403.
+    expect(app('creator-detail.tsx')).toMatch(/canInvite &&/);
+  });
+
+  it('picks from the brand\'s own campaigns, not the marketplace', () => {
+    // getCampaigns({ status: 'ACTIVE' }) is the public list: it offered other
+    // brands' campaigns, which 403 on invite, and could show "no open campaign"
+    // to a brand who had one.
+    // Matched on the call, not the text: the comment explaining the old
+    // behaviour mentions the old call, and a test that greps prose is the kind
+    // of test that let this bug through in the first place.
+    const composer = app('send-proposal.tsx');
+    expect(composer).toMatch(/await api\.getMyCampaigns\(\)/);
+    expect(composer).not.toMatch(/await api\.getCampaigns\(/);
+  });
+
+  it('keeps the creator when the brand goes off to create a campaign', () => {
+    // `replace` dropped this screen and the creatorId with it.
+    expect(app('send-proposal.tsx')).not.toMatch(/replace\('\/campaign-new'\)/);
+  });
+});
+
+describe('a campaign created as Active is actually published', () => {
+  it('sends the chosen status to the server', () => {
+    // addCampaign never sent one, so the server default — DRAFT — won every
+    // time while the toast said "is now active", and every invite was then
+    // refused with "this campaign is not open".
+    expect(app('../lib/campaigns.tsx')).toMatch(/status: TO_SERVER_STATUS/);
   });
 });

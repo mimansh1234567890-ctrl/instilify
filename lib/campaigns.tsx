@@ -31,6 +31,14 @@ const CampaignsContext = createContext<CampaignsState | null>(null);
 
 const ACCENTS = [palette.mint, palette.primary, palette.amber, palette.pink, palette.blue];
 
+/** The four the create form offers, mapped back to what the server stores. */
+const TO_SERVER_STATUS: Record<string, string> = {
+  Active: 'ACTIVE',
+  Open: 'REVIEW',
+  Draft: 'DRAFT',
+  Done: 'DRAFT',
+};
+
 /** Prisma's CampaignStatus has seven values; the UI filters on four. */
 const STATUS_MAP: Record<string, CampaignStatus> = {
   ACTIVE: 'Active',
@@ -77,6 +85,7 @@ export function formatBudget(raw: string): string {
 
 export function CampaignsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const isBrand = user?.role === 'BRAND';
   // Survives a reload, so a campaign the user just created is still there.
   // Scoped per account so signing in as someone else never shows their data.
   const [campaigns, setCampaigns] = usePersistedState<Campaign[]>(scopedKey(STORAGE_KEY, user?.email), seed);
@@ -89,7 +98,19 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = (await api.getCampaigns()) as { campaigns?: ServerCampaign[] };
+        /**
+         * A brand's Campaigns tab is *their* campaigns.
+         *
+         * This called the public marketplace list for everyone, so a brand
+         * managing "your campaigns" was looking at page one of every campaign
+         * on the platform, competitors included — and every action on one of
+         * them came back 403. `getMyCampaigns` existed and had no callers at
+         * all. Creators keep the marketplace, which is what the tab means for
+         * them; their own applications live on `/my-applications`.
+         */
+        const res = (isBrand
+          ? await api.getMyCampaigns()
+          : await api.getCampaigns()) as { campaigns?: ServerCampaign[] };
         if (cancelled) return;
         const list = (res?.campaigns ?? []).map(fromServer);
         // An empty account is a real answer — don't fall back over it.
@@ -102,7 +123,7 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [nonce, user?.email]);
+  }, [nonce, user?.email, isBrand]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
@@ -133,6 +154,14 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
       try {
         const saved = (await api.createCampaign({
           title: local.title,
+          /**
+           * The status the form actually asked for.
+           *
+           * This was never sent, so the server's default — DRAFT — won every
+           * time while the success toast said "is now active". The brand then
+           * could not be invited to or applied to, and nothing said why.
+           */
+          status: TO_SERVER_STATUS[input.status] ?? 'DRAFT',
           // The brand is taken from the authenticated session server-side, so
           // putting its name here just wrote it into the campaign's public
           // description.

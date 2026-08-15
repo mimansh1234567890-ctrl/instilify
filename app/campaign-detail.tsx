@@ -4,7 +4,7 @@ import {
   Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
@@ -81,31 +81,43 @@ export default function CampaignDetailScreen() {
   };
   const [loading, setLoading] = useState(true);
 
-  // The route id used to be ignored entirely and this screen rendered a Nike
-  // campaign no matter which one you opened.
-  React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!id) { setLoading(false); return; }
-      try {
-        const data = await api.getCampaign(String(id));
-        if (!cancelled) setRemote(data);
-        // So the bookmark reflects reality rather than always starting empty.
+  /**
+   * Reloaded whenever the screen comes back into view, not only on mount.
+   *
+   * The route id used to be ignored entirely and this screen rendered a Nike
+   * campaign no matter which one you opened.
+   *
+   * Mount-only was the second bug: with the brand sitting on this screen while
+   * the creator accepted an offer in their own app, the application stayed
+   * NEGOTIATING and the Fund button never appeared — the brand had to leave and
+   * come back, with nothing telling them so. There was not one `useFocusEffect`
+   * anywhere in the app.
+   */
+  useFocusEffect(
+    React.useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        if (!id) { setLoading(false); return; }
         try {
-          const list = (await api.getSavedCreators()) as any[];
-          if (!cancelled) setSaved(new Set(list.map((c) => c.linkedUserId).filter(Boolean)));
+          const data = await api.getCampaign(String(id));
+          if (!cancelled) setRemote(data);
+          // So the bookmark reflects reality rather than always starting empty.
+          try {
+            const list = (await api.getSavedCreators()) as any[];
+            if (!cancelled) setSaved(new Set(list.map((c) => c.linkedUserId).filter(Boolean)));
+          } catch {
+            // A brand-only endpoint; creators get a 403 and simply see no icon.
+          }
         } catch {
-          // A brand-only endpoint; creators get a 403 and simply see no icon.
+          // Leave `remote` null; the screen falls back to showing nothing rather
+          // than to someone else's campaign.
+        } finally {
+          if (!cancelled) setLoading(false);
         }
-      } catch {
-        // Leave `remote` null; the screen falls back to showing nothing rather
-        // than to someone else's campaign.
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [id]);
+      })();
+      return () => { cancelled = true; };
+    }, [id]),
+  );
 
   /**
    * Release against an escrow, not a milestone.
@@ -202,10 +214,21 @@ export default function CampaignDetailScreen() {
        * would simply be rejected, which is the correct outcome but a confusing
        * one to hit from a button labelled "Fund escrow".
        */
-      const minor =
-        Number(app.agreedAmount ?? 0) ||
-        Number(app.proposedRate ?? 0) ||
-        Number(remote?.budgetTotal ?? 0);
+      /**
+       * The agreed figure, and nothing else.
+       *
+       * The fallbacks below it — the creator's asking rate, then the whole
+       * campaign budget — could each send an amount the two sides never
+       * accepted. The server refuses anything but `agreedAmount`, so every
+       * fallback was a guaranteed 400 dressed up as a Fund button; and if the
+       * equality check there were ever loosened, the campaign-budget fallback
+       * would fund one creator with the entire budget.
+       */
+      const minor = Number(app.agreedAmount ?? 0);
+      if (!minor) {
+        showToast('info', 'Agree a price first', 'Open the negotiation and settle an amount before funding.');
+        return;
+      }
       const res: any = await api.fundEscrow(String(id), app.creatorId, minor);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
@@ -727,7 +750,7 @@ export default function CampaignDetailScreen() {
                   {/* Deciding on an application is the step between a pitch and
                       a paid deal, and there was no way to do it: the API had
                       existed the whole time with nothing calling it. */}
-                  {canRunCampaigns && app.status === 'ACCEPTED' &&
+                  {canRunCampaigns && app.status === 'ACCEPTED' && app.agreedAmount &&
                     !escrows.some((e: any) => e.creatorId === app.creatorId) && (
                     <View style={s.decideRow}>
                       <TouchableOpacity
@@ -739,12 +762,12 @@ export default function CampaignDetailScreen() {
                           <ActivityIndicator size="small" color={palette.mint} />
                         ) : (
                           <Text style={[s.decideText, { color: palette.mint }]}>
-                            Fund escrow
-                            {app.agreedAmount
-                              ? ` · ${money(fromMinor(Number(app.agreedAmount)))} agreed`
-                              : app.proposedRate
-                                ? ` · ${money(fromMinor(Number(app.proposedRate)))}`
-                                : ''}
+                            {/* Only ever the agreed figure. It used to fall
+                                back to the creator's asking rate and then the
+                                whole campaign budget, so the button offered to
+                                fund a number nobody had accepted — and the
+                                server refused it. */}
+                            Fund escrow · {money(fromMinor(Number(app.agreedAmount)))} agreed
                           </Text>
                         )}
                       </TouchableOpacity>
@@ -760,16 +783,41 @@ export default function CampaignDetailScreen() {
                         style={[s.decideBtn, s.rejectBtn]}>
                         <Text style={[s.decideText, { color: palette.textDim }]}>Decline</Text>
                       </TouchableOpacity>
+                      {/**
+                        * Accepting without a price is a trap, so it is not
+                        * offered.
+                        *
+                        * `updateApplication(ACCEPTED)` does not write
+                        * `agreedAmount` — only accepting an offer does. So this
+                        * button consumed a campaign slot and produced a deal
+                        * that `readyToFund` then refuses ("agree a price
+                        * first"), with no way back: the creator is accepted,
+                        * unfundable, and holding a slot.
+                        *
+                        * A price is what makes an acceptance mean anything, so
+                        * the button agrees one. Where the creator named a rate
+                        * this is one tap through Negotiate with the figure
+                        * prefilled; where they did not, the brand has to say a
+                        * number, which they were always going to have to do.
+                        */}
                       <TouchableOpacity
-                        onPress={() => decide(app, 'ACCEPTED')}
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          router.push({
+                            pathname: '/negotiate',
+                            params: {
+                              applicationId: app.id,
+                              title: name,
+                              ...(app.proposedRate && { suggested: String(app.proposedRate) }),
+                            },
+                          });
+                        }}
                         disabled={busy}
                         activeOpacity={0.85}
                         style={[s.decideBtn, s.acceptBtn]}>
-                        {busy ? (
-                          <ActivityIndicator size="small" color={palette.mint} />
-                        ) : (
-                          <Text style={[s.decideText, { color: palette.mint }]}>Accept</Text>
-                        )}
+                        <Text style={[s.decideText, { color: palette.mint }]}>
+                          {app.proposedRate ? 'Agree & accept' : 'Set price & accept'}
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   )}
