@@ -39,7 +39,7 @@ function makeService(overrides: {
   /** Milestones assigned to the payee, for the ready-to-fund sum. */
   fundMilestones?: { amount: bigint }[];
 } = {}) {
-  const prisma = {
+  const prisma: any = {
     escrow: {
       findUnique: jest.fn().mockResolvedValue(overrides.escrow ?? null),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),
@@ -99,11 +99,25 @@ function makeService(overrides: {
       create: jest.fn().mockResolvedValue({ id: 'wd-1' }),
       update: jest.fn().mockResolvedValue({}),
     },
-    $transaction: jest.fn().mockResolvedValue([]),
+    /**
+     * Both forms Prisma supports.
+     *
+     * `releaseEscrow` now runs its claim, its ledger postings and its
+     * bookkeeping inside one interactive transaction, so the callback form has
+     * to hand back a client. Handing back `prisma` itself means every
+     * assertion below still inspects the same mocks — the transaction is a
+     * boundary, not a different database.
+     */
+    $transaction: jest.fn().mockImplementation((arg: unknown) =>
+      typeof arg === 'function' ? (arg as (tx: unknown) => unknown)(prisma) : Promise.resolve([]),
+    ),
   };
   // The interface, not the Stripe SDK — which is the point of the change.
   const stripe = {
     createTransfer: jest.fn().mockResolvedValue({ providerRef: 'tr_1', status: 'pending' }),
+    // The id the caller stores *before* calling out, so a crash mid-transfer
+    // still leaves a withdrawal the webhook can find.
+    transferRefFor: jest.fn().mockImplementation((k: string) => k.replace(/[^a-zA-Z0-9_-]/g, '_')),
     createIntent: jest.fn().mockResolvedValue({ providerRef: 'pi_1', clientSecret: 'cs_1', status: 'processing' }),
     refund: jest.fn(),
     verifyWebhook: jest.fn(),
@@ -286,8 +300,29 @@ describe('releaseEscrow', () => {
     // retry credited wallet.balance twice and wrote a duplicate transaction.
     const { service, prisma, ledger } = makeService({ escrow: heldEscrow, claimed: 0 });
     await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500)).rejects.toThrow(BadRequestException);
+    // The claim now happens *inside* the transaction, so the transaction is
+    // entered and then rolled back. What must not happen is any money moving.
     expect(ledger.post).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.wallet.update).not.toHaveBeenCalled();
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+  });
+
+  it('moves nothing at all if the ledger refuses mid-release', async () => {
+    // The defect this closes: claim, then post, were separate commits. A ledger
+    // failure after the claim left releasedAmount already advanced — the money
+    // recorded as released and never moved — and the retry then matched nothing
+    // and answered "this escrow changed", with no way to complete or undo it.
+    const { service, prisma, ledger } = makeService({ escrow: heldEscrow });
+    ledger.post.mockRejectedValueOnce(new Error('posting does not balance'));
+
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500)).rejects.toThrow(
+      'posting does not balance',
+    );
+
+    // The claim is inside the same transaction, so it rolls back with it.
+    expect(prisma.wallet.update).not.toHaveBeenCalled();
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+    expect(prisma.milestone.updateMany).not.toHaveBeenCalled();
   });
 
   it('claims against the balance it read, so two concurrent releases cannot both win', async () => {
@@ -469,7 +504,49 @@ describe('requestPayout when the transfer fails', () => {
     const credited = reversal[0].legs.find((l: any) => l.direction === 'CREDIT');
     expect(credited.accountId).toBe('acct-USER_AVAILABLE');
     expect(credited.amount).toBe(5000n);
-    expect(prisma.withdrawal.update.mock.calls[0][0].data.status).toBe('FAILED');
+    // Found rather than indexed: the first update now writes providerTxId,
+    // before the provider is called at all.
+    const marked = prisma.withdrawal.update.mock.calls.find((c: any) => c[0].data.status);
+    expect(marked[0].data.status).toBe('FAILED');
+  });
+
+  it('writes the matching key before calling the provider, not after', async () => {
+    // A crash between "Cashfree accepted the transfer" and "we stored its id"
+    // left a withdrawal with no providerTxId — unmatchable by the settlement
+    // webhook and by the failure webhook alike, with the money already gone.
+    const { service, prisma, stripe } = makeService({
+      wallet: { id: 'w1', balance: 500000, payoutAccountId: 'acct_1' },
+    });
+    let refAtCallTime: unknown;
+    stripe.createTransfer.mockImplementation(async () => {
+      refAtCallTime = prisma.withdrawal.update.mock.calls[0]?.[0]?.data?.providerTxId;
+      return { providerRef: 'tr_1', status: 'pending' };
+    });
+
+    await service.requestPayout(CREATOR, 5000);
+    expect(refAtCallTime).toBe('withdrawal_wd-1');
+  });
+
+  it('reverses a refusal that arrives as a successful HTTP response', async () => {
+    // Cashfree answers { status: "REJECTED" } with HTTP 200, so the adapter
+    // returns 'failed' without throwing — and only the catch block reversed
+    // anything. The reservation stayed debited and the row sat PENDING waiting
+    // for a settlement that was never coming.
+    const { service, prisma, stripe, ledger } = makeService({
+      wallet: { id: 'w1', balance: 500000, payoutAccountId: 'acct_1' },
+    });
+    stripe.createTransfer.mockResolvedValue({ providerRef: 'tr_1', status: 'failed' });
+
+    await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/refused/i);
+
+    const reversal = ledger.post.mock.calls.find(
+      (c: any) => c[0].idempotencyKey === 'withdrawal-reversal:wd-1',
+    );
+    expect(reversal).toBeDefined();
+    const marked = prisma.withdrawal.update.mock.calls.find((c: any) => c[0].data.status);
+    expect(marked[0].data.status).toBe('FAILED');
+    // And the wallet cache is never decremented for money that did not move.
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });
 

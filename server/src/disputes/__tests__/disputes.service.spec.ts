@@ -37,7 +37,7 @@ const dispute = {
 
 function makeService(over: {
   dispute?: Partial<typeof dispute> | null;
-  escrow?: Partial<typeof escrow>;
+  escrow?: Partial<typeof escrow> & { releasedAmount?: bigint };
   /** Debits already posted against the escrow, i.e. released earlier. */
   released?: bigint;
 } = {}) {
@@ -54,7 +54,12 @@ function makeService(over: {
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'dsp-new', ...data })),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...disputeRow, ...data })),
     },
-    escrow: { update: jest.fn().mockResolvedValue(escrowRow) },
+    escrow: {
+      update: jest.fn().mockResolvedValue(escrowRow),
+      // Withdrawing now reads releasedAmount back, so it can restore
+      // PARTIAL_RELEASE rather than always claiming the full hold.
+      findUnique: jest.fn().mockResolvedValue(escrowRow),
+    },
     wallet: {
       upsert: jest.fn().mockResolvedValue({ id: 'w-1' }),
       // The award has to move the cache with the ledger, or the two books
@@ -237,6 +242,28 @@ describe('transition', () => {
     const { service, tx } = makeService({ dispute: { status: DisputeStatus.OPEN } });
     await service.transition('dsp-1', CREATOR, DisputeStatus.CLOSED);
     expect(tx.escrow.update.mock.calls[0][0].data.status).toBe(EscrowStatus.FUNDED);
+  });
+
+  it('restores PARTIAL_RELEASE, not FUNDED, when some had already been paid', async () => {
+    // Always writing FUNDED claimed the whole creator amount was still held
+    // while releasedAmount said otherwise — a combination that reads as
+    // "nothing released yet" to anything checking status.
+    const { service, tx } = makeService({
+      dispute: { status: DisputeStatus.OPEN },
+      escrow: { releasedAmount: 5_000n },
+    });
+    await service.transition('dsp-1', CREATOR, DisputeStatus.CLOSED);
+    expect(tx.escrow.update.mock.calls[0][0].data.status).toBe(EscrowStatus.PARTIAL_RELEASE);
+  });
+
+  it('refuses a dispute on an escrow that has not been paid for', async () => {
+    // Filing set it to DISPUTED, and the funding webhook claims only rows still
+    // in PENDING_PAYMENT — so the brand's money arrived and the escrow could
+    // never become FUNDED or be released.
+    const { service } = makeService({ escrow: { status: EscrowStatus.PENDING_PAYMENT } });
+    await expect(
+      service.file(CREATOR.id, { escrowId: escrow.id, reason: 'x' }),
+    ).rejects.toThrow('not been paid yet');
   });
 
   it('does not let the other party withdraw a dispute filed against them', async () => {

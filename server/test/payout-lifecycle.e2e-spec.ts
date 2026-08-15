@@ -257,6 +257,22 @@ describe('payout lifecycle (e2e)', () => {
       expect((await ledger.reconcile()).balanced).toBe(true);
     });
 
+    it('reverses a rejection, which used to be an unmapped event', async () => {
+      // TRANSFER_REJECTED normalised to 'unknown' and was IGNORED, so a
+      // rejected payout left the creator's balance debited with nothing in
+      // flight and no failure reason anywhere.
+      const { creator, creatorId, earned } = await creatorWithBalance('rejected');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+
+      const res = await deliver(transferWebhook(mockProvider.transfers.at(-1)!, 'rejected')).expect(201);
+      expect(res.body.status).toBe('processed');
+
+      expect(await availableFor(creatorId)).toBe(earned);
+      const withdrawal = await prisma.withdrawal.findFirst({ where: { userId: creatorId } });
+      expect(withdrawal?.status).toBe('FAILED');
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+
     it('lets the creator withdraw again afterwards', async () => {
       const { creator, creatorId, earned } = await creatorWithBalance('again');
       await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);

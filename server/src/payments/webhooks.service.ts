@@ -203,15 +203,54 @@ export class WebhooksService {
          * never agreed to and leave `ESCROW_HELD` unable to empty to zero when
          * it settles. Refusing is recoverable; a silently wrong escrow is not.
          */
-        if (metadata.escrowId) {
-          const row = await this.prisma.escrow.findUnique({
-            where: { id: String(metadata.escrowId) },
-            select: { amount: true, currency: true },
-          });
-          if (!row) return 'IGNORED';
+        /**
+         * The escrow this paid for, found without trusting `order_tags`.
+         *
+         * The amount and currency checks used to be conditional on
+         * `metadata.escrowId`, and the ledger posting ran regardless — so a
+         * payment webhook that arrived without tags credited `ESCROW_HELD`,
+         * left the escrow at PENDING_PAYMENT, told the creator nothing, and
+         * reported `processed`. The books would show the money and the product
+         * would show an unfunded deal. Cashfree's own samples show
+         * `order_tags: null`, so this was not hypothetical.
+         *
+         * `providerRef` is the merchant order id, which is stored on the escrow
+         * as `paymentIntentId`. That is the durable link; tags are a
+         * convenience.
+         */
+        const row = metadata.escrowId
+          ? await this.prisma.escrow.findUnique({
+              where: { id: String(metadata.escrowId) },
+              select: { id: true, amount: true, currency: true },
+            })
+          : event.providerRef
+            ? await this.prisma.escrow.findFirst({
+                where: { paymentIntentId: event.providerRef },
+                select: { id: true, amount: true, currency: true },
+              })
+            : null;
+
+        /**
+         * No escrow, no posting.
+         *
+         * Thrown rather than ignored: an authenticated payment we cannot
+         * attribute is money at the provider with nothing in our books to
+         * explain it, and that is an incident an operator has to see. Throwing
+         * marks the WebhookEvent FAILED with the reason and keeps Cashfree
+         * retrying, so once the link is repaired the same event settles
+         * normally. Returning IGNORED would bury it.
+         */
+        if (!row) {
+          throw new Error(
+            `Payment ${event.providerRef ?? '(no reference)'} matches no escrow — refusing to post it to the ledger`,
+          );
+        }
+
+        const escrowId = row.id;
+        {
           if (row.amount !== money.amount) {
             throw new Error(
-              `Paid amount ${money.amount} does not match escrow ${metadata.escrowId} at ${row.amount}`,
+              `Paid amount ${money.amount} does not match escrow ${escrowId} at ${row.amount}`,
             );
           }
           /**
@@ -226,7 +265,7 @@ export class WebhooksService {
            */
           if (row.currency.toUpperCase() !== money.currency.toUpperCase()) {
             throw new Error(
-              `Paid currency ${money.currency} does not match escrow ${metadata.escrowId} in ${row.currency}`,
+              `Paid currency ${money.currency} does not match escrow ${escrowId} in ${row.currency}`,
             );
           }
         }
@@ -239,8 +278,8 @@ export class WebhooksService {
           // Referenced to the escrow, not the campaign. "How much is still
           // held against this escrow" is answered by summing postings on this
           // reference, and a campaign can have several escrows.
-          refType: metadata.escrowId ? 'escrow' : 'campaign',
-          refId: metadata.escrowId ?? metadata.campaignId,
+          refType: 'escrow',
+          refId: escrowId,
           currency: money.currency,
           legs: [
             { accountId: cash, direction: LedgerDirection.DEBIT, amount: money.amount },
@@ -252,16 +291,25 @@ export class WebhooksService {
         // becomes FUNDED and the brand's transaction stops being pending.
         // Scoped to PENDING_PAYMENT so a redelivered event cannot pull an
         // escrow back out of a later state.
-        if (metadata.escrowId) {
+        {
           const claimed = await this.prisma.escrow.updateMany({
-            where: { id: metadata.escrowId, status: EscrowStatus.PENDING_PAYMENT },
+            where: { id: escrowId, status: EscrowStatus.PENDING_PAYMENT },
             data: { status: EscrowStatus.FUNDED, fundedAt: new Date() },
           });
+          /**
+           * Not scoped to PENDING, unlike the escrow claim above.
+           *
+           * A declined attempt marks this row FAILED, and the brand then pays
+           * successfully on the same escrow. Scoping to PENDING left it FAILED
+           * forever against a FUNDED escrow, so `escrowStatus.lastPaymentFailed`
+           * stayed true and the app kept telling a brand who had paid that
+           * their payment had failed.
+           */
           await this.prisma.transaction.updateMany({
             where: {
               referenceType: 'escrow',
-              referenceId: metadata.escrowId,
-              status: TransactionStatus.PENDING,
+              referenceId: escrowId,
+              status: { in: [TransactionStatus.PENDING, TransactionStatus.FAILED] },
             },
             data: { status: TransactionStatus.COMPLETED, completedAt: new Date() },
           });
@@ -280,7 +328,7 @@ export class WebhooksService {
            * hour later would otherwise notify a second time.
            */
           if (claimed.count > 0) {
-            await this.announceFunding(String(metadata.escrowId), provider, event.id);
+            await this.announceFunding(escrowId, provider, event.id);
           }
         }
         return 'PROCESSED';
@@ -299,6 +347,18 @@ export class WebhooksService {
         //
         // What is left to record is that the transfer settled.
         if (!event.providerRef) return 'IGNORED';
+        /**
+         * `TRANSFER_ACKNOWLEDGED` is acceptance, not settlement.
+         *
+         * It normalises to 'unknown' and never reaches here, which is correct —
+         * noted so the next person does not map it to payout.paid. Cashfree
+         * documents a transfer as successful when status is SUCCESS *and*
+         * status_code is COMPLETED; their TRANSFER_SUCCESS sample carries
+         * SENT_TO_BENEFICIARY. We settle on TRANSFER_SUCCESS because that is
+         * the provider's own success event and waiting for COMPLETED risks
+         * withdrawals that never close. The provider's exact words are on the
+         * event's metadata either way.
+         */
         const updated = await this.prisma.withdrawal.updateMany({
           where: { providerTxId: event.providerRef, status: TransactionStatus.PENDING },
           data: { status: TransactionStatus.COMPLETED, completedAt: new Date() },
@@ -336,6 +396,18 @@ export class WebhooksService {
 
       case 'refund.succeeded': {
         if (!money) return 'IGNORED';
+        /**
+         * Cashfree sends one event type for every refund outcome.
+         *
+         * `REFUND_STATUS_WEBHOOK` covers pending, failed and successful alike,
+         * and this booked all three as settled — so a *failed* refund debited
+         * ESCROW_HELD and credited PLATFORM_CASH, moving money that never left
+         * the provider. Only SUCCESS moves the ledger; anything else is
+         * recorded and left alone.
+         */
+        if (event.refundStatus && event.refundStatus.toUpperCase() !== 'SUCCESS') {
+          return 'IGNORED';
+        }
         const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH, currency: money.currency });
         const escrow = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD, currency: money.currency });
 
@@ -505,11 +577,22 @@ export class WebhooksService {
       data: { status: TransactionStatus.FAILED },
     });
 
-    // The wallet cache mirrors the ledger; leaving it down would show the
-    // creator a balance they can no longer spend.
+    /**
+     * The wallet cache mirrors the ledger; leaving it down would show the
+     * creator a balance they can no longer spend.
+     *
+     * `totalWithdrawn` has to come back too. `requestPayout` increments it when
+     * the transfer is *queued*, and only `balance` was being restored — so
+     * after a failed payout the creator's lifetime "withdrawn" figure
+     * permanently included money that never left, and the two halves of the
+     * same screen disagreed.
+     */
     await this.prisma.wallet.updateMany({
       where: { userId: withdrawal.userId },
-      data: { balance: { increment: withdrawal.amount } },
+      data: {
+        balance: { increment: withdrawal.amount },
+        totalWithdrawn: { decrement: withdrawal.amount },
+      },
     });
 
     return 'PROCESSED';

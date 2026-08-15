@@ -78,6 +78,9 @@ export function normalisePhone(phone: string): string {
   return phone;
 }
 
+/** How stale a signed webhook may be before it is refused. */
+const WEBHOOK_MAX_AGE_MS = 5 * 60 * 1000;
+
 /** Cashfree's event names, mapped to ours. */
 const EVENT_MAP: Record<string, NormalisedEventType> = {
   PAYMENT_SUCCESS_WEBHOOK: 'payment.succeeded',
@@ -86,8 +89,32 @@ const EVENT_MAP: Record<string, NormalisedEventType> = {
   TRANSFER_SUCCESS: 'payout.paid',
   TRANSFER_FAILED: 'payout.failed',
   TRANSFER_REVERSED: 'payout.failed',
+  // Cashfree rejects a transfer with its own event, which was not mapped: a
+  // rejection normalised to 'unknown', was IGNORED, and the creator's
+  // reservation was never returned. Terminal, so it is a failure.
+  TRANSFER_REJECTED: 'payout.failed',
   REFUND_STATUS_WEBHOOK: 'refund.succeeded',
 };
+
+/**
+ * Payouts V2 puts transfer fields directly on `data`.
+ *
+ * The gateway nests (`data.order`, `data.payment`); Payouts does not — its
+ * documented body is `{ "data": { "transfer_id": …, "cf_transfer_id": …,
+ * "status": …, "status_code": … }, "type": "TRANSFER_SUCCESS" }`. This adapter
+ * read `data.transfer`, which is never present, so every payout webhook
+ * normalised to an empty `providerRef`, matched no withdrawal and returned
+ * IGNORED — after the creator's balance had already been debited.
+ *
+ * <https://www.cashfree.com/docs/api-reference/payouts/v2/webhooks/webhooks-v2>
+ */
+const PAYOUT_EVENTS = new Set([
+  'TRANSFER_SUCCESS',
+  'TRANSFER_FAILED',
+  'TRANSFER_REVERSED',
+  'TRANSFER_REJECTED',
+  'TRANSFER_ACKNOWLEDGED',
+]);
 
 /**
  * Paise → the decimal rupee string Cashfree expects.
@@ -156,7 +183,31 @@ export class CashfreeProvider implements PaymentProvider {
       : 'https://sandbox.cashfree.com/payout';
   }
 
-  private async call<T>(url: string, init: { method: string; body?: unknown; headers?: Record<string, string> }): Promise<T> {
+  /** The gateway and Payouts are versioned independently and do not accept each other's. */
+  private pgVersion(): string {
+    return this.config.get<string>('CASHFREE_API_VERSION') ?? '2023-08-01';
+  }
+
+  private payoutVersion(): string {
+    return this.config.get<string>('CASHFREE_PAYOUT_API_VERSION') ?? '2024-01-01';
+  }
+
+  /**
+   * `version` is a required argument rather than a default.
+   *
+   * It defaulted to the gateway's version, and `createTransfer` used this same
+   * helper — so every payout request was sent to the Payouts host carrying the
+   * *Payment Gateway* API version. Cashfree rejects that, so no creator could
+   * ever have been paid. Beneficiary registration lives in its own service and
+   * had the right version, which is exactly why the mismatch was easy to miss.
+   *
+   * Making it an argument means the next endpoint added here cannot inherit the
+   * wrong one by omission.
+   */
+  private async call<T>(
+    url: string,
+    init: { method: string; version: string; body?: unknown; headers?: Record<string, string> },
+  ): Promise<T> {
     const { id, secret } = this.credentials();
     const res = await fetch(url, {
       method: init.method,
@@ -164,7 +215,7 @@ export class CashfreeProvider implements PaymentProvider {
         'Content-Type': 'application/json',
         'x-client-id': id,
         'x-client-secret': secret,
-        'x-api-version': this.config.get<string>('CASHFREE_API_VERSION') ?? '2023-08-01',
+        'x-api-version': init.version,
         ...init.headers,
       },
       ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
@@ -226,14 +277,35 @@ export class CashfreeProvider implements PaymentProvider {
       order_id: string;
       payment_session_id?: string;
       order_status?: string;
-    }>(`${this.pgBase()}/orders`, { method: 'POST', body });
+    }>(`${this.pgBase()}/orders`, { method: 'POST', version: this.pgVersion(), body });
 
     return {
-      providerRef: String(order.cf_order_id ?? order.order_id),
+      /**
+       * The **merchant** order id, not `cf_order_id`.
+       *
+       * This preferred `cf_order_id`, and that value is stored as
+       * `escrow.paymentIntentId` and later used as the `{order_id}` path
+       * parameter when refunding. Cashfree's refund endpoint documents that
+       * parameter as "the ID which uniquely identifies **your** order" — so
+       * every dispute refund would have 404'd, and no brand share could ever
+       * have been returned.
+       *
+       * It is also the id Cashfree echoes back as `order.order_id` on payment
+       * webhooks, so storing it is what lets a webhook find its escrow when
+       * `order_tags` are absent.
+       */
+      providerRef: String(order.order_id ?? order.cf_order_id),
+      /** Cashfree's own id, kept for dashboard lookups. Never used in a URL. */
+      providerId: order.cf_order_id != null ? String(order.cf_order_id) : undefined,
       // What the mobile SDK needs to open checkout.
       clientSecret: order.payment_session_id,
       status: order.order_status === 'PAID' ? 'succeeded' : 'processing',
     };
+  }
+
+  /** Cashfree caps `transfer_id` at 40 characters. */
+  transferRefFor(idempotencyKey: string): string {
+    return providerRefFor(idempotencyKey, 40);
   }
 
   /**
@@ -251,7 +323,7 @@ export class CashfreeProvider implements PaymentProvider {
   }): Promise<TransferResult> {
     const body = {
       // Cashfree deduplicates on transfer_id, so a retry cannot pay twice.
-      transfer_id: providerRefFor(params.idempotencyKey, 40),
+      transfer_id: this.transferRefFor(params.idempotencyKey),
       transfer_amount: Number(paiseToRupeeString(params.money.amount)),
       beneficiary_details: { beneficiary_id: params.destinationAccountId },
       transfer_remarks: params.description.slice(0, 70),
@@ -259,11 +331,25 @@ export class CashfreeProvider implements PaymentProvider {
 
     const transfer = await this.call<{ transfer_id?: string; cf_transfer_id?: string | number; status?: string }>(
       `${this.payoutBase()}/transfers`,
-      { method: 'POST', body },
+      { method: 'POST', version: this.payoutVersion(), body },
     );
 
     return {
-      providerRef: String(transfer.cf_transfer_id ?? transfer.transfer_id ?? body.transfer_id),
+      /**
+       * The **merchant** transfer id, for the same reason as orders above.
+       *
+       * This preferred `cf_transfer_id`, which is stored as
+       * `withdrawal.providerTxId` — while the settlement webhook carries
+       * `transfer_id`, the merchant one. Cashfree's own sample shows the two
+       * differing ("123456" vs "JUNOB2018"), so the lookup could never match:
+       * every payout would have stayed PENDING with the creator's balance
+       * already debited.
+       *
+       * `body.transfer_id` rather than the response, so the id is the one we
+       * sent even if the response shape surprises us.
+       */
+      providerRef: body.transfer_id,
+      providerId: transfer.cf_transfer_id != null ? String(transfer.cf_transfer_id) : undefined,
       // Cashfree settles asynchronously; the webhook confirms it.
       /**
        * Cashfree has ten transfer statuses, not three.
@@ -296,6 +382,7 @@ export class CashfreeProvider implements PaymentProvider {
       `${this.pgBase()}/orders/${params.providerRef}/refunds`,
       {
         method: 'POST',
+        version: this.pgVersion(),
         body: {
           refund_id: refundId,
           refund_amount: Number(paiseToRupeeString(params.money.amount)),
@@ -317,6 +404,21 @@ export class CashfreeProvider implements PaymentProvider {
     const { secret } = this.credentials();
     if (!timestamp) throw new Error('Missing webhook timestamp');
 
+    /**
+     * A signature that is valid forever is a replayable one.
+     *
+     * The timestamp is inside the signed payload, so it cannot be swapped — but
+     * nothing stopped the *original* pair being replayed months later. A
+     * WebhookEvent row makes that harmless once an event is PROCESSED, and
+     * `handle` deliberately re-applies FAILED ones, so a captured body replayed
+     * during a recovery window would be acted on again. Five minutes is
+     * Cashfree's own retry cadence with room to spare.
+     */
+    const age = Math.abs(Date.now() - Number(timestamp) * (timestamp.length <= 10 ? 1000 : 1));
+    if (Number.isFinite(age) && age > WEBHOOK_MAX_AGE_MS) {
+      throw new Error('Webhook timestamp is too old');
+    }
+
     const expected = createHmac('sha256', secret)
       .update(timestamp + rawBody.toString('utf8'))
       .digest('base64');
@@ -333,32 +435,68 @@ export class CashfreeProvider implements PaymentProvider {
       data?: Record<string, any>;
       event_time?: string;
     };
-    const type = EVENT_MAP[event.type ?? ''] ?? 'unknown';
+    const rawType = event.type ?? '';
+    const type = EVENT_MAP[rawType] ?? 'unknown';
     const data = event.data ?? {};
+
+    // Payouts is flat, the gateway is nested. Branching on the event name is
+    // the only way to read either correctly.
+    if (PAYOUT_EVENTS.has(rawType)) {
+      const amount = data.transfer_amount;
+      return {
+        /**
+         * `cf_transfer_id` is Cashfree's own id and is unique per transfer, so
+         * it is the right idempotency key for a redelivery. Falling back to the
+         * merchant id keeps the key non-empty — an empty id would collide with
+         * every other unidentifiable event under the unique index and silently
+         * drop all but the first.
+         */
+        id: String(data.cf_transfer_id ?? data.transfer_id ?? `${rawType}:${event.event_time ?? ''}`),
+        type,
+        // The merchant id, which is what `withdrawal.providerTxId` holds.
+        providerRef: data.transfer_id != null ? String(data.transfer_id) : undefined,
+        money:
+          amount !== undefined && amount !== null
+            ? { amount: rupeesToPaise(amount), currency: String(data.transfer_currency ?? 'INR').toUpperCase() }
+            : undefined,
+        metadata: {
+          // Cashfree treats a transfer as settled only when the status is
+          // SUCCESS *and* the status code is COMPLETED. Carried through rather
+          // than acted on here, so the handler can decide and an operator can
+          // see what the provider actually said.
+          ...(data.status && { status: String(data.status) }),
+          ...(data.status_code && { statusCode: String(data.status_code) }),
+        },
+        raw: event,
+      };
+    }
+
     const order = data.order ?? {};
     const payment = data.payment ?? {};
-    const transfer = data.transfer ?? {};
     const refundData = data.refund ?? {};
 
     // Each event type carries its amount under a different key, and taking the
     // wrong one is how a partial refund moves the full charge.
     const rawAmount =
-      type === 'refund.succeeded'
-        ? refundData.refund_amount
-        : type === 'payout.paid' || type === 'payout.failed'
-          ? transfer.transfer_amount
-          : (payment.payment_amount ?? order.order_amount);
+      type === 'refund.succeeded' ? refundData.refund_amount : (payment.payment_amount ?? order.order_amount);
 
     return {
-      id: String(data.payment?.cf_payment_id ?? refundData.cf_refund_id ?? transfer.cf_transfer_id ?? event.event_time ?? ''),
+      id: String(payment.cf_payment_id ?? refundData.cf_refund_id ?? order.order_id ?? event.event_time ?? ''),
       type,
-      providerRef: String(order.order_id ?? transfer.transfer_id ?? refundData.refund_id ?? ''),
+      // The merchant order id — the same value stored as escrow.paymentIntentId.
+      providerRef: String(order.order_id ?? refundData.refund_id ?? ''),
       money:
         rawAmount !== undefined && rawAmount !== null
           ? { amount: rupeesToPaise(rawAmount), currency: String(order.order_currency ?? 'INR').toUpperCase() }
           : undefined,
-      // Set as order_tags when the order was created.
+      /**
+       * `order_tags` are best-effort: Cashfree's own samples show them as
+       * `null`. The handler must be able to find the escrow without them, which
+       * is what `providerRef` above is for.
+       */
       metadata: (order.order_tags ?? {}) as Record<string, string>,
+      /** Refund status, so a pending or failed refund is not booked as settled. */
+      refundStatus: refundData.refund_status ? String(refundData.refund_status) : undefined,
       raw: event,
     };
   }

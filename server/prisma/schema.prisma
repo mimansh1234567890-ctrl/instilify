@@ -1533,6 +1533,14 @@ enum LedgerDirection {
   CREDIT
 }
 
+/// NOTE: `@@unique([type, userId, currency])` below does NOT constrain platform
+/// accounts. Postgres allows any number of NULLs in a unique index, and platform
+/// accounts have `userId: null`. The partial index that actually constrains them
+/// lives in migration `20260815160000_platform_ledger_account_unique`, because
+/// Prisma's schema language cannot express `WHERE "userId" IS NULL`. Do not
+/// "tidy" that migration away — without it two PLATFORM_CASH rows can exist and
+/// a payout can be refused for insufficient funds while the money sits on the
+/// other one.
 model LedgerAccount {
   id        String            @id @default(uuid())
   type      LedgerAccountType

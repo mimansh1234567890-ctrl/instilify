@@ -112,7 +112,7 @@ describe('verifyWebhook', () => {
     over: { body?: string; timestamp?: string; signature?: string } = {},
   ) => {
     const body = over.body ?? JSON.stringify(payload);
-    const timestamp = over.timestamp ?? '1755000000';
+    const timestamp = over.timestamp ?? String(Date.now());
     return provider.verifyWebhook(
       Buffer.from(body),
       over.signature ?? sign(body, timestamp),
@@ -141,7 +141,8 @@ describe('verifyWebhook', () => {
   });
 
   it('rejects a signature made with a different secret', () => {
-    expect(() => deliver({ signature: sign(JSON.stringify(payload), '1755000000', 'wrong') })).toThrow(
+    const ts = String(Date.now());
+    expect(() => deliver({ timestamp: ts, signature: sign(JSON.stringify(payload), ts, 'wrong') })).toThrow(
       'Invalid webhook signature',
     );
   });
@@ -149,20 +150,33 @@ describe('verifyWebhook', () => {
   it('rejects a body changed after signing', () => {
     // The attack this exists to stop: a genuine ₹3,000 payload edited to
     // ₹300,000 in transit.
-    const signature = sign(JSON.stringify(payload), '1755000000');
+    const ts = String(Date.now());
+    const signature = sign(JSON.stringify(payload), ts);
     const tampered = JSON.stringify({
       ...payload,
       data: { ...payload.data, payment: { cf_payment_id: 'cfpay_1', payment_amount: 300000 } },
     });
-    expect(() => deliver({ body: tampered, signature })).toThrow('Invalid webhook signature');
+    expect(() => deliver({ body: tampered, timestamp: ts, signature })).toThrow('Invalid webhook signature');
   });
 
   it('rejects a valid body replayed under a new timestamp', () => {
     // The timestamp is inside the signed payload, which is the property that
     // makes an intercepted body worthless later.
-    const signature = sign(JSON.stringify(payload), '1755000000');
+    const past = String(Date.now() - 60_000);
+    const signature = sign(JSON.stringify(payload), past);
     expect(() => deliver({ timestamp: String(Date.now()), signature })).toThrow(
       'Invalid webhook signature',
+    );
+  });
+
+  it('refuses a signature old enough to have been captured and stored', () => {
+    // The timestamp being signed stops it being swapped, but nothing stopped
+    // the original pair being replayed later — and `handle` deliberately
+    // re-applies a FAILED event, so a captured body replayed during a recovery
+    // window would be acted on again.
+    const old = String(Date.now() - 60 * 60 * 1000);
+    expect(() => deliver({ timestamp: old, signature: sign(JSON.stringify(payload), old) })).toThrow(
+      'too old',
     );
   });
 
@@ -274,5 +288,121 @@ describe('beneficiaryName', () => {
 
   it('never sends an empty name', () => {
     expect(beneficiaryName('12345')).toBe('Creator');
+  });
+});
+
+/**
+ * Payout webhooks, against Cashfree's published payload.
+ *
+ * These are the fixtures that were missing. `verifyWebhook` was only ever
+ * tested with a gateway body, and the payout branch read `data.transfer` — a
+ * key Payouts V2 does not send. The e2e mock had been written from the adapter
+ * rather than from the docs, so eleven assertions passed against a shape
+ * Cashfree never produces. Building the fixture from the documentation is the
+ * whole point.
+ *
+ * <https://www.cashfree.com/docs/api-reference/payouts/v2/webhooks/webhooks-v2>
+ */
+describe('verifyWebhook — payouts', () => {
+  const SECRET = 'test-webhook-secret';
+  const provider = new CashfreeProvider({
+    get: (key: string) =>
+      ({ CASHFREE_CLIENT_ID: 'test-id', CASHFREE_CLIENT_SECRET: SECRET })[key],
+  } as never);
+
+  // Cashfree's own sample: fields flat on `data`, not nested.
+  const transferEvent = (type: string, over: Record<string, unknown> = {}) => ({
+    type,
+    event_time: '2026-08-15T17:43:37',
+    data: {
+      transfer_id: 'JUNOB2018',
+      cf_transfer_id: '123456',
+      transfer_amount: 1,
+      status: type === 'TRANSFER_SUCCESS' ? 'SUCCESS' : 'FAILED',
+      status_code: type === 'TRANSFER_SUCCESS' ? 'SENT_TO_BENEFICIARY' : 'FAILED',
+      ...over,
+    },
+  });
+
+  const read = (payload: unknown) => {
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now());
+    const signature = createHmac('sha256', SECRET).update(timestamp + body).digest('base64');
+    return provider.verifyWebhook(Buffer.from(body), signature, timestamp);
+  };
+
+  it('reads a settlement from the flat payload Cashfree actually sends', () => {
+    expect(read(transferEvent('TRANSFER_SUCCESS')).type).toBe('payout.paid');
+  });
+
+  it('matches on the merchant transfer id, which is what we stored', () => {
+    // cf_transfer_id and transfer_id differ in Cashfree's own sample — 123456
+    // vs JUNOB2018 — so taking the wrong one matches no withdrawal at all.
+    expect(read(transferEvent('TRANSFER_SUCCESS')).providerRef).toBe('JUNOB2018');
+  });
+
+  it("keys redelivery on Cashfree's own transfer id", () => {
+    expect(read(transferEvent('TRANSFER_SUCCESS')).id).toBe('123456');
+  });
+
+  it('reads ₹1 as 100 paise', () => {
+    expect(read(transferEvent('TRANSFER_SUCCESS')).money).toEqual({ amount: 100n, currency: 'INR' });
+  });
+
+  it('treats a rejection as a failure so the reservation comes back', () => {
+    // TRANSFER_REJECTED was unmapped, so it normalised to 'unknown', was
+    // IGNORED, and the creator's balance stayed debited with nothing in flight.
+    expect(read(transferEvent('TRANSFER_REJECTED')).type).toBe('payout.failed');
+  });
+
+  it('treats a failure and a reversal as failures', () => {
+    expect(read(transferEvent('TRANSFER_FAILED')).type).toBe('payout.failed');
+    expect(read(transferEvent('TRANSFER_REVERSED')).type).toBe('payout.failed');
+  });
+
+  it('does not report an acknowledgement as money landed', () => {
+    // Acceptance into the queue is not settlement.
+    expect(read(transferEvent('TRANSFER_ACKNOWLEDGED')).type).toBe('unknown');
+  });
+
+  it("carries the provider's own words through for an operator to read", () => {
+    const event = read(transferEvent('TRANSFER_SUCCESS'));
+    expect(event.metadata).toEqual({ status: 'SUCCESS', statusCode: 'SENT_TO_BENEFICIARY' });
+  });
+
+  it('never produces an empty event id, which would collide under the unique index', () => {
+    const event = read({ type: 'TRANSFER_SUCCESS', event_time: '2026-08-15T17:43:37', data: {} });
+    expect(event.id).not.toBe('');
+  });
+});
+
+describe('verifyWebhook — refunds', () => {
+  const SECRET = 'test-webhook-secret';
+  const provider = new CashfreeProvider({
+    get: (key: string) =>
+      ({ CASHFREE_CLIENT_ID: 'test-id', CASHFREE_CLIENT_SECRET: SECRET })[key],
+  } as never);
+
+  const read = (payload: unknown) => {
+    const body = JSON.stringify(payload);
+    const timestamp = String(Date.now());
+    const signature = createHmac('sha256', SECRET).update(timestamp + body).digest('base64');
+    return provider.verifyWebhook(Buffer.from(body), signature, timestamp);
+  };
+
+  const refundEvent = (status: string) => ({
+    type: 'REFUND_STATUS_WEBHOOK',
+    event_time: '2026-08-15T17:43:37',
+    data: {
+      refund: { cf_refund_id: 'ref_1', refund_id: 'my_ref_1', refund_amount: 30, refund_status: status },
+      order: { order_id: 'order_1', order_currency: 'INR' },
+    },
+  });
+
+  it('surfaces the refund status rather than assuming success', () => {
+    // One event type covers pending, failed and successful refunds. Booking
+    // all three as settled moved money that never left the provider.
+    expect(read(refundEvent('SUCCESS')).refundStatus).toBe('SUCCESS');
+    expect(read(refundEvent('FAILED')).refundStatus).toBe('FAILED');
   });
 });

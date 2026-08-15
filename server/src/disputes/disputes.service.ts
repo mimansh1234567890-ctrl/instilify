@@ -115,8 +115,29 @@ export class DisputesService {
     if (escrow.brandId !== userId && escrow.creatorId !== userId) {
       throw new NotFoundException('Escrow not found');
     }
-    if (escrow.status === EscrowStatus.RELEASED || escrow.status === EscrowStatus.REFUNDED) {
-      throw new BadRequestException('This escrow is already settled, so there is nothing held to dispute');
+    /**
+     * A dispute freezes money, so there has to be money.
+     *
+     * This only refused RELEASED and REFUNDED, which let a dispute be filed
+     * against a PENDING_PAYMENT escrow — one where the brand has opened a
+     * checkout and not paid. Filing set it to DISPUTED, and the funding webhook
+     * that arrived afterwards claims only rows still in PENDING_PAYMENT, so it
+     * changed nothing: the brand's money reached the provider, the escrow never
+     * became FUNDED, and the deal could never be released. Naming the allowed
+     * states rather than the forbidden ones means a new EscrowStatus cannot
+     * quietly become disputable.
+     */
+    const DISPUTABLE = [
+      EscrowStatus.FUNDED,
+      EscrowStatus.PARTIAL_RELEASE,
+      EscrowStatus.DISPUTED,
+    ] as const;
+    if (!DISPUTABLE.includes(escrow.status as (typeof DISPUTABLE)[number])) {
+      throw new BadRequestException(
+        escrow.status === EscrowStatus.PENDING_PAYMENT
+          ? 'This escrow has not been paid yet, so there is nothing held to dispute'
+          : 'This escrow is already settled, so there is nothing held to dispute',
+      );
     }
 
     const existing = await this.prisma.dispute.findFirst({
@@ -212,9 +233,28 @@ export class DisputesService {
       // funded escrow. Closing after a resolution does not, because resolve()
       // has already set the escrow to its settled state.
       if (withdrawing) {
+        /**
+         * Back to what it was, which is not always FUNDED.
+         *
+         * This always wrote FUNDED. An escrow that was PARTIAL_RELEASE when the
+         * dispute froze it came back claiming the whole creator amount was
+         * still held, while `releasedAmount` said otherwise — a combination no
+         * other code expects, and one that reads as "nothing released yet" to
+         * anything checking status rather than the column.
+         *
+         * Derived from `releasedAmount` rather than stored, so it cannot drift
+         * from the number that actually decides what is left.
+         */
+        const held = await tx.escrow.findUnique({
+          where: { id: dispute.escrowId },
+          select: { releasedAmount: true },
+        });
         await tx.escrow.update({
           where: { id: dispute.escrowId },
-          data: { status: EscrowStatus.FUNDED },
+          data: {
+            status:
+              (held?.releasedAmount ?? 0n) > 0n ? EscrowStatus.PARTIAL_RELEASE : EscrowStatus.FUNDED,
+          },
         });
       }
 

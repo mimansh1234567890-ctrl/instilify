@@ -47,6 +47,22 @@ function makeService(
     wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     escrow: {
       updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
+      findFirst: jest.fn().mockResolvedValue(
+        opts.escrowRow === undefined
+          ? {
+              id: 'esc-1',
+              amount: 1_000_000n,
+              currency: 'INR',
+              brandId: 'brand-1',
+              creatorId: 'creator-1',
+              campaignId: 'camp-1',
+              creatorAmount: 900_000n,
+              status: 'PENDING_PAYMENT',
+              campaign: { title: 'A campaign' },
+              creator: { name: 'A Creator' },
+            }
+          : opts.escrowRow,
+      ),
       findUnique: jest.fn().mockResolvedValue(
         opts.escrowRow === undefined
           ? {
@@ -90,12 +106,21 @@ function makeService(
   };
 }
 
+/**
+ * A funding event that names its escrow.
+ *
+ * This fixture used to carry only `campaignId`, and the happy-path test asserted
+ * `processed` — which locked in the bug that a payment with no `order_tags`
+ * credited ESCROW_HELD and never funded anything. Cashfree's samples show
+ * `order_tags: null`, so the untagged case is the realistic one, and it is now
+ * tested for refusal below instead of for success.
+ */
 const paymentSucceeded: NormalisedEvent = {
   id: 'evt_1',
   type: 'payment.succeeded',
-  providerRef: 'pi_1',
+  providerRef: 'order_1',
   money: { amount: 1000000n, currency: 'INR' },
-  metadata: { campaignId: 'camp-1' },
+  metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
   raw: {},
 };
 
@@ -356,16 +381,33 @@ describe('a payment must match the escrow it claims to fund', () => {
     expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
   });
 
-  it('ignores an event naming an escrow that does not exist', async () => {
+  it('refuses an event naming an escrow that does not exist', async () => {
+    // Was IGNORED, which buried a real payment. An authenticated payment we
+    // cannot attribute is money at the provider with nothing in our books to
+    // explain it, so it has to be visible.
     const { service, ledger } = makeService({ escrowRow: null });
-    await service.handle('cashfree', funding);
+    await expect(service.handle('cashfree', funding)).rejects.toThrow('matches no escrow');
     expect(ledger.post).not.toHaveBeenCalled();
   });
 
-  it('still handles an event with no escrow id, as older ones had', async () => {
-    const { service, ledger } = makeService();
-    await service.handle('cashfree', { ...funding, metadata: { campaignId: 'camp-1' } });
+  it('finds the escrow by merchant order id when order_tags are missing', async () => {
+    // Cashfree's samples show order_tags as null, so the tagless case is the
+    // realistic one. providerRef is the merchant order id, stored on the escrow
+    // as paymentIntentId — that is the durable link.
+    const { service, ledger, prisma } = makeService();
+    await service.handle('cashfree', { ...funding, metadata: {} });
+    expect(prisma.escrow.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { paymentIntentId: 'pi_2' } }),
+    );
     expect(ledger.post).toHaveBeenCalled();
+  });
+
+  it('posts nothing when neither tags nor order id find an escrow', async () => {
+    const { service, ledger } = makeService({ escrowRow: null });
+    await expect(
+      service.handle('cashfree', { ...funding, metadata: {} }),
+    ).rejects.toThrow('matches no escrow');
+    expect(ledger.post).not.toHaveBeenCalled();
   });
 });
 

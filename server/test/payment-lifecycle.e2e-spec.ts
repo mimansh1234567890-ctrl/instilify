@@ -367,7 +367,10 @@ describe('payment funding lifecycle (e2e)', () => {
       ).toBe(0n);
     });
 
-    it('ignores a payment naming an escrow that does not exist', async () => {
+    it('refuses a payment naming an escrow that does not exist', async () => {
+      // Was IGNORED, which buried it. An authenticated payment we cannot
+      // attribute is money at the provider with nothing in our books to
+      // explain it — the event has to sit FAILED where an operator sees it.
       const { brand, creatorId, campaignId } = await dealReadyToFund('ghost');
       const escrowId = await startFunding(brand, campaignId, creatorId);
       const order = mockProvider.orderForEscrow(escrowId)!;
@@ -376,9 +379,41 @@ describe('payment funding lifecycle (e2e)', () => {
         paymentWebhook(order, 'success', {
           metadata: { ...order.metadata, escrowId: 'no-such-escrow' },
         }),
-      ).expect(201);
-      expect(res.body.status).toBe('ignored');
+      );
+      expect(res.status).toBeGreaterThanOrEqual(400);
       expect(await escrowHeldBalance()).toBe(0n);
+      const recorded = await prisma.webhookEvent.findFirst();
+      expect(recorded?.status).toBe('FAILED');
+      expect(recorded?.error).toMatch(/matches no escrow/);
+    });
+
+    it('funds from the merchant order id when order_tags are missing', async () => {
+      // Cashfree's samples show order_tags as null. Before, that meant the
+      // ledger was credited and the escrow was left PENDING_PAYMENT — books
+      // showing money against a product showing an unfunded deal.
+      const { brand, creatorId, campaignId } = await dealReadyToFund('notags');
+      const escrowId = await startFunding(brand, campaignId, creatorId);
+      const order = mockProvider.orderForEscrow(escrowId)!;
+
+      await deliver(paymentWebhook(order, 'success', { metadata: {} })).expect(201);
+
+      expect((await prisma.escrow.findUnique({ where: { id: escrowId } }))?.status).toBe('FUNDED');
+      expect(await escrowHeldBalance()).toBe(300_000n);
+    });
+
+    it('clears a failed attempt once the brand actually pays', async () => {
+      // Declined, then paid. The fund transaction stayed FAILED against a
+      // FUNDED escrow, so the app kept telling a brand who had paid that their
+      // payment had failed.
+      const { brand, creatorId, campaignId } = await dealReadyToFund('thenpaid');
+      const escrowId = await startFunding(brand, campaignId, creatorId);
+      const order = mockProvider.orderForEscrow(escrowId)!;
+
+      await deliver(paymentWebhook(order, 'failed')).expect(201);
+      await deliver(paymentWebhook(order, 'success', { paymentId: 'cfpay_after' })).expect(201);
+
+      const status = await http.get(`/wallet/escrow/${escrowId}/status`).set(auth(brand)).expect(200);
+      expect(status.body).toMatchObject({ funded: true, lastPaymentFailed: false });
     });
   });
 

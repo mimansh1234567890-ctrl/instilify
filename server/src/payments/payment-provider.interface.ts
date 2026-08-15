@@ -14,15 +14,22 @@
 export type Money = { amount: bigint; currency: string };
 
 export type IntentResult = {
-  /** Provider's id for the charge, stored so webhooks can be matched to it. */
+  /**
+   * The **merchant** id we chose for this charge — the one webhooks echo back
+   * and the one refund URLs take. Stored so a webhook can be matched to it.
+   */
   providerRef: string;
+  /** The provider's own internal id, for dashboard lookups. Never used in a URL. */
+  providerId?: string;
   /** Handed to the client SDK to complete the payment. Never a secret key. */
   clientSecret?: string;
   status: 'requires_action' | 'processing' | 'succeeded' | 'failed';
 };
 
 export type TransferResult = {
+  /** The merchant transfer id, which is what settlement webhooks carry. */
   providerRef: string;
+  providerId?: string;
   status: 'pending' | 'paid' | 'failed';
 };
 
@@ -49,6 +56,13 @@ export type NormalisedEvent = {
   providerRef?: string;
   money?: Money;
   metadata: Record<string, string>;
+  /**
+   * The provider's own status for a refund event.
+   *
+   * Cashfree sends one webhook type for every refund outcome, so without this
+   * a *failed* refund was booked as a completed one and moved the ledger.
+   */
+  refundStatus?: string;
   /** Kept so an unrecognised event can still be inspected later. */
   raw: unknown;
 };
@@ -65,6 +79,20 @@ export interface PaymentProvider {
     metadata: Record<string, string>;
     idempotencyKey: string;
   }): Promise<IntentResult>;
+
+  /**
+   * The reference this provider will use for a transfer with this key.
+   *
+   * Exists so the caller can store the matching key **before** making the
+   * call, rather than reading it out of the response — a crash in between used
+   * to leave a withdrawal with no `providerTxId`, unmatchable by either the
+   * settlement or the failure webhook, while the money had already left.
+   *
+   * On the interface rather than imported from the adapter, because every
+   * provider truncates or formats ids its own way and `WalletService` must not
+   * know which one is configured.
+   */
+  transferRefFor(idempotencyKey: string): string;
 
   /** Money out: paying a creator. */
   createTransfer(params: {

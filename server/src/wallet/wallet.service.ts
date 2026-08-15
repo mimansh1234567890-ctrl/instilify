@@ -272,18 +272,52 @@ export class WalletService {
     // The row comes first so the intent can carry its id: the webhook needs to
     // know which escrow was paid for, and matching on campaign alone breaks as
     // soon as a campaign has two.
-    const escrow = await this.prisma.escrow.create({
-      data: {
-        campaignId,
-        brandId: brandUserId,
-        creatorId: creatorUserId,
-        amount: minor,
-        platformFee,
-        creatorAmount,
-        fundingKey,
-        status: EscrowStatus.PENDING_PAYMENT,
-      },
-    });
+    let escrow;
+    try {
+      escrow = await this.prisma.escrow.create({
+        data: {
+          campaignId,
+          brandId: brandUserId,
+          creatorId: creatorUserId,
+          amount: minor,
+          platformFee,
+          creatorAmount,
+          fundingKey,
+          status: EscrowStatus.PENDING_PAYMENT,
+        },
+      });
+    } catch (err) {
+      /**
+       * Two "Fund" taps at once.
+       *
+       * The `findUnique` above is a read, so both miss and both insert; the
+       * unique `fundingKey` refuses the second. It was never a double-charge —
+       * that is what the key is for — but the loser got a 500 on the funding
+       * path, which is indistinguishable from a real failure to the brand
+       * looking at it. Same treatment `ledger.post` already gives the same
+       * race: hand back the row that won.
+       */
+      if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002') {
+        const winner = await this.prisma.escrow.findUnique({ where: { fundingKey } });
+        if (winner) {
+          const retry = await this.payments.createIntent({
+            money: { amount: minor, currency: 'INR' },
+            idempotencyKey: fundingKey,
+            metadata: {
+              campaignId,
+              userId: brandUserId,
+              creatorUserId,
+              escrowId: winner.id,
+              type: 'escrow',
+              customerPhone: brand.phone,
+              customerEmail: brand.email,
+            },
+          });
+          return { escrow: winner, clientSecret: retry.clientSecret };
+        }
+      }
+      throw err;
+    }
 
     const paymentIntent = await this.payments.createIntent({
       money: { amount: minor, currency: 'INR' },
@@ -299,8 +333,14 @@ export class WalletService {
       },
     });
 
-    // Stored so the charge can be refunded later — a dispute resolved in the
-    // brand's favour has nothing to refund against without it.
+    /**
+     * The **merchant** order id, which is now what `providerRef` carries.
+     *
+     * Two things depend on it: a dispute refund uses it as the `{order_id}`
+     * path parameter (Cashfree documents that as *your* order id, not
+     * `cf_order_id`), and a payment webhook that arrives without `order_tags`
+     * finds its escrow by matching on it.
+     */
     const withIntent = await this.prisma.escrow.update({
       where: { id: escrow.id },
       data: { paymentIntentId: paymentIntent.providerRef },
@@ -714,73 +754,89 @@ export class WalletService {
     const newReleased = escrow.releasedAmount + minor;
     const completesEscrow = newReleased >= escrow.creatorAmount;
 
-    // Claim the amount before moving anything.
-    //
-    // Conditional on the balance this call read, so of two concurrent releases
-    // only one can win — and a retry of a release that already went through
-    // matches nothing and stops here. Previously the ledger posting was
-    // idempotent but the rows after it were not, so retrying credited
-    // `wallet.balance` a second time and wrote a duplicate transaction.
-    const claimed = await this.prisma.escrow.updateMany({
-      where: { id: escrowId, releasedAmount: escrow.releasedAmount },
-      data: {
-        releasedAmount: newReleased,
-        status: completesEscrow ? EscrowStatus.RELEASED : EscrowStatus.PARTIAL_RELEASE,
-        ...(completesEscrow && { releasedAt: new Date() }),
-      },
-    });
-    if (claimed.count === 0) {
-      throw new BadRequestException('This escrow changed while the release was being processed; check it and retry');
-    }
-
-    const creatorWallet = await this.prisma.wallet.upsert({
-      where: { userId: creatorUserId },
-      create: { userId: creatorUserId },
-      update: {},
-    });
-
-    const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
-    const creatorAcct = await this.ledger.accountFor({
-      type: LedgerAccountType.USER_AVAILABLE,
-      userId: creatorUserId,
-    });
-    const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE });
-
-    // Keyed by the claim it settles, not by the amount — two legitimate
-    // partial releases of the same size are different events and must both
-    // post, while a replay of one of them must not.
-    await this.ledger.post({
-      idempotencyKey: `escrow-release:${escrowId}:${newReleased}`,
-      description: 'Escrow released to creator',
-      refType: 'escrow',
-      refId: escrowId,
-      legs: [
-        { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: minor },
-        { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: minor },
-      ],
-    });
-
-    // The fee lands when the escrow is finished, which is also what empties
-    // ESCROW_HELD for it exactly: creatorAmount + platformFee = amount.
-    if (completesEscrow && escrow.platformFee > 0n) {
-      await this.ledger.post({
-        idempotencyKey: `escrow-fee:${escrowId}`,
-        description: 'Platform fee on completed escrow',
-        refType: 'escrow',
-        refId: escrowId,
-        legs: [
-          { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: escrow.platformFee },
-          { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: escrow.platformFee },
-        ],
-      });
-    }
-
+    /**
+     * Claim, ledger and bookkeeping in **one** transaction.
+     *
+     * These were four separate commits: claim the escrow row, post to the
+     * ledger, write the transaction and wallet cache, close the milestone. If
+     * anything after the claim failed — an unbalanced posting, a dropped
+     * connection, the process being killed — the escrow's `releasedAmount` had
+     * already moved, so the money was recorded as released and never was. The
+     * retry then matched nothing (the claim is conditional on the old balance)
+     * and answered "this escrow changed while the release was being processed",
+     * with no way for anyone to complete or undo it. Support could not fix it
+     * from the API at all.
+     *
+     * The conditional claim still does the concurrency work; the transaction is
+     * what makes its consequences all-or-nothing.
+     */
     const creatorPayout = minor;
     const platformFee = completesEscrow ? escrow.platformFee : 0n;
 
-    await this.prisma.$transaction([
-      // Creator credit
-      this.prisma.transaction.create({
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.escrow.updateMany({
+        where: { id: escrowId, releasedAmount: escrow.releasedAmount },
+        data: {
+          releasedAmount: newReleased,
+          status: completesEscrow ? EscrowStatus.RELEASED : EscrowStatus.PARTIAL_RELEASE,
+          ...(completesEscrow && { releasedAt: new Date() }),
+        },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          'This escrow changed while the release was being processed; check it and retry',
+        );
+      }
+
+      const creatorWallet = await tx.wallet.upsert({
+        where: { userId: creatorUserId },
+        create: { userId: creatorUserId },
+        update: {},
+      });
+
+      const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD }, tx);
+      const creatorAcct = await this.ledger.accountFor(
+        { type: LedgerAccountType.USER_AVAILABLE, userId: creatorUserId },
+        tx,
+      );
+      const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE }, tx);
+
+      // Keyed by the claim it settles, not by the amount — two legitimate
+      // partial releases of the same size are different events and must both
+      // post, while a replay of one of them must not.
+      await this.ledger.post(
+        {
+          idempotencyKey: `escrow-release:${escrowId}:${newReleased}`,
+          description: 'Escrow released to creator',
+          refType: 'escrow',
+          refId: escrowId,
+          legs: [
+            { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: minor },
+            { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: minor },
+          ],
+        },
+        tx,
+      );
+
+      // The fee lands when the escrow is finished, which is also what empties
+      // ESCROW_HELD for it exactly: creatorAmount + platformFee = amount.
+      if (completesEscrow && escrow.platformFee > 0n) {
+        await this.ledger.post(
+          {
+            idempotencyKey: `escrow-fee:${escrowId}`,
+            description: 'Platform fee on completed escrow',
+            refType: 'escrow',
+            refId: escrowId,
+            legs: [
+              { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: escrow.platformFee },
+              { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: escrow.platformFee },
+            ],
+          },
+          tx,
+        );
+      }
+
+      await tx.transaction.create({
         data: {
           userId: creatorUserId,
           walletId: creatorWallet.id,
@@ -793,31 +849,31 @@ export class WalletService {
           referenceType: 'escrow',
           referenceId: escrowId,
         },
-      }),
-      // Update wallet balance
-      this.prisma.wallet.update({
+      });
+
+      await tx.wallet.update({
         where: { id: creatorWallet.id },
         data: {
           balance: { increment: creatorPayout },
           totalEarned: { increment: creatorPayout },
         },
-      }),
-    ]);
-
-    /**
-     * The release closes the milestone it just paid for.
-     *
-     * PAID was otherwise unreachable — `markPaid` exists but no route calls
-     * it, so every delivered milestone stayed APPROVED forever and neither
-     * party could see which work had actually been paid. Conditional on
-     * APPROVED so it can never run twice on the same row.
-     */
-    if (target) {
-      await this.prisma.milestone.updateMany({
-        where: { id: target.id, status: MilestoneStatus.APPROVED },
-        data: { status: MilestoneStatus.PAID, paidAt: new Date() },
       });
-    }
+
+      /**
+       * The release closes the milestone it just paid for.
+       *
+       * PAID was otherwise unreachable — `markPaid` exists but no route calls
+       * it, so every delivered milestone stayed APPROVED forever and neither
+       * party could see which work had actually been paid. Conditional on
+       * APPROVED so it can never run twice on the same row.
+       */
+      if (target) {
+        await tx.milestone.updateMany({
+          where: { id: target.id, status: MilestoneStatus.APPROVED },
+          data: { status: MilestoneStatus.PAID, paidAt: new Date() },
+        });
+      }
+    });
 
     // Paise, like every other amount this API returns. Dividing by 100 here
     // made this one response speak rupees while `getBalance` next to it spoke
@@ -989,16 +1045,26 @@ export class WalletService {
     // available balance, landed in platform cash, and no payout exists to
     // explain it. Nothing undid it before, and the withdrawal stayed PENDING
     // forever with no way to tell it apart from one still in flight.
-    let transfer: { providerRef: string; status: string };
-    try {
-      transfer = await this.payments.createTransfer({
-        money: { amount: minor, currency: 'INR' },
-        destinationAccountId: wallet.payoutAccountId,
-        description: 'Creator payout',
-        // Same key as the ledger posting, so a retry cannot transfer twice.
-        idempotencyKey: `withdrawal:${withdrawal.id}`,
-      });
-    } catch (err) {
+    /**
+     * The matching key is written **before** the transfer, not after.
+     *
+     * It used to be written from the response. Cashfree deduplicates on the
+     * `transfer_id` we send, so we already know it — and if the process died
+     * between the provider accepting the transfer and that write, the
+     * withdrawal had no `providerTxId` at all. The settlement webhook could not
+     * find it, the failure webhook could not find it either, and the creator's
+     * money was gone at the provider with a PENDING row and nothing to join
+     * them on.
+     */
+    const transferKey = `withdrawal:${withdrawal.id}`;
+    const expectedRef = this.payments.transferRefFor(transferKey);
+    await this.prisma.withdrawal.update({
+      where: { id: withdrawal.id },
+      data: { providerTxId: expectedRef, processedAt: new Date() },
+    });
+
+    /** Puts the reservation back and closes the row. Shared by both failure paths. */
+    const reverseReservation = async (reason: string) => {
       await this.ledger.post({
         idempotencyKey: `withdrawal-reversal:${withdrawal.id}`,
         description: 'Payout failed; reservation returned',
@@ -1011,21 +1077,40 @@ export class WalletService {
       });
       await this.prisma.withdrawal.update({
         where: { id: withdrawal.id },
-        data: {
-          status: TransactionStatus.FAILED,
-          failedReason: err instanceof Error ? err.message : String(err),
-        },
+        data: { status: TransactionStatus.FAILED, failedReason: reason },
       });
+    };
+
+    let transfer: { providerRef: string; status: string };
+    try {
+      transfer = await this.payments.createTransfer({
+        money: { amount: minor, currency: 'INR' },
+        destinationAccountId: wallet.payoutAccountId,
+        description: 'Creator payout',
+        // Same key as the ledger posting, so a retry cannot transfer twice.
+        idempotencyKey: transferKey,
+      });
+    } catch (err) {
+      await reverseReservation(err instanceof Error ? err.message : String(err));
       throw err;
     }
 
-    // Stored so `payout.paid` can find this withdrawal and mark it settled.
-    // Without it the webhook has nothing to match on and the row stays PENDING
-    // for a payout that already landed.
-    await this.prisma.withdrawal.update({
-      where: { id: withdrawal.id },
-      data: { providerTxId: transfer.providerRef, processedAt: new Date() },
-    });
+    /**
+     * A refusal can arrive as HTTP 200.
+     *
+     * Cashfree answers `{ status: "REJECTED" }` with a successful HTTP status,
+     * so the adapter returns `status: 'failed'` without throwing — and only the
+     * `catch` above reversed anything. The reservation stayed debited, the
+     * wallet cache was decremented below, and the row sat PENDING waiting for a
+     * settlement webhook that is never coming, because the transfer was
+     * refused. Treated exactly like a thrown failure.
+     */
+    if (transfer.status === 'failed') {
+      await reverseReservation('The provider refused the transfer. The amount is back in your balance.');
+      throw new BadRequestException(
+        'The payout was refused by the provider. The amount is back in your balance.',
+      );
+    }
 
     await this.prisma.$transaction([
       this.prisma.transaction.create({

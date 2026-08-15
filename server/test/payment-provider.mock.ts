@@ -93,11 +93,15 @@ export class MockPaymentProvider implements PaymentProvider {
     };
   }
 
+  transferRefFor(idempotencyKey: string): string {
+    return idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+  }
+
   async createTransfer(params: {
     money: { amount: bigint; currency: string };
     idempotencyKey: string;
   }): Promise<TransferResult> {
-    const transferId = params.idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+    const transferId = this.transferRefFor(params.idempotencyKey);
     this.transfers.push({ transferId, amount: params.money.amount });
     return { providerRef: transferId, status: 'pending' };
   }
@@ -175,26 +179,37 @@ export function paymentWebhook(
 /**
  * A Cashfree payout webhook for a transfer the application actually requested.
  *
- * The money-out half. Same rule as `paymentWebhook`: the amount comes from the
- * recorded transfer, so a settlement event cannot confirm a payout nobody asked
- * for.
+ * **Flat under `data`, as Payouts V2 actually sends it.** This used to nest the
+ * fields under `data.transfer`, mirroring what the adapter read — so the mock
+ * and the bug agreed with each other and eleven e2e assertions passed against a
+ * shape Cashfree never sends. A stand-in built from the code it is testing
+ * proves only that the code is self-consistent; this one is now built from the
+ * published sample.
+ *
+ * <https://www.cashfree.com/docs/api-reference/payouts/v2/webhooks/webhooks-v2>
  */
 export function transferWebhook(
   transfer: { transferId: string; amount: bigint },
-  outcome: 'success' | 'failed',
-  over: { amount?: bigint; eventId?: string } = {},
+  outcome: 'success' | 'failed' | 'rejected',
+  over: { amount?: bigint; eventId?: string; statusCode?: string } = {},
 ): Record<string, unknown> {
   const amount = over.amount ?? transfer.amount;
+  const type =
+    outcome === 'success'
+      ? 'TRANSFER_SUCCESS'
+      : outcome === 'rejected'
+        ? 'TRANSFER_REJECTED'
+        : 'TRANSFER_FAILED';
   return {
-    type: outcome === 'success' ? 'TRANSFER_SUCCESS' : 'TRANSFER_FAILED',
+    type,
     event_time: new Date().toISOString(),
     data: {
-      transfer: {
-        transfer_id: transfer.transferId,
-        cf_transfer_id: over.eventId ?? `cftr_${transfer.transferId}`,
-        transfer_amount: Number(paiseToRupeeString(amount)),
-        status: outcome === 'success' ? 'SUCCESS' : 'FAILED',
-      },
+      transfer_id: transfer.transferId,
+      cf_transfer_id: over.eventId ?? `cftr_${transfer.transferId}`,
+      transfer_amount: Number(paiseToRupeeString(amount)),
+      transfer_currency: 'INR',
+      status: outcome === 'success' ? 'SUCCESS' : outcome === 'rejected' ? 'REJECTED' : 'FAILED',
+      status_code: over.statusCode ?? (outcome === 'success' ? 'SENT_TO_BENEFICIARY' : 'FAILED'),
     },
   };
 }

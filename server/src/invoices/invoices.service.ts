@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { InvoiceStatus } from '@prisma/client';
+import { ApplicationStatus, InvoiceStatus } from '@prisma/client';
 import { clampTake } from '../common/pagination';
 
 import { PrismaService } from '../common/prisma.service';
@@ -75,6 +75,37 @@ export class InvoicesService {
       if (!Number.isInteger(item.rate) || item.rate < 0) {
         throw new BadRequestException('Rate must be a whole number of paise, not rupees');
       }
+    }
+
+    /**
+     * You may only attach an invoice to a campaign you are party to.
+     *
+     * `campaignId` was taken from the body and stored unchecked, so anyone
+     * authenticated could hang an invoice off any brand's campaign id — it then
+     * appears in that campaign's records and in exports, attributed to a deal
+     * its owner never made. Nothing moves money, which is why this is not a
+     * theft; it is an integrity hole in the records the money is reconciled
+     * against.
+     */
+    if (data.campaignId) {
+      const campaign = await this.prisma.campaign.findUnique({
+        where: { id: data.campaignId },
+        select: { brandId: true },
+      });
+      const partyToIt =
+        campaign &&
+        (campaign.brandId === fromUserId ||
+          campaign.brandId === data.toUserId ||
+          (await this.prisma.campaignApplication.findFirst({
+            where: {
+              campaignId: data.campaignId,
+              creatorId: { in: [fromUserId, data.toUserId] },
+              status: ApplicationStatus.ACCEPTED,
+            },
+            select: { id: true },
+          })));
+      // 404 rather than 403: a stranger should not learn the id exists.
+      if (!partyToIt) throw new NotFoundException('Campaign not found');
     }
 
     const recipient = await this.prisma.user.findUnique({ where: { id: data.toUserId }, select: { id: true } });

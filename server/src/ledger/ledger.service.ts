@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { LedgerAccountType, LedgerDirection } from '@prisma/client';
+import { LedgerAccountType, LedgerDirection, type Prisma } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
 import { MetricsService } from '../observability/metrics.service';
@@ -30,6 +30,16 @@ export type PostingLeg = {
   amount: bigint;
 };
 
+/**
+ * A Prisma client, which may be a transaction.
+ *
+ * Callers that must commit a posting together with the rows it explains pass
+ * their `tx` in. Without this, a claim on an escrow row and the ledger entry
+ * that justifies it were two separate commits, and a crash between them left
+ * money claimed but never moved.
+ */
+export type Db = PrismaService | Prisma.TransactionClient;
+
 export type AccountRef = {
   type: LedgerAccountType;
   /** Omitted for platform accounts, which belong to nobody. */
@@ -57,21 +67,43 @@ export class LedgerService {
   }
 
   /** Finds or creates the account for a (type, user, currency) triple. */
-  async accountFor(ref: AccountRef): Promise<string> {
+  async accountFor(ref: AccountRef, db: Db = this.prisma): Promise<string> {
     const currency = ref.currency ?? 'INR';
     const userId = ref.userId ?? null;
 
-    const existing = await this.prisma.ledgerAccount.findFirst({
+    const existing = await db.ledgerAccount.findFirst({
       where: { type: ref.type, userId, currency },
       select: { id: true },
     });
     if (existing) return existing.id;
 
-    const created = await this.prisma.ledgerAccount.create({
-      data: { type: ref.type, userId, currency },
-      select: { id: true },
-    });
-    return created.id;
+    try {
+      const created = await db.ledgerAccount.create({
+        data: { type: ref.type, userId, currency },
+        select: { id: true },
+      });
+      return created.id;
+    } catch (err) {
+      /**
+       * Two callers created the same account at once.
+       *
+       * Postgres allows multiple NULLs in a UNIQUE index, so for platform
+       * accounts — which have `userId: null` — the constraint does not stop a
+       * duplicate at all. Two concurrent funding webhooks could therefore each
+       * create a `PLATFORM_CASH` row, and money credited to one would be
+       * invisible to a payout checking the balance of the other: the ledger
+       * still reconciles globally while a withdrawal is refused for
+       * insufficient funds. A partial unique index closes it properly
+       * (migration `platform_ledger_account_unique`); re-reading here closes
+       * the window for user-scoped accounts too.
+       */
+      const raced = await db.ledgerAccount.findFirst({
+        where: { type: ref.type, userId, currency },
+        select: { id: true },
+      });
+      if (raced) return raced.id;
+      throw err;
+    }
   }
 
   /**
@@ -81,14 +113,17 @@ export class LedgerService {
    * second attempt returns the original posting rather than moving the money
    * twice.
    */
-  async post(params: {
-    idempotencyKey: string;
-    description?: string;
-    refType?: string;
-    refId?: string;
-    legs: PostingLeg[];
-    currency?: string;
-  }) {
+  async post(
+    params: {
+      idempotencyKey: string;
+      description?: string;
+      refType?: string;
+      refId?: string;
+      legs: PostingLeg[];
+      currency?: string;
+    },
+    db: Db = this.prisma,
+  ) {
     const { idempotencyKey, legs } = params;
     const currency = params.currency ?? 'INR';
 
@@ -114,7 +149,7 @@ export class LedgerService {
       );
     }
 
-    const already = await this.prisma.ledgerPosting.findUnique({
+    const already = await db.ledgerPosting.findUnique({
       where: { idempotencyKey },
       include: { entries: true },
     });
@@ -124,7 +159,7 @@ export class LedgerService {
     }
 
     try {
-      const posting = await this.prisma.ledgerPosting.create({
+      const posting = await db.ledgerPosting.create({
         data: {
           idempotencyKey,
           description: params.description ?? '',
@@ -164,7 +199,7 @@ export class LedgerService {
         err !== null &&
         (err as { code?: string }).code === 'P2002'
       ) {
-        const winner = await this.prisma.ledgerPosting.findUnique({
+        const winner = await db.ledgerPosting.findUnique({
           where: { idempotencyKey },
           include: { entries: true },
         });
