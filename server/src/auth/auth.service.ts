@@ -230,7 +230,16 @@ export class AuthService {
 
   // ── Google OAuth ──
 
-  async googleAuth(idToken: string): Promise<TokenPair & { isNew: boolean }> {
+  /**
+   * `role` applies to a *new* account only.
+   *
+   * Google signup hardcoded a creator profile and never set a role, so every
+   * brand who used the Google button got a creator account and a dead end: they
+   * could not create a campaign, and the only way out was a second account with
+   * a different email. An existing user's role is never changed by signing in —
+   * that would let anyone flip their own account type at will.
+   */
+  async googleAuth(idToken: string, role?: UserRole): Promise<TokenPair & { isNew: boolean }> {
     const ticket = await this.getGoogleClient().verifyIdToken({
       idToken,
       audience: this.config.get('GOOGLE_CLIENT_ID'),
@@ -250,6 +259,9 @@ export class AuthService {
     if (!user) {
       isNew = true;
       const handle = this.generateHandle(payload.name || '', googleEmail);
+      // Creator is the default because it is the larger side of the
+      // marketplace, not because it is the only one.
+      const newRole = role === UserRole.BRAND ? UserRole.BRAND : UserRole.CREATOR;
       user = await this.prisma.user.create({
         data: {
           email: googleEmail,
@@ -259,9 +271,16 @@ export class AuthService {
           provider: AuthProvider.GOOGLE,
           providerId: payload.sub,
           verified: payload.email_verified || false,
+          role: newRole,
         },
       });
-      await this.prisma.creatorProfile.create({ data: { userId: user.id } });
+      // The matching profile row, whichever side they joined as. A brand was
+      // getting a creatorProfile and no brandProfile at all.
+      if (newRole === UserRole.BRAND) {
+        await this.prisma.brandProfile.create({ data: { userId: user.id } });
+      } else {
+        await this.prisma.creatorProfile.create({ data: { userId: user.id } });
+      }
 
       // Send welcome email (non-blocking). Logged rather than swallowed: the
       // email/password path already logs this, and a silently discarded

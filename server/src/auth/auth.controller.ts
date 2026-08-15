@@ -1,6 +1,6 @@
 import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsString, MinLength, Length } from 'class-validator';
+import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { REGISTERABLE_ROLES } from './registerable-roles';
@@ -21,6 +21,14 @@ class LoginDto {
 
 class GoogleAuthDto {
   @IsString() @IsNotEmpty() idToken: string;
+  /**
+   * Which side of the marketplace this is, for a *new* account.
+   *
+   * Ignored when the account already exists — signing in must never change
+   * your own role. Without it every Google signup became a creator, so a brand
+   * using the Google button landed in an account that cannot run a campaign.
+   */
+  @IsOptional() @IsEnum(UserRole) role?: UserRole;
 }
 
 class RefreshDto {
@@ -64,7 +72,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate with Google OAuth' })
   async google(@Body() dto: GoogleAuthDto) {
-    return this.authService.googleAuth(dto.idToken);
+    return this.authService.googleAuth(dto.idToken, dto.role);
   }
 
   @Post('refresh')

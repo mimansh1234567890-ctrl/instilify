@@ -40,6 +40,8 @@ function makeService(overrides: {
   fundMilestones?: { amount: bigint }[];
 } = {}) {
   const prisma: any = {
+    // Reported on readiness, never a gate — funding does not require one.
+    contract: { findFirst: jest.fn().mockResolvedValue((overrides as any).contract ?? null) },
     escrow: {
       findUnique: jest.fn().mockResolvedValue(overrides.escrow ?? null),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),

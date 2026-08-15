@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ContractStatus, Prisma } from '@prisma/client';
+import { ContractStatus, EscrowStatus, Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
 
 import { AuditService } from '../audit/audit.service';
@@ -372,12 +372,75 @@ export class ContractsService {
       throw new BadRequestException('A contract becomes signed when both parties accept it');
     }
 
+    /**
+     * Only the brand may pull a sent contract back to DRAFT.
+     *
+     * The transition itself is legitimate — a brand who spots a mistake after
+     * sending should be able to fix it. What was wrong is that *either* party
+     * could do it, so a creator could recall the document sent to them, and
+     * that any acceptance or view already recorded survived the round trip: the
+     * brand could edit the terms and the row would still say the creator had
+     * read and accepted them. `accept()` re-checks the terms hash, which
+     * catches the edit-then-accept case, but not the record left behind.
+     */
+    const recalling = contract.status === ContractStatus.PENDING_SIGNATURE && to === ContractStatus.DRAFT;
+    if (recalling && contract.brandId !== userId) {
+      throw new ForbiddenException('Only the brand who sent this contract can pull it back');
+    }
+
+    /**
+     * A signed contract is not one party's to tear up.
+     *
+     * Terminating does not touch escrow, which is correct — but it leaves a
+     * TERMINATED contract standing beside money still held against the same
+     * deal, and every reading of "what did we agree" then depends on which
+     * record you look at. Refused while the money is live, in the same terms as
+     * removing an accepted creator. A DRAFT or unpaid deal can still be
+     * abandoned freely.
+     */
+    if (
+      to === ContractStatus.TERMINATED &&
+      (contract.status === ContractStatus.SIGNED || contract.status === ContractStatus.ACTIVE) &&
+      contract.campaignId
+    ) {
+      const liveEscrow = await this.prisma.escrow.findFirst({
+        where: {
+          campaignId: contract.campaignId,
+          creatorId: contract.creatorId,
+          status: {
+            in: [
+              EscrowStatus.PENDING_PAYMENT,
+              EscrowStatus.FUNDED,
+              EscrowStatus.PARTIAL_RELEASE,
+              EscrowStatus.DISPUTED,
+            ],
+          },
+        },
+        select: { id: true },
+      });
+      if (liveEscrow) {
+        throw new BadRequestException(
+          'Money is held in escrow against this contract — release or refund it before terminating',
+        );
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.contract.update({
         where: { id },
         data: {
           status: to,
           ...(to === ContractStatus.ACTIVE && !contract.startDate && { startDate: new Date() }),
+          // Recalling voids what was recorded against the version being pulled
+          // back. Anything else would let an edited document keep someone
+          // else's acceptance.
+          ...(recalling && {
+            brandSignature: null,
+            creatorSignature: null,
+            viewedByBrandAt: null,
+            viewedByCreatorAt: null,
+            termsHash: null,
+          }),
         },
       });
       await this.audit.recordIn(tx, {

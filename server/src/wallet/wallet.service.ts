@@ -467,6 +467,31 @@ export class WalletService {
       );
     }
 
+    /**
+     * A contract is **not** required to fund. Decided, not overlooked.
+     *
+     * The audit's question was fair: the product talks about Contract → Funding,
+     * and the API lets a brand fund with only an accepted application. Gating on
+     * a SIGNED contract was the alternative and is the wrong call here, because
+     * the commercial agreement already exists elsewhere and is already enforced
+     * — the accepted `Offer` writes `agreedAmount`, a contract's total must
+     * equal it, and this method funds exactly that figure. A contract adds a
+     * written record of the terms, which is worth having and is not what makes
+     * the price binding.
+     *
+     * Requiring one would also block the brand-initiated flow end to end, where
+     * a proposal is accepted and funded without anyone drafting a document.
+     *
+     * So it is reported rather than enforced: the brand sees whether a contract
+     * exists and can choose to draw one up first. `contract` on the response is
+     * information for the UI, never a gate.
+     */
+    const contract = await this.prisma.contract.findFirst({
+      where: { campaignId, creatorId: creatorUserId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, status: true },
+    });
+
     // An escrow already funded for this pair is not a second deal.
     const existing = await this.prisma.escrow.findFirst({
       where: {
@@ -483,6 +508,8 @@ export class WalletService {
       agreedAmount: agreed,
       milestoneTotal: allocated,
       usesMilestones: milestones.length > 0,
+      /** Informational. Funding does not require one — see the note above. */
+      contract: contract ? { id: contract.id, status: contract.status } : null,
       reasons,
     };
   }

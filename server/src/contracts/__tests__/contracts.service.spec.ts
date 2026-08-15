@@ -33,6 +33,7 @@ const base = {
   brandSignedAt: null as Date | null,
   creatorSignedAt: null as Date | null,
   startDate: null as Date | null,
+  campaignId: 'camp-1' as string | null,
 };
 
 function makeService(
@@ -42,6 +43,8 @@ function makeService(
     campaign?: { brandId: string } | null;
     /** A price the two sides accepted, if an offer was agreed. */
     agreedAmount?: bigint | null;
+    /** Money still held against this deal, which blocks termination. */
+    liveEscrow?: { id: string } | null;
   } = {},
 ) {
   const row = contract ? { ...base, ...contract } : null;
@@ -64,6 +67,9 @@ function makeService(
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...row, ...data })),
     },
     user: { findUnique: jest.fn().mockResolvedValue({ id: CREATOR }) },
+    // Terminating a signed contract with money still held against it is
+    // refused, so the escrow lookup has to exist.
+    escrow: { findFirst: jest.fn().mockResolvedValue(opts.liveEscrow ?? null) },
     campaign: {
       findUnique: jest
         .fn()
@@ -429,5 +435,78 @@ describe('viewing is recorded from a real read', () => {
     });
     await service.findById('ct-1', CREATOR);
     expect(prisma.contract.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A sent contract, and who may unpick it.
+ *
+ * `PENDING_SIGNATURE → DRAFT` is a legitimate edge — a brand who spots a
+ * mistake after sending should be able to fix it. What was wrong is who could
+ * do it and what survived it.
+ */
+describe('pulling a sent contract back', () => {
+  const sent = { status: ContractStatus.PENDING_SIGNATURE };
+
+  it('lets the brand who sent it recall it', async () => {
+    const { service } = makeService(sent);
+    await expect(service.transition('ct-1', BRAND, ContractStatus.DRAFT)).resolves.toBeDefined();
+  });
+
+  it('does not let the creator recall the contract sent to them', async () => {
+    const { service } = makeService(sent);
+    await expect(service.transition('ct-1', CREATOR, ContractStatus.DRAFT)).rejects.toThrow(
+      /only the brand who sent/i,
+    );
+  });
+
+  it('voids the acceptances and views recorded against the version being recalled', async () => {
+    // Otherwise the brand edits the terms and the row still says the creator
+    // read and accepted them.
+    const { service, tx } = makeService(sent);
+    await service.transition('ct-1', BRAND, ContractStatus.DRAFT);
+    expect(tx.contract.update.mock.calls[0][0].data).toMatchObject({
+      brandSignature: null,
+      creatorSignature: null,
+      viewedByBrandAt: null,
+      viewedByCreatorAt: null,
+      termsHash: null,
+    });
+  });
+});
+
+describe('terminating a contract', () => {
+  it('refuses while money is still held against the deal', async () => {
+    // Terminating does not touch escrow, which is right — but it leaves a
+    // TERMINATED contract standing beside money held for the same deal.
+    const { service } = makeService(
+      { status: ContractStatus.SIGNED },
+      { liveEscrow: { id: 'esc-1' } },
+    );
+    await expect(service.transition('ct-1', BRAND, ContractStatus.TERMINATED)).rejects.toThrow(
+      /held in escrow/i,
+    );
+  });
+
+  it('allows it once nothing is held', async () => {
+    const { service } = makeService({ status: ContractStatus.SIGNED });
+    await expect(service.transition('ct-1', BRAND, ContractStatus.TERMINATED)).resolves.toBeDefined();
+  });
+
+  it('leaves an unsent draft freely abandonable', async () => {
+    const { service } = makeService(
+      { status: ContractStatus.DRAFT },
+      { liveEscrow: { id: 'esc-1' } },
+    );
+    await expect(service.transition('ct-1', BRAND, ContractStatus.TERMINATED)).resolves.toBeDefined();
+  });
+
+  it('allows terminating a contract that names no campaign', async () => {
+    // Nothing to hold money against.
+    const { service } = makeService(
+      { status: ContractStatus.SIGNED, campaignId: null },
+      { liveEscrow: { id: 'esc-1' } },
+    );
+    await expect(service.transition('ct-1', BRAND, ContractStatus.TERMINATED)).resolves.toBeDefined();
   });
 });
