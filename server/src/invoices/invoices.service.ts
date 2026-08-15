@@ -186,6 +186,26 @@ export class InvoicesService {
     if (status === InvoiceStatus.PAID && !isRecipient) {
       throw new ForbiddenException('Only the recipient can mark an invoice paid');
     }
+
+    /**
+     * PAID is a bookkeeping note, and it must not contradict the ledger.
+     *
+     * Marking an invoice paid moves no money — there is no posting, no escrow
+     * release, nothing. For an invoice recorded against work done off Instilify
+     * that is exactly right, and it is the reason the status exists. For an
+     * invoice attached to a campaign it is a lie waiting to happen: money on a
+     * campaign moves through escrow and release, so a PAID invoice beside an
+     * unreleased escrow says the creator has been paid when the ledger says
+     * they have not.
+     *
+     * Refused rather than silently allowed, because the two records are read by
+     * the same people for the same question.
+     */
+    if (status === InvoiceStatus.PAID && invoice.campaignId) {
+      throw new BadRequestException(
+        'This invoice is attached to a campaign, so it is settled by releasing the escrow — not by marking it paid here',
+      );
+    }
     if ((status === InvoiceStatus.SENT || status === InvoiceStatus.CANCELLED) && !isIssuer) {
       throw new ForbiddenException('Only the issuer can send or cancel an invoice');
     }

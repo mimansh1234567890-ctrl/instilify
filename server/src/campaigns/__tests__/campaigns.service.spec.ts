@@ -38,6 +38,8 @@ function makeService(
     allocated?: bigint;
     /** Escrows still holding money, for the settlement gate. */
     openEscrows?: unknown[];
+    /** Escrows still at PENDING_PAYMENT — an open checkout. */
+    unpaidEscrows?: number;
     /** An unresolved dispute, for the settlement gate. */
     openDispute?: unknown;
     /** Rows the conditional VIEWED write claims. */
@@ -83,6 +85,8 @@ function makeService(
     // Settlement gates on a terminal status. Nothing outstanding by default.
     escrow: {
       findMany: jest.fn().mockResolvedValue(opts.openEscrows ?? []),
+      // An open checkout blocks closing a campaign too, not just held money.
+      count: jest.fn().mockResolvedValue((opts as any).unpaidEscrows ?? 0),
       // An acceptance with live money behind it cannot be taken back.
       findFirst: jest.fn().mockResolvedValue((opts as any).liveEscrow ?? null),
     },
@@ -533,5 +537,29 @@ describe('inviting a creator', () => {
     const { service, notifier } = inviting();
     await service.invite('camp-1', BRAND, invite);
     expect(notifier.notify.mock.calls[0][0].userId).toBe(CREATOR);
+  });
+});
+
+/**
+ * An open checkout is unfinished business.
+ *
+ * `assertSettled` looked at money already held and ignored PENDING_PAYMENT, so
+ * a brand could close a campaign with a checkout still open — and the funding
+ * webhook that arrived afterwards would fund an escrow on a completed campaign,
+ * money held against a deal the platform considers finished.
+ */
+describe('closing a campaign with a payment still open', () => {
+  it('refuses while a checkout has not completed', async () => {
+    const { service } = makeService({ campaign: openCampaign, unpaidEscrows: 1 } as never);
+    await expect(
+      service.update('camp-1', BRAND, { status: CampaignStatus.COMPLETED } as never),
+    ).rejects.toThrow(/waiting to complete/i);
+  });
+
+  it('says how many, because a brand has to go and find them', async () => {
+    const { service } = makeService({ campaign: openCampaign, unpaidEscrows: 2 } as never);
+    await expect(
+      service.update('camp-1', BRAND, { status: CampaignStatus.COMPLETED } as never),
+    ).rejects.toThrow(/2 payments/i);
   });
 });

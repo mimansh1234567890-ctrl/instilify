@@ -1,8 +1,9 @@
-import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Body, Controller, Post, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './jwt-auth.guard';
 import { REGISTERABLE_ROLES } from './registerable-roles';
 
 class RegisterDto {
@@ -29,6 +30,11 @@ class GoogleAuthDto {
    * using the Google button landed in an account that cannot run a campaign.
    */
   @IsOptional() @IsEnum(UserRole) role?: UserRole;
+}
+
+class ChangePasswordDto {
+  @IsString() @IsNotEmpty() currentPassword: string;
+  @IsString() @MinLength(8) newPassword: string;
 }
 
 class RefreshDto {
@@ -111,5 +117,20 @@ export class AuthController {
   async resetPassword(@Body() dto: ResetPasswordDto) {
     await this.authService.resetPassword(dto.email, dto.otp, dto.newPassword);
     return { message: 'Password reset successfully' };
+  }
+
+  /**
+   * The only route to a new password was the forgot-password OTP, so someone
+   * who knew their password had to pretend they had lost it.
+   */
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Change your password while signed in' })
+  async changePassword(@Req() req: any, @Body() dto: ChangePasswordDto) {
+    await this.authService.changePassword(req.user.id, dto.currentPassword, dto.newPassword);
+    // Every other session is signed out, so the caller needs fresh tokens.
+    return { message: 'Password changed. You have been signed out everywhere else.' };
   }
 }

@@ -220,6 +220,26 @@ export class CampaignsService {
    * it.
    */
   private async assertSettled(campaignId: string, next: CampaignStatus) {
+    /**
+     * An open checkout is unfinished business too.
+     *
+     * This checked FUNDED, PARTIAL_RELEASE and DISPUTED — money already held —
+     * and ignored PENDING_PAYMENT. So a brand could close a campaign with a
+     * checkout still open, and the funding webhook that arrived afterwards
+     * would fund an escrow on a completed campaign: money held against a deal
+     * the platform considers finished, with no milestone left to release it
+     * against. Named separately because the fix is different — that one is
+     * cancelled or paid, not released.
+     */
+    const unpaid = await this.prisma.escrow.count({
+      where: { campaignId, status: EscrowStatus.PENDING_PAYMENT },
+    });
+    if (unpaid > 0) {
+      throw new BadRequestException(
+        `This campaign has ${unpaid} payment${unpaid === 1 ? '' : 's'} still waiting to complete — finish or abandon ${unpaid === 1 ? 'it' : 'them'} before marking the campaign ${next.toLowerCase()}`,
+      );
+    }
+
     const escrows = await this.prisma.escrow.findMany({
       where: {
         campaignId,

@@ -419,3 +419,59 @@ describe('email case', () => {
     });
   });
 });
+
+/**
+ * Changing your password while signed in.
+ *
+ * The only route to a new password was the forgot-password OTP, so someone who
+ * knew their password had to pretend they had lost it and wait for an email.
+ */
+describe('changePassword', () => {
+  const withPassword = async () => ({
+    id: 'u-1',
+    passwordHash: await bcrypt.hash('current-password', 10),
+  });
+
+  it('changes it when the current password is right', async () => {
+    const { service, prisma } = makeService({ user: await withPassword() });
+    await service.changePassword('u-1', 'current-password', 'a-new-password');
+    expect(prisma.user.update).toHaveBeenCalled();
+  });
+
+  it('refuses without the current password', async () => {
+    // A stolen session must not be enough to take the account permanently.
+    const { service, prisma } = makeService({ user: await withPassword() });
+    await expect(service.changePassword('u-1', 'wrong', 'a-new-password')).rejects.toThrow(
+      /not your current password/i,
+    );
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('signs every other session out', async () => {
+    // The point of changing a password: if someone else had a session, it dies.
+    const { service, prisma } = makeService({ user: await withPassword() });
+    await service.changePassword('u-1', 'current-password', 'a-new-password');
+    expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u-1' } });
+  });
+
+  it('refuses a new password that is the same as the old one', async () => {
+    const { service } = makeService({ user: await withPassword() });
+    await expect(
+      service.changePassword('u-1', 'current-password', 'current-password'),
+    ).rejects.toThrow(/must be different/i);
+  });
+
+  it('refuses one that is too short', async () => {
+    const { service } = makeService({ user: await withPassword() });
+    await expect(service.changePassword('u-1', 'current-password', 'short')).rejects.toThrow(
+      /at least 8/i,
+    );
+  });
+
+  it('explains itself to a Google account, which has no password', async () => {
+    const { service } = makeService({ user: { id: 'u-1', passwordHash: null } });
+    await expect(service.changePassword('u-1', 'anything', 'a-new-password')).rejects.toThrow(
+      /signs in with Google/i,
+    );
+  });
+});

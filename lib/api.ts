@@ -287,6 +287,19 @@ class ApiClient {
   verifyOtp(email: string, otp: string) {
     return this.request<{ valid: boolean }>('/auth/verify-otp', { method: 'POST', body: { email, otp } });
   }
+  /**
+   * Change your password while signed in.
+   *
+   * Every other session is signed out server-side, which is the point — so the
+   * caller keeps its own tokens and everything else has to log in again.
+   */
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.request('/auth/change-password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+  }
+
   resetPassword(email: string, otp: string, newPassword: string) {
     return this.request('/auth/reset-password', { method: 'POST', body: { email, otp, newPassword } });
   }

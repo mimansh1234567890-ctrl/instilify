@@ -251,3 +251,41 @@ describe('attaching an invoice to a campaign', () => {
     expect(prisma.campaign.findUnique).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * PAID is a bookkeeping note, and it must not contradict the ledger.
+ *
+ * Marking an invoice paid moves no money — no posting, no release. For work
+ * done off Instilify that is the point. For an invoice attached to a campaign
+ * it is a lie waiting to happen, because money on a campaign moves through
+ * escrow: a PAID invoice beside an unreleased escrow says the creator has been
+ * paid when the ledger says they have not.
+ */
+describe('marking an invoice paid', () => {
+  const RECIPIENT_USER = RECIPIENT;
+
+  it('refuses on an invoice attached to a campaign', async () => {
+    const { service } = makeService({
+      invoice: { id: 'inv-1', fromUserId: 'issuer-1', toUserId: RECIPIENT_USER, status: 'SENT', campaignId: 'camp-1' },
+    });
+    await expect(
+      service.updateStatus('inv-1', RECIPIENT_USER, 'PAID' as never),
+    ).rejects.toThrow(/releasing the escrow/i);
+  });
+
+  it('allows it on an off-platform invoice, which is what the status is for', async () => {
+    const { service } = makeService({
+      invoice: { id: 'inv-1', fromUserId: 'issuer-1', toUserId: RECIPIENT_USER, status: 'SENT', campaignId: null },
+    });
+    await expect(service.updateStatus('inv-1', RECIPIENT_USER, 'PAID' as never)).resolves.toBeDefined();
+  });
+
+  it('still only lets the recipient do it', async () => {
+    const { service } = makeService({
+      invoice: { id: 'inv-1', fromUserId: 'issuer-1', toUserId: RECIPIENT_USER, status: 'SENT', campaignId: null },
+    });
+    await expect(
+      service.updateStatus('inv-1', 'issuer-1', 'PAID' as never),
+    ).rejects.toThrow(/only the recipient/i);
+  });
+});

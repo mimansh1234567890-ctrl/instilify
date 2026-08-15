@@ -130,8 +130,13 @@ export default function SettingsScreen() {
         <Text style={s.sectionTitle}>Account</Text>
         <View style={s.section}>
           <SettingRow item={{ icon: 'person-outline', label: 'Edit Profile', type: 'link', onPress: () => router.push('/edit-profile') }} />
-          <SettingRow item={{ icon: 'key-outline', label: 'Change Password', type: 'link' }} />
-          <SettingRow item={{ icon: 'card-outline', label: 'Payment Methods', sublabel: 'Visa •••• 4242', type: 'link' }} />
+          {/* This row had no onPress at all — a dead control on the screen
+              where a dead control matters most. */}
+          <SettingRow item={{ icon: 'key-outline', label: 'Change Password', type: 'link', onPress: () => router.push('/change-password') }} />
+          {/* "Visa •••• 4242" was invented. There is no stored card: a brand
+              pays through the provider's checkout each time, and a creator is
+              paid to the beneficiary they registered. */}
+          <SettingRow item={{ icon: 'card-outline', label: 'Payout account', sublabel: 'Where your earnings are sent', type: 'link', onPress: () => router.push('/payouts') }} />
           <SettingRow item={{ icon: 'business-outline', label: 'Organization', sublabel: 'Manage team & billing', type: 'link' }} />
         </View>
 

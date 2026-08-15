@@ -389,6 +389,55 @@ export class AuthService {
     await this.prisma.refreshToken.deleteMany({ where: { userId: user.id } });
   }
 
+  /**
+   * Changing your password while signed in.
+   *
+   * The only route to a new password was the forgot-password OTP, so a user who
+   * knew their password and simply wanted to change it had to pretend they had
+   * lost it and wait for an email. The account-security screen said the feature
+   * did not exist, which was true and is a strange thing for a security screen
+   * to have to admit.
+   *
+   * The current password is required — a stolen session should not be enough to
+   * take the account permanently. Every refresh token is then revoked, which is
+   * the point of changing a password: if someone else had a session, it dies
+   * here.
+   */
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    if (newPassword.length < 8) {
+      throw new BadRequestException('Password must be at least 8 characters');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    // A Google account has no password to change, and telling them to enter
+    // their current one would be a puzzle with no answer.
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        'This account signs in with Google, so it has no password to change',
+      );
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) throw new UnauthorizedException('That is not your current password');
+
+    if (await bcrypt.compare(newPassword, user.passwordHash)) {
+      throw new BadRequestException('The new password must be different from the current one');
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await bcrypt.hash(newPassword, 12) },
+    });
+
+    // Everything else signed in as this user is now signed out.
+    await this.prisma.refreshToken.deleteMany({ where: { userId: user.id } });
+  }
+
   // ── Refresh Token ──
 
   async refreshTokens(refreshToken: string): Promise<TokenPair> {
