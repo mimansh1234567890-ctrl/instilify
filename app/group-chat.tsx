@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const MESSAGES = [
   { id: '1', text: 'Hey team, just shared the moodboard for the upcoming reel. Thoughts?', sender: 'You', time: '10:42 AM', isMe: true },
@@ -14,7 +15,7 @@ const MESSAGES = [
   { id: '5', text: 'Yes, finance initiated the transfer this morning. Should reflect by EOD.', sender: 'Rahul (Finance)', time: '11:05 AM', isMe: false, avatar: 'R', color: palette.amber },
 ];
 
-export default function GroupChatScreen() {
+function GroupChatScreenContent() {
   const router = useRouter();
 
   return (
@@ -92,3 +93,15 @@ const s = StyleSheet.create({
   input: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: 20, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, fontSize: 15, color: palette.text, maxHeight: 100 },
   sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.primary, alignItems: 'center', justifyContent: 'center', marginLeft: spacing.sm },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function GroupChatScreen() {
+  return (
+    <FeatureGate feature="organizations">
+      <GroupChatScreenContent />
+    </FeatureGate>
+  );
+}

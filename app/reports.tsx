@@ -9,10 +9,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline, StatCard } from '@/components/Charts';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function ReportsScreen() {
+function ReportsScreenContent() {
   const router = useRouter();
   const [period, setPeriod] = useState('month');
 
@@ -212,3 +213,15 @@ const s = StyleSheet.create({
   reportLabel: { fontSize: 14, fontWeight: '600', color: palette.text },
   reportSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function ReportsScreen() {
+  return (
+    <FeatureGate feature="reporting">
+      <ReportsScreenContent />
+    </FeatureGate>
+  );
+}

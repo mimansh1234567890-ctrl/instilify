@@ -36,7 +36,21 @@ export type Feature =
   | 'mockProposals'
   | 'mockCrm'
   | 'contractCreate'
-  | 'invoiceCreate';
+  | 'invoiceCreate'
+  | 'crmContacts'
+  | 'bioLink'
+  | 'contentScheduler'
+  | 'mediaKitEditor'
+  | 'collabFinder'
+  | 'rateCard'
+  | 'subscriptions'
+  | 'paymentMethods'
+  | 'reporting'
+  | 'organizations'
+  | 'calendarFeature'
+  | 'contentLibrary'
+  | 'portfolioFeature'
+  | 'aiAssistant';
 
 /**
  * Everything here is off because none of it has a server behind it.
@@ -75,6 +89,20 @@ const ENABLED: Record<Feature, boolean> = {
   mockCrm: false,
   contractCreate: false,
   invoiceCreate: false,
+  crmContacts: false,
+  bioLink: false,
+  contentScheduler: false,
+  mediaKitEditor: false,
+  collabFinder: false,
+  rateCard: false,
+  subscriptions: false,
+  paymentMethods: false,
+  reporting: false,
+  organizations: false,
+  calendarFeature: false,
+  contentLibrary: false,
+  portfolioFeature: false,
+  aiAssistant: false,
 };
 
 /** Why each one is off, shown to the user rather than hidden in a comment. */
@@ -103,6 +131,34 @@ export const FEATURE_REASONS: Record<Feature, string> = {
     'Drafting a contract in the app is not built. A contract is only worth signing if signing means something, and e-signature does not exist yet — the wizard here saved nothing.',
   invoiceCreate:
     'Invoicing is not built. An invoice marked PAID here would be bookkeeping only, with no money behind it, which is the wrong thing to show on a platform that actually moves money.',
+  crmContacts:
+    'Outreach templates need a contact system and a sending path, neither of which exists.',
+  bioLink:
+    'A link-in-bio page is a different product. Your public creator card is the shareable page that exists.',
+  contentScheduler:
+    'Scheduling posts needs a connection to Instagram or YouTube, which the platform does not have.',
+  mediaKitEditor:
+    'The media-kit editor composed claims nobody checked. Your public creator card is built from deals that actually settled.',
+  collabFinder:
+    'Creator-to-creator collaboration is not built. Discover finds creators for campaigns.',
+  rateCard:
+    'Packaged rate cards are not built. Your rate appears on your public card, and every deal is negotiated.',
+  subscriptions:
+    'There are no paid plans. Instilify takes a percentage of completed deals, and nothing else.',
+  paymentMethods:
+    'Stored payment methods are not built. Each escrow is funded through checkout at the time.',
+  reporting:
+    'Reporting needs completed campaigns to report on. The Financial Centre and the deal timeline show what is real.',
+  organizations:
+    'Group conversations need teams, which are not built. One-to-one chat works.',
+  calendarFeature:
+    'A calendar needs scheduled work to show. Milestone due dates live on the milestone itself.',
+  contentLibrary:
+    'A unified library is not built. Deliverables live on their milestone, where the dispute process can find them.',
+  portfolioFeature:
+    'Portfolio items are not built. Your public creator card shows work you chose to feature from completed campaigns.',
+  aiAssistant:
+    'There is no AI behind this. It would produce convincing text with nothing checking it, on a platform where a wrong number costs somebody money.',
 };
 
 export function isEnabled(feature: Feature): boolean {

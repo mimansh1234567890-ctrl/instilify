@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -44,7 +45,7 @@ const rolePermissions: Record<string, string[]> = {
   viewer: ['View only', 'Cannot edit'],
 };
 
-export default function TeamScreen() {
+function TeamScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [showInvite, setShowInvite] = useState(false);
@@ -240,3 +241,15 @@ const s = StyleSheet.create({
   permList: { flex: 1 },
   permItem: { fontSize: 11, color: palette.textDim, lineHeight: 18 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function TeamScreen() {
+  return (
+    <FeatureGate feature="organizations">
+      <TeamScreenContent />
+    </FeatureGate>
+  );
+}

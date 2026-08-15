@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function BioLinkScreen() {
+function BioLinkScreenContent() {
   const router = useRouter();
   const [links, setLinks] = useState([
     { id: '1', title: 'Book a Collab', url: 'instilify.com/priya/book', icon: 'briefcase', clicks: 1240, active: true },
@@ -131,3 +132,15 @@ const s = StyleSheet.create({
   themeOptionActive: {},
   themeText: { fontSize: 14, fontWeight: '600', color: palette.textDim },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function BioLinkScreen() {
+  return (
+    <FeatureGate feature="bioLink">
+      <BioLinkScreenContent />
+    </FeatureGate>
+  );
+}

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const FOLLOW_UPS = [
   { id: '1', brand: 'Samsung India', contact: 'Rohan Gupta', context: 'Sent media kit 3 days ago. No response.', priority: 'high', due: 'Today, 2:00 PM', avatar: 'S' },
@@ -13,7 +14,7 @@ const FOLLOW_UPS = [
   { id: '4', brand: 'Nykaa', contact: 'Kritika Singh', context: 'Check if they received the signed contract.', priority: 'low', due: 'Aug 12', avatar: 'N' },
 ];
 
-export default function FollowUpQueueScreen() {
+function FollowUpQueueScreenContent() {
   const router = useRouter();
   const [completed, setCompleted] = useState<string[]>([]);
 
@@ -110,3 +111,15 @@ const s = StyleSheet.create({
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.surfaceHigh, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
   actionText: { fontSize: 10, fontWeight: '600', color: palette.primary },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function FollowUpQueueScreen() {
+  return (
+    <FeatureGate feature="crmContacts">
+      <FollowUpQueueScreenContent />
+    </FeatureGate>
+  );
+}

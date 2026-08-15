@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const FOLDERS = [
   { name: 'Contracts', count: 12, size: '24 MB', icon: 'folder', color: palette.amber },
@@ -20,7 +21,7 @@ const RECENT_FILES = [
   { name: 'Invoice_INV-0042.pdf', type: 'pdf', size: '0.8 MB', date: 'Aug 2' },
 ];
 
-export default function FileBrowserScreen() {
+function FileBrowserScreenContent() {
   const router = useRouter();
 
   const getFileIcon = (type: string) => {
@@ -106,3 +107,15 @@ const s = StyleSheet.create({
   fileName: { fontSize: 14, fontWeight: '600', color: palette.text, marginBottom: 4 },
   fileMeta: { fontSize: 11, color: palette.textDim },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function FileBrowserScreen() {
+  return (
+    <FeatureGate feature="contentLibrary">
+      <FileBrowserScreenContent />
+    </FeatureGate>
+  );
+}

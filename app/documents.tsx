@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -46,7 +47,7 @@ const typeConfig: Record<string, { label: string; icon: string; color: string }>
   bank: { label: 'Banking', icon: 'card-outline', color: palette.pink },
 };
 
-export default function DocumentsScreen() {
+function DocumentsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
 
@@ -228,3 +229,14 @@ const s = StyleSheet.create({
   uploadTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
   uploadSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
 });
+
+/**
+ * Gated: no backend behind it. See `lib/features.ts`.
+ */
+export default function DocumentsScreen() {
+  return (
+    <FeatureGate feature="contentLibrary">
+      <DocumentsScreenContent />
+    </FeatureGate>
+  );
+}

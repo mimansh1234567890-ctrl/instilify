@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
@@ -48,7 +49,7 @@ const statusColors: Record<string, string> = {
   approved: palette.mint, pending: palette.amber, revision: palette.danger, draft: palette.textDim,
 };
 
-export default function ContentLibraryScreen() {
+function ContentLibraryScreenContent() {
   const router = useRouter();
   const [view, setView] = useState<'grid' | 'list'>('list');
   const [filter, setFilter] = useState('all');
@@ -203,3 +204,15 @@ const s = StyleSheet.create({
   uploadCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
   uploadCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function ContentLibraryScreen() {
+  return (
+    <FeatureGate feature="contentLibrary">
+      <ContentLibraryScreenContent />
+    </FeatureGate>
+  );
+}

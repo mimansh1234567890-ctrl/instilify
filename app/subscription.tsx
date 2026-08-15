@@ -6,8 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function SubscriptionScreen() {
+function SubscriptionScreenContent() {
   const router = useRouter();
 
   return (
@@ -101,3 +102,15 @@ const s = StyleSheet.create({
   upgradeBtnText: { fontSize: 16, fontWeight: '800', color: '#fff' },
   guarantee: { textAlign: 'center', fontSize: 11, color: palette.textDim, marginVertical: spacing.lg },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function SubscriptionScreen() {
+  return (
+    <FeatureGate feature="subscriptions">
+      <SubscriptionScreenContent />
+    </FeatureGate>
+  );
+}

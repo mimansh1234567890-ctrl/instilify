@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function ContactDetailScreen() {
+function ContactDetailScreenContent() {
   const router = useRouter();
   const [tab, setTab] = useState<'overview' | 'deals' | 'history'>('overview');
 
@@ -180,3 +181,15 @@ const s = StyleSheet.create({
   histDetail: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   histTime: { fontSize: 9, color: palette.textGhost, marginTop: 4 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function ContactDetailScreen() {
+  return (
+    <FeatureGate feature="crmContacts">
+      <ContactDetailScreenContent />
+    </FeatureGate>
+  );
+}

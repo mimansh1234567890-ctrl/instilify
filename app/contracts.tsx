@@ -127,7 +127,9 @@ export default function ContractsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Contracts</Text>
-        <TouchableOpacity onPress={() => notReady('Create')} style={s.addBtn}>
+        {/* Routes to the gated screen, which explains why drafting is not
+            built, instead of a toast that explains nothing. */}
+        <TouchableOpacity onPress={() => router.push('/contract-create')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="add" size={20} color="#fff" />
           </LinearGradient>

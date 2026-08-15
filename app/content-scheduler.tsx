@@ -5,8 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function ContentSchedulerScreen() {
+function ContentSchedulerScreenContent() {
   const router = useRouter();
 
   const days = [
@@ -105,3 +106,15 @@ const s = StyleSheet.create({
   brandTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: palette.surfaceHigh, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
   brandText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function ContentSchedulerScreen() {
+  return (
+    <FeatureGate feature="contentScheduler">
+      <ContentSchedulerScreenContent />
+    </FeatureGate>
+  );
+}

@@ -5,10 +5,11 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function PaymentMethodsScreen() {
+function PaymentMethodsScreenContent() {
   const router = useRouter();
   const [defaultMethod, setDefaultMethod] = useState('upi_1');
 
@@ -126,3 +127,15 @@ const s = StyleSheet.create({
   securityNote: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.xl, paddingVertical: spacing.md, justifyContent: 'center' },
   securityText: { fontSize: 10, color: palette.textGhost, textAlign: 'center' },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function PaymentMethodsScreen() {
+  return (
+    <FeatureGate feature="paymentMethods">
+      <PaymentMethodsScreenContent />
+    </FeatureGate>
+  );
+}

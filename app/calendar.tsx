@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 const DAY_SIZE = (width - spacing.lg * 2 - 6 * 4) / 7;
@@ -60,7 +61,7 @@ function getFirstDayOfMonth(year: number, month: number) {
   return new Date(year, month, 1).getDay();
 }
 
-export default function CalendarScreen() {
+function CalendarScreenContent() {
   const router = useRouter();
   const today = new Date();
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
@@ -276,3 +277,15 @@ const s = StyleSheet.create({
     marginTop: spacing.md, marginBottom: spacing.sm,
   },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function CalendarScreen() {
+  return (
+    <FeatureGate feature="calendarFeature">
+      <CalendarScreenContent />
+    </FeatureGate>
+  );
+}

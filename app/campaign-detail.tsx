@@ -661,7 +661,13 @@ export default function CampaignDetailScreen() {
                       />
                     </TouchableOpacity>
                   )}
-                  <TouchableOpacity onPress={() => notReady('Creator profile')} activeOpacity={0.7} style={s.creatorRow}>
+                  {/* The profile is real: verified track record, reviews and
+                      a save button, all from settled deals. This was a toast
+                      saying "not ready" in front of a working screen. */}
+                  <TouchableOpacity
+                    onPress={() => router.push({ pathname: '/creator-detail', params: { id: app.creatorId } })}
+                    activeOpacity={0.7}
+                    style={s.creatorRow}>
                     <View style={s.creatorAvatar}>
                       <Text style={s.creatorAvatarText}>{name[0]}</Text>
                     </View>

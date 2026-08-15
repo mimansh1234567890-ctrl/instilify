@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -106,7 +107,7 @@ function TypingIndicator() {
   );
 }
 
-export default function AIAssistantScreen() {
+function AIAssistantScreenContent() {
   const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
@@ -327,3 +328,14 @@ const s = StyleSheet.create({
   sendBtn: {},
   sendBtnGrad: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
+
+/**
+ * Gated: no backend behind it. See `lib/features.ts`.
+ */
+export default function AIAssistantScreen() {
+  return (
+    <FeatureGate feature="aiAssistant">
+      <AIAssistantScreenContent />
+    </FeatureGate>
+  );
+}

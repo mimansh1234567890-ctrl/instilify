@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady, shareText } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -41,7 +42,7 @@ const PACKAGES = [
   { name: 'Enterprise', desc: 'Full campaign package', price: 'Custom', save: '', items: ['Unlimited content', 'Dedicated account manager', 'Monthly reporting', 'Exclusive partnerships', 'Perpetual usage rights'] },
 ];
 
-export default function RateCardScreen() {
+function RateCardScreenContent() {
   const router = useRouter();
   const [view, setView] = useState<'individual' | 'packages'>('individual');
 
@@ -202,3 +203,15 @@ const s = StyleSheet.create({
   noteCard: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.xl, padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border },
   noteText: { flex: 1, fontSize: 11, color: palette.textDim, lineHeight: 16 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function RateCardScreen() {
+  return (
+    <FeatureGate feature="rateCard">
+      <RateCardScreenContent />
+    </FeatureGate>
+  );
+}

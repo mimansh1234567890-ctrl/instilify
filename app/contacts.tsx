@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -34,7 +35,7 @@ const CONTACTS: BrandContact[] = [
   { id: '5', name: 'Priya Kapoor', company: 'Adidas', email: 'priya@adidas.com', phone: '+91 98765 43214', role: 'Sports Marketing', avatar: 'P', lastContacted: '2w ago', deals: 2, value: '₹4.0L', tags: ['Sports', 'Global'] },
 ];
 
-export default function ContactsScreen() {
+function ContactsScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'recent' | 'value' | 'deals'>('recent');
@@ -196,3 +197,15 @@ const s = StyleSheet.create({
   contactActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   actionBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function ContactsScreen() {
+  return (
+    <FeatureGate feature="crmContacts">
+      <ContactsScreenContent />
+    </FeatureGate>
+  );
+}

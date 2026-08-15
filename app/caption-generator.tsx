@@ -7,8 +7,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function CaptionGeneratorScreen() {
+function CaptionGeneratorScreenContent() {
   const router = useRouter();
   const [prompt, setPrompt] = useState('');
   const [tone, setTone] = useState('casual');
@@ -142,3 +143,15 @@ const s = StyleSheet.create({
   captionMeta: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
   metaText: { fontSize: 10, color: palette.textGhost },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function CaptionGeneratorScreen() {
+  return (
+    <FeatureGate feature="ai">
+      <CaptionGeneratorScreenContent />
+    </FeatureGate>
+  );
+}

@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 const GRID_SIZE = (width - spacing.lg * 2 - spacing.sm) / 2;
@@ -38,7 +39,7 @@ const typeColors: Record<string, string> = {
   reel: palette.pink, post: palette.blue, video: palette.danger, story: palette.amber,
 };
 
-export default function PortfolioScreen() {
+function PortfolioScreenContent() {
   const router = useRouter();
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filter, setFilter] = useState('all');
@@ -191,3 +192,15 @@ const s = StyleSheet.create({
   addCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
   addCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function PortfolioScreen() {
+  return (
+    <FeatureGate feature="portfolioFeature">
+      <PortfolioScreenContent />
+    </FeatureGate>
+  );
+}

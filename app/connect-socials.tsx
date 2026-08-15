@@ -6,12 +6,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
 type Platform = { key: string; name: string; icon: string; color: string; connected: boolean; handle?: string; followers?: string; };
 
-export default function ConnectSocialsScreen() {
+function ConnectSocialsScreenContent() {
   const router = useRouter();
   const [platforms, setPlatforms] = useState<Platform[]>([
     { key: 'instagram', name: 'Instagram', icon: 'logo-instagram', color: '#E4405F', connected: true, handle: '@priyasharma', followers: '1.24M' },
@@ -109,3 +110,15 @@ const s = StyleSheet.create({
   helpCard: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.xl, padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border },
   helpText: { flex: 1, fontSize: 11, color: palette.textDim, lineHeight: 16 },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function ConnectSocialsScreen() {
+  return (
+    <FeatureGate feature="socialAnalytics">
+      <ConnectSocialsScreenContent />
+    </FeatureGate>
+  );
+}

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const TAGS = [
   { id: '1', name: 'VIP Brands', count: 12, color: palette.amber },
@@ -20,7 +21,7 @@ const SEGMENTS = [
   { id: '3', name: 'Cold Outreach', desc: 'Never responded', contactCount: 56, lastUsed: '3 weeks ago' },
 ];
 
-export default function TagsSegmentsScreen() {
+function TagsSegmentsScreenContent() {
   const router = useRouter();
 
   return (
@@ -117,3 +118,15 @@ const s = StyleSheet.create({
   segContactCount: { fontSize: 11, fontWeight: '600', color: palette.primary },
   segLastUsed: { fontSize: 10, color: palette.textGhost },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function TagsSegmentsScreen() {
+  return (
+    <FeatureGate feature="crmContacts">
+      <TagsSegmentsScreenContent />
+    </FeatureGate>
+  );
+}

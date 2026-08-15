@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const TEMPLATES = [
   { id: '1', name: 'Cold Pitch - Fashion', subject: 'Collab Inquiry: [MyName] x [BrandName]', usage: 45, successRate: '28%' },
@@ -14,7 +15,7 @@ const TEMPLATES = [
   { id: '4', name: 'Content Delivery', subject: 'Draft Content for Approval: [Campaign]', usage: 204, successRate: '98%' },
 ];
 
-export default function OutreachTemplatesScreen() {
+function OutreachTemplatesScreenContent() {
   const router = useRouter();
 
   return (
@@ -97,3 +98,15 @@ const s = StyleSheet.create({
   statItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statText: { fontSize: 11, color: palette.textDim },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function OutreachTemplatesScreen() {
+  return (
+    <FeatureGate feature="crmContacts">
+      <OutreachTemplatesScreenContent />
+    </FeatureGate>
+  );
+}

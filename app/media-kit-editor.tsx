@@ -5,10 +5,11 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function MediaKitEditorScreen() {
+function MediaKitEditorScreenContent() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('blocks');
 
@@ -123,3 +124,15 @@ const s = StyleSheet.create({
   publishBtn: { backgroundColor: palette.primary, paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center' },
   publishBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function MediaKitEditorScreen() {
+  return (
+    <FeatureGate feature="mediaKitEditor">
+      <MediaKitEditorScreenContent />
+    </FeatureGate>
+  );
+}

@@ -6,8 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function CollabFinderScreen() {
+function CollabFinderScreenContent() {
   const router = useRouter();
 
   const matches = [
@@ -83,3 +84,15 @@ const s = StyleSheet.create({
   pitchBtn: { backgroundColor: palette.primary, paddingVertical: 12, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
   pitchBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });
+
+/**
+ * Gated: this screen renders invented data and makes no API call at all.
+ * See `lib/features.ts`.
+ */
+export default function CollabFinderScreen() {
+  return (
+    <FeatureGate feature="collabFinder">
+      <CollabFinderScreenContent />
+    </FeatureGate>
+  );
+}
