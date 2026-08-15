@@ -57,6 +57,18 @@ const USER_CACHE_KEY = 'instilify.userCache';
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/**
+ * Whether onboarding is genuinely finished, read from the profile itself.
+ *
+ * Derived rather than stored, which is why a new device gets the right answer
+ * as soon as `/users/me` returns — there is no separate "onboarded" flag to
+ * fall out of step with the fields it describes. `User.onboarded` exists in the
+ * schema and nothing writes it, deliberately: a second answer to this question
+ * is the thing worth avoiding, not the thing missing.
+ *
+ * Brands were permanently incomplete until BrandProfile had something writing
+ * to it, so every brand was sent back to setup on every fresh install.
+ */
 function checkProfileComplete(user: User): boolean {
   if (user.role === 'CREATOR') {
     const p = user.creatorProfile;
@@ -96,7 +108,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           const cached = JSON.parse(cachedUser) as User;
           setUser(cached);
-          setHasProfile(profileDone === 'true' || checkProfileComplete(cached));
+          /**
+           * Derive it; do not let the stored flag outvote the data.
+           *
+           * `profileDone === 'true' || …` meant a flag written once could keep
+           * claiming the profile was complete after the underlying fields had
+           * gone — and it was never cleared when the derived answer turned
+           * false. The flag is a cache for the moment before the network
+           * answers, so it may only be trusted when there is nothing better;
+           * the cached user is better.
+           */
+          setHasProfile(checkProfileComplete(cached));
         } catch {
           await removeItem(USER_CACHE_KEY);
         }

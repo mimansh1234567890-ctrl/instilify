@@ -217,6 +217,21 @@ describe('register', () => {
   // returned 201 and a token whose claim said ADMIN. RolesGuard passes ADMIN
   // through every @Roles check, and staff decide disputes — so this was a
   // stranger granting themselves authority over escrowed money.
+  it('refuses AGENCY until there is an agency product to sign up to', async () => {
+    // Not a security rule like ADMIN — Organization and OrgMember have no code
+    // behind them, and the app treats the role as onboarding-complete, so an
+    // agency signup skipped setup and landed somewhere with nothing in it.
+    const { service } = makeService({ user: null });
+    await expect(
+      service.register({
+        email: 'agency@example.com',
+        password: 'password123',
+        name: 'Agency',
+        role: 'AGENCY' as never,
+      } as never),
+    ).rejects.toThrow('cannot be chosen at sign-up');
+  });
+
   it.each(['ADMIN', 'SUPER_ADMIN'])('refuses to hand out %s at sign-up', async (role) => {
     const { service, prisma } = makeService();
     await expect(
@@ -225,7 +240,7 @@ describe('register', () => {
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 
-  it.each(['CREATOR', 'BRAND', 'AGENCY'])('still lets somebody sign up as %s', async (role) => {
+  it.each(['CREATOR', 'BRAND'])('still lets somebody sign up as %s', async (role) => {
     const { service, prisma } = makeService();
     prisma.user.create.mockResolvedValue({ id: 'u-1', email: 'a@b.com', role });
     await service.register({ name: 'A', email: 'a@b.com', password: 'password123', role: role as never });
