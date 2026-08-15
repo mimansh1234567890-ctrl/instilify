@@ -32,6 +32,8 @@ function makeService(overrides: {
   campaign?: { brandId: string } | null;
   /** The paying brand's own record; the provider needs their phone. */
   brandUser?: { phone: string | null; email: string; name: string } | null;
+  /** The payee's application, or null if they never applied. */
+  application?: { status: string } | null;
 } = {}) {
   const prisma = {
     escrow: {
@@ -67,8 +69,15 @@ function makeService(overrides: {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     campaignApplication: {
+      // Funding now requires the payee to be an accepted applicant, so the
+      // default is a creator who is genuinely on the campaign.
       findFirst: jest.fn().mockResolvedValue(
-        overrides.agreedAmount === undefined ? null : { agreedAmount: overrides.agreedAmount },
+        overrides.application === null
+          ? null
+          : {
+              agreedAmount: overrides.agreedAmount ?? null,
+              status: overrides.application?.status ?? 'ACCEPTED',
+            },
       ),
     },
     transaction: { create: jest.fn(), createMany: jest.fn() },
@@ -778,5 +787,39 @@ describe('the provider needs a phone before it will take money', () => {
     const { service, prisma } = makeService({ brandUser: { phone: null, email: 'b@x.com', name: 'B' } });
     await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow();
     expect(prisma.escrow.create).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The payee has to be on the campaign.
+ *
+ * The application was looked up only to read `agreedAmount`, and a missing one
+ * skipped the price check — so a brand could name any user id at all as the
+ * creator. It is the brand's own money, but it puts someone who never applied
+ * into a deal every downstream rule then treats as real.
+ */
+describe('funding requires an accepted applicant', () => {
+  it('refuses a creator who never applied', async () => {
+    const { service } = makeService({ application: null });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow('has not applied');
+  });
+
+  it.each(['PENDING', 'VIEWED', 'SHORTLISTED', 'NEGOTIATING', 'REJECTED'])(
+    'refuses an application still at %s',
+    async (status) => {
+      const { service } = makeService({ application: { status } });
+      await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow('Accept this creator');
+    },
+  );
+
+  it('creates nothing when it refuses', async () => {
+    const { service, prisma } = makeService({ application: null });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).rejects.toThrow();
+    expect(prisma.escrow.create).not.toHaveBeenCalled();
+  });
+
+  it('allows an accepted applicant', async () => {
+    const { service } = makeService({ application: { status: 'ACCEPTED' } });
+    await expect(service.fundEscrow('c1', BRAND, CREATOR, 1000)).resolves.toBeDefined();
   });
 });

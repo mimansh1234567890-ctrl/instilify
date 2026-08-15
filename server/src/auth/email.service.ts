@@ -2,6 +2,25 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
+/**
+ * Escapes a value before it is interpolated into an HTML email.
+ *
+ * `name` came straight from registration into the markup, so a display name
+ * containing tags became part of the message. Mail clients strip scripts, so
+ * this is not stored XSS — it is worse in a quieter way: an attacker picks a
+ * name that renders as a link or a "your account was suspended" banner, and it
+ * arrives inside a real, correctly-signed Instilify email. The most convincing
+ * phishing is the kind sent by the real sender.
+ */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 @Injectable()
 export class EmailService {
   private transporter: nodemailer.Transporter;
@@ -64,9 +83,9 @@ export class EmailService {
         </div>
         <div class="card">
           <h2 class="title">Password Reset</h2>
-          <p class="desc">Hi ${name || 'there'}! We received a request to reset your password. Use this code to continue:</p>
+          <p class="desc">Hi ${escapeHtml(name || 'there')}! We received a request to reset your password. Use this code to continue:</p>
           <div class="otp-box">
-            <div class="otp-code">${otp}</div>
+            <div class="otp-code">${escapeHtml(otp)}</div>
           </div>
           <p class="desc">This code expires in <strong style="color: #e8e8f0;">10 minutes</strong>. If you didn't request this, you can safely ignore this email.</p>
         </div>
@@ -112,7 +131,7 @@ export class EmailService {
         </div>
         <div class="card">
           <h2 class="title">Welcome to Instilify! 🎉</h2>
-          <p class="desc">Hi ${name},</p>
+          <p class="desc">Hi ${escapeHtml(name)},</p>
           <p class="desc">Your account has been created. You're now part of the most intelligent creator commerce platform.</p>
           <p class="desc">Complete your profile to start discovering opportunities.</p>
         </div>

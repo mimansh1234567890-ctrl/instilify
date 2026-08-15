@@ -33,6 +33,12 @@ class UpdateProfileDto {
   @IsOptional() @IsString() @Length(6, 20) phone?: string;
 }
 
+class UpdateBrandProfileDto {
+  @IsOptional() @IsString() @Length(0, 120) companyName?: string;
+  @IsOptional() @IsString() @Length(0, 60) industry?: string;
+  @IsOptional() @IsString() @Length(0, 200) website?: string;
+}
+
 class UpdateCreatorProfileDto {
   @IsOptional() @IsString() @Length(0, 60) niche?: string;
   @IsOptional() @IsString() @Length(0, 60) category?: string;
@@ -67,6 +73,11 @@ export class UsersController {
   @Put('me')
   async updateMe(@Req() req: any, @Body() body: UpdateProfileDto) {
     return this.usersService.updateProfile(req.user.id, body as Record<string, unknown>);
+  }
+
+  @Put('me/brand-profile')
+  async updateBrandProfile(@Req() req: any, @Body() body: UpdateBrandProfileDto) {
+    return this.usersService.updateBrandProfile(req.user.id, { ...body });
   }
 
   @Put('me/creator-profile')

@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { money, moneyShort } from '../lib/money';
+import { FeatureGate } from '@/components/FeatureGate';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
@@ -103,7 +104,7 @@ function ContactRow({ contact }: { contact: Contact }) {
   );
 }
 
-export default function CRMScreen() {
+function CRMScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
 
@@ -236,3 +237,14 @@ const s = StyleSheet.create({
   empty: { alignItems: 'center', marginTop: 60 },
   emptyText: { fontSize: 14, color: palette.textGhost, marginTop: spacing.md },
 });
+
+/**
+ * Gated: mock CRM data. `saved-creators` is the real one.
+ */
+export default function CRMScreen() {
+  return (
+    <FeatureGate feature="mockCrm">
+      <CRMScreenContent />
+    </FeatureGate>
+  );
+}

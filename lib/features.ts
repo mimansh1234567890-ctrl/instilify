@@ -33,7 +33,8 @@ export type Feature =
   | 'savedContent'
   | 'mockMilestones'
   | 'mockReviews'
-  | 'mockProposals';
+  | 'mockProposals'
+  | 'mockCrm';
 
 /**
  * Everything here is off because none of it has a server behind it.
@@ -69,6 +70,7 @@ const ENABLED: Record<Feature, boolean> = {
   mockMilestones: false,
   mockReviews: false,
   mockProposals: false,
+  mockCrm: false,
 };
 
 /** Why each one is off, shown to the user rather than hidden in a comment. */
@@ -92,6 +94,7 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   mockMilestones: 'Open a campaign and use its milestones — this older screen showed placeholder work.',
   mockReviews: 'Reviews live on a creator profile now, built from completed deals.',
   mockProposals: 'Offers replaced this. Negotiate from the application instead.',
+  mockCrm: 'Saved Creators is the real version of this, built from campaigns you actually completed.',
 };
 
 export function isEnabled(feature: Feature): boolean {

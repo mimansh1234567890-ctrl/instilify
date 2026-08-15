@@ -120,6 +120,15 @@ export class ChatService {
     return message;
   }
 
+  /** Whether this user is in the conversation. Cheap, for socket events. */
+  async isMember(conversationId: string, userId: string): Promise<boolean> {
+    const row = await this.prisma.conversationMember.findFirst({
+      where: { conversationId, userId },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async markRead(conversationId: string, userId: string) {
     await this.prisma.conversationMember.updateMany({
       where: { conversationId, userId },

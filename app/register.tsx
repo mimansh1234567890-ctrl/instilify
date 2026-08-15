@@ -70,6 +70,15 @@ export default function RegisterScreen() {
   const strengthLabel = passwordScore === 0 ? '' : passwordScore <= 1 ? 'Weak' : passwordScore <= 2 ? 'Fair' : passwordScore <= 3 ? 'Good' : 'Strong';
 
   const handleRegister = async () => {
+    // The checkbox was rendered, toggled, and never read — so "I agree" was
+    // a decoration on a screen that creates a binding account. Consent is also
+    // recorded server-side at signup; agreeing here is what that record means.
+    if (!agreed) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setError('Please accept the Terms and Privacy Policy to continue.');
+      return;
+    }
+
     const name = form.name.trim();
     const email = form.email.trim();
 

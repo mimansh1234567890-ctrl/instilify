@@ -160,7 +160,8 @@ function RootLayoutNav() {
         <Stack.Screen name="reports" />
         <Stack.Screen name="referral" />
         <Stack.Screen name="documents" />
-        <Stack.Screen name="otp" />
+        {/* No `app/otp.tsx` exists — the OTP step lives inside
+            forgot-password.tsx, so this route pointed at nothing. */}
         <Stack.Screen name="support" />
         <Stack.Screen name="portfolio" />
         <Stack.Screen name="withdraw" />

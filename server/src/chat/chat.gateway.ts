@@ -161,6 +161,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = (client as any).userId;
     if (!userId) return;
 
+    /**
+     * Membership, before broadcasting anything into the room.
+     *
+     * `sendMessage` is authorised because the service refuses a non-member,
+     * and `markRead` is safe because it updates the caller's own membership
+     * row and matches nothing for anyone else. Typing had neither: any
+     * connected user could emit into any conversation id and put their name in
+     * front of two people they have nothing to do with. Not a data leak — they
+     * learn nothing — but being able to appear inside someone else's
+     * conversation is not a thing to leave open.
+     */
+    if (!(await this.chatService.isMember(data.conversationId, userId))) return;
+
     client.to(`convo:${data.conversationId}`).emit('userTyping', {
       conversationId: data.conversationId,
       userId,
@@ -174,6 +187,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     const userId = (client as any).userId;
     if (!userId) return;
+
+    // Same reasoning as `typing` above.
+    if (!(await this.chatService.isMember(data.conversationId, userId))) return;
 
     client.to(`convo:${data.conversationId}`).emit('userStoppedTyping', {
       conversationId: data.conversationId,

@@ -40,6 +40,17 @@ const LOGIN_MAX_FAILURES = 10;
 const LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
 const LOGIN_LOCK_SECONDS = 15 * 60;
 
+/**
+ * The single definition of what an email address is for lookup and storage.
+ *
+ * Trimmed and lowercased. Deliberately nothing cleverer — stripping dots or
+ * `+tags` would silently merge addresses that are genuinely different at some
+ * providers.
+ */
+function normaliseEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 @Injectable()
 export class AuthService {
   private googleClient?: OAuth2Client;
@@ -83,17 +94,32 @@ export class AuthService {
       throw new BadRequestException('That role cannot be chosen at sign-up');
     }
 
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    /**
+     * Email addresses are matched without case.
+     *
+     * The unique constraint is case-*sensitive*, so `User@x.com` and
+     * `user@x.com` were two different accounts — and a user who signed up with
+     * a capital could not log in without it, because login looked the address
+     * up exactly as typed. Worse, the second signup succeeded, quietly
+     * splitting one person's history across two rows.
+     *
+     * Stored lowercased from here on, and read case-insensitively so rows
+     * created before this still resolve.
+     */
+    const email = normaliseEmail(dto.email);
+    const existing = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
     if (existing) throw new ConflictException('Email already registered');
 
     if (dto.password.length < 8) throw new BadRequestException('Password must be at least 8 characters');
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    const handle = this.generateHandle(dto.name, dto.email);
+    const handle = this.generateHandle(dto.name, email);
 
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email,
+        email,
         passwordHash,
         name: dto.name,
         handle,
@@ -152,7 +178,11 @@ export class AuthService {
       throw new UnauthorizedException(INVALID);
     }
 
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    // Case-insensitive so an address typed with a capital still finds the
+    // account it created.
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
 
     if (!user || !user.passwordHash) {
       if (user && !user.passwordHash) {

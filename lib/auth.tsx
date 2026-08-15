@@ -15,6 +15,8 @@ export type User = {
   bio: string;
   avatarUrl: string | null;
   verified: boolean;
+  /** Required before a brand can fund: the payment provider needs one. */
+  phone?: string | null;
   creatorProfile?: {
     niche: string;
     category: string;

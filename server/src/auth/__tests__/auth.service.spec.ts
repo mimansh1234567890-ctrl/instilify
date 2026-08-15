@@ -37,6 +37,8 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
   const prisma = {
     user: {
       findUnique: jest.fn().mockResolvedValue(opts.user ?? null),
+      // Lookup is case-insensitive now, so both paths use findFirst.
+      findFirst: jest.fn().mockResolvedValue(opts.user ?? null),
       update: jest.fn().mockResolvedValue({}),
       create: jest.fn().mockResolvedValue({}),
     },
@@ -343,4 +345,62 @@ describe('per-account login lockout', () => {
     // A different email is unaffected.
     await expect(service.login(EMAIL, 'correct-password')).resolves.toBeDefined();
   }, 30_000);
+});
+
+/**
+ * An email address is the same address whatever case it is typed in.
+ *
+ * The unique constraint is case-sensitive, so `User@x.com` and `user@x.com`
+ * were two different accounts — and someone who signed up with a capital could
+ * not log in without reproducing it exactly. The second signup also succeeded,
+ * quietly splitting one person's history across two rows.
+ */
+describe('email case', () => {
+  it('stores the address lowercased', async () => {
+    const { service, prisma } = makeService({ user: null });
+    await service.register({
+      email: 'Mixed.Case@Example.COM',
+      password: 'password123',
+      name: 'Case',
+      role: 'CREATOR' as never,
+    } as never);
+    expect(prisma.user.create.mock.calls[0][0].data.email).toBe('mixed.case@example.com');
+  });
+
+  it('trims surrounding whitespace', async () => {
+    const { service, prisma } = makeService({ user: null });
+    await service.register({
+      email: '  spaced@example.com  ',
+      password: 'password123',
+      name: 'Space',
+      role: 'CREATOR' as never,
+    } as never);
+    expect(prisma.user.create.mock.calls[0][0].data.email).toBe('spaced@example.com');
+  });
+
+  it('refuses a signup that differs only by case', async () => {
+    const { service } = makeService({ user: { id: 'u1', email: 'taken@example.com' } });
+    await expect(
+      service.register({
+        email: 'TAKEN@example.com',
+        password: 'password123',
+        name: 'Dup',
+        role: 'CREATOR' as never,
+      } as never),
+    ).rejects.toThrow('already registered');
+  });
+
+  it('looks the address up without case when registering', async () => {
+    const { service, prisma } = makeService({ user: null });
+    await service.register({
+      email: 'New@Example.com',
+      password: 'password123',
+      name: 'New',
+      role: 'CREATOR' as never,
+    } as never);
+    expect(prisma.user.findFirst.mock.calls[0][0].where.email).toEqual({
+      equals: 'new@example.com',
+      mode: 'insensitive',
+    });
+  });
 });

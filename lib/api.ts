@@ -312,6 +312,11 @@ class ApiClient {
   /** Somebody else's public profile — no email, push token or provider ids. */
   getUser(id: string) { return this.request(`/users/${id}`); }
   updateMe(data: any) { return this.request('/users/me', { method: 'PUT', body: data }); }
+  /** A brand's company details. Nothing wrote to BrandProfile before this. */
+  updateBrandProfile(data: { companyName?: string; industry?: string; website?: string }) {
+    return this.request('/users/me/brand-profile', { method: 'PUT', body: data });
+  }
+
   updateCreatorProfile(data: any) { return this.request('/users/me/creator-profile', { method: 'PUT', body: data }); }
   updatePushToken(pushToken: string) { return this.request('/users/me/push-token', { method: 'PUT', body: { pushToken } }); }
 

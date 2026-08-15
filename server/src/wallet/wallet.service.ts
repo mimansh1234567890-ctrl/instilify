@@ -8,7 +8,7 @@ import { LedgerService } from '../ledger/ledger.service';
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { CashfreePayoutsService, type BeneficiaryDetails } from './cashfree-payouts.service';
-import { DisputeStatus, LedgerAccountType, LedgerDirection, NotificationType } from '@prisma/client';
+import { ApplicationStatus, DisputeStatus, LedgerAccountType, LedgerDirection, NotificationType } from '@prisma/client';
 import { TransactionType, TransactionStatus, EscrowStatus, MilestoneStatus } from '@prisma/client';
 
 /**
@@ -197,10 +197,31 @@ export class WalletService {
      * Applications without an agreed price are left alone, so campaigns that
      * predate negotiation keep working.
      */
+    /**
+     * The payee has to be someone actually on this campaign.
+     *
+     * This looked the application up only to read `agreedAmount`, and a missing
+     * one simply skipped the price check — so a brand could fund an escrow
+     * naming any user id at all as the creator. It is the brand's own money, so
+     * nothing is stolen, but it puts a person who never applied into a deal
+     * that every downstream rule then treats as real: campaign completion
+     * counts the escrow, release pays them, and the marketplace has no record
+     * of them ever agreeing to anything. For a platform that holds money on
+     * other people's behalf, paying an account with no link to the deal is the
+     * part that matters.
+     */
     const application = await this.prisma.campaignApplication.findFirst({
       where: { campaignId, creatorId: creatorUserId },
-      select: { agreedAmount: true },
+      select: { agreedAmount: true, status: true },
     });
+    if (!application) {
+      throw new BadRequestException('That creator has not applied to this campaign');
+    }
+    if (application.status !== ApplicationStatus.ACCEPTED) {
+      throw new BadRequestException(
+        'Accept this creator onto the campaign before funding their escrow',
+      );
+    }
     /**
      * The escrow funds the agreed price exactly.
      *

@@ -70,6 +70,9 @@ async function main() {
   console.log('\n=== Live verification: product audit P0 ===\n');
 
   const brand = await register('BRAND', 'brand');
+  // Funding needs a phone on file: the provider will not create an order
+  // without a customer phone.
+  await api('/users/me', { method: 'PUT', token: brand.token, body: { phone: '9999999999' } });
   const creator = await register('CREATOR', 'creator');
   const outsider = await register('BRAND', 'outsider');
   console.log(`  actors: brand=${brand.id} creator=${creator.id} outsider=${outsider.id}\n`);

@@ -41,13 +41,21 @@ const CATEGORIES = [
   { label: 'Streaming', icon: '🎮' }, { label: 'Music', icon: '🎵' },
 ];
 
+/**
+ * Labels paired with the value the server stores.
+ *
+ * The list sent `label.toLowerCase()` — `instagram`, `twitter/x` — against a
+ * `@IsIn(ContentPlatform)` that wants `INSTAGRAM`, `TWITTER`. Every creator
+ * signup failed validation at the last step. Twitch was offered and is not in
+ * the enum at all, so it could never have been saved; Facebook is, and is.
+ */
 const PLATFORMS = [
-  { label: 'Instagram', icon: 'logo-instagram' as const },
-  { label: 'TikTok', icon: 'logo-tiktok' as const },
-  { label: 'YouTube', icon: 'logo-youtube' as const },
-  { label: 'Twitter/X', icon: 'logo-twitter' as const },
-  { label: 'LinkedIn', icon: 'logo-linkedin' as const },
-  { label: 'Twitch', icon: 'logo-twitch' as const },
+  { label: 'Instagram', value: 'INSTAGRAM', icon: 'logo-instagram' as const },
+  { label: 'TikTok', value: 'TIKTOK', icon: 'logo-tiktok' as const },
+  { label: 'YouTube', value: 'YOUTUBE', icon: 'logo-youtube' as const },
+  { label: 'Twitter/X', value: 'TWITTER', icon: 'logo-twitter' as const },
+  { label: 'LinkedIn', value: 'LINKEDIN', icon: 'logo-linkedin' as const },
+  { label: 'Facebook', value: 'FACEBOOK', icon: 'logo-facebook' as const },
 ];
 
 const INDUSTRIES = [
@@ -80,6 +88,15 @@ export default function ProfileSetupScreen() {
 
   // Brand fields
   const [companyName, setCompanyName] = useState('');
+  /**
+   * Required before a brand can fund anything.
+   *
+   * The payment provider will not create an order without a customer phone, so
+   * the server refuses funding without one — and nothing in the app ever asked
+   * for it. A brand would complete onboarding, set up a campaign, and hit a
+   * wall at the only step that matters.
+   */
+  const [phone, setPhone] = useState(user?.phone ?? '');
   const [industry, setIndustry] = useState('');
   const [website, setWebsite] = useState('');
 
@@ -127,7 +144,13 @@ export default function ProfileSetupScreen() {
       if (step === 3) return selectedPlatforms.length > 0;
     } else {
       if (step === 0) return true; // avatar optional
-      if (step === 1) return companyName.trim().length >= 2 && industry !== '';
+      if (step === 1) {
+        // Ten digits, ignoring spaces, dashes and a +91. Loose on purpose:
+        // rejecting a real number is worse than letting the provider reject a
+        // fake one.
+        const digits = phone.replace(/\D/g, '');
+        return companyName.trim().length >= 2 && industry !== '' && digits.length >= 10;
+      }
       if (step === 2) return true; // website optional
     }
     return true;
@@ -150,13 +173,27 @@ export default function ProfileSetupScreen() {
     // Final step — submit
     setLoading(true);
     try {
-      await api.updateMe({ handle: handle.trim(), bio: bio.trim() });
+      await api.updateMe({
+        handle: handle.trim(),
+        bio: bio.trim(),
+        ...(!isCreator && phone.trim() && { phone: phone.trim() }),
+      });
+
+      if (!isCreator) {
+        // BrandProfile had nothing writing to it, so the company name and
+        // industry collected two screens ago were dropped on the floor.
+        await api.updateBrandProfile({
+          companyName: companyName.trim(),
+          industry,
+          website: website.trim(),
+        });
+      }
 
       if (isCreator) {
         await api.updateCreatorProfile({
           niche,
           category,
-          platforms: selectedPlatforms.map(p => p.toLowerCase()),
+          platforms: selectedPlatforms,
           // Through toMinor, not a hand-rolled * 100: one boundary, one
           // place to be wrong.
           ratePerPost: rate ? toMinor(parseMoney(rate)) : 0,
@@ -304,11 +341,13 @@ export default function ProfileSetupScreen() {
 
             <View style={s.platformGrid}>
               {PLATFORMS.map(p => {
-                const active = selectedPlatforms.includes(p.label);
+                // State holds the enum value, not the label, so what is
+                // selected is exactly what gets sent.
+                const active = selectedPlatforms.includes(p.value);
                 return (
                   <TouchableOpacity
-                    key={p.label}
-                    onPress={() => togglePlatform(p.label)}
+                    key={p.value}
+                    onPress={() => togglePlatform(p.value)}
                     style={[s.platformCard, active && s.platformActive]}>
                     <Ionicons name={p.icon} size={24} color={active ? palette.primary : palette.textGhost} />
                     <Text style={[s.platformLabel, active && s.platformLabelActive]}>{p.label}</Text>

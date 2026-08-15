@@ -73,12 +73,39 @@ describe('dispute resolution (e2e)', () => {
    * A funded escrow with money genuinely in the ledger — the state the real
    * webhook leaves behind once a charge settles.
    */
-  const fundedEscrow = async (brandToken: string, creatorId: string, amount: number) => {
+  const fundedEscrow = async (
+    brandToken: string,
+    creatorId: string,
+    amount: number,
+    creatorToken: string,
+  ) => {
     const campaign = await http
       .post('/campaigns')
       .set(auth(brandToken))
       .send({ title: 'Disputed work', description: 'x', budgetTotal: amount, maxCreators: 1 })
       .expect(201);
+
+    /**
+     * The creator has to actually be on the campaign.
+     *
+     * This funded an escrow for a creator who had never applied, which the
+     * server now refuses — a brand paying someone with no link to the deal is
+     * the case that rule exists for. Going through apply and accept makes this
+     * the state a real dispute starts from rather than one only a test could
+     * reach.
+     */
+    await http.put(`/campaigns/${campaign.body.id}`).set(auth(brandToken)).send({ status: 'ACTIVE' });
+    const application = await http
+      .post(`/campaigns/${campaign.body.id}/apply`)
+      .set(auth(creatorToken))
+      .send({ pitch: 'I would like to do this work for you.' })
+      .expect(201);
+    await http
+      .put(`/campaigns/applications/${application.body.id}`)
+      .set(auth(brandToken))
+      .send({ status: 'ACCEPTED' })
+      .expect(200);
+
     const funded = await http
       .post('/wallet/escrow/fund')
       .set(auth(brandToken))
@@ -106,7 +133,7 @@ describe('dispute resolution (e2e)', () => {
     const brand = await register('d-brand@instilify.com', 'BRAND');
     const creator = await register('d-creator@instilify.com', 'CREATOR');
     const creatorId = idOf(creator);
-    const escrowId = await fundedEscrow(brand, creatorId, 2_000_000);
+    const escrowId = await fundedEscrow(brand, creatorId, 2_000_000, creator);
 
     // The creator raises a dispute.
     const dispute = await http
@@ -156,7 +183,7 @@ describe('dispute resolution (e2e)', () => {
   it('refuses an award that does not dispose of exactly what is held', async () => {
     const brand = await register('d2-brand@instilify.com', 'BRAND');
     const creator = await register('d2-creator@instilify.com', 'CREATOR');
-    const escrowId = await fundedEscrow(brand, idOf(creator), 1_000_000);
+    const escrowId = await fundedEscrow(brand, idOf(creator), 1_000_000, creator);
 
     const dispute = await http
       .post('/disputes')
@@ -180,7 +207,7 @@ describe('dispute resolution (e2e)', () => {
     const brand = await register('d3-brand@instilify.com', 'BRAND');
     const creator = await register('d3-creator@instilify.com', 'CREATOR');
     const creatorId = idOf(creator);
-    const escrowId = await fundedEscrow(brand, creatorId, 500_000);
+    const escrowId = await fundedEscrow(brand, creatorId, 500_000, creator);
 
     const dispute = await http
       .post('/disputes')

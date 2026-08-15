@@ -87,6 +87,28 @@ export class UsersService {
     'instagramHandle', 'tiktokHandle', 'youtubeHandle',
   ] as const;
 
+  /**
+   * A brand's company details.
+   *
+   * `BrandProfile` has existed since the beginning with nothing writing to it,
+   * so onboarding collected a company name and industry and dropped them on
+   * the floor — the brand filled in a form and the next screen showed an empty
+   * profile. Upserted because a brand that signed up before this has no row.
+   */
+  private static readonly EDITABLE_BRAND_FIELDS = ['companyName', 'industry', 'website'] as const;
+
+  async updateBrandProfile(userId: string, input: Record<string, unknown>) {
+    const data: Record<string, unknown> = {};
+    for (const field of UsersService.EDITABLE_BRAND_FIELDS) {
+      if (input[field] !== undefined) data[field] = input[field];
+    }
+    return this.prisma.brandProfile.upsert({
+      where: { userId },
+      create: { userId, ...data },
+      update: data,
+    });
+  }
+
   async updateCreatorProfile(userId: string, input: Record<string, unknown>) {
     const data: Record<string, unknown> = {};
     for (const field of UsersService.EDITABLE_CREATOR_FIELDS) {
