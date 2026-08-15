@@ -34,7 +34,9 @@ export type Feature =
   | 'mockMilestones'
   | 'mockReviews'
   | 'mockProposals'
-  | 'mockCrm';
+  | 'mockCrm'
+  | 'contractCreate'
+  | 'invoiceCreate';
 
 /**
  * Everything here is off because none of it has a server behind it.
@@ -71,6 +73,8 @@ const ENABLED: Record<Feature, boolean> = {
   mockReviews: false,
   mockProposals: false,
   mockCrm: false,
+  contractCreate: false,
+  invoiceCreate: false,
 };
 
 /** Why each one is off, shown to the user rather than hidden in a comment. */
@@ -95,6 +99,10 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   mockReviews: 'Reviews live on a creator profile now, built from completed deals.',
   mockProposals: 'Offers replaced this. Negotiate from the application instead.',
   mockCrm: 'Saved Creators is the real version of this, built from campaigns you actually completed.',
+  contractCreate:
+    'Drafting a contract in the app is not built. A contract is only worth signing if signing means something, and e-signature does not exist yet — the wizard here saved nothing.',
+  invoiceCreate:
+    'Invoicing is not built. An invoice marked PAID here would be bookkeeping only, with no money behind it, which is the wrong thing to show on a platform that actually moves money.',
 };
 
 export function isEnabled(feature: Feature): boolean {

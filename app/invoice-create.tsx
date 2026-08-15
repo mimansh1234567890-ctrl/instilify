@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
-export default function InvoiceCreateScreen() {
+function InvoiceCreateScreenContent() {
   const router = useRouter();
   const [items, setItems] = useState([
     { desc: 'Instagram Reel (30-60s)', qty: 2, rate: 25000 },
@@ -190,3 +191,14 @@ const s = StyleSheet.create({
   sendBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg },
   sendBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });
+
+/**
+ * Gated: this wizard saved nothing. See `lib/features.ts`.
+ */
+export default function InvoiceCreateScreen() {
+  return (
+    <FeatureGate feature="invoiceCreate">
+      <InvoiceCreateScreenContent />
+    </FeatureGate>
+  );
+}

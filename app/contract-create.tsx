@@ -5,8 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FeatureGate } from '@/components/FeatureGate';
 
-export default function ContractCreateScreen() {
+function ContractCreateScreenContent() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [generating, setGenerating] = useState(false);
@@ -137,3 +138,14 @@ const s = StyleSheet.create({
   footerBtnOutline: { flex: 1, backgroundColor: 'transparent', paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
   footerBtnOutlineText: { fontSize: 16, fontWeight: '700', color: palette.text },
 });
+
+/**
+ * Gated: this wizard saved nothing. See `lib/features.ts`.
+ */
+export default function ContractCreateScreen() {
+  return (
+    <FeatureGate feature="contractCreate">
+      <ContractCreateScreenContent />
+    </FeatureGate>
+  );
+}

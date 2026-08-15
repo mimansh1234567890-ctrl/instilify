@@ -39,7 +39,8 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name ?? '');
   const [handle, setHandle] = useState(user?.handle ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
-  const [role, setRole] = useState<Role>(user?.role ?? 'CREATOR');
+  // Read-only: the server decides this, and it is not a profile field.
+  const role: Role = user?.role ?? 'CREATOR';
   /**
    * A brand cannot fund an escrow without one.
    *
@@ -76,11 +77,19 @@ export default function EditProfileScreen() {
     setSaving(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
+      /**
+       * Role is deliberately not sent.
+       *
+       * `UpdateProfileDto` does not accept it and the pipe forbids unknown
+       * properties, so including it made every save 400 — a regression from
+       * routing this through the API at all. Worth keeping out for a better
+       * reason than that: role decides what a person may do, so flipping it
+       * from a profile form is a privilege change, not an edit.
+       */
       await updateUser({
         name: cleanName,
         handle: cleanHandle,
         bio: bio.trim(),
-        role,
         ...(phone.trim() && { phone: phone.trim() }),
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -191,19 +200,24 @@ export default function EditProfileScreen() {
             : 'Used for payout verification.'}
         </Text>
 
-        <Text style={s.label}>I am a</Text>
+        {/* Shown, not editable.
+            This used to be a working-looking selector that only changed local
+            state — so a creator could tap "Brand", see brand screens, and be
+            refused by every brand endpoint. Changing role changes what you are
+            allowed to do; it is not a profile field. */}
+        <Text style={s.label}>Account type</Text>
         <View style={s.roleRow}>
-          {ROLES.map((r) => (
-            <TouchableOpacity
-              key={r.value}
-              onPress={() => setRole(r.value)}
-              style={[s.roleBtn, role === r.value && s.roleBtnActive]}
-              activeOpacity={0.7}>
+          {ROLES.filter((r) => r.value === role).map((r) => (
+            <View key={r.value} style={[s.roleBtn, s.roleBtnActive]}>
               <Text style={s.roleEmoji}>{r.emoji}</Text>
-              <Text style={[s.roleText, role === r.value && s.roleTextActive]}>{r.label}</Text>
-            </TouchableOpacity>
+              <Text style={[s.roleText, s.roleTextActive]}>{r.label}</Text>
+            </View>
           ))}
         </View>
+        <Text style={s.hint}>
+          Changing your account type affects what you can do on Instilify, so it is not something
+          this screen can switch. Contact support if you need it changed.
+        </Text>
 
         {error && (
           <View style={s.errorRow}>
