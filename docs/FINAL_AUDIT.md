@@ -121,9 +121,9 @@ a dead button.
 |---|---|---|
 | 1 | **No payment has ever executed against Cashfree.** The adapter's request shapes have never been sent to their API, and no real webhook has ever been received. A contract review against the published docs found five defects that would each have failed the first call — see docs/PAYMENTS.md — now fixed but themselves unverified. | Sandbox credentials + a public HTTPS webhook URL. `scripts/verify-cashfree.ts` refuses to run without them rather than simulating a pass. |
 | 2 | **Checkout sheet missing.** Cashfree returns a `payment_session_id` only their native SDK can open — no hosted URL. The SDK cannot run in Expo Go or be tested without credentials. | Credentials + a dev build. Or a decision to use Cashfree's payment-links API instead, which returns an openable URL and avoids the native SDK — fewer dependencies, worse checkout. That trade is the owner's to make. |
-| 3 | **Nothing is deployed.** No staging, no production, no CD, no secret store. | A host and an account. |
+| 3 | **Nothing is deployed.** No staging, no production, no CD, no secret store. | A host and an account. Runbook and required environment: [LAUNCH.md](LAUNCH.md) §3. |
 | 4 | **Repo on one disk.** Only remote is a bare repo on the same machine. | `gh auth login` — interactive, cannot be run from here. Secret scan is clean; the push is ready. |
-| 5 | **No mobile build.** `app.json` has no `extra.eas.projectId`. | `eas init` — interactive. |
+| 5 | **No mobile build.** `app.json` has no `extra.eas.projectId`, so the app cannot be built for either store, and push cannot be registered. | `eas init` — interactive. `eas.json` now sets `EXPO_PUBLIC_API_URL` per profile, which it did not: every build fell back to the production host. |
 | 6 | **No error monitoring or metrics scrape.** `sentry.reporter.ts` is written and waiting on a DSN. | Accounts. |
 | 7 | **Nothing has been seen on a device.** 13 screens were built this session and verified only at the data layer. | The owner's phone. |
 

@@ -9,13 +9,20 @@
       "distribution": "internal",
       "ios": {
         "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://localhost:3001"
       }
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://staging-api.instilify.com"
+      },
+      "channel": "preview"
     },
     "production": {
       "android": {
@@ -23,7 +30,11 @@
       },
       "ios": {
         "autoIncrement": true
-      }
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.instilify.com"
+      },
+      "channel": "production"
     }
   }
 }
