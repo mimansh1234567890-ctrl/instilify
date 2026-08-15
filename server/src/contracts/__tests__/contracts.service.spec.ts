@@ -16,6 +16,12 @@ const STRANGER = 'stranger-1';
 
 const base = {
   id: 'ct-1',
+  currency: 'INR',
+  terms: {},
+  expiresAt: null as Date | null,
+  termsHash: null as string | null,
+  viewedByBrandAt: null as Date | null,
+  viewedByCreatorAt: null as Date | null,
   brandId: BRAND,
   creatorId: CREATOR,
   title: 'Reel campaign',
@@ -53,6 +59,8 @@ function makeService(
       findUnique: jest.fn().mockResolvedValue(row),
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'ct-new', ...data })),
+      // Recording a first view is conditional, so it goes through updateMany.
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...row, ...data })),
     },
     user: { findUnique: jest.fn().mockResolvedValue({ id: CREATOR }) },
@@ -334,5 +342,92 @@ describe('a contract tied to a campaign', () => {
     });
     await service.update('ct-1', BRAND, { totalAmount: 300_000 });
     expect(prisma.contract.update).toHaveBeenCalled();
+  });
+});
+
+/**
+ * What a contract records, and what it refuses.
+ *
+ * Acceptance already recorded who and when. These add *what* — a fingerprint
+ * of the commercial terms taken when the contract was sent — and *until when*.
+ */
+describe('sending freezes the terms', () => {
+  it('stores a hash of the commercial terms', async () => {
+    const { service, prisma } = makeService({ status: ContractStatus.DRAFT });
+    await service.send('ct-1', BRAND);
+    expect(prisma.contract.update.mock.calls[0][0].data.termsHash).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('stores a deadline when one is given', async () => {
+    const when = new Date('2027-01-01');
+    const { service, prisma } = makeService({ status: ContractStatus.DRAFT });
+    await service.send('ct-1', BRAND, when);
+    expect(prisma.contract.update.mock.calls[0][0].data.expiresAt).toEqual(when);
+  });
+
+  it('leaves it open when none is given — not every deal is time-limited', async () => {
+    const { service, prisma } = makeService({ status: ContractStatus.DRAFT });
+    await service.send('ct-1', BRAND);
+    expect(prisma.contract.update.mock.calls[0][0].data.expiresAt).toBeUndefined();
+  });
+
+  it('the hash covers the amount, so a changed price would be detectable', async () => {
+    const a = makeService({ status: ContractStatus.DRAFT, totalAmount: 100n });
+    const b = makeService({ status: ContractStatus.DRAFT, totalAmount: 200n });
+    await a.service.send('ct-1', BRAND);
+    await b.service.send('ct-1', BRAND);
+    expect(a.prisma.contract.update.mock.calls[0][0].data.termsHash).not.toBe(
+      b.prisma.contract.update.mock.calls[0][0].data.termsHash,
+    );
+  });
+});
+
+describe('acceptance refuses what it should', () => {
+  const sent = { status: ContractStatus.PENDING_SIGNATURE };
+
+  it('refuses an expired contract', async () => {
+    const { service } = makeService({ ...sent, expiresAt: new Date('2020-01-01') });
+    await expect(service.accept('ct-1', CREATOR)).rejects.toThrow('has expired');
+  });
+
+  it('accepts one still inside its deadline', async () => {
+    const { service } = makeService({ ...sent, expiresAt: new Date('2099-01-01') });
+    await expect(service.accept('ct-1', CREATOR)).resolves.toBeDefined();
+  });
+
+  it('accepts one with no deadline at all', async () => {
+    const { service } = makeService(sent);
+    await expect(service.accept('ct-1', CREATOR)).resolves.toBeDefined();
+  });
+
+  it('refuses terms that no longer match the hash taken when it was sent', async () => {
+    // Editing is refused after DRAFT, so this should never fire — which is
+    // why it is worth having. If it does, something changed the terms of a
+    // contract someone is about to be bound by.
+    const { service } = makeService({ ...sent, termsHash: 'a'.repeat(64) });
+    await expect(service.accept('ct-1', CREATOR)).rejects.toThrow('have changed');
+  });
+});
+
+describe('viewing is recorded from a real read', () => {
+  it('marks it seen when the counterparty opens it', async () => {
+    const { service, prisma } = makeService({ status: ContractStatus.PENDING_SIGNATURE });
+    await service.findById('ct-1', CREATOR);
+    expect(prisma.contract.updateMany.mock.calls[0][0].data.viewedByCreatorAt).toBeInstanceOf(Date);
+  });
+
+  it('does not mark a draft as seen — it has not been sent', async () => {
+    const { service, prisma } = makeService({ status: ContractStatus.DRAFT });
+    await service.findById('ct-1', CREATOR);
+    expect(prisma.contract.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('records the first view only, so the timestamp means first contact', async () => {
+    const { service, prisma } = makeService({
+      status: ContractStatus.PENDING_SIGNATURE,
+      viewedByCreatorAt: new Date('2026-01-01'),
+    });
+    await service.findById('ct-1', CREATOR);
+    expect(prisma.contract.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -727,36 +727,55 @@ model Milestone {
 // ═══════════════════════════════════════════
 
 model Contract {
-  id               String            @id @default(uuid())
-  campaignId       String?
-  campaign         Campaign?         @relation(fields: [campaignId], references: [id])
-  brandId          String
-  brand            User              @relation("contractBrand", fields: [brandId], references: [id])
-  creatorId        String
-  creator          User              @relation("contractCreator", fields: [creatorId], references: [id])
-  templateId       String?
-  template         ContractTemplate? @relation(fields: [templateId], references: [id])
-  title            String
-  content          String // Markdown/HTML contract body
-  terms            Json              @default("{}")
-  status           ContractStatus    @default(DRAFT)
-  totalAmount      BigInt
-  currency         String            @default("INR")
-  startDate        DateTime?
-  endDate          DateTime?
-  brandSignedAt    DateTime?
-  creatorSignedAt  DateTime?
-  brandSignature   String?
-  creatorSignature String?
-  ipBrand          String?
-  ipCreator        String?
-  version          Int               @default(1)
-  parentId         String?
-  parent           Contract?         @relation("contractVersions", fields: [parentId], references: [id])
-  versions         Contract[]        @relation("contractVersions")
-  metadata         Json              @default("{}")
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id                String            @id @default(uuid())
+  campaignId        String?
+  campaign          Campaign?         @relation(fields: [campaignId], references: [id])
+  brandId           String
+  brand             User              @relation("contractBrand", fields: [brandId], references: [id])
+  creatorId         String
+  creator           User              @relation("contractCreator", fields: [creatorId], references: [id])
+  templateId        String?
+  template          ContractTemplate? @relation(fields: [templateId], references: [id])
+  title             String
+  content           String // Markdown/HTML contract body
+  terms             Json              @default("{}")
+  status            ContractStatus    @default(DRAFT)
+  totalAmount       BigInt
+  currency          String            @default("INR")
+  startDate         DateTime?
+  endDate           DateTime?
+  brandSignedAt     DateTime?
+  creatorSignedAt   DateTime?
+  brandSignature    String?
+  creatorSignature  String?
+  ipBrand           String?
+  ipCreator         String?
+  /// When this contract stops being acceptable.
+  ///
+  /// A price quoted six weeks ago is not one either side is still bound by,
+  /// and an offer that never lapses is a liability sitting in a drafts folder.
+  /// Null means it does not expire.
+  expiresAt         DateTime?
+  /// When the other party first opened it. Recorded on a real read, never
+  /// inferred, so "they have seen it" means what the sender thinks it means.
+  viewedByBrandAt   DateTime?
+  viewedByCreatorAt DateTime?
+  /// Why it was declined, kept because "terminated" alone tells the other side
+  /// nothing they can act on.
+  declineReason     String            @default("")
+  /// SHA-256 of the commercial terms at the moment it was sent.
+  ///
+  /// Acceptance already records who and when. This records *what*: without it,
+  /// "they accepted" rests on the edit rules being correct forever. With it,
+  /// a mismatch is detectable rather than merely improbable.
+  termsHash         String?
+  version           Int               @default(1)
+  parentId          String?
+  parent            Contract?         @relation("contractVersions", fields: [parentId], references: [id])
+  versions          Contract[]        @relation("contractVersions")
+  metadata          Json              @default("{}")
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
   // Relations
   invoices Invoice[]

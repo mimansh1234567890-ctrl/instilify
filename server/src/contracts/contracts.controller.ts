@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ContractStatus } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsDateString, IsOptional } from 'class-validator';
 import type { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -9,6 +10,11 @@ import { RolesGuard } from '../auth/roles.guard';
 import { ContractsService, type ContractDraft } from './contracts.service';
 
 /** Pulls the details worth recording alongside an acceptance. */
+class SendContractDto {
+  /** ISO date. After this the contract can no longer be accepted. */
+  @IsOptional() @IsDateString() expiresAt?: string;
+}
+
 function actor(req: Request) {
   return {
     // Behind a proxy the socket address is the proxy, so the forwarded header
@@ -63,8 +69,11 @@ export class ContractsController {
 
   @Post(':id/send')
   @Roles('BRAND')
-  send(@Param('id') id: string, @Req() req: any) {
-    return this.contracts.send(id, req.user.id, actor(req));
+  send(@Param('id') id: string, @Req() req: any, @Body() body: SendContractDto) {
+    // A deadline is optional: some deals genuinely have none, and inventing
+    // one would expire a contract nobody agreed to time-limit.
+    const expiresAt = body?.expiresAt ? new Date(body.expiresAt) : undefined;
+    return this.contracts.send(id, req.user.id, expiresAt, actor(req));
   }
 
   @Post(':id/accept')

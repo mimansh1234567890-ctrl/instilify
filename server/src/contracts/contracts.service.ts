@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ContractStatus, Prisma } from '@prisma/client';
+import { createHash } from 'crypto';
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
@@ -35,6 +36,35 @@ export type ContractDraft = {
 };
 
 export type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
+
+/**
+ * A fingerprint of the commercial terms.
+ *
+ * Only the fields that decide what somebody is agreeing to. Deliberately not
+ * the whole row: timestamps and view markers change without the deal changing,
+ * and a hash that moves for those reasons would cry wolf until nobody checked
+ * it.
+ */
+function hashTerms(c: {
+  title: string;
+  content: string;
+  totalAmount: bigint;
+  currency: string;
+  startDate: Date | null;
+  endDate: Date | null;
+  terms: unknown;
+}): string {
+  const material = JSON.stringify({
+    title: c.title,
+    content: c.content,
+    totalAmount: c.totalAmount.toString(),
+    currency: c.currency,
+    startDate: c.startDate?.toISOString() ?? null,
+    endDate: c.endDate?.toISOString() ?? null,
+    terms: c.terms ?? {},
+  });
+  return createHash('sha256').update(material).digest('hex');
+}
 
 @Injectable()
 export class ContractsService {
@@ -74,6 +104,25 @@ export class ContractsService {
     });
     if (!contract) throw new NotFoundException('Contract not found');
     this.assertParty(contract, userId);
+
+    /**
+     * Reading it is what records that it was seen.
+     *
+     * A sender's real question is "have they looked at it yet", and the answer
+     * has to come from an actual read rather than being inferred from a
+     * status. Only counts once, and only for the party who did not send it —
+     * a brand opening its own draft is not the other side viewing it.
+     */
+    const isBrand = contract.brandId === userId;
+    const alreadySeen = isBrand ? contract.viewedByBrandAt : contract.viewedByCreatorAt;
+    if (!alreadySeen && contract.status !== ContractStatus.DRAFT) {
+      const now = new Date();
+      await this.prisma.contract.updateMany({
+        where: { id, ...(isBrand ? { viewedByBrandAt: null } : { viewedByCreatorAt: null }) },
+        data: isBrand ? { viewedByBrandAt: now } : { viewedByCreatorAt: now },
+      });
+      return { ...contract, ...(isBrand ? { viewedByBrandAt: now } : { viewedByCreatorAt: now }) };
+    }
     return contract;
   }
 
@@ -197,7 +246,7 @@ export class ContractsService {
   }
 
   /** Sends a draft out for acceptance. */
-  async send(id: string, userId: string, ctx: ActorContext = {}) {
+  async send(id: string, userId: string, expiresAt?: Date, ctx: ActorContext = {}) {
     const contract = await this.prisma.contract.findUnique({ where: { id } });
     if (!contract) throw new NotFoundException('Contract not found');
     this.assertParty(contract, userId);
@@ -206,9 +255,21 @@ export class ContractsService {
     }
     this.assertTransition(contract.status, ContractStatus.PENDING_SIGNATURE);
 
+    /**
+     * Freeze what is being sent.
+     *
+     * Acceptance already records who and when; this records *what*. Editing is
+     * refused after DRAFT, so the terms cannot change — but that rests on the
+     * edit rules staying correct forever, and a hash makes a divergence
+     * detectable rather than merely improbable.
+     */
     const updated = await this.prisma.contract.update({
       where: { id },
-      data: { status: ContractStatus.PENDING_SIGNATURE },
+      data: {
+        status: ContractStatus.PENDING_SIGNATURE,
+        termsHash: hashTerms(contract),
+        ...(expiresAt && { expiresAt }),
+      },
     });
     await this.audit.record({
       userId, action: 'contract.sent', resourceType: 'contract', resourceId: id, ...ctx,
@@ -235,6 +296,33 @@ export class ContractsService {
       const contract = await tx.contract.findUnique({ where: { id } });
       if (!contract) throw new NotFoundException('Contract not found');
       this.assertParty(contract, userId);
+
+      /**
+       * A contract past its deadline cannot be accepted.
+       *
+       * Checked here rather than by a scheduler: there is no job runner, and a
+       * deadline that only takes effect when some background process happens
+       * to run is a deadline that can be accepted past.
+       */
+      if (contract.expiresAt && contract.expiresAt <= new Date()) {
+        throw new BadRequestException(
+          'This contract has expired. Ask the brand to send a fresh one.',
+        );
+      }
+
+      /**
+       * The terms must be the terms that were sent.
+       *
+       * Editing is refused after DRAFT, so this should never fire — which is
+       * exactly why it is worth having. If it ever does, something changed the
+       * commercial terms of a contract somebody is about to be bound by, and
+       * refusing is the only safe answer.
+       */
+      if (contract.termsHash && hashTerms(contract) !== contract.termsHash) {
+        throw new BadRequestException(
+          'These terms have changed since the contract was sent. Ask for a fresh one.',
+        );
+      }
 
       if (contract.status !== ContractStatus.PENDING_SIGNATURE) {
         throw new BadRequestException('This contract is not awaiting acceptance');
