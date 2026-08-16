@@ -435,6 +435,28 @@ export class CashfreeProvider implements PaymentProvider {
       data?: Record<string, any>;
       event_time?: string;
     };
+    return this.normalise(event);
+  }
+
+  /**
+   * Turns a Cashfree body into a normalised event, **without checking a
+   * signature**.
+   *
+   * Split out of `verifyWebhook` so the two concerns are separate: that method
+   * authenticates and then calls this one. Exposed for exactly one caller —
+   * operations replaying a stored event that was already verified when it
+   * arrived, where the raw bytes are gone and only the parsed body was kept.
+   *
+   * It must never be reachable from an unauthenticated path. The signature is
+   * the entire access control on the webhook endpoint, and a public method that
+   * skips it would be the hole that endpoint exists to close.
+   */
+  normalise(event: {
+    type?: string;
+    data?: Record<string, any>;
+    event_time?: string;
+  }): NormalisedEvent {
+    const rawBody = Buffer.from(JSON.stringify(event));
     const rawType = event.type ?? '';
     const type = EVENT_MAP[rawType] ?? 'unknown';
     const data = event.data ?? {};
@@ -518,5 +540,21 @@ export class CashfreeProvider implements PaymentProvider {
       refundStatus: refundData.refund_status ? String(refundData.refund_status) : undefined,
       raw: event,
     };
+  }
+
+  /**
+   * A stored payload, re-read for an operations replay.
+   *
+   * Returns null rather than throwing on anything unrecognisable, because the
+   * caller is a person looking at a list of failures and "this one cannot be
+   * re-read" is a more useful answer than a stack trace.
+   */
+  normaliseStored(payload: unknown): NormalisedEvent | null {
+    if (typeof payload !== 'object' || payload === null) return null;
+    try {
+      return this.normalise(payload as { type?: string; data?: Record<string, any> });
+    } catch {
+      return null;
+    }
   }
 }

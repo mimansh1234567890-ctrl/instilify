@@ -15,6 +15,8 @@ import { WebhooksService } from './webhooks.service';
     // without a single consumer changing.
     { provide: PAYMENT_PROVIDER, useExisting: CashfreeProvider },
   ],
-  exports: [CashfreeProvider, PAYMENT_PROVIDER],
+  // WebhooksService is exported for the operations replay, which re-drives a
+  // stored event through the same handler rather than reimplementing it.
+  exports: [CashfreeProvider, PAYMENT_PROVIDER, WebhooksService],
 })
 export class PaymentsModule {}
