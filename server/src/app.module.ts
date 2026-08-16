@@ -27,6 +27,7 @@ import { AccountModule } from './account/account.module';
 import { CancellationsModule } from './cancellations/cancellations.module';
 import { OperationsModule } from './operations/operations.module';
 import { TrustModule } from './trust/trust.module';
+import { EarningsModule } from './earnings/earnings.module';
 import { ContentModule } from './content/content.module';
 import { ScheduledTaskModule } from './scheduler/scheduled-task.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
@@ -70,6 +71,7 @@ import { validateEnv } from './config/env.validation';
     CancellationsModule,
     OperationsModule,
     TrustModule,
+    EarningsModule,
     ScheduledTaskModule,
     SchedulerModule,
     OffersModule,
