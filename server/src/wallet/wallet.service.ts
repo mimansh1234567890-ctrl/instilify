@@ -675,7 +675,20 @@ export class WalletService {
       throw new BadRequestException('This escrow is held for a different creator');
     }
 
-    if (escrow.status === EscrowStatus.RELEASED || escrow.status === EscrowStatus.REFUNDED) {
+    /**
+     * Settled means settled, and a cancelled deal is settled.
+     *
+     * `CANCELLED` was added to the enum when the state machine was prepared and
+     * this guard was not widened with it — so a deal both parties had agreed to
+     * end could still be released, paying a creator out of money that had
+     * already been refunded to the brand. Found by the cancellation e2e, which
+     * is exactly what that test is for.
+     */
+    if (
+      escrow.status === EscrowStatus.RELEASED ||
+      escrow.status === EscrowStatus.REFUNDED ||
+      escrow.status === EscrowStatus.CANCELLED
+    ) {
       throw new BadRequestException('This escrow has already been settled');
     }
 

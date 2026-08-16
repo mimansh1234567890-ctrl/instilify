@@ -2011,9 +2011,13 @@ model DealCancellation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  /// One live proposal per escrow at a time.
-  @@unique([escrowId, status])
+  /// One *live* proposal per escrow — enforced by a partial unique index in
+  /// migration `cancellation_one_live_proposal`, because Prisma cannot express
+  /// `WHERE status = 'PROPOSED'` here. A plain unique on (escrowId, status)
+  /// would also allow only one DECLINED row ever, so a second refused proposal
+  /// could never be recorded.
   @@index([escrowId])
+  @@index([escrowId, status])
 }
 
 /// One person acting for another, without becoming them.

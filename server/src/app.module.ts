@@ -24,6 +24,7 @@ import { AuditModule } from './audit/audit.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { AccountModule } from './account/account.module';
+import { CancellationsModule } from './cancellations/cancellations.module';
 import { ContentModule } from './content/content.module';
 import { ScheduledTaskModule } from './scheduler/scheduled-task.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
@@ -64,6 +65,7 @@ import { validateEnv } from './config/env.validation';
     AccountModule,
     MilestonesModule,
     ContentModule,
+    CancellationsModule,
     ScheduledTaskModule,
     SchedulerModule,
     OffersModule,
