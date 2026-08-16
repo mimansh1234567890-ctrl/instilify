@@ -85,12 +85,15 @@ function makeService(
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
   };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  // Approval is what creates content; nothing else in this service touches it.
+  const content = { createOnApproval: jest.fn().mockResolvedValue({ id: 'content-1' }) };
   return {
-    service: new MilestonesService(prisma as never, audit as never, notifier as never),
+    service: new MilestonesService(prisma as never, audit as never, notifier as never, content as never),
     prisma,
     tx,
     audit,
     notifier,
+    content,
   };
 }
 
@@ -487,5 +490,61 @@ describe('myWork', () => {
     const { service, prisma } = makeService({}, { work } as never);
     await service.myWork(CREATOR);
     expect(prisma.milestone.findMany.mock.calls[0][0].orderBy[0]).toEqual({ dueDate: 'asc' });
+  });
+});
+
+/**
+ * Approval is where work becomes content.
+ *
+ * Submission is a proposal. A revision request produced nothing. Only a yes
+ * creates something that exists in the world — and everything downstream
+ * (publication, rights, outcome, portfolio, renewal) hangs off that one row.
+ */
+describe('content is created at the approval boundary', () => {
+  it('is not created when work is submitted', async () => {
+    const { service, content } = makeService({ status: MilestoneStatus.IN_PROGRESS });
+    await service.submit('ms-1', CREATOR, 'https://cdn.example.com/v1.mp4');
+    expect(content.createOnApproval).not.toHaveBeenCalled();
+  });
+
+  it('is not created when changes are requested', async () => {
+    const { service, content } = makeService({ status: MilestoneStatus.SUBMITTED });
+    await service.requestRevision('ms-1', BRAND, 'Cut the intro.');
+    expect(content.createOnApproval).not.toHaveBeenCalled();
+  });
+
+  it('is created exactly once on approval', async () => {
+    const { service, content } = makeService({ status: MilestoneStatus.SUBMITTED });
+    await service.approve('ms-1', BRAND);
+    expect(content.createOnApproval).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the creator, the brand and the approved version', async () => {
+    const { service, content } = makeService({ status: MilestoneStatus.SUBMITTED });
+    await service.approve('ms-1', BRAND);
+    expect(content.createOnApproval.mock.calls[0][0]).toMatchObject({
+      creatorId: CREATOR,
+      brandId: BRAND,
+      campaignId: 'camp-1',
+      milestoneId: 'ms-1',
+    });
+  });
+
+  it('creates nothing when the milestone was approved with no file uploaded', async () => {
+    // Legitimate — a one-line milestone can be accepted without an upload. There
+    // is simply no content, which is different from a failure.
+    const { service, prisma, content } = makeService({ status: MilestoneStatus.SUBMITTED });
+    prisma.milestoneDeliverable.findFirst.mockResolvedValue(null);
+    await service.approve('ms-1', BRAND);
+    expect(content.createOnApproval).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the approval when content creation throws', async () => {
+    // The brand has approved and the creator has been told. A bookkeeping
+    // failure downstream must not undo either — the content can be backfilled
+    // from the approved deliverable, which is still there.
+    const { service, content } = makeService({ status: MilestoneStatus.SUBMITTED });
+    content.createOnApproval.mockRejectedValue(new Error('db down'));
+    await expect(service.approve('ms-1', BRAND)).resolves.toBeDefined();
   });
 });

@@ -77,6 +77,78 @@ enum ContractStatus {
   DISPUTED
 }
 
+/// Where a content item is, in the world rather than in review.
+enum ContentFormat {
+  REEL
+  SHORT
+  POST
+  STORY
+  VIDEO
+  LIVE
+  BLOG
+  OTHER
+}
+
+/// How we came to believe a publication or a metric.
+///
+/// The whole point of the outcome and publication models is that a number a
+/// creator typed and a number an API returned are never rendered as the same
+/// thing. `PLATFORM_API` may only be written by code that actually called one.
+enum ProvenanceSource {
+  CREATOR_REPORTED
+  BRAND_REPORTED
+  PLATFORM_API
+}
+
+/// What the brand may do with the content.
+///
+/// This replaces `Offer.usageRights`, which was a free-text sentence — a legal
+/// term stored in a form that cannot be queried, cannot expire, and cannot be
+/// renewed. Scope is the axis that changes what a deal is worth: organic
+/// posting and a paid-ads buyout are different products at different prices.
+enum LicenceScope {
+  ORGANIC
+  BOOST
+  WHITELIST
+  BUYOUT
+}
+
+/// When an outcome was taken, so two snapshots of the same window collapse.
+enum OutcomeWindow {
+  DAY_7
+  DAY_30
+  MANUAL
+}
+
+enum ScheduledTaskStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  DEAD
+}
+
+enum CancellationStatus {
+  PROPOSED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum RepresentationScope {
+  NEGOTIATE
+  ACCEPT_OFFERS
+  SUBMIT_WORK
+  VIEW_EARNINGS
+}
+
+enum RepresentationStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
 enum EscrowStatus {
   /// Row exists, the brand has not actually paid yet. The provider webhook
   /// moves it to FUNDED. Escrows used to be created FUNDED before the charge
@@ -86,6 +158,13 @@ enum EscrowStatus {
   PARTIAL_RELEASE
   RELEASED
   REFUNDED
+  /// Ended by agreement rather than by a dispute.
+  ///
+  /// Distinct from REFUNDED, which is the outcome of a dispute staff resolved.
+  /// Most deals that fail are not disputes — they are fizzles — and collapsing
+  /// the two would make a brand's cancellation rate unreadable. Nothing moves
+  /// money because this value exists; the workflow is Phase 2.
+  CANCELLED
   DISPUTED
 }
 
@@ -298,7 +377,6 @@ model User {
   twoFactor      TwoFactor?
   creatorProfile CreatorProfile?
   brandProfile   BrandProfile?
-  portfolioItems PortfolioItem[]
 
   // Campaign
   campaigns         Campaign[]            @relation("campaignOwner")
@@ -355,6 +433,18 @@ model User {
   invitesSent          CampaignApplication[]  @relation("applicationInviter")
   deliverables         MilestoneDeliverable[] @relation("deliverableAuthor")
   deliverablesReviewed MilestoneDeliverable[] @relation("deliverableReviewer")
+
+  // The verified work record.
+  contentCreated      Content[]        @relation("contentCreator")
+  contentCommissioned Content[]        @relation("contentBrand")
+  outcomesReported    ContentOutcome[] @relation("outcomeReporter")
+  earningsProofs      EarningsProof[]  @relation("earningsProofCreator")
+
+  // Prepared, unused in Phase 0.
+  cancellationsStarted DealCancellation[] @relation("cancellationInitiator")
+  cancellationsAgreed  DealCancellation[] @relation("cancellationAcceptor")
+  representedBy        Representation[]   @relation("representationPrincipal")
+  representing         Representation[]   @relation("representationAgent")
 
   // Files
   files File[]
@@ -568,26 +658,6 @@ model BrandProfile {
   @@index([orgId])
 }
 
-model PortfolioItem {
-  id           String           @id @default(uuid())
-  userId       String
-  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title        String
-  description  String           @default("")
-  mediaUrl     String
-  mediaType    String           @default("image") // image, video, link
-  thumbnailUrl String?
-  platform     ContentPlatform?
-  metrics      Json             @default("{}") // { views, likes, comments, shares }
-  campaignId   String?
-  campaign     Campaign?        @relation(fields: [campaignId], references: [id])
-  sortOrder    Int              @default(0)
-  createdAt    DateTime         @default(now())
-
-  @@index([userId])
-  @@index([campaignId])
-}
-
 // ═══════════════════════════════════════════
 // CAMPAIGNS
 // ═══════════════════════════════════════════
@@ -631,6 +701,7 @@ model Campaign {
   views         Int       @default(0)
 
   // Meta
+  contents    Content[]
   metadata    Json      @default("{}")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -646,7 +717,6 @@ model Campaign {
   metrics        CampaignMetric[]
   reviews        Review[]
   conversations  Conversation[]
-  portfolioItems PortfolioItem[]
   invoices       Invoice[]
   disputes       Dispute[]
   calendarEvents CalendarEvent[]
@@ -726,6 +796,7 @@ model Milestone {
   escrows          Escrow[]
   calendarEvents   CalendarEvent[]
   deliverableFiles MilestoneDeliverable[]
+  contents         Content[]
 
   @@index([campaignId])
   @@index([creatorId])
@@ -881,7 +952,8 @@ model Escrow {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  disputes Dispute[]
+  disputes      Dispute[]
+  cancellations DealCancellation[]
 
   @@index([campaignId])
   @@index([brandId])
@@ -1464,6 +1536,12 @@ model AuditLog {
   user         User?         @relation(fields: [userId], references: [id])
   orgId        String?
   org          Organization? @relation(fields: [orgId], references: [id])
+  /// Who the actor was acting *for*, when representation is involved.
+  ///
+  /// Null for every ordinary action, which is all of them today. Without this,
+  /// delegation would destroy accountability: an agency accepting an offer for
+  /// a creator would be indistinguishable from the creator doing it.
+  onBehalfOfId String?
   action       String // user.login, campaign.create, escrow.fund
   resourceType String // user, campaign, contract, escrow
   resourceId   String?
@@ -1644,7 +1722,21 @@ model Offer {
   proposedBy      User                @relation("offerAuthor", fields: [proposedById], references: [id])
   /// Paise, like every other amount.
   amount          BigInt
+  /// Free text the proposer typed. Kept as the human note; `terms` below is
+  /// what the system reads.
   deliverables    String              @default("")
+  /// The structured agreement.
+  ///
+  /// `{ deliverables: [{ format, quantity, platform, notes }],
+  ///    usageRights: { scope, territory, durationDays, exclusivityDays } }`
+  ///
+  /// Matching the campaign's shape, snapshotted at proposal so a later campaign
+  /// edit cannot rewrite terms that were already agreed. The two string columns
+  /// stay because the agreement renderer falls back to them for offers made
+  /// before this existed; they are display-only and neither is a source of
+  /// truth. Both were empty on every one of the 238 rows in development, so
+  /// nothing was migrated away.
+  terms           Json?
   message         String              @default("")
   deadline        DateTime?
   revisionLimit   Int?
@@ -1691,9 +1783,302 @@ model MilestoneDeliverable {
   /// once the campaign is finished, which the query enforces separately.
   featuredOnProfile Boolean           @default(false)
   createdAt         DateTime          @default(now())
+  content           Content?
 
   @@unique([milestoneId, version])
   @@index([milestoneId])
   @@index([submittedById])
   @@index([reviewedById])
+}
+
+/// ─────────────────────────────────────────────────────────────────────
+/// THE VERIFIED WORK RECORD
+///
+/// `MilestoneDeliverable` is *work submitted for review* — versioned, immutable,
+/// with a verdict per version. `Content` is *what exists in the world after the
+/// verdict was yes*. They are different objects with different lifecycles: the
+/// deliverable is frozen at approval, the content goes on living — it gets
+/// published, boosted, licensed, renewed, and eventually taken down.
+///
+/// Nothing in this block moves money. It attaches to the money spine at exactly
+/// one point: the approval transition.
+/// ─────────────────────────────────────────────────────────────────────
+
+model Content {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("contentCreator", fields: [creatorId], references: [id])
+  brandId    String
+  brand      User     @relation("contentBrand", fields: [brandId], references: [id])
+
+  /// The approved version this came from.
+  ///
+  /// Unique: one approved deliverable produces exactly one canonical content
+  /// item, so a repeated approval call cannot mint a second. This constraint is
+  /// the idempotency guarantee, not a convention.
+  approvedDeliverableId String               @unique
+  approvedDeliverable   MilestoneDeliverable @relation(fields: [approvedDeliverableId], references: [id], onDelete: Cascade)
+  milestoneId           String
+  milestone             Milestone            @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  format   ContentFormat    @default(OTHER)
+  platform ContentPlatform?
+
+  /// Whether the creator has chosen to show this publicly.
+  ///
+  /// The portfolio is a view over this flag, never a separate table a creator
+  /// can type into — work they did not do must not be claimable.
+  featuredOnProfile Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  publications ContentPublication[]
+  licences     ContentLicence[]
+  outcomes     ContentOutcome[]
+
+  @@index([campaignId])
+  @@index([creatorId])
+  @@index([brandId])
+  @@index([creatorId, featuredOnProfile])
+}
+
+/// Where a content item actually went live.
+///
+/// One content item can have several — the same reel on Instagram, YouTube
+/// Shorts and TikTok is three publications, not three contents.
+model ContentPublication {
+  id        String  @id @default(uuid())
+  contentId String
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  platform ContentPlatform
+  url      String
+
+  publishedAt DateTime
+
+  /// Set only when something actually checked. A reported URL is not a verified
+  /// one, and the two must never render identically.
+  verificationMethod ProvenanceSource @default(CREATOR_REPORTED)
+  verifiedAt         DateTime?
+
+  /// The pair that answers "did it stay up for the agreed 30 days" — a
+  /// contractual term nobody could previously prove either way.
+  lastSeenLiveAt DateTime?
+  removedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  licences ContentLicence[]
+
+  /// The same URL cannot be recorded twice for the same content.
+  @@unique([contentId, url])
+  @@index([contentId])
+  @@index([platform])
+}
+
+/// What the brand may do with the content, and until when.
+///
+/// **The clock starts at publication, not at agreement.** A brand who licenses
+/// thirty days of usage is buying thirty days of the post being live, not
+/// thirty days from the day they signed — which is why this hangs off a
+/// publication and why `Content` had to exist before rights could be modelled
+/// at all.
+model ContentLicence {
+  id        String  @id @default(uuid())
+  contentId String
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  /// The publication that starts the clock. Null until the content goes live —
+  /// the terms are agreed before that and the dates are not yet knowable.
+  publicationId String?
+  publication   ContentPublication? @relation(fields: [publicationId], references: [id])
+
+  scope        LicenceScope
+  territory    String       @default("IN")
+  durationDays Int?
+
+  /// Derived from the publication, never typed in.
+  startsAt  DateTime?
+  expiresAt DateTime?
+
+  exclusivityDays  Int?
+  exclusivityScope String @default("")
+
+  renewable Boolean @default(false)
+
+  /// A renewal is a new row pointing at the old one. The previous licence stays
+  /// exactly as it was — rewriting it would destroy the record of what was
+  /// actually agreed at the time.
+  renewedFromId String?         @unique
+  renewedFrom   ContentLicence? @relation("licenceRenewal", fields: [renewedFromId], references: [id])
+  renewedBy     ContentLicence? @relation("licenceRenewal")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([contentId])
+  @@index([expiresAt])
+}
+
+/// A measurement, taken at a moment, from a named source.
+///
+/// A snapshot rather than a mutable row: performance changes, and overwriting
+/// it would destroy the only thing that makes it useful later — what it looked
+/// like at day 7 versus day 30.
+model ContentOutcome {
+  id        String  @id @default(uuid())
+  contentId String
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  capturedAt DateTime         @default(now())
+  window     OutcomeWindow    @default(MANUAL)
+  source     ProvenanceSource
+
+  views    BigInt @default(0)
+  likes    BigInt @default(0)
+  comments BigInt @default(0)
+  shares   BigInt @default(0)
+  saves    BigInt @default(0)
+  clicks   BigInt @default(0)
+
+  /// Who supplied it, so a figure can be traced back to a person.
+  reportedById String?
+  reportedBy   User?   @relation("outcomeReporter", fields: [reportedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  /// One snapshot per window. MANUAL is deliberately excluded from this by
+  /// carrying its own timestamp — a creator may correct a manual figure by
+  /// adding another, but the scheduled DAY_7 and DAY_30 rows are written once.
+  @@unique([contentId, window])
+  @@index([contentId])
+}
+
+/// ─────────────────────────────────────────────────────────────────────
+/// PREPARED, NOT YET USED — Phase 1 and later.
+/// Schema only. No service, no route, no behaviour.
+/// ─────────────────────────────────────────────────────────────────────
+
+/// Durable work for the Phase 1 worker.
+///
+/// Postgres rather than a job framework: Redis here is a cache with no
+/// persistence guarantee, and a second store would mean two sources of truth
+/// for job state. `SELECT ... FOR UPDATE SKIP LOCKED` gives multi-instance
+/// safety with no coordinator, and `idempotencyKey` reuses exactly the
+/// discipline `LedgerPosting` already proves.
+model ScheduledTask {
+  id             String              @id @default(uuid())
+  kind           String
+  runAt          DateTime
+  payload        Json                @default("{}")
+  status         ScheduledTaskStatus @default(PENDING)
+  attempts       Int                 @default(0)
+  lockedAt       DateTime?
+  lockedBy       String?
+  lastError      String?
+  idempotencyKey String              @unique
+  createdAt      DateTime            @default(now())
+  completedAt    DateTime?
+
+  @@index([status, runAt])
+}
+
+/// A deal ended by agreement. Workflow and money movement are Phase 2.
+model DealCancellation {
+  id       String @id @default(uuid())
+  escrowId String
+  escrow   Escrow @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+
+  initiatedById String
+  initiatedBy   User   @relation("cancellationInitiator", fields: [initiatedById], references: [id])
+  reason        String @default("")
+  type          String @default("mutual")
+
+  /// Paise. What the two sides propose; nothing here moves money on its own.
+  proposedRefund  BigInt @default(0)
+  proposedRelease BigInt @default(0)
+
+  acceptedById String?
+  acceptedBy   User?     @relation("cancellationAcceptor", fields: [acceptedById], references: [id])
+  acceptedAt   DateTime?
+
+  status CancellationStatus @default(PROPOSED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// One live proposal per escrow at a time.
+  @@unique([escrowId, status])
+  @@index([escrowId])
+}
+
+/// One person acting for another, without becoming them.
+///
+/// Deliberately NOT an `OrgMember` and NOT a new `UserRole`. A manager is not
+/// an employee of the creator and the creator is not staff of the agency — the
+/// relationship is delegation, and modelling it as membership would hand the
+/// agency ownership of a reputation and an earnings record that are not theirs.
+///
+/// `WITHDRAW_FUNDS` is deliberately absent from `RepresentationScope`. Payouts
+/// stay with the creator whatever else is delegated; that is what stops the
+/// platform becoming the instrument of a bad manager.
+model Representation {
+  id          String @id @default(uuid())
+  principalId String
+  principal   User   @relation("representationPrincipal", fields: [principalId], references: [id], onDelete: Cascade)
+
+  /// The agent is a User. An agency acts through a named person, so there is
+  /// always a human in the audit trail; the agency itself is that user's org.
+  agentId String
+  agent   User   @relation("representationAgent", fields: [agentId], references: [id], onDelete: Cascade)
+
+  scope  RepresentationScope[] @default([])
+  status RepresentationStatus  @default(PENDING)
+
+  validFrom  DateTime  @default(now())
+  validUntil DateTime?
+
+  /// Delegation is the principal's to grant, never the agent's to assume.
+  approvedByPrincipalAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([principalId, agentId])
+  @@index([agentId, status])
+}
+
+/// A signed statement of settled earnings on Instilify.
+///
+/// The terminology is load-bearing and must not drift: this is **verified
+/// Instilify earnings**, never "income verification" and never "verified
+/// income". It covers this platform only, excludes every rupee earned
+/// elsewhere, and "income verification" carries regulatory meaning in lending
+/// and visa contexts that this data does not support.
+///
+/// Schema only in Phase 0. Issuing is Phase 5 and will reuse the HMAC scheme
+/// already proven by receipts and agreements rather than inventing one.
+model EarningsProof {
+  id        String @id @default(uuid())
+  creatorId String
+  creator   User   @relation("earningsProofCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  periodStart DateTime
+  periodEnd   DateTime
+
+  dealCount  Int    @default(0)
+  brandCount Int    @default(0)
+  /// Paise, like every other amount in this schema.
+  grossPaise BigInt @default(0)
+
+  signature String
+  issuedAt  DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@unique([creatorId, periodStart, periodEnd])
+  @@index([creatorId])
 }

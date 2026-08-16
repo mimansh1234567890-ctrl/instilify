@@ -24,6 +24,7 @@ import { AuditModule } from './audit/audit.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { AccountModule } from './account/account.module';
+import { ContentModule } from './content/content.module';
 import { MilestonesModule } from './milestones/milestones.module';
 import { OffersModule } from './offers/offers.module';
 import { ReviewsModule } from './reviews/reviews.module';
@@ -60,6 +61,7 @@ import { validateEnv } from './config/env.validation';
     DisputesModule,
     AccountModule,
     MilestonesModule,
+    ContentModule,
     OffersModule,
     ReviewsModule,
     CrmModule,

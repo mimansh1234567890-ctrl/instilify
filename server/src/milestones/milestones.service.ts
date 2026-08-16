@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DeliverableStatus, MilestoneStatus, NotificationType } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
+import { ContentService } from '../content/content.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 import { fromMinor } from '../common/money';
@@ -29,10 +30,13 @@ export type ActorContext = { ipAddress?: string | null; userAgent?: string | nul
 
 @Injectable()
 export class MilestonesService {
+  private readonly log = new Logger(MilestonesService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
     private notifier: DealNotifier,
+    private content: ContentService,
   ) {}
 
   /** Milestones on a campaign the caller is party to. */
@@ -345,7 +349,40 @@ export class MilestonesService {
       { approvedAt: new Date() },
       ctx,
     );
-    await this.recordVerdict(id, brandId, DeliverableStatus.APPROVED, '');
+    const approvedVersionId = await this.recordVerdict(id, brandId, DeliverableStatus.APPROVED, '');
+
+    /**
+     * Approval is where work becomes content.
+     *
+     * Not submission — that is a proposal. Not a revision request — that
+     * produced nothing. Only a yes creates something that exists in the world,
+     * and everything downstream (publication, rights, outcome, portfolio,
+     * renewal) hangs off this one row.
+     *
+     * A milestone approved with no file uploaded creates nothing, which is
+     * correct: there is no content. And it never throws — the approval has
+     * already happened and the creator has already been told; a failure here
+     * must not undo that.
+     */
+    if (approvedVersionId && milestone.creatorId) {
+      await this.content
+        .createOnApproval({
+          deliverableId: approvedVersionId,
+          milestoneId: id,
+          campaignId: milestone.campaignId,
+          creatorId: milestone.creatorId,
+          brandId,
+          platform: milestone.campaign?.platforms?.[0] ?? null,
+        })
+        .catch((err) => {
+          // Swallowed on purpose. The approval is committed and the creator has
+          // been told; the content can be backfilled from the approved
+          // deliverable, which is still there. Undoing an approval over a
+          // bookkeeping failure would be the worse outcome by far.
+          this.log.error(`Milestone ${id} approved, but recording its content failed: ${String(err)}`);
+        });
+    }
+
     if (milestone.creatorId) {
       await this.notifier.notify({
         userId: milestone.creatorId,
@@ -443,17 +480,19 @@ export class MilestonesService {
     });
     // A milestone can be approved without any file having been uploaded —
     // nothing to stamp, and that is not an error.
-    if (!latest) return;
+    if (!latest) return null;
     await this.prisma.milestoneDeliverable.update({
       where: { id: latest.id },
       data: { status, reviewComments: comments, reviewedById: reviewerId, reviewedAt: new Date() },
     });
+    // Returned so `approve` knows which version became the content.
+    return latest.id;
   }
 
   private async load(id: string) {
     const milestone = await this.prisma.milestone.findUnique({
       where: { id },
-      include: { campaign: { select: { id: true, brandId: true } } },
+      include: { campaign: { select: { id: true, brandId: true, platforms: true } } },
     });
     if (!milestone) throw new NotFoundException('Milestone not found');
     return milestone;
