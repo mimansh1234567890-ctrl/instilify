@@ -608,6 +608,17 @@ class ApiClient {
     return this.request(`/campaigns/applications/mine${cursor ? `?cursor=${cursor}` : ''}`);
   }
 
+  /**
+   * Everything this creator has been asked to make, soonest first.
+   *
+   * Each row carries the escrow behind it, because "is the money actually
+   * held" is the question a creator asks before starting and it used to live
+   * on a different screen entirely.
+   */
+  myWork(): Promise<any[]> {
+    return this.request('/milestones/mine');
+  }
+
   /** Milestones on a campaign the caller is party to. */
   getCampaignMilestones(campaignId: string): Promise<Milestone[]> {
     return this.request(`/campaigns/${campaignId}/milestones`);

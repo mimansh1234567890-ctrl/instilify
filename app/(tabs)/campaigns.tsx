@@ -45,11 +45,21 @@ export default function CampaignsScreen() {
           campaigns they run, so the entry is role-scoped rather than a second
           tab nobody would find. */}
       {!canRunCampaigns && (
-        <TouchableOpacity style={s.mineRow} onPress={() => router.push('/my-applications')}>
-          <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
-          <Text style={s.mineText}>Your applications and invitations</Text>
-          <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-        </TouchableOpacity>
+        <>
+          {/* The job, not the negotiation. A creator's work lived on one
+              campaign screen at a time and only if they found the campaign, so
+              "what is due next" had no answer anywhere. */}
+          <TouchableOpacity style={s.mineRow} onPress={() => router.push('/work')}>
+            <Ionicons name="briefcase-outline" size={16} color={palette.primary} />
+            <Text style={s.mineText}>Your work</Text>
+            <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+          </TouchableOpacity>
+          <TouchableOpacity style={s.mineRow} onPress={() => router.push('/my-applications')}>
+            <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
+            <Text style={s.mineText}>Your applications and invitations</Text>
+            <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+          </TouchableOpacity>
+        </>
       )}
 
       {/* Search */}

@@ -54,6 +54,23 @@ export class MilestonesController {
     return this.milestones.findForCampaign(campaignId, req.user.id, cursor, take);
   }
 
+  /**
+   * The creator's own work, across every campaign.
+   *
+   * Declared before any `milestones/:id` route so the literal segment wins.
+   */
+  // No `@Roles`, per the note above: the query is scoped to the caller as the
+  // assigned creator, so a brand asking simply has no work of their own.
+  @Get('milestones/mine')
+  @ApiOperation({
+    summary: 'Work assigned to you, soonest first, with the escrow behind each',
+    description:
+      'A creator had no list of what they owe anyone: work lived on one campaign screen at a time, and only if they found the campaign.',
+  })
+  myWork(@Req() req: any) {
+    return this.milestones.myWork(req.user.id);
+  }
+
   @Post('milestones/:id/assign')
   @ApiOperation({ summary: 'Brand assigns a milestone to a creator on the campaign' })
   assign(@Param('id') id: string, @Req() req: any, @Body() body: AssignDto) {

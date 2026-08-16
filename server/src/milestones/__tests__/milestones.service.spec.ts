@@ -39,6 +39,10 @@ function makeService(
     pendingVersion?: { id: string } | null;
     /** The price this creator agreed to, for the allocation check on assign. */
     agreedAmount?: bigint;
+    /** Escrows behind the creator's work, for `myWork`. */
+    escrows?: unknown[];
+    /** Rows `myWork` should return. */
+    work?: unknown[];
   } = {},
 ) {
   const row = { ...base, ...over };
@@ -59,12 +63,14 @@ function makeService(
   const prisma = {
     milestone: {
       findUnique: jest.fn().mockResolvedValue(row),
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue((opts as any).work ?? []),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...row, ...data })),
       updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
       aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }),
     },
     campaign: { findUnique: jest.fn().mockResolvedValue({ id: 'camp-1', brandId: BRAND }) },
+    // "Your work" joins each milestone to the escrow behind it.
+    escrow: { findMany: jest.fn().mockResolvedValue((opts as any).escrows ?? []) },
     milestoneDeliverable: {
       findMany: jest.fn().mockResolvedValue(opts.deliverables ?? []),
       // The verdict lands on the newest version still awaiting one.
@@ -417,5 +423,69 @@ describe('milestones add up to the agreed price', () => {
     const { service, prisma } = makeService({ amount: 900_000n });
     await service.assign('ms-1', BRAND, CREATOR);
     expect(prisma.milestone.update).toHaveBeenCalled();
+  });
+});
+
+/**
+ * The work list a creator did not have.
+ *
+ * Their milestones lived on `campaign-detail`, one campaign at a time, and only
+ * if they found the campaign — so "what is due next" could not be answered
+ * anywhere, and the escrow state, which is what decides whether a milestone is
+ * a job or just a request, was on a different screen again.
+ */
+describe('myWork', () => {
+  const work = [
+    { id: 'ms-1', campaignId: 'camp-1', title: 'Draft reel', status: 'PENDING', amount: 100_000n, dueDate: null },
+    { id: 'ms-2', campaignId: 'camp-2', title: 'Final cut', status: 'IN_PROGRESS', amount: 50_000n, dueDate: null },
+  ];
+
+  it('joins each milestone to the escrow behind it', async () => {
+    const { service } = makeService({}, {
+      work,
+      escrows: [
+        { campaignId: 'camp-1', status: 'FUNDED', amount: 100_000n, creatorAmount: 95_000n, releasedAmount: 0n },
+      ],
+    } as never);
+
+    const rows = await service.myWork(CREATOR);
+    expect(rows[0].escrow).toMatchObject({ status: 'FUNDED', funded: true });
+  });
+
+  it('says plainly when there is no escrow at all', async () => {
+    // Null means the brand has not started paying — which is different from
+    // an escrow that exists and has not been paid for, and a creator has to be
+    // able to tell those apart before starting.
+    const { service } = makeService({}, { work, escrows: [] } as never);
+    const rows = await service.myWork(CREATOR);
+    expect(rows[0].escrow).toBeNull();
+  });
+
+  it('does not call an unpaid escrow funded', async () => {
+    const { service } = makeService({}, {
+      work,
+      escrows: [
+        { campaignId: 'camp-1', status: 'PENDING_PAYMENT', amount: 100_000n, creatorAmount: 95_000n, releasedAmount: 0n },
+      ],
+    } as never);
+    const rows = await service.myWork(CREATOR);
+    expect(rows[0].escrow).toMatchObject({ funded: false });
+  });
+
+  it('asks only for this creator, and leaves paid work out of it', async () => {
+    // Paid work is history and belongs in the financial centre.
+    const { service, prisma } = makeService({}, { work } as never);
+    await service.myWork(CREATOR);
+    expect(prisma.milestone.findMany.mock.calls[0][0].where).toMatchObject({
+      creatorId: CREATOR,
+      status: { not: 'PAID' },
+    });
+  });
+
+  it('orders by what is due soonest', async () => {
+    // A list sorted by creation date is a list nobody can act on.
+    const { service, prisma } = makeService({}, { work } as never);
+    await service.myWork(CREATOR);
+    expect(prisma.milestone.findMany.mock.calls[0][0].orderBy[0]).toEqual({ dueDate: 'asc' });
   });
 });

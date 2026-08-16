@@ -147,6 +147,69 @@ export class MilestonesService {
     return updated;
   }
 
+  /**
+   * Everything this creator has actually been asked to do.
+   *
+   * There was no such view. A creator's work lived on `campaign-detail`, one
+   * campaign at a time, and only if they found the campaign — so "what is due
+   * next" could not be answered anywhere in the product, and the honest answer
+   * for most creators was that they went back to WhatsApp.
+   *
+   * The escrow travels with each row because it is the question that actually
+   * matters before starting: a milestone on an unfunded deal is a request, not
+   * a job. That state was on a different screen entirely.
+   *
+   * Ordered by what is due soonest, with undated work last — a list sorted by
+   * creation date is a list nobody can act on.
+   */
+  async myWork(creatorId: string) {
+    const milestones = await this.prisma.milestone.findMany({
+      where: {
+        creatorId,
+        // Paid work is history; it belongs in the financial centre.
+        status: { not: MilestoneStatus.PAID },
+      },
+      include: {
+        campaign: {
+          select: { id: true, title: true, brand: { select: { id: true, name: true } } },
+        },
+      },
+      orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
+      take: 100,
+    });
+
+    const campaignIds = [...new Set(milestones.map((m) => m.campaignId))];
+    const escrows = campaignIds.length
+      ? await this.prisma.escrow.findMany({
+          where: { campaignId: { in: campaignIds }, creatorId },
+          select: { campaignId: true, status: true, amount: true, creatorAmount: true, releasedAmount: true },
+        })
+      : [];
+    const byCampaign = new Map(escrows.map((e) => [e.campaignId, e]));
+
+    return milestones.map((m) => {
+      const escrow = byCampaign.get(m.campaignId) ?? null;
+      return {
+        ...m,
+        /**
+         * Whether the money behind this work is actually held.
+         *
+         * `null` means no escrow exists yet — the brand has not started paying.
+         * Named rather than inferred on the client, so one screen cannot decide
+         * that PENDING_PAYMENT means funded.
+         */
+        escrow: escrow
+          ? {
+              status: escrow.status,
+              funded: escrow.status !== 'PENDING_PAYMENT',
+              yours: escrow.creatorAmount,
+              released: escrow.releasedAmount,
+            }
+          : null,
+      };
+    });
+  }
+
   /** The creator picks the work up. */
   async start(id: string, userId: string, ctx: ActorContext = {}) {
     const milestone = await this.load(id);
