@@ -24,6 +24,8 @@ export const TASK_KINDS = [
   'escrow-ageing',
   'payout-reconciliation',
   'licence-expiry',
+  'content-outcome-t7',
+  'content-outcome-t30',
 ] as const;
 
 export type TaskKind = (typeof TASK_KINDS)[number];
@@ -60,6 +62,15 @@ export const key = {
   escrowAgeing: (escrowId: string, day: string) => `escrow-ageing:${escrowId}:${day}`,
   payoutReconciliation: (withdrawalId: string) => `payout-reconciliation:${withdrawalId}`,
   licenceExpiry: (licenceId: string) => `licence-expiry:${licenceId}`,
+  /**
+   * Keyed on the publication, not the content.
+   *
+   * Two posts of the same content made a week apart have different T+7 dates,
+   * so a content-keyed task would schedule one reminder for both and silently
+   * drop the second.
+   */
+  outcomeT7: (publicationId: string) => `content-outcome:t7:${publicationId}`,
+  outcomeT30: (publicationId: string) => `content-outcome:t30:${publicationId}`,
 };
 
 /** Reminder thresholds, named rather than scattered as magic numbers. */
@@ -72,4 +83,12 @@ export const THRESHOLDS = {
   escrowAgeingDays: 14,
   /** How long a payout may stay PENDING before it needs a human. */
   payoutStuckHours: 48,
+  /**
+   * When a post is asked about.
+   *
+   * Seven days catches the bulk of short-form reach; thirty catches the tail
+   * and whatever a brand actually bought. Two observations, because one number
+   * cannot show whether something kept working.
+   */
+  outcomeWindowDays: { t7: 7, t30: 30 },
 };

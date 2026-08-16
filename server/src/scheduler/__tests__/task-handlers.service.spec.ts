@@ -25,6 +25,23 @@ function makeService(opts: Record<string, any> = {}) {
     escrow: { findUnique: jest.fn().mockResolvedValue(opts.escrow ?? null), update: jest.fn(), updateMany: jest.fn() },
     withdrawal: { findUnique: jest.fn().mockResolvedValue(opts.withdrawal ?? null), update: jest.fn(), updateMany: jest.fn() },
     contentLicence: { findUnique: jest.fn().mockResolvedValue(opts.licence ?? null), update: jest.fn() },
+    contentPublication: {
+      findUnique: jest.fn().mockResolvedValue(
+        (opts as any).publication === undefined
+          ? {
+              id: 'pub-1',
+              platform: 'INSTAGRAM',
+              url: 'https://instagram.com/p/abc',
+              content: { id: 'content-1', creatorId: 'creator-1', campaignId: 'camp-1' },
+            }
+          : (opts as any).publication,
+      ),
+    },
+    // The reminder reads this to stay quiet once answered, and never writes.
+    contentOutcome: {
+      findUnique: jest.fn().mockResolvedValue((opts as any).existingOutcome ?? null),
+      create: jest.fn(),
+    },
     ledgerPosting: { create: jest.fn() },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
@@ -335,5 +352,52 @@ describe('entities that changed or vanished before the task ran', () => {
   ])('%s survives a deleted entity', async (kind, field, value) => {
     const { service } = makeService({ [field]: value });
     await expect(service.run(kind as never, { id: 'gone' })).resolves.toBe('skipped');
+  });
+});
+
+/**
+ * Asking about a post, without answering for the creator.
+ *
+ * The rule the whole outcome layer rests on: silence never becomes a row. A
+ * `views = 0` invented because a timer fired would be indistinguishable from a
+ * post that genuinely got no views, and every benchmark built on top of it
+ * later would be quietly poisoned.
+ */
+describe('outcome reminders', () => {
+  it('NEVER writes an outcome row', async () => {
+    const { service, prisma } = makeService();
+    await service.run('content-outcome-t7', { id: 'pub-1' });
+    expect(prisma.contentOutcome.create).not.toHaveBeenCalled();
+  });
+
+  it('asks the creator instead', async () => {
+    const { service, notifier } = makeService();
+    await service.run('content-outcome-t7', { id: 'pub-1' });
+    expect(notifier.notify.mock.calls[0][0]).toMatchObject({ userId: 'creator-1' });
+  });
+
+  it('says nothing has been filled in for them', async () => {
+    const { service, notifier } = makeService();
+    await service.run('content-outcome-t7', { id: 'pub-1' });
+    expect(notifier.notify.mock.calls[0][0].body).toMatch(/nothing is filled in for you/i);
+  });
+
+  it('stays quiet once the creator has answered', async () => {
+    const { service, notifier } = makeService({ existingOutcome: { id: 'o-1' } });
+    const result = await service.run('content-outcome-t7', { id: 'pub-1' });
+    expect(result).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a publication that no longer exists', async () => {
+    const { service, notifier } = makeService({ publication: null });
+    expect(await service.run('content-outcome-t30', { id: 'pub-1' })).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('writes no audit row — a question is not an event about the content', async () => {
+    const { service, audit } = makeService();
+    await service.run('content-outcome-t7', { id: 'pub-1' });
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });

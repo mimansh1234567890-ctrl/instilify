@@ -10,8 +10,8 @@ import {
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
-import { key } from '../scheduler/task-registry';
+import { ScheduledTaskService, withinISTBusinessHours } from '../scheduler/scheduled-task.service';
+import { key, THRESHOLDS } from '../scheduler/task-registry';
 
 /**
  * The verified work record.
@@ -221,6 +221,30 @@ export class ContentService {
      */
     await this.startLicenceClocks(contentId, publication.id, publishedAt);
 
+    /**
+     * Ask about this post later.
+     *
+     * Anchored to `publishedAt` and nothing else — not the deal, not funding,
+     * not approval. A post published today is measured seven and thirty days
+     * from today, whatever the deal around it did.
+     *
+     * The keys are the publication's, so replaying a publication event
+     * schedules nothing new, and two posts of the same content each get their
+     * own pair of reminders.
+     */
+    for (const [kind, days] of [
+      ['content-outcome-t7', THRESHOLDS.outcomeWindowDays.t7],
+      ['content-outcome-t30', THRESHOLDS.outcomeWindowDays.t30],
+    ] as const) {
+      await this.tasks.schedule({
+        kind,
+        idempotencyKey:
+          kind === 'content-outcome-t7' ? key.outcomeT7(publication.id) : key.outcomeT30(publication.id),
+        runAt: withinISTBusinessHours(new Date(publishedAt.getTime() + days * 86_400_000)),
+        payload: { id: publication.id },
+      });
+    }
+
     return publication;
   }
 
@@ -369,7 +393,7 @@ export class ContentService {
   async recordOutcome(
     contentId: string,
     userId: string,
-    input: { window?: OutcomeWindow; metrics: ReportedMetrics },
+    input: { publicationId: string; window?: OutcomeWindow; metrics: ReportedMetrics },
   ) {
     const content = await this.prisma.content.findUnique({
       where: { id: contentId },
@@ -377,6 +401,22 @@ export class ContentService {
     });
     if (!content) throw new NotFoundException('Content not found');
     this.assertParty(content, userId);
+
+    /**
+     * An outcome measures a post, so it must name one.
+     *
+     * The same content on Instagram and on YouTube Shorts has two audiences and
+     * two sets of numbers; attaching a figure to the content alone could not
+     * say which, and could not hold both. Checked against *this* content so a
+     * publication id from somebody else's post cannot be borrowed.
+     */
+    const publication = await this.prisma.contentPublication.findFirst({
+      where: { id: input.publicationId, contentId },
+      select: { id: true },
+    });
+    if (!publication) {
+      throw new BadRequestException('That publication does not belong to this content');
+    }
 
     const m = input.metrics ?? {};
     for (const [key, value] of Object.entries(m)) {
@@ -392,6 +432,7 @@ export class ContentService {
 
     const data = {
       contentId,
+      publicationId: publication.id,
       window,
       source,
       reportedById: userId,
@@ -408,7 +449,7 @@ export class ContentService {
         // DAY_7 and DAY_30 are written once. A correction is a new MANUAL row,
         // which keeps both the original figure and the correction.
         throw new BadRequestException(
-          `A ${window} snapshot already exists for this content. Add a manual one instead — snapshots are not overwritten.`,
+          `A ${window} snapshot already exists for this post. Add a manual one instead — snapshots are not overwritten.`,
         );
       }
       throw err;

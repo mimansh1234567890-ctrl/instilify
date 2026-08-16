@@ -51,12 +51,12 @@ ok('the same link cannot be recorded twice', dup.status===400, `HTTP ${dup.statu
 
 // The DTO refuses an unlisted field outright, so a caller cannot even name a
 // source — stricter than deriving it, and better.
-const claim=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{window:'DAY_7',source:'PLATFORM_API',metrics:{views:42000}}});
+const claim=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{publicationId:pub.body.id,window:'DAY_7',source:'PLATFORM_API',metrics:{views:42000}}});
 ok('a caller cannot even name a source', claim.status===400, `HTTP ${claim.status}`);
-const out=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{window:'DAY_7',metrics:{views:42000}}});
+const out=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{publicationId:pub.body.id,window:'DAY_7',metrics:{views:42000}}});
 ok('an outcome records its source', out.body?.source==='CREATOR_REPORTED', out.body?.source);
 ok('the figure is stored as given', String(out.body?.views)==='42000', String(out.body?.views));
-const out2=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{window:'DAY_7',metrics:{views:50000}}});
+const out2=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{publicationId:pub.body.id,window:'DAY_7',metrics:{views:50000}}});
 ok('a window snapshot is never overwritten', out2.status===400, `HTTP ${out2.status}`);
 
 const ren=await api(`/licences/${started.id}/renew`,{method:'POST',token:b.token,body:{durationDays:30}});
@@ -70,6 +70,21 @@ const nosy=await api(`/content/${content.id}`,{token:(await reg('CREATOR','x')).
 ok('a stranger cannot read it', nosy.status===404, `HTTP ${nosy.status}`);
 const feat=await api(`/content/${content.id}/featured`,{method:'PUT',token:b.token,body:{featured:true}});
 ok('the brand cannot feature the creator\'s work', feat.status===403, `HTTP ${feat.status}`);
+
+// ── Phase 6A: outcomes belong to posts, and silence is never a number ──
+console.log('\n  Outcome capture');
+const t30=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{publicationId:pub.body.id,window:'DAY_30',metrics:{views:68000}}});
+ok('a second window is a second row, not an overwrite', t30.status===201&&String(t30.body?.views)==='68000', String(t30.body?.views));
+const full=await api(`/content/${content.id}`,{token:c.token});
+ok('both snapshots survive', (full.body?.outcomes??[]).length===2, `${(full.body?.outcomes??[]).length} rows`);
+ok('the earlier figure is untouched', (full.body?.outcomes??[]).some((o:any)=>String(o.views)==='42000'));
+ok('each names the post it measured', (full.body?.outcomes??[]).every((o:any)=>o.publicationId===pub.body.id));
+const other=await reg('CREATOR','other2');
+const stolen=await api(`/content/${content.id}/outcomes`,{method:'POST',token:other.token,body:{publicationId:pub.body.id,window:'MANUAL',metrics:{views:1}}});
+ok('another creator cannot report on this post', stolen.status===404, `HTTP ${stolen.status}`);
+const wrongPub=await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{publicationId:'not-this-content',window:'MANUAL',metrics:{views:1}}});
+ok('a publication from elsewhere is refused', wrongPub.status===400, `HTTP ${wrongPub.status}`);
+ok('a genuine zero is accepted', (await api(`/content/${content.id}/outcomes`,{method:'POST',token:c.token,body:{publicationId:pub.body.id,window:'MANUAL',metrics:{views:0}}})).status===201);
 
 console.log(`\n══ ${pass} passed, ${fail} failed ══`);
 process.exit(fail===0?0:1);

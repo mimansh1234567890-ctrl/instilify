@@ -1873,6 +1873,7 @@ model ContentPublication {
   updatedAt DateTime @updatedAt
 
   licences ContentLicence[]
+  outcomes ContentOutcome[]
 
   /// The same URL cannot be recorded twice for the same content.
   @@unique([contentId, url])
@@ -1934,6 +1935,25 @@ model ContentOutcome {
   contentId String
   content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
+  /// The post this measures.
+  ///
+  /// Phase 0 hung outcomes off `Content` alone, and that could not express the
+  /// thing Phase 0 itself made possible: one content item published to
+  /// Instagram, YouTube Shorts and TikTok is three posts with three audiences
+  /// and three sets of numbers. "42,000 views" against a content id could not
+  /// say which — and worse, `@@unique([contentId, window])` actively *prevented*
+  /// recording both, because the second platform's DAY_7 collided with the
+  /// first's.
+  ///
+  /// It is also required by the clock: the outcome window is anchored to
+  /// `publishedAt`, which is per-publication, so two posts made a week apart
+  /// have different T+7 dates.
+  ///
+  /// `contentId` stays for querying and cannot drift from this — a publication
+  /// never moves to different content.
+  publicationId String
+  publication   ContentPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
   capturedAt DateTime         @default(now())
   window     OutcomeWindow    @default(MANUAL)
   source     ProvenanceSource
@@ -1954,8 +1974,11 @@ model ContentOutcome {
   /// One snapshot per window. MANUAL is deliberately excluded from this by
   /// carrying its own timestamp — a creator may correct a manual figure by
   /// adding another, but the scheduled DAY_7 and DAY_30 rows are written once.
-  @@unique([contentId, window])
+  /// One scheduled snapshot per post per window. A correction is a MANUAL row,
+  /// which keeps both the original figure and the correction.
+  @@unique([publicationId, window])
   @@index([contentId])
+  @@index([publicationId])
 }
 
 /// ─────────────────────────────────────────────────────────────────────

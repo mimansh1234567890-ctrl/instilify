@@ -40,7 +40,19 @@ function makeService(
       create: opts.createThrows
         ? jest.fn().mockRejectedValue(opts.createThrows)
         : jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'pub-1', ...data })),
-      findFirst: jest.fn().mockResolvedValue(opts.firstPublication ?? null),
+      /**
+       * Two callers ask this two different questions, so the mock answers by
+       * the query rather than returning one value to both: `addLicence` wants
+       * the earliest publication on the content, `recordOutcome` wants to know
+       * whether a named publication belongs to it.
+       */
+      findFirst: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where?.id !== undefined
+            ? ((opts as any).publication === undefined ? { id: where.id } : (opts as any).publication)
+            : (opts.firstPublication ?? null),
+        ),
+      ),
     },
     contentLicence: {
       create: opts.createThrows
@@ -60,7 +72,7 @@ function makeService(
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   // Deadlines are booked at the domain boundary; the worker is separate.
   const tasks = { schedule: jest.fn().mockResolvedValue(null) };
-  return { service: new ContentService(prisma as never, audit as never, tasks as never), prisma, audit };
+  return { service: new ContentService(prisma as never, audit as never, tasks as never), prisma, audit, tasks };
 }
 
 describe('createOnApproval', () => {
@@ -292,7 +304,7 @@ describe('renewal', () => {
 describe('outcomes', () => {
   it('records where the number came from', async () => {
     const { service, prisma } = makeService();
-    await service.recordOutcome('content-1', CREATOR, { metrics: { views: 42_000 } });
+    await service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-1', metrics: { views: 42_000 } });
     const data = prisma.contentOutcome.create.mock.calls[0][0].data;
     expect(data.source).toBe('CREATOR_REPORTED');
     expect(data.views).toBe(42_000n);
@@ -302,8 +314,7 @@ describe('outcomes', () => {
     // A creator-reported 42,000 views and an API-verified 42,000 views are
     // different claims, and this is the line that keeps them apart.
     const { service, prisma } = makeService();
-    await service.recordOutcome('content-1', CREATOR, {
-      source: 'PLATFORM_API',
+    await service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-1', source: 'PLATFORM_API',
       metrics: { views: 42_000 },
     } as never);
     expect(prisma.contentOutcome.create.mock.calls[0][0].data.source).toBe('CREATOR_REPORTED');
@@ -311,7 +322,7 @@ describe('outcomes', () => {
 
   it('attributes a brand-entered figure to the brand', async () => {
     const { service, prisma } = makeService();
-    await service.recordOutcome('content-1', BRAND, { metrics: { views: 10 } });
+    await service.recordOutcome('content-1', BRAND, { publicationId: 'pub-1', metrics: { views: 10 } });
     expect(prisma.contentOutcome.create.mock.calls[0][0].data.source).toBe('BRAND_REPORTED');
   });
 
@@ -320,8 +331,7 @@ describe('outcomes', () => {
     // correction is another row, never an edit.
     const { service } = makeService({ createThrows: duplicate() });
     await expect(
-      service.recordOutcome('content-1', CREATOR, {
-        window: OutcomeWindow.DAY_7,
+      service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-1', window: OutcomeWindow.DAY_7,
         metrics: { views: 1 },
       }),
     ).rejects.toThrow(/not overwritten/i);
@@ -330,17 +340,17 @@ describe('outcomes', () => {
   it('refuses a negative or fractional metric', async () => {
     const { service } = makeService();
     await expect(
-      service.recordOutcome('content-1', CREATOR, { metrics: { views: -5 } }),
+      service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-1', metrics: { views: -5 } }),
     ).rejects.toThrow(BadRequestException);
     await expect(
-      service.recordOutcome('content-1', CREATOR, { metrics: { likes: 1.5 } }),
+      service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-1', metrics: { likes: 1.5 } }),
     ).rejects.toThrow(BadRequestException);
   });
 
   it('hides content from a stranger', async () => {
     const { service } = makeService();
     await expect(
-      service.recordOutcome('content-1', 'stranger', { metrics: { views: 1 } }),
+      service.recordOutcome('content-1', 'stranger', { publicationId: 'pub-1', metrics: { views: 1 } }),
     ).rejects.toThrow(NotFoundException);
   });
 });
@@ -355,5 +365,87 @@ describe('featuring', () => {
     const { service, prisma } = makeService();
     await service.setFeatured('content-1', CREATOR, true);
     expect(prisma.content.update.mock.calls[0][0].data).toEqual({ featuredOnProfile: true });
+  });
+});
+
+/**
+ * Asking about a post later.
+ *
+ * The clock is the publication's and nothing else's — not the deal, not
+ * funding, not approval. A post published today is measured seven and thirty
+ * days from today whatever the deal around it did.
+ */
+describe('outcome scheduling', () => {
+  const publish = (service: ContentService) =>
+    service.addPublication('content-1', CREATOR, {
+      platform: 'INSTAGRAM' as never,
+      url: 'https://instagram.com/p/abc',
+      publishedAt: '2026-08-01T09:00:00.000Z',
+    });
+
+  it('schedules both windows from publication', async () => {
+    const { service, tasks } = makeService();
+    await publish(service);
+    const kinds = tasks.schedule.mock.calls.map((c: any[]) => c[0].kind);
+    expect(kinds).toEqual(['content-outcome-t7', 'content-outcome-t30']);
+  });
+
+  it('anchors them to publishedAt, not to today', async () => {
+    const { service, tasks } = makeService();
+    await publish(service);
+    const t7 = tasks.schedule.mock.calls[0][0].runAt as Date;
+    const t30 = tasks.schedule.mock.calls[1][0].runAt as Date;
+    expect(t7.toISOString().slice(0, 10)).toBe('2026-08-08');
+    expect(t30.toISOString().slice(0, 10)).toBe('2026-08-31');
+  });
+
+  it('keys on the publication, so replaying it schedules nothing new', async () => {
+    // Two posts of the same content each need their own pair of reminders, and
+    // a replayed publication event must not produce a second.
+    const { service, tasks } = makeService();
+    await publish(service);
+    expect(tasks.schedule.mock.calls[0][0].idempotencyKey).toBe('content-outcome:t7:pub-1');
+    expect(tasks.schedule.mock.calls[1][0].idempotencyKey).toBe('content-outcome:t30:pub-1');
+  });
+
+  it('carries the publication, not the content, as the payload', async () => {
+    const { service, tasks } = makeService();
+    await publish(service);
+    expect(tasks.schedule.mock.calls[0][0].payload).toEqual({ id: 'pub-1' });
+  });
+
+  it('schedules nothing when there is no publication', async () => {
+    // Content that was never posted has no clock to start.
+    const { service, tasks } = makeService();
+    await service.addLicence('content-1', BRAND, { scope: LicenceScope.ORGANIC, durationDays: 30 });
+    expect(tasks.schedule).not.toHaveBeenCalled();
+  });
+});
+
+describe('an outcome measures a post', () => {
+  it('records which publication it came from', async () => {
+    const { service, prisma } = makeService();
+    await service.recordOutcome('content-1', CREATOR, {
+      publicationId: 'pub-1',
+      metrics: { views: 42_000 },
+    });
+    expect(prisma.contentOutcome.create.mock.calls[0][0].data.publicationId).toBe('pub-1');
+  });
+
+  it('refuses a publication belonging to someone else', async () => {
+    // The lookup is scoped to this content, so an id from another post cannot
+    // be borrowed to attach a figure where it does not belong.
+    const { service } = makeService({ publication: null } as never);
+    await expect(
+      service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-other', metrics: { views: 1 } }),
+    ).rejects.toThrow(/does not belong to this content/i);
+  });
+
+  it('accepts a genuine zero without treating it as missing', async () => {
+    // A post that got no views is a real observation. Only *absence* is
+    // absence, and absence never becomes a row.
+    const { service, prisma } = makeService();
+    await service.recordOutcome('content-1', CREATOR, { publicationId: 'pub-1', metrics: { views: 0 } });
+    expect(prisma.contentOutcome.create.mock.calls[0][0].data.views).toBe(0n);
   });
 });

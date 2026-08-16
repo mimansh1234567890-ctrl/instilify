@@ -5,6 +5,7 @@ import {
   EscrowStatus,
   MilestoneStatus,
   NotificationType,
+  OutcomeWindow,
   TransactionStatus,
 } from '@prisma/client';
 
@@ -69,6 +70,10 @@ export class TaskHandlersService {
         return this.payoutReconciliation(payload.id);
       case 'licence-expiry':
         return this.licenceExpiry(payload.id);
+      case 'content-outcome-t7':
+        return this.outcomeReminder(payload.id, OutcomeWindow.DAY_7);
+      case 'content-outcome-t30':
+        return this.outcomeReminder(payload.id, OutcomeWindow.DAY_30);
     }
   }
 
@@ -437,6 +442,53 @@ export class TaskHandlersService {
       body: `Your ${licence.scope.toLowerCase()} rights on this content have expired. Renew them before using it again.`,
       data: { contentId: licence.content.id, campaignId: licence.content.campaignId },
     });
+    return 'done';
+  }
+
+  // ── 10 & 11 ────────────────────────────────────────────────────────
+  /**
+   * Asks the creator how the post did. **It never answers for them.**
+   *
+   * This is the rule the whole outcome layer rests on: if nobody reports a
+   * figure, no row is written. A `views = 0` invented because a timer fired
+   * would be indistinguishable from a post that genuinely got no views, and
+   * every benchmark built on top of it later would be quietly poisoned by
+   * silence recorded as failure. **Missing data is not zero performance.**
+   *
+   * Idempotent by the same rule everything else here uses: if the snapshot
+   * already exists the creator has answered and there is nothing to ask.
+   */
+  private async outcomeReminder(publicationId: string, window: OutcomeWindow): Promise<Outcome> {
+    const publication = await this.prisma.contentPublication.findUnique({
+      where: { id: publicationId },
+      select: {
+        id: true,
+        platform: true,
+        url: true,
+        content: { select: { id: true, creatorId: true, campaignId: true } },
+      },
+    });
+    if (!publication) return 'skipped';
+
+    const already = await this.prisma.contentOutcome.findUnique({
+      where: { publicationId_window: { publicationId, window } },
+      select: { id: true },
+    });
+    if (already) return 'skipped';
+
+    const days = window === OutcomeWindow.DAY_7 ? 7 : 30;
+    await this.notifier.notify({
+      userId: publication.content.creatorId,
+      key: `content.outcome_due:${publicationId}:${window}`,
+      type: NotificationType.MILESTONE,
+      title: `How did your ${publication.platform.toLowerCase()} post do?`,
+      body: `It has been ${days} days. Adding the numbers takes a minute and it is what builds your record on Instilify — nothing is filled in for you.`,
+      data: { contentId: publication.content.id, publicationId, campaignId: publication.content.campaignId },
+    });
+
+    // Deliberately no audit row and deliberately no outcome row. Asking a
+    // question is not an event about the content, and it is certainly not a
+    // measurement of it.
     return 'done';
   }
 

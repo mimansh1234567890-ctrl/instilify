@@ -41,6 +41,8 @@ class MetricsDto {
 }
 
 class OutcomeDto {
+  /** The post being measured. The same content elsewhere is a different post. */
+  @IsString() @Length(1, 64) publicationId: string;
   @IsOptional() @IsEnum(OutcomeWindow) window?: OutcomeWindow;
   @ValidateNested() @Type(() => MetricsDto) metrics: MetricsDto;
 }
