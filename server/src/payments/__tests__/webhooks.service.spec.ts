@@ -20,6 +20,14 @@ function makeService(
     escrowRow?: { amount: bigint; currency?: string; status?: string } | null;
     /** How many rows the FUNDED claim changed — 0 means a redelivery. */
     claimed?: number;
+    /** The Refund row a refund event resolves to, or null for none. */
+    refundRow?: unknown;
+    /** How many rows the refund settlement claim changed. */
+    refundClaimed?: number;
+    /** ESCROW_HELD attributable to the escrow, for the sufficiency check. */
+    escrowHeld?: bigint;
+    /** How many rows the settled-payout reversal claim changed. */
+    reversalClaimed?: number;
     /** The withdrawal a payout webhook matches on, or null if none. */
     withdrawal?: {
       id: string;
@@ -37,7 +45,11 @@ function makeService(
       update: jest.fn().mockResolvedValue({}),
     },
     withdrawal: {
-      updateMany: jest.fn().mockResolvedValue({ count: opts.withdrawals ?? 1 }),
+      updateMany: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve({
+          count: where?.status === 'COMPLETED' ? (opts.reversalClaimed ?? 1) : (opts.withdrawals ?? 1),
+        }),
+      ),
       findFirst: jest.fn().mockResolvedValue(
         opts.withdrawal === undefined
           ? { id: 'wd-1', userId: 'creator-1', amount: 50_000n, currency: 'INR', status: 'PENDING' }
@@ -45,6 +57,61 @@ function makeService(
       ),
     },
     wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    /** Drives the "is enough still held" check on a refund settlement. */
+    ledgerEntry: {
+      findMany: jest.fn().mockResolvedValue(
+        opts.escrowHeld === undefined
+          ? [{ direction: 'CREDIT', amount: 1_000_000n }]
+          : [{ direction: 'CREDIT', amount: opts.escrowHeld }],
+      ),
+    },
+    /**
+     * The durable refund record a settlement event is checked against.
+     *
+     * Defaults to one that matches the escrow the other fixtures use, so tests
+     * about *other* things do not have to know about refunds.
+     */
+    refund: {
+      findFirst: jest.fn().mockResolvedValue(
+        opts.refundRow === undefined
+          ? {
+              id: 'ref-1',
+              escrowId: 'esc-1',
+              amount: 1_000_000n,
+              currency: 'INR',
+              status: 'PROCESSING',
+              providerRef: 'cfrefund_1',
+              escrow: { brandId: 'brand-1' },
+            }
+          : opts.refundRow,
+      ),
+      /**
+       * The same row `findFirst` would give.
+       *
+       * Two different resolution paths reach it — by refund id, or via the
+       * order id and the escrow — and both must see a complete row, or a test
+       * passes for the wrong reason.
+       */
+      findMany: jest.fn().mockImplementation(() =>
+        Promise.resolve(
+          opts.refundRow === null
+            ? []
+            : [
+                opts.refundRow ?? {
+                  id: 'ref-1',
+                  escrowId: 'esc-1',
+                  amount: 1_000_000n,
+                  currency: 'INR',
+                  status: 'PROCESSING',
+                  providerRef: 'cfrefund_1',
+                  escrow: { brandId: 'brand-1' },
+                },
+              ],
+        ),
+      ),
+      updateMany: jest.fn().mockResolvedValue({ count: opts.refundClaimed ?? 1 }),
+      update: jest.fn().mockResolvedValue({}),
+    },
     escrow: {
       updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
       findFirst: jest.fn().mockResolvedValue(
@@ -207,7 +274,20 @@ describe('handle', () => {
   });
 
   it('reverses escrow on a refund', async () => {
-    const { service, ledger } = makeService();
+    // The refund on record has to be the one this event settles. It used to
+    // post without resolving any refund at all, which is what P0-2 closed.
+    const { service, ledger } = makeService({
+      refundRow: {
+        id: 'ref-1',
+        escrowId: 'esc-1',
+        amount: 250_000n,
+        currency: 'INR',
+        status: 'PROCESSING',
+        providerRef: 're_1',
+        escrow: { brandId: 'brand-1' },
+      },
+      escrowHeld: 250_000n,
+    });
     await service.handle('cashfree', {
       id: 'evt_3',
       type: 'refund.succeeded',
@@ -312,12 +392,71 @@ describe('payout.failed returns the reservation', () => {
     expect(prisma.wallet.updateMany.mock.calls[0][0].data.balance).toEqual({ increment: 50_000n });
   });
 
-  it('does nothing for a withdrawal that already settled', async () => {
-    const { service, ledger } = makeService({
+  /**
+   * This used to assert that a settled payout's reversal did nothing.
+   *
+   * It was describing the bug. `TRANSFER_REVERSED` after `TRANSFER_SUCCESS` is
+   * the bank returning money that had already gone out — a closed account, a
+   * wrong IFSC — and ignoring it left the withdrawal COMPLETED, the ledger
+   * showing the money as the creator's no longer, and the money itself sitting
+   * back at the provider belonging to nobody. Rewritten to assert what should
+   * happen instead.
+   */
+  describe('a settled payout the bank returned', () => {
+    const settled = {
       withdrawal: { id: 'wd-1', userId: 'creator-1', amount: 50_000n, currency: 'INR', status: 'COMPLETED' },
+    };
+
+    it('gives the money back with a new posting', async () => {
+      const { service, ledger } = makeService(settled);
+      await service.handle('cashfree', payoutFailed);
+      expect(ledger.post).toHaveBeenCalledTimes(1);
+      const posted = ledger.post.mock.calls[0][0];
+      expect(posted.legs.map((l: any) => l.direction)).toEqual(['DEBIT', 'CREDIT']);
+      expect(posted.legs[0].amount).toBe(50_000n);
     });
-    await service.handle('cashfree', payoutFailed);
-    expect(ledger.post).not.toHaveBeenCalled();
+
+    it('keys it apart from a payout that failed before settling', async () => {
+      // A shared key would let one of the two swallow the other, and the
+      // invariant checker could no longer tell them apart.
+      const { service, ledger } = makeService(settled);
+      await service.handle('cashfree', payoutFailed);
+      expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('withdrawal-settled-reversal:wd-1');
+    });
+
+    it('records it as REVERSED, not FAILED', async () => {
+      // The payout did not fail. It succeeded and was undone, and a creator
+      // asking what happened to their money deserves the true answer.
+      const { service, prisma } = makeService(settled);
+      await service.handle('cashfree', payoutFailed);
+      const update = prisma.withdrawal.updateMany.mock.calls.at(-1)?.[0];
+      expect(update.where.status).toBe('COMPLETED');
+      expect(update.data.status).toBe('REVERSED');
+      expect(update.data.reversedAt).toBeInstanceOf(Date);
+    });
+
+    it('restores the wallet cache, both halves', async () => {
+      const { service, prisma } = makeService(settled);
+      await service.handle('cashfree', payoutFailed);
+      const data = prisma.wallet.updateMany.mock.calls.at(-1)?.[0].data;
+      expect(data.balance).toEqual({ increment: 50_000n });
+      expect(data.totalWithdrawn).toEqual({ decrement: 50_000n });
+    });
+
+    it('is harmless when redelivered', async () => {
+      // The claim is scoped to COMPLETED, so the second delivery finds nothing.
+      const { service, ledger } = makeService({ ...settled, reversalClaimed: 0 });
+      await service.handle('cashfree', payoutFailed);
+      expect(ledger.post).not.toHaveBeenCalled();
+    });
+
+    it('keeps the original settlement in the audit trail', async () => {
+      const { service, audit } = makeService(settled);
+      await service.handle('cashfree', payoutFailed);
+      const call = audit.record.mock.calls.at(-1)?.[0];
+      expect(call.action).toBe('payout.reversed_after_settlement');
+      expect(call.changes).toEqual({ before: { status: 'COMPLETED' }, after: { status: 'REVERSED' } });
+    });
   });
 
   it('does nothing when no withdrawal matches', async () => {
@@ -739,5 +878,121 @@ describe('a payment against an escrow that cannot be funded', () => {
   it('still accepts a redelivery after the deal settled', async () => {
     const { service } = makeService({ escrowRow: row('RELEASED') as never, claimed: 0 });
     await expect(service.handle('cashfree', funded)).resolves.toMatchObject({ status: 'processed' });
+  });
+});
+
+/**
+ * Money leaving, guarded the way money arriving already was.
+ *
+ * `payment.succeeded` resolved the escrow, checked the amount, checked the
+ * currency and checked the state before moving a paise. `refund.succeeded`
+ * debited ESCROW_HELD and credited PLATFORM_CASH by whatever the event said,
+ * keyed on the event id alone, with a provider reference where an escrow should
+ * have been — so nothing stopped a refund for the wrong amount, in the wrong
+ * currency, or against an escrow that had nothing left to give back.
+ */
+describe('a refund settlement', () => {
+  const refundRow = {
+    id: 'ref-1',
+    escrowId: 'esc-1',
+    amount: 300_000n,
+    currency: 'INR',
+    status: 'PROCESSING',
+    providerRef: 'cfrefund_1',
+    escrow: { brandId: 'brand-1' },
+  };
+
+  const event = (over: Record<string, unknown> = {}) => ({
+    id: 'evt_refund',
+    type: 'refund.succeeded' as const,
+    providerRef: 'order_1',
+    refundRef: 'cfrefund_1',
+    money: { amount: 300_000n, currency: 'INR' },
+    metadata: {},
+    raw: {},
+    ...over,
+  });
+
+  it('posts once for a refund that matches its record', async () => {
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n });
+    await expect(service.handle('cashfree', event())).resolves.toMatchObject({ status: 'processed' });
+    expect(ledger.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('attributes the posting to the refund, so an escrow can be reconciled', async () => {
+    // It used to carry the provider's reference, which belongs to no local
+    // object — so refunds could not be attributed to an escrow at all and the
+    // held-balance invariant was not computable.
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n });
+    await service.handle('cashfree', event());
+    expect(ledger.post.mock.calls[0][0]).toMatchObject({ refType: 'refund', refId: 'ref-1' });
+  });
+
+  it('refuses a refund larger than what is actually held', async () => {
+    // This is what drove ESCROW_HELD negative while reconcile() stayed green.
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 100_000n });
+    await expect(service.handle('cashfree', event())).rejects.toThrow(/exceeds the 100000 still held/);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('refuses an amount that does not match what was requested', async () => {
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 900_000n });
+    await expect(
+      service.handle('cashfree', event({ money: { amount: 900_000n, currency: 'INR' } })),
+    ).rejects.toThrow(/requested for 300000 but the provider reports 900000/);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('refuses the wrong currency', async () => {
+    // 300000 paise and 300000 cents are the same integer and different money.
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n });
+    await expect(
+      service.handle('cashfree', event({ money: { amount: 300_000n, currency: 'USD' } })),
+    ).rejects.toThrow(/is in INR but the event says USD/);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('refuses a refund it cannot attribute to any record', async () => {
+    const { service, ledger } = makeService({ refundRow: null, escrowRow: null });
+    await expect(service.handle('cashfree', event())).rejects.toThrow(/matches no refund on record/);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('ignores one that has already settled', async () => {
+    const { service, ledger } = makeService({
+      refundRow: { ...refundRow, status: 'SUCCEEDED' },
+      escrowHeld: 300_000n,
+    });
+    await expect(service.handle('cashfree', event())).resolves.toMatchObject({ status: 'ignored' });
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('is harmless when two deliveries race', async () => {
+    // The claim is conditional, so the loser finds nothing to change.
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n, refundClaimed: 0 });
+    await expect(service.handle('cashfree', event())).resolves.toMatchObject({ status: 'ignored' });
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a refund the provider says did not succeed', async () => {
+    const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n });
+    await service.handle('cashfree', event({ refundStatus: 'FAILED' }));
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('tells the brand their money is on the way back', async () => {
+    const { service, notifier } = makeService({ refundRow, escrowHeld: 300_000n });
+    await service.handle('cashfree', event());
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'brand-1', key: 'refund.settled:ref-1' }),
+    );
+  });
+
+  it('records it in the audit log', async () => {
+    const { service, audit } = makeService({ refundRow, escrowHeld: 300_000n });
+    await service.handle('cashfree', event());
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'refund.settled', resourceId: 'ref-1' }),
+    );
   });
 });

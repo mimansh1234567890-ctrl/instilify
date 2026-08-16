@@ -63,6 +63,15 @@ export type NormalisedEvent = {
    * a *failed* refund was booked as a completed one and moved the ledger.
    */
   refundStatus?: string;
+  /**
+   * The refund's own identifier, distinct from the order's.
+   *
+   * `providerRef` on a refund event is the *order* id, which is what links it
+   * to an escrow. This is the refund id we generated and sent, which is what
+   * links it to the one `Refund` row that asked for it. Both are needed: an
+   * escrow can have more than one refund over its life.
+   */
+  refundRef?: string;
   /** Kept so an unrecognised event can still be inspected later. */
   raw: unknown;
 };
@@ -113,6 +122,28 @@ export interface PaymentProvider {
    * body (Cashfree does; it is what stops an old body being replayed).
    */
   verifyWebhook(rawBody: Buffer, signature: string, timestamp?: string): NormalisedEvent;
+}
+
+/**
+ * The provider may or may not have acted, and we cannot tell.
+ *
+ * A timeout, a dropped connection or a 5xx is **not** a failure. The request
+ * reached Cashfree or it did not, the refund was queued or it was not, and the
+ * one thing we know for certain is that we do not know. Every money path used
+ * to collapse this into failure — reversing a reservation, rolling an escrow
+ * back to spendable — which is exactly wrong when the provider did act.
+ *
+ * Distinct from a definitive refusal (a 4xx with the provider's own reason),
+ * which genuinely means nothing moved and is safe to retry.
+ */
+export class ProviderUnknownError extends Error {
+  constructor(
+    readonly operation: string,
+    readonly cause: string,
+  ) {
+    super(`${operation}: the provider did not give a definitive answer (${cause})`);
+    this.name = 'ProviderUnknownError';
+  }
 }
 
 /** Thrown when a provider is called without credentials configured. */

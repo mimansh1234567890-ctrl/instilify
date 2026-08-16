@@ -6,6 +6,7 @@ import {
   NotificationType,
   TransactionStatus,
   TransactionType,
+  RefundStatus,
 } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
@@ -195,6 +196,83 @@ export class WebhooksService {
       // Logged, never rethrown: the money is already correctly recorded.
       this.log.error(`Escrow ${escrowId} funded, but announcing it failed: ${String(err)}`);
     }
+  }
+
+  /**
+   * The `Refund` row a provider event belongs to.
+   *
+   * Two ways in, tried in order of precision. `refundRef` is the id we
+   * generated and sent, so it names the row exactly. `providerRef` on a refund
+   * event is the *order* id — stored as `escrow.paymentIntentId` — which finds
+   * the escrow, and from there the one refund still in flight against it.
+   *
+   * Ambiguity is refused rather than guessed at: if an escrow somehow has more
+   * than one unsettled refund, no amount of reasoning here can say which one
+   * this event is, and picking either could settle the wrong obligation.
+   */
+  private async findRefundFor(event: NormalisedEvent) {
+    const select = {
+      id: true,
+      escrowId: true,
+      amount: true,
+      currency: true,
+      status: true,
+      providerRef: true,
+      escrow: { select: { brandId: true } },
+    };
+
+    if (event.refundRef) {
+      const byRef = await this.prisma.refund.findFirst({
+        where: { OR: [{ providerRef: event.refundRef }, { idempotencyKey: event.refundRef }] },
+        select,
+      });
+      if (byRef) return byRef;
+    }
+
+    if (!event.providerRef) return null;
+    const escrow = await this.prisma.escrow.findFirst({
+      where: { paymentIntentId: event.providerRef },
+      select: { id: true },
+    });
+    if (!escrow) return null;
+
+    const live = await this.prisma.refund.findMany({
+      where: { escrowId: escrow.id, status: { not: RefundStatus.FAILED } },
+      select,
+    });
+    if (live.length === 1) return live[0];
+    if (live.length === 0) return null;
+
+    // More than one. Settle none of them and put it in front of a person.
+    const settled = live.filter((r) => r.status === RefundStatus.SUCCEEDED);
+    if (settled.length === live.length) return settled[0];
+    throw new Error(
+      `Refund event ${event.id} matches ${live.length} unsettled refunds on escrow ${escrow.id} — refusing to guess which`,
+    );
+  }
+
+  /** ESCROW_HELD still attributable to one escrow, summed from postings. */
+  private async heldAgainst(escrowId: string): Promise<bigint> {
+    const refunds = await this.prisma.refund.findMany({
+      where: { escrowId },
+      select: { id: true },
+    });
+    const entries = await this.prisma.ledgerEntry.findMany({
+      where: {
+        account: { type: LedgerAccountType.ESCROW_HELD },
+        posting: {
+          OR: [
+            { refType: 'escrow', refId: escrowId },
+            { refType: 'refund', refId: { in: refunds.map((r) => r.id) } },
+          ],
+        },
+      },
+      select: { direction: true, amount: true },
+    });
+    return entries.reduce(
+      (sum, e) => sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
+      0n,
+    );
   }
 
   private async apply(provider: string, event: NormalisedEvent): Promise<'PROCESSED' | 'IGNORED'> {
@@ -449,20 +527,145 @@ export class WebhooksService {
         if (event.refundStatus && event.refundStatus.toUpperCase() !== 'SUCCESS') {
           return 'IGNORED';
         }
+
+        /**
+         * ── The refund this belongs to ────────────────────────────────
+         *
+         * Everything below this line is new, and it is new because this
+         * handler used to do none of it: it debited ESCROW_HELD and credited
+         * PLATFORM_CASH by whatever the event said, keyed only on the event
+         * id, with a provider reference where an escrow should have been. No
+         * escrow was resolved, no amount was checked against anything, no
+         * currency was compared, and nothing stopped the account going
+         * negative. `payment.succeeded` two hundred lines above validated five
+         * different things before moving a paise; money leaving was guarded by
+         * the signature alone.
+         *
+         * `refundRef` is the id we generated and sent, so it names the exact
+         * `Refund` row. `providerRef` is the order id, which is the fallback
+         * when the payload does not echo ours back.
+         */
+        const refund = await this.findRefundFor(event);
+        if (!refund) {
+          throw new Error(
+            `Refund event ${event.id} (${event.refundRef ?? event.providerRef ?? 'no reference'}) matches no refund on record — refusing to post it to the ledger`,
+          );
+        }
+
+        // Already settled: a redelivery, and the ledger key would dedup it
+        // anyway. Returning early keeps the audit and notification below from
+        // running twice.
+        if (refund.status === RefundStatus.SUCCEEDED) return 'IGNORED';
+
+        if (refund.amount !== money.amount) {
+          throw new Error(
+            `Refund ${refund.id} was requested for ${refund.amount} but the provider reports ${money.amount} — refusing to post it`,
+          );
+        }
+        if (refund.currency.toUpperCase() !== money.currency.toUpperCase()) {
+          throw new Error(
+            `Refund ${refund.id} is in ${refund.currency} but the event says ${money.currency} — refusing to post it`,
+          );
+        }
+
+        /**
+         * And there has to be enough left to give back.
+         *
+         * Summed from the postings attributable to this escrow, not from a
+         * column, because the column is what a bug would have corrupted. A
+         * refund larger than what is actually held would drive ESCROW_HELD
+         * negative — and the global reconciliation would still report balanced,
+         * because the posting itself balances perfectly.
+         */
+        const held = await this.heldAgainst(refund.escrowId);
+        if (money.amount > held) {
+          throw new Error(
+            `Refund ${refund.id} for ${money.amount} exceeds the ${held} still held against escrow ${refund.escrowId} — refusing to post it`,
+          );
+        }
+
+        /**
+         * Claim it before posting.
+         *
+         * The same conditional-update pattern every other money transition
+         * uses. Two deliveries arriving together: one changes a row, the other
+         * finds nothing to change and stops.
+         */
+        const claimed = await this.prisma.refund.updateMany({
+          where: {
+            id: refund.id,
+            status: { in: [RefundStatus.REQUESTED, RefundStatus.PROCESSING, RefundStatus.UNKNOWN] },
+          },
+          data: {
+            status: RefundStatus.SUCCEEDED,
+            settledAt: new Date(),
+            providerRef: event.refundRef ?? refund.providerRef,
+          },
+        });
+        if (claimed.count === 0) return 'IGNORED';
+
         const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH, currency: money.currency });
-        const escrow = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD, currency: money.currency });
+        const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD, currency: money.currency });
 
         await this.ledger.post({
           idempotencyKey: `${provider}:${event.id}`,
           description: 'Refund to brand',
+          /**
+           * Referenced to the `Refund` row, which knows its escrow.
+           *
+           * This used to carry the provider's own reference, so a refund
+           * posting could not be attributed to any escrow at all — which is
+           * precisely why "how much is still held against this escrow" was not
+           * computable and the integrity checker could not exist.
+           */
           refType: 'refund',
-          refId: event.providerRef,
+          refId: refund.id,
           currency: money.currency,
           legs: [
-            { accountId: escrow, direction: LedgerDirection.DEBIT, amount: money.amount },
+            { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: money.amount },
             { accountId: cash, direction: LedgerDirection.CREDIT, amount: money.amount },
           ],
         });
+
+        /**
+         * A fully refunded escrow says so.
+         *
+         * Only when nothing is left: a partial refund on a deal that also paid
+         * the creator leaves the escrow where it was. Scoped to CANCELLED and
+         * DISPUTED so this cannot pull a live escrow into a terminal state.
+         */
+        if (money.amount === held) {
+          await this.prisma.escrow.updateMany({
+            where: {
+              id: refund.escrowId,
+              status: { in: [EscrowStatus.CANCELLED, EscrowStatus.DISPUTED] },
+            },
+            data: { refundedAt: new Date() },
+          });
+        }
+
+        await this.audit.record({
+          userId: refund.escrow.brandId,
+          action: 'refund.settled',
+          resourceType: 'refund',
+          resourceId: refund.id,
+          metadata: {
+            escrowId: refund.escrowId,
+            amount: money.amount.toString(),
+            provider,
+            eventId: event.id,
+          },
+        });
+
+        await this.notifier.notify({
+          userId: refund.escrow.brandId,
+          key: `refund.settled:${refund.id}`,
+          type: NotificationType.PAYMENT,
+          title: 'Your refund has been sent',
+          body: `${fromMinor(money.amount)} has been returned to the account you paid from. Your bank may take a few days to show it.`,
+          data: { escrowId: refund.escrowId, refundId: refund.id },
+        });
+
         return 'PROCESSED';
       }
 
@@ -571,7 +774,27 @@ export class WebhooksService {
       select: { id: true, userId: true, amount: true, currency: true, status: true },
     });
     if (!withdrawal) return 'IGNORED';
-    // Already settled or already reversed: leave it alone.
+
+    /**
+     * A settled payout that came back is not a payout that failed.
+     *
+     * This returned IGNORED, and the consequence was the creator's money
+     * disappearing from the books: the bank bounced the transfer — a closed
+     * account, a wrong IFSC — Cashfree sent TRANSFER_REVERSED, and nothing
+     * happened. The withdrawal stayed COMPLETED, the ledger still showed the
+     * money leaving the creator, and the money itself was sitting back at the
+     * provider belonging to nobody.
+     *
+     * Handled as its own event rather than by relabelling the original,
+     * because the two are financially different and the audit trail has to
+     * keep both: the payout genuinely settled, and then it genuinely came
+     * back. Nothing about the first posting is edited.
+     */
+    if (withdrawal.status === TransactionStatus.COMPLETED) {
+      return this.reverseSettledPayout(withdrawal, event);
+    }
+
+    // Already failed or already reversed: leave it alone.
     if (withdrawal.status !== TransactionStatus.PENDING && withdrawal.status !== TransactionStatus.PROCESSING) {
       return 'IGNORED';
     }
@@ -634,6 +857,119 @@ export class WebhooksService {
         balance: { increment: withdrawal.amount },
         totalWithdrawn: { decrement: withdrawal.amount },
       },
+    });
+
+    return 'PROCESSED';
+  }
+
+  /**
+   * Money that went out and came back.
+   *
+   * A new balanced posting under its own key, never an edit of the original.
+   * The creator's available balance is restored because the money is genuinely
+   * theirs again — it is at the provider, not at their bank — and the original
+   * reservation posting stays exactly as it was, which is what lets anyone
+   * reading the ledger see the full sequence rather than a rewritten story.
+   *
+   * `REVERSED` rather than `FAILED`: the payout did not fail. It succeeded and
+   * was undone, and a creator asking "what happened to my ₹5,000" deserves the
+   * true answer.
+   */
+  private async reverseSettledPayout(
+    withdrawal: { id: string; userId: string; amount: bigint; currency: string; status: TransactionStatus },
+    event: NormalisedEvent,
+  ): Promise<'PROCESSED' | 'IGNORED'> {
+    const available = await this.ledger.accountFor({
+      type: LedgerAccountType.USER_AVAILABLE,
+      userId: withdrawal.userId,
+      currency: withdrawal.currency,
+    });
+    const cash = await this.ledger.accountFor({
+      type: LedgerAccountType.PLATFORM_CASH,
+      currency: withdrawal.currency,
+    });
+
+    /**
+     * Claimed before anything is posted.
+     *
+     * Scoped to COMPLETED, so ten redeliveries of the same reversal produce one
+     * effect and the other nine find nothing to change. The ledger key would
+     * deduplicate the posting on its own; this also keeps the audit row, the
+     * notification and the wallet cache from running more than once.
+     */
+    const claimed = await this.prisma.withdrawal.updateMany({
+      where: { id: withdrawal.id, status: TransactionStatus.COMPLETED },
+      data: {
+        status: TransactionStatus.REVERSED,
+        reversedAt: new Date(),
+        failedReason:
+          'The bank returned this payout after it had been sent. The amount is back in your balance.',
+      },
+    });
+    if (claimed.count === 0) return 'IGNORED';
+
+    await this.ledger.post({
+      /**
+       * A key of its own.
+       *
+       * Deliberately not `withdrawal-reversal:{id}` — that key belongs to the
+       * reversal of a payout that never settled, and sharing it would let one
+       * of the two swallow the other. A payout can fail before settlement *or*
+       * be reversed after it, never both, but the keys must still be distinct
+       * or the invariant checker cannot tell the two apart.
+       */
+      idempotencyKey: `withdrawal-settled-reversal:${withdrawal.id}`,
+      description: 'Settled payout reversed by the provider',
+      refType: 'withdrawal',
+      refId: withdrawal.id,
+      currency: withdrawal.currency,
+      legs: [
+        { accountId: cash, direction: LedgerDirection.DEBIT, amount: withdrawal.amount },
+        { accountId: available, direction: LedgerDirection.CREDIT, amount: withdrawal.amount },
+      ],
+    });
+
+    await this.prisma.transaction.updateMany({
+      where: {
+        providerTxId: event.providerRef,
+        type: TransactionType.PAYOUT,
+        status: TransactionStatus.COMPLETED,
+      },
+      data: { status: TransactionStatus.REVERSED },
+    });
+
+    // The cache follows the ledger, both halves of it.
+    await this.prisma.wallet.updateMany({
+      where: { userId: withdrawal.userId },
+      data: {
+        balance: { increment: withdrawal.amount },
+        totalWithdrawn: { decrement: withdrawal.amount },
+      },
+    });
+
+    await this.audit.record({
+      userId: withdrawal.userId,
+      action: 'payout.reversed_after_settlement',
+      resourceType: 'withdrawal',
+      resourceId: withdrawal.id,
+      changes: {
+        before: { status: TransactionStatus.COMPLETED },
+        after: { status: TransactionStatus.REVERSED },
+      },
+      metadata: {
+        amount: withdrawal.amount.toString(),
+        providerTxId: event.providerRef ?? null,
+        eventId: event.id,
+      },
+    });
+
+    await this.notifier.notify({
+      userId: withdrawal.userId,
+      key: `payout.reversed:${withdrawal.id}`,
+      type: NotificationType.PAYMENT,
+      title: 'Your payout was returned',
+      body: `${fromMinor(withdrawal.amount)} was sent but your bank returned it, so it is back in your Instilify balance. Check your payout account details before trying again.`,
+      data: { withdrawalId: withdrawal.id },
     });
 
     return 'PROCESSED';

@@ -149,6 +149,59 @@ enum RepresentationStatus {
   EXPIRED
 }
 
+/// A refund the platform asked the provider to make.
+///
+/// This exists because a refund is the one money movement that leaves the
+/// process before anything durable records it. Cancellation used to call the
+/// provider and, if the *next* local step failed, roll the escrow back to
+/// FUNDED on the assumption that "nothing moved" — while a real refund was in
+/// flight. There was no row anywhere saying a refund had been attempted, so
+/// nothing could tell an operator, a retry or a reconciliation otherwise.
+///
+/// Written before the provider call, never after.
+model Refund {
+  id             String       @id @default(uuid())
+  escrowId       String
+  escrow         Escrow       @relation(fields: [escrowId], references: [id])
+  /// Paise, like every other amount.
+  amount         BigInt
+  currency       String       @default("INR")
+  status         RefundStatus @default(REQUESTED)
+  /// The key sent to the provider. Deterministic, so a retry is the same
+  /// refund; unique, so two attempts can never become two refunds.
+  idempotencyKey String       @unique
+  /// The provider's own reference, once it has given us one.
+  providerRef    String?
+  /// Why the deal ended. Carried for the operator reading this later.
+  reason         String       @default("")
+  /// Why it failed, or what was ambiguous about it.
+  failureReason  String?
+  requestedAt    DateTime     @default(now())
+  settledAt      DateTime?
+  updatedAt      DateTime     @updatedAt
+
+  @@index([escrowId])
+  @@index([status])
+  @@index([providerRef])
+}
+
+/// Where a refund actually is, which is not the same as where we hope it is.
+enum RefundStatus {
+  /// Durably recorded, provider not yet called. Nothing has left.
+  REQUESTED
+  /// The provider accepted it. Acceptance is not settlement.
+  PROCESSING
+  /// We do not know. A timeout or a network failure — the provider may or may
+  /// not have acted. Never auto-reversed, never treated as failure; it is an
+  /// operator's problem until something authoritative says otherwise.
+  UNKNOWN
+  /// The provider confirmed it by webhook. This is the only state that moves
+  /// the ledger.
+  SUCCEEDED
+  /// The provider definitively refused it. Safe to retry.
+  FAILED
+}
+
 enum EscrowStatus {
   /// Row exists, the brand has not actually paid yet. The provider webhook
   /// moves it to FUNDED. Escrows used to be created FUNDED before the charge
@@ -954,6 +1007,7 @@ model Escrow {
 
   disputes      Dispute[]
   cancellations DealCancellation[]
+  refunds       Refund[]
 
   @@index([campaignId])
   @@index([brandId])
@@ -1041,6 +1095,13 @@ model Withdrawal {
   requestedAt  DateTime          @default(now())
   processedAt  DateTime?
   completedAt  DateTime?
+  /// When a *settled* payout was reversed by the provider.
+  ///
+  /// Distinct from `failedReason` on a payout that never landed: money that
+  /// went out and came back is a different financial event from money that
+  /// never left, and collapsing the two loses the only evidence that the
+  /// creator's bank rejected it.
+  reversedAt   DateTime?
   failedReason String            @default("")
 
   @@index([userId])

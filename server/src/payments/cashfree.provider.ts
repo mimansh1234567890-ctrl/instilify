@@ -4,6 +4,7 @@ import { createHash, createHmac, timingSafeEqual } from 'crypto';
 
 import {
   ProviderNotConfiguredError,
+  ProviderUnknownError,
   type IntentResult,
   type NormalisedEvent,
   type NormalisedEventType,
@@ -53,6 +54,15 @@ import {
  *
  * Short keys are passed through unchanged so ids stay readable when they fit.
  */
+/**
+ * How long a provider call may take before the answer is "we do not know".
+ *
+ * Twenty seconds is comfortably above Cashfree's normal response time and well
+ * below any sensible request budget. The number matters less than the fact that
+ * there is one: an unbounded money call has no failure mode, only a hang.
+ */
+export const PROVIDER_TIMEOUT_MS = 20_000;
+
 export function providerRefFor(idempotencyKey: string, maxLength: number): string {
   const safe = idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_');
   if (safe.length <= maxLength) return safe;
@@ -209,20 +219,72 @@ export class CashfreeProvider implements PaymentProvider {
     init: { method: string; version: string; body?: unknown; headers?: Record<string, string> },
   ): Promise<T> {
     const { id, secret } = this.credentials();
-    const res = await fetch(url, {
-      method: init.method,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-client-id': id,
-        'x-client-secret': secret,
-        'x-api-version': init.version,
-        ...init.headers,
-      },
-      ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
-    });
 
-    const text = await res.text();
+    /**
+     * Bounded, and the boundary means something.
+     *
+     * This was a bare `fetch`, so a money call inherited undici's defaults —
+     * roughly five minutes — and then failed with a network error that every
+     * caller read as "the provider did nothing". That reading is the dangerous
+     * one: a refund request that timed out may well have been accepted, and
+     * treating it as a failure is what let a cancellation roll an escrow back
+     * to spendable while real money was on its way to the brand.
+     */
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), PROVIDER_TIMEOUT_MS);
+
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: init.method,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-client-id': id,
+          'x-client-secret': secret,
+          'x-api-version': init.version,
+          ...init.headers,
+        },
+        signal: abort.signal,
+        ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
+      });
+    } catch (err) {
+      /**
+       * Nothing came back. The request may have arrived and been acted on.
+       *
+       * A timeout, a reset connection, DNS failure — none of them says the
+       * provider did nothing, and the caller must not assume it. Callers that
+       * move money catch this specifically and park the operation as UNKNOWN
+       * for an operator, rather than reversing anything.
+       */
+      clearTimeout(timer);
+      const cause = abort.signal.aborted ? `no response within ${PROVIDER_TIMEOUT_MS}ms` : String(err);
+      throw new ProviderUnknownError(`Cashfree ${init.method} ${url}`, cause);
+    }
+    clearTimeout(timer);
+
+    let text: string;
+    try {
+      text = await res.text();
+    } catch (err) {
+      // The status arrived but the body did not. Still ambiguous.
+      throw new ProviderUnknownError(`Cashfree ${init.method} ${url}`, `body unreadable: ${String(err)}`);
+    }
+
     if (!res.ok) {
+      /**
+       * 4xx is the provider's own verdict; 5xx is not a verdict at all.
+       *
+       * A 400 carries Cashfree's reason and means the request was rejected —
+       * nothing moved, and retrying the same thing will fail the same way. A
+       * 502 or a 503 says their side broke, which tells us nothing about
+       * whether our request was processed first.
+       */
+      if (res.status >= 500 || res.status === 429) {
+        throw new ProviderUnknownError(
+          `Cashfree ${init.method} ${url}`,
+          `HTTP ${res.status}: ${text.slice(0, 200)}`,
+        );
+      }
       // Surface the provider's own message. Swallowing it and returning a
       // generic failure is how an integration problem becomes unexplainable.
       throw new Error(`Cashfree ${init.method} ${url} failed (${res.status}): ${text.slice(0, 500)}`);
@@ -538,6 +600,8 @@ export class CashfreeProvider implements PaymentProvider {
       metadata: (order.order_tags ?? {}) as Record<string, string>,
       /** Refund status, so a pending or failed refund is not booked as settled. */
       refundStatus: refundData.refund_status ? String(refundData.refund_status) : undefined,
+      /** Our own refund id, echoed back — the link to the Refund row. */
+      refundRef: refundData.refund_id ? String(refundData.refund_id) : undefined,
       raw: event,
     };
   }

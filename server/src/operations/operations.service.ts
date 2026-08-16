@@ -2,12 +2,14 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import {
   DisputeStatus,
   EscrowStatus,
+  RefundStatus,
   ScheduledTaskStatus,
   TransactionStatus,
 } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
+import { IntegrityService } from '../integrity/integrity.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { CashfreeProvider } from '../payments/cashfree.provider';
 import { WebhooksService } from '../payments/webhooks.service';
@@ -40,7 +42,76 @@ export class OperationsService {
     private audit: AuditService,
     private webhooks: WebhooksService,
     private cashfree: CashfreeProvider,
+    private integrity: IntegrityService,
   ) {}
+
+  /**
+   * The invariant suite, run on demand and recorded.
+   *
+   * Audited *before* the result is known, so a run that crashes still leaves
+   * evidence that someone asked. Only the counts go into the audit row — the
+   * violations themselves carry per-escrow amounts, and an audit log is not the
+   * place to duplicate the books.
+   */
+  async integrityCheck(staffId: string) {
+    const result = await this.integrity.check();
+    await this.audit.record({
+      userId: staffId,
+      action: 'ops.integrity_checked',
+      resourceType: 'ledger',
+      resourceId: 'all',
+      metadata: {
+        healthy: result.healthy,
+        critical: result.counts.critical,
+        warning: result.counts.warning,
+        globalBalanced: result.global.balanced,
+      },
+    });
+    return result;
+  }
+
+  /**
+   * Refunds that have not settled.
+   *
+   * REQUESTED means the provider was never successfully called. UNKNOWN means
+   * it may have been — that is the row an operator has to resolve by hand
+   * against the provider's own dashboard, and the one that used to be
+   * invisible. Read-only: there is no button here that moves money.
+   */
+  async stuckRefunds(take = 50) {
+    const rows = await this.prisma.refund.findMany({
+      where: { status: { in: [RefundStatus.REQUESTED, RefundStatus.PROCESSING, RefundStatus.UNKNOWN] } },
+      orderBy: { requestedAt: 'asc' },
+      take,
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        currency: true,
+        providerRef: true,
+        reason: true,
+        failureReason: true,
+        requestedAt: true,
+        updatedAt: true,
+        escrow: {
+          select: {
+            id: true,
+            status: true,
+            campaignId: true,
+            brand: { select: { id: true, name: true, email: true } },
+            creator: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+
+    const now = Date.now();
+    return rows.map((r) => ({
+      ...r,
+      /** How long it has been unresolved, so triage does not need arithmetic. */
+      ageHours: Math.floor((now - r.requestedAt.getTime()) / 3_600_000),
+    }));
+  }
 
   /**
    * Is the platform healthy, in the only terms that matter.
@@ -78,6 +149,19 @@ export class OperationsService {
       where: { status: EscrowStatus.PENDING_PAYMENT },
     });
 
+    /**
+     * A refund that has not landed is the brand's money sitting still.
+     *
+     * UNKNOWN is counted with the rest but is the serious one: it means a
+     * provider call timed out and nobody knows whether the money moved.
+     */
+    const unsettledRefunds = await this.prisma.refund.count({
+      where: { status: { in: [RefundStatus.REQUESTED, RefundStatus.PROCESSING, RefundStatus.UNKNOWN] } },
+    });
+    const unknownRefunds = await this.prisma.refund.count({
+      where: { status: RefundStatus.UNKNOWN },
+    });
+
     return {
       /**
        * The one number that must never be anything but true.
@@ -94,6 +178,8 @@ export class OperationsService {
         ageingEscrows,
         stuckPayouts,
         unpaidCheckouts,
+        unsettledRefunds,
+        unknownRefunds,
       },
       scheduler: Object.fromEntries(tasks.map((t) => [t.status, t._count._all])),
       webhooks: Object.fromEntries(webhookEvents.map((w) => [w.status, w._count._all])),

@@ -49,6 +49,43 @@ export class OperationsController {
     return this.ops.ledgerPosition();
   }
 
+  /**
+   * Whether the money is actually right, rather than merely balanced.
+   *
+   * `GET /ops/ledger` answers the narrow question the global reconciliation
+   * asks — did anything write outside `post()`. This asks the six questions it
+   * cannot: negative accounts, escrow attribution, stranded terminal escrows,
+   * wallet-cache drift, payout reservations and platform fees.
+   *
+   * OPERATOR rather than READ, and audited on every run: the response contains
+   * per-escrow and per-wallet money, which is the most sensitive read surface
+   * in the system, and "who looked at the books, when" is worth keeping. It
+   * writes nothing — there is deliberately no repair action here, because a
+   * detector that fixes what it finds cannot tell you whether it ever happened.
+   */
+  @Get('integrity')
+  @Staff('OPERATOR')
+  @ApiOperation({ summary: 'Money invariants beyond double-entry balance' })
+  integrity(@Req() req: any) {
+    return this.ops.integrityCheck(req.user.id);
+  }
+
+  /**
+   * Refunds that have not landed.
+   *
+   * The brand's money sits in ESCROW_HELD from the moment a deal is cancelled
+   * until the provider confirms, and nothing surfaced that window — a refund
+   * stuck in UNKNOWN looked exactly like one that had settled. UNKNOWN is the
+   * important row here: it means a provider call timed out and we genuinely do
+   * not know whether the money moved.
+   */
+  @Get('refunds/stuck')
+  @Staff('READ')
+  @ApiOperation({ summary: 'Refunds requested, unknown, or processing too long' })
+  stuckRefunds(@Query('take') take?: string) {
+    return this.ops.stuckRefunds(take ? Number(take) : undefined);
+  }
+
   @Get('tasks/dead')
   @Staff('READ')
   deadTasks(@Query('take') take?: number) {

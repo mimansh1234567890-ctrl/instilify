@@ -1,0 +1,399 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request = require('supertest');
+import { LedgerAccountType } from '@prisma/client';
+
+import { PrismaService } from '../src/common/prisma.service';
+import { IntegrityService } from '../src/integrity/integrity.service';
+import { LedgerService } from '../src/ledger/ledger.service';
+import { ProviderUnknownError } from '../src/payments/payment-provider.interface';
+import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
+import { paymentWebhook, refundWebhook, signWebhook } from './payment-provider.mock';
+
+assertTestDatabase();
+
+/**
+ * The brand's money going back, end to end.
+ *
+ * Two bugs lived on this path and neither could be seen from the outside.
+ *
+ * The first was in cancellation: the provider was called, and if a *later*
+ * local step failed the escrow was rolled back to FUNDED on the stated
+ * assumption that "nothing moved" — while a refund the provider had already
+ * accepted was on its way to the brand. The second was in the webhook: it
+ * debited ESCROW_HELD by whatever the event said, without resolving which
+ * escrow the refund belonged to, without checking the amount or the currency,
+ * and without anything stopping the account going negative.
+ *
+ * Everything here runs through the real endpoints against a real ledger, and
+ * every assertion ends at the integrity checker rather than at
+ * `reconcile().difference === 0` — which stays green through all of it.
+ */
+describe('refund lifecycle (e2e)', () => {
+  let app: NestExpressApplication;
+  let http: request.SuperTest<request.Test>;
+  let prisma: PrismaService;
+  let ledger: LedgerService;
+  let integrity: IntegrityService;
+
+  const AGREED = 600_000;
+  const MILESTONE = 300_000;
+  const MILESTONE_NET = 285_000;
+
+  beforeAll(async () => {
+    app = await bootE2E();
+    http = request(app.getHttpServer());
+    prisma = app.get(PrismaService);
+    ledger = app.get(LedgerService);
+    integrity = app.get(IntegrityService);
+  });
+
+  afterAll(async () => await app?.close());
+
+  beforeEach(async () => {
+    await resetDb(app);
+    mockProvider.reset();
+  });
+
+  const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+  const idOf = (t: string) => JSON.parse(Buffer.from(t.split('.')[1], 'base64').toString()).sub as string;
+
+  const register = async (email: string, role: 'BRAND' | 'CREATOR') => {
+    const res = await http.post('/auth/register')
+      .send({ name: email.split('@')[0], email, password: 'password123', role }).expect(201);
+    const token = res.body.accessToken as string;
+    if (role === 'BRAND') await http.put('/users/me').set(auth(token)).send({ phone: '9999999999' });
+    return token;
+  };
+
+  const deliver = (payload: unknown) => {
+    const { body, signature, timestamp } = signWebhook(payload);
+    return http.post('/webhooks/cashfree')
+      .set('Content-Type', 'application/json')
+      .set('x-webhook-signature', signature)
+      .set('x-webhook-timestamp', timestamp)
+      .send(body);
+  };
+
+  const held = async () =>
+    ledger.balanceOf(await ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD }));
+
+  const criticals = async () =>
+    (await integrity.check()).violations.filter((v) => v.severity === 'CRITICAL');
+
+  async function fundedDeal(suffix: string) {
+    const brand = await register(`rfb-${suffix}@instilify.com`, 'BRAND');
+    const creator = await register(`rfc-${suffix}@instilify.com`, 'CREATOR');
+    const creatorId = idOf(creator);
+
+    const campaign = await http.post('/campaigns').set(auth(brand))
+      .send({ title: `Refund ${suffix}`, description: 'x', budgetTotal: 1_000_000, maxCreators: 1, status: 'ACTIVE' })
+      .expect(201);
+    const campaignId = campaign.body.id as string;
+
+    await http.post(`/campaigns/${campaignId}/invite`).set(auth(brand))
+      .send({ creatorId, message: 'Two reels for our launch, please.', amount: AGREED }).expect(201);
+    const inbox = await http.get('/campaigns/applications/mine').set(auth(creator)).expect(200);
+    await http.post(`/offers/${inbox.body[0].offers[0].id}/accept`).set(auth(creator)).expect(201);
+
+    const funded = await http.post('/wallet/escrow/fund').set(auth(brand))
+      .send({ campaignId, creatorUserId: creatorId, amount: AGREED }).expect(201);
+    const escrowId = funded.body.escrow.id as string;
+    const orderId = mockProvider.orderForEscrow(escrowId)!.orderId;
+    await deliver(paymentWebhook(mockProvider.orderForEscrow(escrowId)!, 'success')).expect(201);
+
+    const milestones: string[] = [];
+    for (const title of ['First reel', 'Second reel']) {
+      const ms = await http.post(`/campaigns/${campaignId}/milestones`).set(auth(brand))
+        .send({ title, amount: MILESTONE, dueDate: '2026-12-31' }).expect(201);
+      await http.post(`/milestones/${ms.body.id}/assign`).set(auth(brand)).send({ creatorId }).expect(201);
+      milestones.push(ms.body.id as string);
+    }
+    return { brand, creator, creatorId, campaignId, escrowId, orderId, milestones };
+  }
+
+  async function releaseOne(deal: Awaited<ReturnType<typeof fundedDeal>>) {
+    const [first] = deal.milestones;
+    await http.post(`/milestones/${first}/start`).set(auth(deal.creator)).expect(201);
+    await http.post(`/milestones/${first}/submit`).set(auth(deal.creator))
+      .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
+    await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
+    await http.post('/wallet/escrow/release').set(auth(deal.brand))
+      .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: first })
+      .expect(201);
+  }
+
+  /**
+   * Propose and accept, returning the accept response.
+   *
+   * The status is returned rather than asserted so a caller can check for 503
+   * (ambiguous) or 500 (refused) as easily as 201 — the three answers this path
+   * now distinguishes.
+   */
+  async function cancel(deal: { brand: string; creator: string; escrowId: string }, expect201 = true) {
+    const proposed = await http.post(`/escrows/${deal.escrowId}/cancellations`).set(auth(deal.brand))
+      .send({ reason: 'The launch was pulled forward, we are stopping here.' }).expect(201);
+    const res = await http.post(`/cancellations/${proposed.body.id}/accept`).set(auth(deal.creator));
+    if (expect201 && res.status !== 201) {
+      throw new Error(`Cancellation failed: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+    }
+    return res;
+  }
+
+  // ── The happy path, and the one number that should change ────────────
+
+  describe('a cancelled deal, refunded', () => {
+    it('records the refund before the provider is called', async () => {
+      const deal = await fundedDeal('durable');
+      await cancel(deal);
+
+      const refund = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      expect(refund).not.toBeNull();
+      expect(refund!.amount).toBe(600_000n);
+      expect(refund!.idempotencyKey).toBe(`deal-cancel:${deal.escrowId}`);
+      // Accepted, not settled. Only the webhook says SUCCEEDED.
+      expect(refund!.status).toBe('PROCESSING');
+    });
+
+    it('holds the money until the provider confirms', async () => {
+      const deal = await fundedDeal('holds');
+      await cancel(deal);
+      expect(await held()).toBe(600_000n);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('returns the money when the refund settles', async () => {
+      const deal = await fundedDeal('settles');
+      await cancel(deal);
+
+      const refund = mockProvider.refundForOrder(deal.orderId)!;
+      await deliver(refundWebhook(refund)).expect(201);
+
+      expect(await held()).toBe(0n);
+      const row = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      expect(row!.status).toBe('SUCCEEDED');
+      expect(row!.settledAt).toBeInstanceOf(Date);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('attributes the refund to its escrow, so the books can be checked', async () => {
+      // It used to reference the provider's own id, which belongs to no local
+      // object — the reason the held-balance invariant was not computable.
+      const deal = await fundedDeal('attrib');
+      await cancel(deal);
+      const refund = mockProvider.refundForOrder(deal.orderId)!;
+      await deliver(refundWebhook(refund)).expect(201);
+
+      const row = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      const posting = await prisma.ledgerPosting.findFirst({
+        where: { refType: 'refund', refId: row!.id },
+      });
+      expect(posting).not.toBeNull();
+    });
+
+    it('refunds only the balance after a partial release', async () => {
+      const deal = await fundedDeal('partial');
+      await releaseOne(deal);
+      await cancel(deal);
+
+      const refund = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      // 600000 funded − 285000 paid − 15000 fee earned on that half.
+      expect(refund!.amount).toBe(300_000n);
+
+      await deliver(refundWebhook(mockProvider.refundForOrder(deal.orderId)!)).expect(201);
+      expect(await held()).toBe(0n);
+      expect(await criticals()).toEqual([]);
+    });
+  });
+
+  // ── P0-2: what must never move the ledger ────────────────────────────
+
+  describe('a refund event that should not be honoured', () => {
+    async function cancelled(suffix: string) {
+      const deal = await fundedDeal(suffix);
+      await cancel(deal);
+      return { ...deal, refund: mockProvider.refundForOrder(deal.orderId)! };
+    }
+
+    it('refuses one for more than was requested', async () => {
+      const deal = await cancelled('toobig');
+      await deliver(refundWebhook(deal.refund, 'SUCCESS', { amount: 900_000n })).expect(500);
+      expect(await held()).toBe(600_000n);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('refuses one in the wrong currency', async () => {
+      const deal = await cancelled('wrongccy');
+      await deliver(refundWebhook(deal.refund, 'SUCCESS', { currency: 'USD' })).expect(500);
+      expect(await held()).toBe(600_000n);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('refuses one for an escrow it has never seen', async () => {
+      await fundedDeal('unknown');
+      await deliver(
+        refundWebhook(
+          { refundId: 'made_up', orderId: 'order_never_existed', amount: 100_000n, currency: 'INR' },
+          'SUCCESS',
+        ),
+      ).expect(500);
+      expect(await held()).toBe(600_000n);
+    });
+
+    it('does not settle a refund the provider says is still pending', async () => {
+      const deal = await cancelled('pending');
+      await deliver(refundWebhook(deal.refund, 'PENDING')).expect(201);
+      expect(await held()).toBe(600_000n);
+      expect((await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } }))!.status).toBe('PROCESSING');
+    });
+
+    it('does not settle one the provider says failed', async () => {
+      const deal = await cancelled('failed');
+      await deliver(refundWebhook(deal.refund, 'FAILED')).expect(201);
+      expect(await held()).toBe(600_000n);
+    });
+
+    it('has one effect across ten deliveries', async () => {
+      const deal = await cancelled('tenfold');
+      for (let i = 0; i < 10; i++) {
+        await deliver(refundWebhook(deal.refund, 'SUCCESS', { eventId: `dup_${i}` }));
+      }
+      expect(await held()).toBe(0n);
+      expect(
+        await prisma.ledgerEntry.count({ where: { posting: { refType: 'refund' } } }),
+      ).toBe(2); // one balanced posting, two legs
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('is harmless when redelivered after settling', async () => {
+      const deal = await cancelled('resettle');
+      await deliver(refundWebhook(deal.refund)).expect(201);
+      const res = await deliver(refundWebhook(deal.refund, 'SUCCESS', { eventId: 'later' })).expect(201);
+      expect(res.body.status).toBe('ignored');
+      expect(await held()).toBe(0n);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('never lets the escrow account go negative', async () => {
+      // Settle it, then try to settle it again for the same amount under a
+      // fresh event id — the exact sequence that drove ESCROW_HELD below zero.
+      const deal = await cancelled('negative');
+      await deliver(refundWebhook(deal.refund)).expect(201);
+      await deliver(refundWebhook(deal.refund, 'SUCCESS', { eventId: 'again' })).expect(201);
+
+      expect(await held()).toBe(0n);
+      const negatives = (await integrity.check()).violations.filter(
+        (v) => v.invariant === 'account-non-negative',
+      );
+      expect(negatives).toEqual([]);
+    });
+  });
+
+  // ── P0-1: the provider may already have acted ────────────────────────
+
+  describe('when the provider does not give a clear answer', () => {
+    it('leaves the deal cancelled rather than making the money look available', async () => {
+      const deal = await fundedDeal('ambiguous');
+      mockProvider.refundThrows = new ProviderUnknownError('Cashfree POST /refunds', 'no response within 20000ms');
+
+      const res = await cancel(deal, false);
+      expect(res.status).toBe(503);
+
+      // The escrow stays CANCELLED. Putting it back to FUNDED would present
+      // money that may already be on its way to the brand as spendable.
+      const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
+      expect(escrow!.status).toBe('CANCELLED');
+    });
+
+    it('parks it as UNKNOWN with the provider’s own words', async () => {
+      const deal = await fundedDeal('unknownstate');
+      mockProvider.refundThrows = new ProviderUnknownError('Cashfree POST /refunds', 'no response within 20000ms');
+      expect((await cancel(deal, false)).status).toBe(503);
+
+      const refund = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      expect(refund!.status).toBe('UNKNOWN');
+      expect(refund!.failureReason).toMatch(/no response/);
+    });
+
+    it('shows it to an operator instead of hiding it', async () => {
+      const deal = await fundedDeal('opsvisible');
+      mockProvider.refundThrows = new ProviderUnknownError('Cashfree POST /refunds', 'timeout');
+      expect((await cancel(deal, false)).status).toBe(503);
+
+      const staff = await register('rf-staff@instilify.com', 'CREATOR');
+      await prisma.user.update({ where: { email: 'rf-staff@instilify.com' }, data: { role: 'ADMIN' } });
+      const token = (await http.post('/auth/login')
+        .send({ email: 'rf-staff@instilify.com', password: 'password123' }).expect(200)).body.accessToken;
+
+      const stuck = await http.get('/ops/refunds/stuck').set(auth(token)).expect(200);
+      expect(stuck.body).toHaveLength(1);
+      expect(stuck.body[0]).toMatchObject({ status: 'UNKNOWN', escrow: { id: deal.escrowId } });
+      expect(stuck.body[0].ageHours).toBeGreaterThanOrEqual(0);
+
+      const overview = await http.get('/ops/overview').set(auth(token)).expect(200);
+      expect(overview.body.needsAttention.unknownRefunds).toBe(1);
+    });
+
+    it('still settles correctly if the refund did in fact go through', async () => {
+      /**
+       * The whole reason UNKNOWN is not failure.
+       *
+       * The call timed out, but Cashfree had accepted it — so the webhook
+       * arrives later and must settle the same refund, not a second one.
+       */
+      const deal = await fundedDeal('lateconfirm');
+      mockProvider.refundThrows = new ProviderUnknownError('Cashfree POST /refunds', 'timeout');
+      expect((await cancel(deal, false)).status).toBe(503);
+      mockProvider.refundThrows = null;
+
+      const refundRow = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      await deliver(
+        refundWebhook(
+          { refundId: refundRow!.idempotencyKey, orderId: deal.orderId, amount: 600_000n, currency: 'INR' },
+          'SUCCESS',
+        ),
+      ).expect(201);
+
+      expect(await held()).toBe(0n);
+      expect((await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } }))!.status).toBe('SUCCEEDED');
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('puts the deal back when the provider definitively refuses', async () => {
+      // A 4xx with a reason. Nothing left, so the two parties can fix it and
+      // cancel again — which is what makes this different from a timeout.
+      const deal = await fundedDeal('refused');
+      mockProvider.refundThrows = new Error('order already fully refunded');
+      expect((await cancel(deal, false)).status).toBe(500);
+
+      const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
+      expect(escrow!.status).toBe('FUNDED');
+      const refund = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      expect(refund!.status).toBe('FAILED');
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('lets the cancellation be retried after a refusal, reusing the same refund', async () => {
+      /**
+       * The same proposal, accepted again.
+       *
+       * A refused refund leaves the proposal PROPOSED and the escrow back where
+       * it was, which is exactly the state a retry needs — proposing a second
+       * time is refused by the one-live-proposal rule, and rightly so.
+       */
+      const deal = await fundedDeal('retryable');
+      const proposed = await http.post(`/escrows/${deal.escrowId}/cancellations`).set(auth(deal.brand))
+        .send({ reason: 'The launch was pulled forward, we are stopping here.' }).expect(201);
+
+      mockProvider.refundThrows = new Error('provider hiccup');
+      await http.post(`/cancellations/${proposed.body.id}/accept`).set(auth(deal.creator)).expect(500);
+
+      mockProvider.refundThrows = null;
+      await http.post(`/cancellations/${proposed.body.id}/accept`).set(auth(deal.creator)).expect(201);
+
+      // One refund row, not two. The key is deterministic.
+      expect(await prisma.refund.count({ where: { escrowId: deal.escrowId } })).toBe(1);
+      expect((await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } }))!.status).toBe('PROCESSING');
+      expect(await criticals()).toEqual([]);
+    });
+  });
+});

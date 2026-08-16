@@ -13,7 +13,9 @@ import { OperationsService } from '../operations.service';
  */
 
 function makeService(
-  opts: { task?: unknown; event?: unknown; normalised?: unknown; balanced?: boolean } = {},
+  opts: {
+    /** How many refunds are unsettled, for the overview counters. */
+    unsettledRefunds?: number; task?: unknown; event?: unknown; normalised?: unknown; balanced?: boolean } = {},
 ) {
   const prisma = {
     scheduledTask: {
@@ -39,6 +41,11 @@ function makeService(
     dispute: { count: jest.fn().mockResolvedValue(0) },
     escrow: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
     withdrawal: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+    /** Refunds that have not landed — the brand's money sitting still. */
+    refund: {
+      count: jest.fn().mockResolvedValue(opts.unsettledRefunds ?? 0),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     ledgerAccount: { findMany: jest.fn().mockResolvedValue([]) },
     ledgerEntry: { groupBy: jest.fn().mockResolvedValue([]) },
   };
@@ -52,6 +59,15 @@ function makeService(
       opts.normalised === undefined ? { id: 'evt_1', type: 'payment.succeeded', metadata: {}, raw: {} } : opts.normalised,
     ),
   };
+  const integrity = {
+    check: jest.fn().mockResolvedValue({
+      healthy: true,
+      checkedAt: new Date().toISOString(),
+      global: { balanced: true, difference: '0' },
+      counts: { critical: 0, warning: 0 },
+      violations: [],
+    }),
+  };
   return {
     service: new OperationsService(
       prisma as never,
@@ -59,6 +75,7 @@ function makeService(
       audit as never,
       webhooks as never,
       cashfree as never,
+      integrity as never,
     ),
     prisma,
     ledger,

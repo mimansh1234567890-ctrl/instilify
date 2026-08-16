@@ -36,6 +36,10 @@ function makeService(overrides: {
   application?: { status: string } | null;
   /** An escrow already funded for this pair, which blocks a second one. */
   existingEscrow?: { id: string } | null;
+  /** A deal for this pair that already finished. */
+  settledEscrow?: { id: string; status: string; createdAt: Date } | null;
+  /** An offer accepted after that deal — evidence they agreed again. */
+  newAgreement?: { id: string } | null;
   /** Every funding attempt already made for this campaign+creator+amount. */
   escrowAttempts?: { id: string; status: string; fundingKey: string }[];
   /** Milestones assigned to the payee, for the ready-to-fund sum. */
@@ -63,9 +67,25 @@ function makeService(overrides: {
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),
       // The conditional claim. `count: 0` means someone else got there first.
       updateMany: jest.fn().mockResolvedValue({ count: overrides.claimed ?? 1 }),
-      // Readiness checks for an escrow already funded for this pair.
-      findFirst: jest.fn().mockResolvedValue(overrides.existingEscrow ?? null),
+      /**
+       * Two readiness questions, asked of the same table.
+       *
+       * One looks for an escrow still live for this pair; the other for one
+       * that already settled. They are told apart by the statuses asked for,
+       * because answering both with one value made the settled-deal guard
+       * untestable.
+       */
+      findFirst: jest.fn().mockImplementation(({ where }: any) => {
+        const wanted: string[] = where?.status?.in ?? [];
+        const settledStates = ['RELEASED', 'REFUNDED', 'CANCELLED'];
+        if (wanted.some((w) => settledStates.includes(w))) {
+          return Promise.resolve((overrides as any).settledEscrow ?? null);
+        }
+        return Promise.resolve(overrides.existingEscrow ?? null);
+      }),
     },
+    /** The "was this agreed again" lookup the settled-deal guard makes. */
+    offer: { findFirst: jest.fn().mockResolvedValue((overrides as any).newAgreement ?? null) },
     wallet: {
       findUnique: jest.fn().mockResolvedValue(overrides.wallet ?? null),
       upsert: jest.fn().mockResolvedValue(overrides.wallet ?? { id: 'w1' }),
@@ -1114,5 +1134,77 @@ describe('funding a deal that was cancelled at the same price', () => {
     const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
     expect(result.escrow.id).toBe('esc-open');
     expect(prisma.escrow.create).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Funding a pair who have already done a deal.
+ *
+ * `bc584e0` made funding reuse an attempt only while it is PENDING_PAYMENT,
+ * which was right — but it also meant a *settled* deal no longer blocked a new
+ * escrow. The accepted application and its agreed price do not change when a
+ * deal completes, so tapping Fund again passed every gate and produced a second
+ * Cashfree order: a second real charge for work already paid for.
+ *
+ * Repeat business is legitimate and is not refused. A repeat with no new
+ * agreement behind it is a mis-tap, and that is what this closes.
+ */
+describe('funding a pair who already finished a deal', () => {
+  const earlier = new Date('2026-01-01');
+
+  it('refuses a repeat with no new agreement', async () => {
+    const { service } = makeService({
+      settledEscrow: { id: 'esc-old', status: 'RELEASED', createdAt: earlier },
+      newAgreement: null,
+    } as never);
+    const r = await service.readyToFund('c1', BRAND, CREATOR);
+    expect(r.ready).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/already been paid and settled/i);
+  });
+
+  it('refuses a repeat after a refunded deal too', async () => {
+    const { service } = makeService({
+      settledEscrow: { id: 'esc-old', status: 'REFUNDED', createdAt: earlier },
+      newAgreement: null,
+    } as never);
+    const r = await service.readyToFund('c1', BRAND, CREATOR);
+    expect(r.ready).toBe(false);
+  });
+
+  it('allows a repeat once they have agreed again', async () => {
+    // The domain's own evidence that this is a new deal, not a stray tap.
+    const { service } = makeService({
+      settledEscrow: { id: 'esc-old', status: 'RELEASED', createdAt: earlier },
+      newAgreement: { id: 'offer-2' },
+    } as never);
+    const r = await service.readyToFund('c1', BRAND, CREATOR);
+    expect(r.ready).toBe(true);
+  });
+
+  it('still allows funding again after a cancellation', async () => {
+    // Nobody was paid and nothing was delivered, so this is the brand resuming
+    // the deal they already agreed — the flow bc584e0 exists to support.
+    const { service } = makeService({
+      settledEscrow: { id: 'esc-old', status: 'CANCELLED', createdAt: earlier },
+      newAgreement: null,
+    } as never);
+    const r = await service.readyToFund('c1', BRAND, CREATOR);
+    expect(r.ready).toBe(true);
+  });
+
+  it('only looks for agreements made since that deal', async () => {
+    // An offer accepted before the settled escrow is the agreement that deal
+    // was funded on — reusing it would let the same handshake pay twice.
+    const { service, prisma } = makeService({
+      settledEscrow: { id: 'esc-old', status: 'RELEASED', createdAt: earlier },
+    } as never);
+    await service.readyToFund('c1', BRAND, CREATOR);
+    expect(prisma.offer.findFirst.mock.calls[0][0].where.createdAt).toEqual({ gt: earlier });
+  });
+
+  it('says nothing about repeats when there is no settled deal', async () => {
+    const { service } = makeService();
+    const r = await service.readyToFund('c1', BRAND, CREATOR);
+    expect(r.reasons.join(' ')).not.toMatch(/already been paid/i);
   });
 });

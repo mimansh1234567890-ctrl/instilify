@@ -117,8 +117,42 @@ export class MockPaymentProvider implements PaymentProvider {
     return { providerRef: transferId, status: 'pending' };
   }
 
-  async refund(params: { idempotencyKey: string }): Promise<{ providerRef: string }> {
-    return { providerRef: `refund_${params.idempotencyKey}` };
+  /**
+   * Refunds the application actually asked for.
+   *
+   * Recorded like orders and transfers are, so a test can build the settlement
+   * webhook from what was requested rather than from what it hopes was
+   * requested. `refund_id` is the deterministic id the real adapter derives
+   * from the idempotency key — the same function, for the same reason the
+   * order id uses it.
+   */
+  readonly refunds: RecordedRefund[] = [];
+
+  async refund(params: {
+    providerRef: string;
+    money?: { amount: bigint; currency: string };
+    idempotencyKey: string;
+  }): Promise<{ providerRef: string }> {
+    if (this.refundThrows) throw this.refundThrows;
+    const refundId = providerRefFor(params.idempotencyKey, 40);
+    const existing = this.refunds.find((r) => r.refundId === refundId);
+    if (!existing) {
+      this.refunds.push({
+        refundId,
+        orderId: params.providerRef,
+        amount: params.money?.amount ?? 0n,
+        currency: params.money?.currency ?? 'INR',
+      });
+    }
+    return { providerRef: refundId };
+  }
+
+  /** Set by a test that needs the provider to fail, or to answer ambiguously. */
+  refundThrows: unknown = null;
+
+  /** The refund the application requested for one order. */
+  refundForOrder(orderId: string): RecordedRefund | undefined {
+    return this.refunds.find((r) => r.orderId === orderId);
   }
 
   /**
@@ -142,6 +176,8 @@ export class MockPaymentProvider implements PaymentProvider {
   reset(): void {
     this.orders.clear();
     this.transfers.length = 0;
+    this.refunds.length = 0;
+    this.refundThrows = null;
   }
 }
 
@@ -154,6 +190,50 @@ type Overrides = {
   /** Replaces order_tags wholesale, for testing an unknown escrow. */
   metadata?: Record<string, string>;
 };
+
+/** A refund the application asked the provider to make. */
+export type RecordedRefund = {
+  refundId: string;
+  orderId: string;
+  amount: bigint;
+  currency: string;
+};
+
+/**
+ * A Cashfree refund webhook for a refund the application actually requested.
+ *
+ * `REFUND_STATUS_WEBHOOK` is the single event type Cashfree uses for every
+ * refund outcome, which is why `refund_status` is carried explicitly: booking a
+ * pending or failed refund as settled once moved money that never left.
+ *
+ * `refund_id` is the id the application generated and sent, which is what links
+ * the event back to the one `Refund` row that asked for it. `order_id` is the
+ * fallback link, through the escrow.
+ */
+export function refundWebhook(
+  refund: RecordedRefund,
+  status: 'SUCCESS' | 'PENDING' | 'FAILED' = 'SUCCESS',
+  over: { amount?: bigint; currency?: string; eventId?: string; orderId?: string } = {},
+): Record<string, unknown> {
+  const amount = over.amount ?? refund.amount;
+  return {
+    type: 'REFUND_STATUS_WEBHOOK',
+    event_time: new Date().toISOString(),
+    data: {
+      order: {
+        order_id: over.orderId ?? refund.orderId,
+        order_amount: Number(paiseToRupeeString(amount)),
+        order_currency: over.currency ?? refund.currency,
+      },
+      refund: {
+        cf_refund_id: over.eventId ?? `cfrfnd_${refund.refundId}_${status}`,
+        refund_id: refund.refundId,
+        refund_amount: Number(paiseToRupeeString(amount)),
+        refund_status: status,
+      },
+    },
+  };
+}
 
 /**
  * A Cashfree payment webhook for an order the application actually created.

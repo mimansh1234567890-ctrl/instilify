@@ -9,7 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { CashfreePayoutsService, type BeneficiaryDetails } from './cashfree-payouts.service';
 import { ApplicationStatus, DisputeStatus, LedgerAccountType, LedgerDirection, NotificationType } from '@prisma/client';
-import { TransactionType, TransactionStatus, EscrowStatus, MilestoneStatus } from '@prisma/client';
+import { TransactionType, TransactionStatus, EscrowStatus, MilestoneStatus, OfferStatus } from '@prisma/client';
 
 /**
  * Instilify's cut. One constant, because the two places that charged it had
@@ -540,6 +540,61 @@ export class WalletService {
       select: { id: true },
     });
     if (existing) reasons.push('This creator already has a funded escrow on this campaign');
+
+    /**
+     * A finished deal is not a reason to charge the brand again.
+     *
+     * ── The decision, stated rather than defaulted ────────────────────
+     *
+     * Funding requires an ACCEPTED application carrying an `agreedAmount`, and
+     * that row does not change when a deal completes. So after a settled deal
+     * the same agreement is still sitting there, and tapping Fund again passed
+     * every gate: a second escrow, a second Cashfree order, a second real
+     * charge for one piece of work already paid for.
+     *
+     * Repeat business on the same campaign is legitimate — a brand who liked
+     * the first reel should be able to commission a second — so this does not
+     * refuse it. What it refuses is a repeat with *no new agreement behind it*,
+     * which is a mis-tap rather than a deal. An offer accepted after the last
+     * escrow was opened is the existing domain's own evidence that the two
+     * sides agreed again, and it is what unlocks funding.
+     *
+     * Reachable only since `bc584e0` changed funding to reuse an attempt only
+     * while it is PENDING_PAYMENT; before that the settled escrow was handed
+     * back instead, which had its own problems but not this one.
+     */
+    const settled = await this.prisma.escrow.findFirst({
+      where: {
+        campaignId,
+        creatorId: creatorUserId,
+        status: { in: [EscrowStatus.RELEASED, EscrowStatus.REFUNDED, EscrowStatus.CANCELLED] },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, status: true, createdAt: true },
+    });
+    if (settled) {
+      const newAgreement = await this.prisma.offer.findFirst({
+        where: {
+          application: { campaignId, creatorId: creatorUserId },
+          status: OfferStatus.ACCEPTED,
+          createdAt: { gt: settled.createdAt },
+        },
+        select: { id: true },
+      });
+      /**
+       * A cancelled deal is exempt.
+       *
+       * Nobody was paid and nothing was delivered, so funding again is the
+       * brand resuming the deal they already agreed — which is exactly the
+       * flow `bc584e0` exists to support, and blocking it here would undo
+       * that fix.
+       */
+      if (!newAgreement && settled.status !== EscrowStatus.CANCELLED) {
+        reasons.push(
+          'This deal has already been paid and settled — agree a new offer with this creator before funding again',
+        );
+      }
+    }
 
     return {
       ready: reasons.length === 0,

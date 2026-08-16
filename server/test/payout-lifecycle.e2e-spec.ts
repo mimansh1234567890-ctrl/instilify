@@ -6,6 +6,7 @@ import { LedgerService } from '../src/ledger/ledger.service';
 import { LedgerAccountType } from '@prisma/client';
 import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
+import { IntegrityService } from '../src/integrity/integrity.service';
 
 assertTestDatabase();
 
@@ -319,19 +320,101 @@ describe('payout lifecycle (e2e)', () => {
       expect((await ledger.reconcile()).balanced).toBe(true);
     });
 
-    it('ignores a failure for a payout that already settled', async () => {
-      const { creator, creatorId, earned } = await creatorWithBalance('late');
+    /**
+     * This asserted that a settled payout's reversal was ignored, on the
+     * reasoning that the money had genuinely left.
+     *
+     * It had, and then it came back. Cashfree sends TRANSFER_REVERSED when the
+     * bank returns a transfer — a closed account, a wrong IFSC — and ignoring
+     * it left the withdrawal COMPLETED, the ledger showing the money as no
+     * longer the creator's, and the money itself sitting back at the provider
+     * belonging to nobody. The creator lost it.
+     *
+     * A reversal is a new financial event, not a re-reading of the settlement.
+     */
+    describe('a settled payout the bank returned', () => {
+      const reversal = (transfer: { transferId: string; amount: bigint }, eventId: string) =>
+        transferWebhook(transfer, 'failed', { eventId });
+
+      async function settledThenReversed(suffix: string) {
+        const { creator, creatorId, earned } = await creatorWithBalance(suffix);
+        await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+        const transfer = mockProvider.transfers.at(-1)!;
+        await deliver(transferWebhook(transfer, 'success')).expect(201);
+        expect(await availableFor(creatorId)).toBe(0n);
+        return { creator, creatorId, earned, transfer };
+      }
+
+      it('gives the money back to the creator', async () => {
+        const { creatorId, earned, transfer } = await settledThenReversed('reversed');
+        const res = await deliver(reversal(transfer, 'cftr_reversal_1')).expect(201);
+        expect(res.body.status).toBe('processed');
+        expect(await availableFor(creatorId)).toBe(earned);
+        expect((await ledger.reconcile()).balanced).toBe(true);
+      });
+
+      it('records it as REVERSED, keeping the settlement in the history', async () => {
+        const { transfer } = await settledThenReversed('reversed2');
+        await deliver(reversal(transfer, 'cftr_reversal_2')).expect(201);
+        const withdrawal = await prisma.withdrawal.findFirst({ where: { providerTxId: transfer.transferId } });
+        expect(withdrawal!.status).toBe('REVERSED');
+        expect(withdrawal!.reversedAt).toBeInstanceOf(Date);
+        // The moment it settled is still on the row. Nothing was rewritten.
+        expect(withdrawal!.completedAt).toBeInstanceOf(Date);
+      });
+
+      it('posts a new entry rather than editing the original', async () => {
+        const { transfer } = await settledThenReversed('reversed3');
+        const before = await prisma.ledgerPosting.count();
+        await deliver(reversal(transfer, 'cftr_reversal_3')).expect(201);
+        expect(await prisma.ledgerPosting.count()).toBe(before + 1);
+        const posting = await prisma.ledgerPosting.findFirst({
+          where: { idempotencyKey: { startsWith: 'withdrawal-settled-reversal:' } },
+        });
+        expect(posting).not.toBeNull();
+      });
+
+      it('has one effect no matter how many times it is delivered', async () => {
+        const { creatorId, earned, transfer } = await settledThenReversed('reversed10');
+        for (let i = 0; i < 10; i++) {
+          await deliver(reversal(transfer, `cftr_reversal_dup_${i}`)).expect(201);
+        }
+        expect(await availableFor(creatorId)).toBe(earned);
+        expect((await ledger.reconcile()).balanced).toBe(true);
+        expect(
+          await prisma.ledgerPosting.count({
+            where: { idempotencyKey: { startsWith: 'withdrawal-settled-reversal:' } },
+          }),
+        ).toBe(1);
+      });
+
+      it('leaves the money invariants intact', async () => {
+        const { transfer } = await settledThenReversed('reversedok');
+        await deliver(reversal(transfer, 'cftr_reversal_ok')).expect(201);
+        const result = await app.get(IntegrityService).check();
+        expect(result.violations.filter((v) => v.severity === 'CRITICAL')).toEqual([]);
+      });
+    });
+
+    it('ignores a reversal for a withdrawal it has never seen', async () => {
+      const res = await deliver(
+        transferWebhook({ transferId: 'never_existed', amount: 1_000n }, 'failed', {
+          eventId: 'cftr_unknown',
+        }),
+      ).expect(201);
+      expect(res.body.status).toBe('ignored');
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+
+    it('does not reverse twice when a payout failed before settling', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('failtwice');
       await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
 
-      await deliver(transferWebhook(transfer, 'success')).expect(201);
-      const res = await deliver(
-        transferWebhook(transfer, 'failed', { eventId: 'cftr_late_failure' }),
-      ).expect(201);
-      expect(res.body.status).toBe('ignored');
+      await deliver(transferWebhook(transfer, 'failed', { eventId: 'cftr_f1' })).expect(201);
+      await deliver(transferWebhook(transfer, 'failed', { eventId: 'cftr_f2' })).expect(201);
 
-      // The creator is not credited back money that genuinely left.
-      expect(await availableFor(creatorId)).toBe(0n);
+      expect(await availableFor(creatorId)).toBe(earned);
       expect((await ledger.reconcile()).balanced).toBe(true);
     });
   });

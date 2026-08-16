@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { CancellationStatus, EscrowStatus, Prisma } from '@prisma/client';
 
 import { CancellationsService } from '../cancellations.service';
+import { ProviderUnknownError } from '../../payments/payment-provider.interface';
 
 /**
  * Ending a funded deal by agreement.
@@ -48,9 +49,28 @@ function makeService(
     claimed?: number;
     refundThrows?: unknown;
     createThrows?: unknown;
+    /** What state the durable refund row is left in, for the rollback check. */
+    refundStatusAfter?: string;
+    /** A failure in the internal step that runs *after* the provider call. */
+    ledgerThrows?: unknown;
   } = {},
 ) {
   const prisma = {
+    /**
+     * The durable refund record, written before the provider is called.
+     *
+     * Its state is what decides whether a rollback is safe: only REQUESTED
+     * (never asked) and FAILED (definitively refused) mean nothing left.
+     */
+    refund: {
+      upsert: jest.fn().mockResolvedValue({ id: 'ref-1' }),
+      update: jest.fn().mockResolvedValue({}),
+      count: jest.fn().mockImplementation(({ where }: any) => {
+        const after = opts.refundStatusAfter ?? 'REQUESTED';
+        const wanted = where?.status?.in ?? [];
+        return Promise.resolve(wanted.includes(after) ? 1 : 0);
+      }),
+    },
     escrow: {
       findUnique: jest.fn().mockResolvedValue(opts.escrow === undefined ? escrow : opts.escrow),
       updateMany: jest.fn().mockResolvedValue({ count: opts.claimed ?? 1 }),
@@ -69,7 +89,9 @@ function makeService(
   };
   const ledger = {
     accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
-    post: jest.fn().mockResolvedValue({ id: 'post-1' }),
+    post: opts.ledgerThrows
+      ? jest.fn().mockRejectedValue(opts.ledgerThrows)
+      : jest.fn().mockResolvedValue({ id: 'post-1' }),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined) };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
@@ -315,5 +337,152 @@ describe('rejecting and withdrawing', () => {
   it('refuses to answer a proposal twice', async () => {
     const { service } = makeService({ proposal: { ...proposal, status: CancellationStatus.DECLINED } });
     await expect(service.accept('cx-1', CREATOR)).rejects.toThrow(/already been answered/i);
+  });
+});
+
+/**
+ * The rollback that used to assume too much.
+ *
+ * `accept` claims the escrow CANCELLED, calls the provider, then posts the
+ * platform's fee. When that last step failed, the catch put the escrow back to
+ * FUNDED with a comment asserting "nothing moved" — while a refund the provider
+ * had already accepted was on its way to the brand. The escrow read as funded,
+ * the brand had their money, and the platform would have released to a creator
+ * out of money it no longer held.
+ *
+ * The refund row is what makes the difference knowable: it is written before
+ * the provider is called and never returns to REQUESTED afterwards.
+ */
+describe('a refund that may already have left', () => {
+  const escrow = {
+    id: 'esc-1',
+    status: EscrowStatus.FUNDED,
+    amount: 300_000n,
+    creatorAmount: 285_000n,
+    platformFee: 15_000n,
+    releasedAmount: 0n,
+    currency: 'INR',
+    brandId: BRAND,
+    creatorId: CREATOR,
+    campaignId: 'camp-1',
+    paymentIntentId: 'order_1',
+  };
+  const proposal = {
+    id: 'canc-1',
+    escrowId: 'esc-1',
+    proposedById: BRAND,
+    status: CancellationStatus.PROPOSED,
+    proposedRelease: 0n,
+    proposedRefund: 300_000n,
+    reason: 'Shelved.',
+  };
+
+  const rolledBack = (prisma: any) =>
+    prisma.escrow.updateMany.mock.calls.some(
+      (c: any[]) => c[0]?.data?.status === EscrowStatus.FUNDED,
+    );
+
+  it('records the refund before calling the provider', async () => {
+    const { service, prisma } = makeService({ escrow, proposal });
+    await service.accept('canc-1', CREATOR);
+    expect(prisma.refund.upsert).toHaveBeenCalled();
+    const created = prisma.refund.upsert.mock.calls[0][0];
+    expect(created.create.amount).toBe(300_000n);
+    expect(created.where.idempotencyKey).toBe('deal-cancel:esc-1');
+  });
+
+  it('does NOT put the escrow back when the provider accepted and a later step failed', async () => {
+    /**
+     * The whole bug, in one assertion.
+     *
+     * A partly-released deal, so the platform has a fee to post *after* the
+     * provider call — which is the step that used to fail and trigger the
+     * rollback. Nothing was released on the earlier fixtures, so there was no
+     * fee, no posting, and nothing to fail.
+     */
+    const { service, prisma } = makeService({
+      escrow: { ...escrow, status: EscrowStatus.PARTIAL_RELEASE, releasedAmount: 142_500n },
+      proposal: { ...proposal, proposedRelease: 142_500n, proposedRefund: 150_000n },
+      refundStatusAfter: 'PROCESSING',
+      ledgerThrows: new Error('database went away'),
+    });
+    await expect(service.accept('canc-1', CREATOR)).rejects.toThrow();
+    expect(rolledBack(prisma)).toBe(false);
+  });
+
+  it('does NOT put the escrow back when the provider answer was ambiguous', async () => {
+    const { service, prisma } = makeService({
+      escrow,
+      proposal,
+      refundStatusAfter: 'UNKNOWN',
+      refundThrows: new ProviderUnknownError('Cashfree POST /refunds', 'no response within 20000ms'),
+    });
+    await expect(service.accept('canc-1', CREATOR)).rejects.toThrow(/could not be confirmed/i);
+    expect(rolledBack(prisma)).toBe(false);
+  });
+
+  it('marks an ambiguous refund UNKNOWN rather than failed', async () => {
+    // FAILED would say the money is safe. It is not known to be.
+    const { service, prisma } = makeService({
+      escrow,
+      proposal,
+      refundStatusAfter: 'UNKNOWN',
+      refundThrows: new ProviderUnknownError('Cashfree POST /refunds', 'timeout'),
+    });
+    await expect(service.accept('canc-1', CREATOR)).rejects.toThrow();
+    const update = prisma.refund.update.mock.calls.at(-1)?.[0];
+    expect(update.data.status).toBe('UNKNOWN');
+    expect(update.data.failureReason).toMatch(/timeout/);
+  });
+
+  it('tells the caller the money is being followed up, not lost', async () => {
+    const { service } = makeService({
+      escrow,
+      proposal,
+      refundStatusAfter: 'UNKNOWN',
+      refundThrows: new ProviderUnknownError('Cashfree POST /refunds', 'timeout'),
+    });
+    await expect(service.accept('canc-1', CREATOR)).rejects.toThrow(/has not been lost/i);
+  });
+
+  it('DOES put the escrow back when the provider definitively refused', async () => {
+    // A 4xx with the provider's own reason. Nothing left, so the two parties
+    // can fix whatever was wrong and cancel again.
+    const { service, prisma } = makeService({
+      escrow,
+      proposal,
+      refundStatusAfter: 'FAILED',
+      refundThrows: new Error('order already fully refunded'),
+    });
+    await expect(service.accept('canc-1', CREATOR)).rejects.toThrow(/already fully refunded/);
+    expect(rolledBack(prisma)).toBe(true);
+  });
+
+  it('marks a definitive refusal FAILED so it can be retried', async () => {
+    const { service, prisma } = makeService({
+      escrow,
+      proposal,
+      refundStatusAfter: 'FAILED',
+      refundThrows: new Error('order already fully refunded'),
+    });
+    await expect(service.accept('canc-1', CREATOR)).rejects.toThrow();
+    expect(prisma.refund.update.mock.calls.at(-1)?.[0].data.status).toBe('FAILED');
+  });
+
+  it('records acceptance as PROCESSING, never as settled', async () => {
+    // Acceptance is a queue acknowledgement. Only the webhook settles it.
+    const { service, prisma } = makeService({ escrow, proposal });
+    await service.accept('canc-1', CREATOR);
+    const update = prisma.refund.update.mock.calls[0]?.[0];
+    expect(update.data.status).toBe('PROCESSING');
+    expect(update.data.status).not.toBe('SUCCEEDED');
+  });
+
+  it('reuses the same refund row on a retry', async () => {
+    // Upsert on the deterministic key: two attempts, never two refunds.
+    const { service, prisma } = makeService({ escrow, proposal });
+    await service.accept('canc-1', CREATOR);
+    expect(prisma.refund.upsert.mock.calls[0][0].where.idempotencyKey).toBe('deal-cancel:esc-1');
+    expect(prisma.refund.upsert.mock.calls[0][0].update).toEqual({});
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '../cashfree.provider';
 import { beneficiaryName } from '../../wallet/cashfree-payouts.service';
 import { ProviderNotConfiguredError } from '../payment-provider.interface';
+import { ProviderUnknownError } from '../payment-provider.interface';
 
 /**
  * The unit boundary, which is the sharpest edge in the Cashfree adapter.
@@ -404,5 +405,104 @@ describe('verifyWebhook — refunds', () => {
     // all three as settled moved money that never left the provider.
     expect(read(refundEvent('SUCCESS')).refundStatus).toBe('SUCCESS');
     expect(read(refundEvent('FAILED')).refundStatus).toBe('FAILED');
+  });
+});
+
+/**
+ * Three outcomes, not two.
+ *
+ * Every money path used to read a failed provider call as "nothing happened" —
+ * reversing a payout reservation, rolling an escrow back to spendable. A
+ * timeout says nothing of the sort: the request reached Cashfree or it did not,
+ * and treating the ambiguity as a failure is what let a cancellation restore an
+ * escrow while a real refund was in flight.
+ */
+describe('what a provider call can tell us', () => {
+  const provider = () =>
+    new CashfreeProvider({
+      get: (k: string) =>
+        ({
+          CASHFREE_CLIENT_ID: 'id',
+          CASHFREE_CLIENT_SECRET: 'secret',
+          CASHFREE_ENV: 'sandbox',
+        })[k],
+    } as never);
+
+  const original = global.fetch;
+  afterEach(() => {
+    global.fetch = original;
+  });
+
+  it('treats a definitive 4xx as a failure', async () => {
+    // The provider's own verdict: nothing moved, and the reason is theirs.
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: async () => '{"message":"order already refunded"}',
+    }) as never;
+
+    const err = await provider()
+      .refund({ providerRef: 'order_1', money: { amount: 100n, currency: 'INR' }, idempotencyKey: 'k' })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(ProviderUnknownError);
+    expect(err.message).toMatch(/already refunded/);
+  });
+
+  it('treats a timeout as UNKNOWN, never as failure', async () => {
+    global.fetch = jest.fn().mockRejectedValue(
+      Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }),
+    ) as never;
+
+    const err = await provider()
+      .refund({ providerRef: 'order_1', money: { amount: 100n, currency: 'INR' }, idempotencyKey: 'k' })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderUnknownError);
+  });
+
+  it('treats a 5xx as UNKNOWN — their side broke, ours may still have run', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      text: async () => 'bad gateway',
+    }) as never;
+
+    const err = await provider()
+      .refund({ providerRef: 'order_1', money: { amount: 100n, currency: 'INR' }, idempotencyKey: 'k' })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderUnknownError);
+  });
+
+  it('treats a rate-limit as UNKNOWN', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 429, text: async () => 'slow down' }) as never;
+    const err = await provider()
+      .refund({ providerRef: 'order_1', money: { amount: 100n, currency: 'INR' }, idempotencyKey: 'k' })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderUnknownError);
+  });
+
+  it('succeeds normally when the provider answers', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => '{"cf_refund_id":"cfr_9"}',
+    }) as never;
+    const out = await provider().refund({
+      providerRef: 'order_1',
+      money: { amount: 100n, currency: 'INR' },
+      idempotencyKey: 'k',
+    });
+    expect(out.providerRef).toBe('cfr_9');
+  });
+
+  it('sends an abort signal, so a call cannot hang unbounded', async () => {
+    const spy = jest.fn().mockResolvedValue({ ok: true, status: 200, text: async () => '{}' });
+    global.fetch = spy as never;
+    await provider().refund({
+      providerRef: 'order_1',
+      money: { amount: 100n, currency: 'INR' },
+      idempotencyKey: 'k',
+    });
+    expect(spy.mock.calls[0][1].signal).toBeDefined();
   });
 });
