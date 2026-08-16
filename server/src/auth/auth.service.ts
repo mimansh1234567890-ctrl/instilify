@@ -115,7 +115,7 @@ export class AuthService {
     if (dto.password.length < 8) throw new BadRequestException('Password must be at least 8 characters');
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    const handle = this.generateHandle(dto.name, email);
+    const handle = await this.generateHandle(dto.name, email);
 
     const user = await this.prisma.user.create({
       data: {
@@ -258,7 +258,7 @@ export class AuthService {
 
     if (!user) {
       isNew = true;
-      const handle = this.generateHandle(payload.name || '', googleEmail);
+      const handle = await this.generateHandle(payload.name || '', googleEmail);
       // Creator is the default because it is the larger side of the
       // marketplace, not because it is the only one.
       const newRole = role === UserRole.BRAND ? UserRole.BRAND : UserRole.CREATOR;
@@ -516,10 +516,43 @@ export class AuthService {
     };
   }
 
-  private generateHandle(name: string, email: string): string {
-    const base = name.trim().split(/\s+/)[0] || email.split('@')[0] || 'user';
-    const clean = base.toLowerCase().replace(/[^a-z0-9_]/g, '');
-    const suffix = Math.floor(Math.random() * 999);
-    return `${clean}${suffix}`;
+  /**
+   * A handle nobody else has.
+   *
+   * This appended `Math.random() * 999` and hoped. Handles are unique, so a
+   * collision is a P2002 out of `user.create` — surfaced to the person signing
+   * up as a bare "That already exists", which reads as "your email is taken"
+   * and has no fix they can perform. With 999 slots per first name it is the
+   * birthday problem: past about forty Priyas a collision is more likely than
+   * not, and it was reliably reproducible by running the verification scripts
+   * twice.
+   *
+   * Checked against the database rather than guessed, widening the space each
+   * time, so an unlucky draw costs a query instead of a failed signup.
+   */
+  private async generateHandle(name: string, email: string): Promise<string> {
+    /**
+     * The email fallback only fired when the name was *empty*, so a name made
+     * entirely of punctuation — "···" — passed the check, cleaned down to an
+     * empty string, and everyone got `user<n>`. The email is a better handle
+     * than that and the signature always intended it to be used.
+     */
+    const clean = (candidate: string) => candidate.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    const base =
+      clean(name.trim().split(/\s+/)[0] ?? '') || clean(email.split('@')[0] ?? '') || 'user';
+
+    for (const ceiling of [1_000, 100_000, 10_000_000]) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = `${base}${Math.floor(Math.random() * ceiling)}`;
+        const taken = await this.prisma.user.findUnique({
+          where: { handle: candidate },
+          select: { id: true },
+        });
+        if (!taken) return candidate;
+      }
+    }
+
+    // Fifteen collisions in a row is not luck; stop guessing.
+    return `${base}${Date.now().toString(36)}`;
   }
 }

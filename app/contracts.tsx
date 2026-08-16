@@ -127,13 +127,16 @@ export default function ContractsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Contracts</Text>
-        {/* Routes to the gated screen, which explains why drafting is not
-            built, instead of a toast that explains nothing. */}
-        <TouchableOpacity onPress={() => router.push('/contract-create')} style={s.addBtn}>
-          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
-            <Ionicons name="add" size={20} color="#fff" />
-          </LinearGradient>
-        </TouchableOpacity>
+        {/**
+          * No add button, because drafting is not built.
+          *
+          * This routed to `contract-create`, which is FeatureGated off and
+          * saves nothing — so a live list of real contracts carried a
+          * prominent + that could only ever explain itself. An affordance that
+          * exists to apologise is worse than no affordance: the list is honest
+          * without it, and the button comes back with the flow that fills it.
+          */}
+        <View style={s.addBtn} />
       </View>
 
       {/* Search */}

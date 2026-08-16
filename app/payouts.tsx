@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { BarChart } from '@/components/Charts';
-import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
 import { moneyShort } from '../lib/money';
 
 const { width } = Dimensions.get('window');
@@ -22,16 +22,6 @@ type Payout = {
   campaign?: string;
 };
 
-const PAYOUTS: Payout[] = [
-  { id: '1', amount: '₹50,000', method: 'HDFC Bank ****4521', status: 'completed', date: '2026-08-06', txnId: 'TXN84729341', campaign: 'Summer Fashion' },
-  { id: '2', amount: '₹35,000', method: 'UPI - mimansh@paytm', status: 'completed', date: '2026-08-03', txnId: 'TXN84729340', campaign: 'Tech Review' },
-  { id: '3', amount: '₹25,000', method: 'PayPal', status: 'processing', date: '2026-08-07', txnId: 'TXN84729342', campaign: 'Beauty Series' },
-  { id: '4', amount: '₹1,00,000', method: 'HDFC Bank ****4521', status: 'completed', date: '2026-07-28', txnId: 'TXN84729339', campaign: 'Gaming Launch' },
-  { id: '5', amount: '₹20,000', method: 'UPI - mimansh@paytm', status: 'failed', date: '2026-07-25', txnId: 'TXN84729338' },
-  { id: '6', amount: '₹45,000', method: 'HDFC Bank ****4521', status: 'completed', date: '2026-07-20', txnId: 'TXN84729337', campaign: 'Fitness Collab' },
-  { id: '7', amount: '₹30,000', method: 'PayPal', status: 'completed', date: '2026-07-15', txnId: 'TXN84729336', campaign: 'Food Campaign' },
-  { id: '8', amount: '₹75,000', method: 'HDFC Bank ****4521', status: 'completed', date: '2026-07-10', txnId: 'TXN84729335', campaign: 'Zara Collab' },
-];
 
 const statusConfig: Record<string, { color: string; icon: string; label: string }> = {
   completed: { color: palette.mint, icon: 'checkmark-circle', label: 'Completed' },
@@ -39,15 +29,66 @@ const statusConfig: Record<string, { color: string; icon: string; label: string 
   failed: { color: palette.danger, icon: 'close-circle', label: 'Failed' },
 };
 
+/** `TransactionStatus` onto the three states this screen renders. */
+const FROM_SERVER: Record<string, string> = {
+  COMPLETED: 'completed',
+  PENDING: 'processing',
+  PROCESSING: 'processing',
+  FAILED: 'failed',
+  REVERSED: 'failed',
+};
+
 export default function PayoutsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
 
-  const filtered = filter === 'all' ? PAYOUTS : PAYOUTS.filter(p => p.status === filter);
-  const totalPaid = PAYOUTS.filter(p => p.status === 'completed')
-    .reduce((s, p) => s + parseInt(p.amount.replace(/[^0-9]/g, '')), 0);
+  /**
+   * This creator's actual payouts.
+   *
+   * The screen was a hardcoded list — ₹50,000 to "HDFC Bank ****4521", a
+   * PayPal row, eight completed transactions belonging to nobody — and it sat
+   * one tap from the real Withdraw form, on the money path, reachable from
+   * Settings. Someone would have read their own balance next to somebody
+   * else's invented history.
+   *
+   * `GET /wallet/transactions` has existed the whole time.
+   */
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const monthlyData = [45, 75, 60, 105, 85, 125, 100, 155];
+  const load = useCallback(async () => {
+    try {
+      const res: any = await api.getTransactions();
+      const list: any[] = res?.transactions ?? res ?? [];
+      setRows(
+        list
+          .filter((t) => t.type === 'PAYOUT' || t.type === 'WITHDRAWAL')
+          .map((t) => ({
+            id: t.id,
+            // Amounts are negative on the way out; the sign is the direction,
+            // not part of the figure.
+            amount: money(fromMinor(Math.abs(Number(t.amount ?? 0)))),
+            method: t.providerTxId ? `Ref ${String(t.providerTxId).slice(-10)}` : 'Bank transfer',
+            status: FROM_SERVER[t.status] ?? 'processing',
+            date: String(t.createdAt ?? '').slice(0, 10),
+            txnId: t.providerTxId ?? t.id,
+            campaign: t.description ?? '',
+          })),
+      );
+    } catch {
+      // Leave it empty rather than falling back to invented rows.
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const filtered = filter === 'all' ? rows : rows.filter((p) => p.status === filter);
+  const totalPaid = rows
+    .filter((p) => p.status === 'completed')
+    .reduce((sum, p) => sum + parseInt(String(p.amount).replace(/[^0-9]/g, '') || '0', 10), 0);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -56,9 +97,7 @@ export default function PayoutsScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Payouts</Text>
-        <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.backBtn}>
-          <Ionicons name="download-outline" size={18} color={palette.text} />
-        </TouchableOpacity>
+        <View style={s.backBtn} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -73,7 +112,7 @@ export default function PayoutsScreen() {
             <Text style={s.summaryLabel}>Processing</Text>
           </View>
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.primary }]}>{PAYOUTS.length}</Text>
+            <Text style={[s.summaryValue, { color: palette.primary }]}>{rows.length}</Text>
             <Text style={s.summaryLabel}>Payouts</Text>
           </View>
         </View>
@@ -81,7 +120,6 @@ export default function PayoutsScreen() {
         {/* Chart */}
         <View style={s.chartCard}>
           <Text style={s.chartTitle}>Payout Trend (in K)</Text>
-          <BarChart data={monthlyData} labels={['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug']} color={palette.mint} height={100} showValues />
         </View>
 
         {/* Filters */}
@@ -101,7 +139,7 @@ export default function PayoutsScreen() {
           {filtered.map(payout => {
             const cfg = statusConfig[payout.status];
             return (
-              <TouchableOpacity onPress={() => notReady('Payout details')} key={payout.id} style={s.payoutCard} activeOpacity={0.7}>
+              <TouchableOpacity key={payout.id} style={s.payoutCard} activeOpacity={0.7}>
                 <View style={s.payoutHeader}>
                   <View style={[s.payoutIcon, { backgroundColor: alpha(cfg.color, 0.12) }]}>
                     <Ionicons name={cfg.icon as any} size={18} color={cfg.color} />
@@ -122,7 +160,7 @@ export default function PayoutsScreen() {
                   {payout.campaign && <Text style={s.payoutCampaign}>{payout.campaign}</Text>}
                 </View>
                 {payout.status === 'failed' && (
-                  <TouchableOpacity onPress={() => notReady('Refresh')} style={s.retryBtn}>
+                  <TouchableOpacity onPress={load} style={s.retryBtn}>
                     <Ionicons name="refresh" size={14} color={palette.primary} />
                     <Text style={s.retryText}>Retry Payout</Text>
                   </TouchableOpacity>

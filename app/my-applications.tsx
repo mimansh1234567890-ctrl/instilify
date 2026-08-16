@@ -24,12 +24,29 @@ const STATUS: Record<string, { label: string; colour: string }> = {
   PENDING: { label: 'Waiting to be seen', colour: palette.textDim },
   VIEWED: { label: 'Seen by the brand', colour: palette.blue },
   SHORTLISTED: { label: 'Shortlisted', colour: palette.cyan },
+  // Only true while an offer is actually live — see `labelFor` below.
   NEGOTIATING: { label: 'Offer on the table', colour: palette.amber },
   ACCEPTED: { label: 'Accepted', colour: palette.mint },
   REJECTED: { label: 'Not taken forward', colour: palette.danger },
   WITHDRAWN: { label: 'Withdrawn', colour: palette.textGhost },
   COMPLETED: { label: 'Completed', colour: palette.mint },
 };
+
+/**
+ * NEGOTIATING does not always mean there is something to respond to.
+ *
+ * When a brand withdraws an offer, or the creator declines one, the
+ * application stays NEGOTIATING with no live offer — and the card went on
+ * saying "Offer on the table" with no amount beside it, which is a card that
+ * lies to the person reading it.
+ */
+function labelFor(row: { status: string; offers?: unknown[] }) {
+  const base = STATUS[row.status] ?? STATUS.PENDING;
+  if (row.status === 'NEGOTIATING' && !(row.offers ?? []).length) {
+    return { label: 'Waiting on a new offer', colour: palette.textDim };
+  }
+  return base;
+}
 
 export default function MyApplicationsScreen() {
   const router = useRouter();
@@ -94,7 +111,7 @@ export default function MyApplicationsScreen() {
           </View>
         ) : (
           rows.map((r) => {
-            const status = STATUS[r.status] ?? STATUS.PENDING;
+            const status = labelFor(r);
             const offer = r.offers?.[0];
             const invited = !!r.invitedBy;
             return (
@@ -103,10 +120,26 @@ export default function MyApplicationsScreen() {
                 activeOpacity={0.85}
                 style={s.card}
                 onPress={() =>
-                  router.push({
-                    pathname: '/negotiate',
-                    params: { applicationId: r.id, title: r.campaign?.title ?? 'Negotiation' },
-                  })
+                  /**
+                   * Where the row goes depends on where the deal is.
+                   *
+                   * Every row opened the negotiation, including accepted,
+                   * rejected and completed ones — so a creator whose price was
+                   * settled tapped their own deal and landed on a screen with
+                   * nothing to do, and a rejected application still opened an
+                   * offer composer.
+                   */
+                  router.push(
+                    r.status === 'ACCEPTED' || r.status === 'COMPLETED'
+                      ? {
+                          pathname: '/campaign-detail',
+                          params: { id: String(r.campaign?.id ?? r.campaignId ?? '') },
+                        }
+                      : {
+                          pathname: '/negotiate',
+                          params: { applicationId: r.id, title: r.campaign?.title ?? 'Negotiation' },
+                        },
+                  )
                 }>
                 {invited && (
                   <View style={s.invitedRow}>

@@ -475,3 +475,49 @@ describe('changePassword', () => {
     );
   });
 });
+
+/**
+ * Two people with the same first name can both sign up.
+ *
+ * The handle was `firstname` + `Math.random() * 999` with no uniqueness check,
+ * so a collision came back as a P2002 out of `user.create` and reached the
+ * person signing up as "That already exists" — which reads as "your email is
+ * taken" and has no fix they can perform. Found by running a verification
+ * script twice.
+ */
+describe('handle generation', () => {
+  const registration = { name: 'Priya Sharma', email: 'priya2@example.com', password: 'password123', role: 'CREATOR' };
+
+  it('skips a handle that is already taken', async () => {
+    const { service, prisma } = makeService({ user: null });
+    // First two candidates exist, the third is free.
+    let seen = 0;
+    prisma.user.findUnique.mockImplementation(async () => (++seen <= 2 ? { id: 'someone' } : null));
+
+    await service.register(registration as never);
+
+    const handle = prisma.user.create.mock.calls[0][0].data.handle;
+    expect(handle).toMatch(/^priya\d+$/);
+    expect(prisma.user.findUnique).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up guessing rather than failing the signup', async () => {
+    // Every candidate taken. A signup must still complete.
+    const { service, prisma } = makeService({ user: null });
+    prisma.user.findUnique.mockResolvedValue({ id: 'someone' });
+
+    await service.register(registration as never);
+
+    expect(prisma.user.create).toHaveBeenCalled();
+    expect(prisma.user.create.mock.calls[0][0].data.handle).toMatch(/^priya/);
+  });
+
+  it('falls back to the email when there is no usable name', async () => {
+    const { service, prisma } = makeService({ user: null });
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await service.register({ ...registration, name: '···' } as never);
+
+    expect(prisma.user.create.mock.calls[0][0].data.handle).toMatch(/^priya2\d+$/);
+  });
+});

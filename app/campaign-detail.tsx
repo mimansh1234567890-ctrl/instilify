@@ -12,6 +12,7 @@ import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import { money, moneyShort, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
+import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import * as Haptics from 'expo-haptics';
 
@@ -31,6 +32,7 @@ export default function CampaignDetailScreen() {
   const { id } = useLocalSearchParams();
   const [activeTab, setActiveTab] = useState<'overview' | 'milestones' | 'creators'>('overview');
   const { canRunCampaigns } = useRole();
+  const { user } = useAuth();
   const [releasingId, setReleasingId] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [fundingId, setFundingId] = useState<string | null>(null);
@@ -461,6 +463,30 @@ export default function CampaignDetailScreen() {
             </View>
           </View>
         )}
+
+        {/**
+          * Apply, on the screen that describes the job.
+          *
+          * Apply Now existed only as a small control on the marketplace *list*
+          * card. A creator who tapped a campaign to read the brief — the
+          * obvious thing to do before applying — landed on a screen with no way
+          * to apply at all, and had to know to go back and find the button they
+          * had scrolled past.
+          */}
+        {activeTab === 'overview' &&
+          !canRunCampaigns &&
+          (remote?.status === 'ACTIVE' || remote?.status === 'REVIEW') &&
+          !applications.some((a: any) => a.creatorId === user?.id) && (
+            <TouchableOpacity
+              style={s.applyCta}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                router.push({ pathname: '/campaign-apply', params: { id: String(id) } });
+              }}>
+              <Ionicons name="paper-plane" size={18} color="#fff" />
+              <Text style={s.applyCtaText}>Apply to this campaign</Text>
+            </TouchableOpacity>
+          )}
 
         {/* One page both sides can point at. Offered as soon as a price is
             agreed, because that is when "what did we actually say" starts
@@ -950,6 +976,12 @@ const s = StyleSheet.create({
   pendingBody: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 3 },
   pendingBtn: { marginTop: 10, alignSelf: 'flex-start' },
   pendingBtnText: { color: palette.primary, fontSize: 13, fontWeight: '700' },
+  applyCta: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    marginHorizontal: spacing.lg, marginTop: spacing.md,
+    paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary,
+  },
+  applyCtaText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   rebookCta: {
     flexDirection: 'row',
     alignItems: 'center',

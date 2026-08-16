@@ -115,6 +115,18 @@ export type Notification = {
   body: string;
   time: string;
   read: boolean;
+  /**
+   * What the notification is *about*.
+   *
+   * The server has always attached this — `{ applicationId, campaignId,
+   * escrowId, milestoneId }` — and the client dropped it on the way in, so
+   * every notification could only ever open a modal repeating its own text.
+   * Being told "a brand wants to work with you" and having no way to reach the
+   * offer is barely a notification at all.
+   */
+  data?: Record<string, unknown>;
+  /** The provider's own type, which is more specific than the filter chip. */
+  serverType?: string;
 };
 
 /** Filter chip label -> the types it admits. `All` admits everything. */

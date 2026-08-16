@@ -121,6 +121,29 @@ export class MilestonesService {
       metadata: { creatorId },
       ...ctx,
     });
+
+    /**
+     * Being given work is worth being told about.
+     *
+     * This wrote an audit row and nothing else, so a brand assigned a milestone
+     * and the creator found out by opening the campaign and noticing — if they
+     * thought to look. Every other deal transition notifies; this one, which is
+     * the moment a creator is actually asked to do something, did not.
+     *
+     * The ids go on the notification so a tap opens the work rather than a
+     * restatement of the sentence.
+     */
+    await this.notifier.notify({
+      userId: creatorId,
+      key: `milestone.assigned:${id}`,
+      type: NotificationType.MILESTONE,
+      title: 'You have been given work',
+      body: `${updated.title} is yours on this campaign${
+        updated.dueDate ? `, due ${new Date(updated.dueDate).toLocaleDateString('en-IN')}` : ''
+      }.`,
+      data: { milestoneId: id, campaignId: updated.campaignId },
+    });
+
     return updated;
   }
 

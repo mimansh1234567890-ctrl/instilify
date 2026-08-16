@@ -150,7 +150,7 @@ export default function SettingsScreen() {
           {/* "Visa •••• 4242" was invented. There is no stored card: a brand
               pays through the provider's checkout each time, and a creator is
               paid to the beneficiary they registered. */}
-          <SettingRow item={{ icon: 'card-outline', label: 'Payout account', sublabel: 'Where your earnings are sent', type: 'link', onPress: () => router.push('/payouts') }} />
+          <SettingRow item={{ icon: 'card-outline', label: 'Payout account', sublabel: 'Where your earnings are sent', type: 'link', onPress: () => router.push('/payout-account') }} />
           <SettingRow item={{ icon: 'business-outline', label: 'Organization', sublabel: 'Manage team & billing', type: 'link' }} />
         </View>
 

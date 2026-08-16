@@ -14,6 +14,8 @@ type ServerNotification = {
   body: string;
   read: boolean;
   createdAt: string;
+  /** `{ applicationId, campaignId, escrowId, milestoneId, … }` — see below. */
+  data?: Record<string, unknown> | null;
 };
 
 /** Prisma's nine NotificationType values onto the five filter chips. */
@@ -23,7 +25,10 @@ const TYPE_MAP: Record<string, NotifType> = {
   CAMPAIGN: 'campaign',
   MILESTONE: 'campaign',
   CONTRACT: 'campaign',
-  APPLICATION: 'social',
+  // An invitation or an application is about a campaign, not a social event —
+  // it was landing under the "social" chip beside chat messages.
+  APPLICATION: 'campaign',
+  OFFER: 'campaign',
   MESSAGE: 'social',
   REVIEW: 'social',
   SYSTEM: 'system',
@@ -47,12 +52,17 @@ function fromServer(n: ServerNotification): Notification {
     body: n.body,
     time: ago(n.createdAt),
     read: n.read,
+    // Kept, so a tap can reach the thing the notification is about.
+    data: n.data ?? undefined,
+    serverType: n.type,
   };
 }
 
 type NotificationsState = {
   notifications: Notification[];
   unreadCount: number;
+  /** Refetch. The list was otherwise frozen until the process restarted. */
+  reload: () => void;
   markRead: (id: string) => void;
   markAllRead: () => void;
   source: 'loading' | 'server' | 'offline';
@@ -69,6 +79,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     seed
   );
   const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+  const [nonce, setNonce] = useState(0);
+
+  /**
+   * Fetched once per session was the whole story: the list and the badge were
+   * frozen until the process restarted, so an invitation that arrived while
+   * the app was open simply never appeared. `reload` lets the notifications
+   * screen refetch when it comes into view.
+   */
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +105,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user?.email]);
+  }, [user?.email, nonce]);
 
   const markRead = useCallback(
     (id: string) => {
@@ -141,8 +160,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const unreadCount = serverUnread ?? localUnread;
 
   const value = useMemo<NotificationsState>(
-    () => ({ notifications, unreadCount, markRead, markAllRead, source }),
-    [notifications, unreadCount, markRead, markAllRead, source]
+    () => ({ notifications, unreadCount, markRead, markAllRead, source, reload }),
+    [notifications, unreadCount, markRead, markAllRead, source, reload]
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

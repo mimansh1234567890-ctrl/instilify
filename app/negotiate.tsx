@@ -21,6 +21,7 @@ import { alpha, palette } from '@/constants/theme';
 import { api, ApiError, Offer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
+import { useRole } from '@/lib/useRole';
 
 /**
  * Where the price is actually agreed.
@@ -43,7 +44,9 @@ export default function NegotiateScreen() {
 
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
+  const { canRunCampaigns } = useRole();
   const [refreshing, setRefreshing] = useState(false);
+  const [application, setApplication] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -57,6 +60,15 @@ export default function NegotiateScreen() {
     }
     try {
       setOffers(await api.getOffers(applicationId));
+      // The campaign this negotiation belongs to, so a settled price has
+      // somewhere to send both parties. Best-effort: a failure here must not
+      // break the negotiation itself.
+      try {
+        const app: any = await api.getApplication(applicationId);
+        setApplication(app);
+      } catch {
+        // Reading it also marks it VIEWED for the brand; neither is essential.
+      }
       setError(null);
     } catch (err) {
       setError(
@@ -87,6 +99,7 @@ export default function NegotiateScreen() {
   const live = offers.find((o) => o.status === 'PENDING') ?? null;
   const mine = live?.proposedById === user?.id;
   const settled = offers.find((o) => o.status === 'ACCEPTED') ?? null;
+  const campaignId = application?.campaign?.id ?? application?.campaignId ?? null;
 
   const act = async (fn: () => Promise<unknown>, success: string) => {
     setBusy(true);
@@ -166,17 +179,41 @@ export default function NegotiateScreen() {
             />
           }>
           {settled ? (
-            <View style={s.agreed}>
-              <Ionicons name="checkmark-circle" size={20} color={palette.mint} />
-              <View style={{ flex: 1 }}>
-                <Text style={s.agreedLabel}>Agreed price</Text>
-                <Text style={s.agreedAmount}>{money(fromMinor(Number(settled.amount)))}</Text>
-                <Text style={s.agreedNote}>
-                  The escrow must be funded at exactly this amount, and the contract has to say the
-                  same number.
-                </Text>
+            <>
+              <View style={s.agreed}>
+                <Ionicons name="checkmark-circle" size={20} color={palette.mint} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.agreedLabel}>Agreed price</Text>
+                  <Text style={s.agreedAmount}>{money(fromMinor(Number(settled.amount)))}</Text>
+                  <Text style={s.agreedNote}>
+                    The escrow is funded at exactly this amount. Nothing is released until the work
+                    is approved.
+                  </Text>
+                </View>
               </View>
-            </View>
+
+              {/**
+                * Somewhere to go next.
+                *
+                * This screen ended here: a settled price, a sentence about
+                * escrow, and no button. Both parties had to guess the next URL
+                * — the brand to fund, the creator to find the work — so the
+                * moment a deal was agreed was the moment the app stopped
+                * helping.
+                */}
+              {campaignId && (
+                <TouchableOpacity
+                  style={s.nextBtn}
+                  onPress={() =>
+                    router.push({ pathname: '/campaign-detail', params: { id: String(campaignId) } })
+                  }>
+                  <Ionicons name="arrow-forward-circle" size={18} color="#fff" />
+                  <Text style={s.nextBtnText}>
+                    {canRunCampaigns ? 'Go to campaign to fund it' : 'Open the campaign'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
           ) : live ? (
             <View style={s.liveCard}>
               <Text style={s.liveLabel}>
@@ -331,6 +368,11 @@ const s = StyleSheet.create({
   },
   agreedLabel: { color: palette.mint, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
   agreedAmount: { color: palette.text, fontSize: 28, fontWeight: '800', marginTop: 2 },
+  nextBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    marginTop: 14, paddingVertical: 14, borderRadius: 12, backgroundColor: palette.primary,
+  },
+  nextBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   agreedNote: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 6 },
 
   liveCard: {

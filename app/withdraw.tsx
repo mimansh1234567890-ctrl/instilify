@@ -232,7 +232,7 @@ export default function WithdrawScreen() {
                 </Text>
               </View>
               {!connected && (
-                <TouchableOpacity onPress={() => router.push('/payouts')}>
+                <TouchableOpacity onPress={() => router.push('/payout-account')}>
                   <Text style={s.addAccount}>Add</Text>
                 </TouchableOpacity>
               )}

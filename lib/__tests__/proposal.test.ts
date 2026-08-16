@@ -136,3 +136,55 @@ describe('a campaign created as Active is actually published', () => {
     expect(app('../lib/campaigns.tsx')).toMatch(/status: TO_SERVER_STATUS/);
   });
 });
+
+describe('the screens after a deal is agreed', () => {
+  it('gives a settled negotiation somewhere to go', () => {
+    // The screen ended at "Agreed price" with no button, so both parties had
+    // to guess the next URL — the brand to fund, the creator to find the work.
+    expect(app('negotiate.tsx')).toMatch(/pathname: '\/campaign-detail'/);
+  });
+
+  it('does not send an accepted application back to the offer composer', () => {
+    const inbox = app('my-applications.tsx');
+    expect(inbox).toMatch(/r\.status === 'ACCEPTED' \|\| r\.status === 'COMPLETED'/);
+  });
+
+  it('stops claiming an offer is on the table when none is live', () => {
+    // Declining leaves the application NEGOTIATING with no offer, and the card
+    // went on saying "Offer on the table" with no amount beside it.
+    expect(app('my-applications.tsx')).toMatch(/Waiting on a new offer/);
+  });
+
+  it('lets a creator apply from the screen that describes the job', () => {
+    expect(app('campaign-detail.tsx')).toMatch(/Apply to this campaign/);
+  });
+
+  it('will not offer to fund an amount nobody agreed', () => {
+    // It used to fall back to the asking rate, then the whole campaign budget.
+    const detail = app('campaign-detail.tsx');
+    expect(detail).toMatch(/const minor = Number\(app\.agreedAmount \?\? 0\);/);
+  });
+
+  it('reloads screens when they come back into view', () => {
+    // There was not one useFocusEffect in the app, so the other party's action
+    // was invisible until the screen was destroyed and remounted.
+    for (const f of ['campaign-detail.tsx', 'my-applications.tsx', 'negotiate.tsx', 'notifications.tsx']) {
+      expect(app(f)).toMatch(/useFocusEffect/);
+    }
+  });
+
+  it('shows real payouts, not an invented history', () => {
+    // Asserted on the seed array, not on the words: the comment explaining
+    // what was removed names the old rows, and grepping prose is exactly the
+    // habit that let the unreachable Send Proposal ship green.
+    const payouts = app('payouts.tsx');
+    expect(payouts).toMatch(/api\.getTransactions\(\)/);
+    expect(payouts).not.toMatch(/const PAYOUTS/);
+    expect(payouts).not.toMatch(/txnId: 'TXN/);
+  });
+
+  it('sends the payout links to the screen that registers an account', () => {
+    expect(app('settings.tsx')).toMatch(/'\/payout-account'/);
+    expect(app('withdraw.tsx')).toMatch(/'\/payout-account'/);
+  });
+});

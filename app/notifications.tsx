@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
 import { alpha, palette } from '@/constants/theme';
+import { routeFor } from '@/lib/notificationRoute';
 import { useNotifications } from '@/lib/notifications';
 
 const typeConfig: Record<NotifType, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
@@ -25,7 +26,11 @@ export default function NotificationsScreen() {
 
   // Read state lives in a provider, not a module constant — otherwise tapping
   // a notification (or "Mark all read") could never change anything.
-  const { notifications: items, unreadCount, markRead, markAllRead } = useNotifications();
+  const { notifications: items, unreadCount, markRead, markAllRead, reload } = useNotifications();
+
+  // Refetched when the screen opens: an invitation that arrived while the app
+  // was already running never showed up otherwise.
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
   const [filter, setFilter] = useState('All');
 
   // The filter chips previously set state that the list never consulted.
@@ -36,6 +41,22 @@ export default function NotificationsScreen() {
 
   const open = (item: Notification) => {
     markRead(item.id);
+
+    /**
+     * Land on the thing it is about, not a repeat of the text.
+     *
+     * Every notification used to open a modal restating itself with a close
+     * button — so "a brand wants to work with you" had no route to the offer,
+     * and "your work was approved" had no route to the work. The ids were on
+     * the server payload the whole time.
+     */
+    const route = routeFor(item);
+    if (route) {
+      router.push(route as never);
+      return;
+    }
+
+    // Nothing to open — a system message, say. The text is the whole content.
     router.push({
       pathname: '/modal',
       params: {
