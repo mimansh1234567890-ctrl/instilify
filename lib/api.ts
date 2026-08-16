@@ -359,8 +359,22 @@ class ApiClient {
   applyCampaign(id: string, pitch: string, rate?: number) {
     return this.request(`/campaigns/${id}/apply`, { method: 'POST', body: { pitch, proposedRate: rate } });
   }
-  updateApplication(appId: string, status: string) {
-    return this.request(`/campaigns/applications/${appId}`, { method: 'PUT', body: { status } });
+  /** The brand's private note on an applicant. */
+  setApplicationNote(appId: string, note: string) {
+    return this.request(`/campaigns/applications/${appId}/note`, { method: 'PUT', body: { note } });
+  }
+
+  /**
+   * `reason` is the brand's own words, sent to the creator with a rejection.
+   *
+   * A creator who is turned down silently learns nothing and remembers the
+   * platform as the place that ignored them.
+   */
+  updateApplication(appId: string, status: string, reason?: string) {
+    return this.request(`/campaigns/applications/${appId}`, {
+      method: 'PUT',
+      body: { status, ...(reason ? { reason } : {}) },
+    });
   }
 
   // ── Chat ──
@@ -673,9 +687,17 @@ class ApiClient {
     maxRate?: number;
     minFollowers?: number;
     verified?: boolean;
+    /** `ContentPlatform` values. Repeatable. */
+    platforms?: string[];
     page?: number;
   }) {
-    const qs = new URLSearchParams(params as any).toString();
+    // `URLSearchParams` turns an array into "a,b", which is what the server's
+    // pipe parses back — building it by hand would send "platforms=a&b".
+    const qs = new URLSearchParams(
+      Object.entries(params ?? {})
+        .filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0))
+        .map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)]),
+    ).toString();
     return this.request(`/discover/creators${qs ? `?${qs}` : ''}`);
   }
   aiMatch(brief: string, niche?: string) {

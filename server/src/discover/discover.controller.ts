@@ -18,9 +18,26 @@ export class DiscoverController {
     @Query('minFollowers') minFollowers?: number,
     @Query('maxRate') maxRate?: number,
     @Query('verified') verified?: boolean,
+    /**
+     * Comma-separated `ContentPlatform` values.
+     *
+     * The service has filtered on platforms since it was written and the
+     * controller never accepted the parameter, so the one filter a brand asks
+     * for first — "who actually posts on Instagram" — could not be sent.
+     */
+    @Query('platforms') platforms?: string,
     @Query('page') page?: number,
   ) {
-    return this.discoverService.searchCreators({ query, niche, category, minFollowers, maxRate, verified, page });
+    return this.discoverService.searchCreators({
+      query,
+      niche,
+      category,
+      minFollowers,
+      maxRate,
+      verified,
+      platforms: platforms ? platforms.split(',').filter(Boolean) : undefined,
+      page,
+    });
   }
 
   @Post('ai-match')

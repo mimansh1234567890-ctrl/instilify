@@ -581,7 +581,34 @@ export class CampaignsService {
     ApplicationStatus.REJECTED,
   ];
 
-  async updateApplication(id: string, brandId: string, status: ApplicationStatus) {
+  /**
+   * The brand's private note on an applicant.
+   *
+   * `brandNotes` has been a column since the schema was written with nothing
+   * reading or writing it. A brand working through twenty pitches has nowhere
+   * to record "good fit, wrong price" — so by the time they reach the bottom of
+   * the list they have forgotten the top of it, and the usual outcome is
+   * accepting the first two and ghosting the rest.
+   *
+   * Private to the brand: `findById` only returns the full application list to
+   * the campaign's owner, and a creator sees their own row without it.
+   */
+  async setApplicationNote(id: string, brandId: string, note: string) {
+    const app = await this.prisma.campaignApplication.findUnique({
+      where: { id },
+      include: { campaign: { select: { brandId: true } } },
+    });
+    if (!app) throw new NotFoundException('Application not found');
+    if (app.campaign.brandId !== brandId) throw new ForbiddenException();
+
+    return this.prisma.campaignApplication.update({
+      where: { id },
+      data: { brandNotes: note.slice(0, 2000) },
+      select: { id: true, brandNotes: true },
+    });
+  }
+
+  async updateApplication(id: string, brandId: string, status: ApplicationStatus, reason?: string) {
     const app = await this.prisma.campaignApplication.findUnique({
       where: { id },
       include: { campaign: true },
@@ -662,7 +689,24 @@ export class CampaignsService {
         });
       }
 
-      const updated = await tx.campaignApplication.update({ where: { id }, data: { status } });
+      /**
+       * A rejection with a reason is a different product to a silent one.
+       *
+       * A creator who is turned down learns nothing, applies to the next thing
+       * exactly as badly, and remembers the platform as the place that ignored
+       * them. The reason is optional and stored on the application; it is the
+       * brand's words, so it goes out with the notification rather than being
+       * summarised.
+       */
+      const updated = await tx.campaignApplication.update({
+        where: { id },
+        data: {
+          status,
+          ...(status === ApplicationStatus.REJECTED && reason?.trim()
+            ? { rejectionReason: reason.trim().slice(0, 500) }
+            : {}),
+        },
+      });
       await this.audit.recordIn(tx, {
         userId: brandId,
         action: `application.${status.toLowerCase()}`,
@@ -670,6 +714,41 @@ export class CampaignsService {
         resourceId: id,
         changes: { before: { status: app.status }, after: { status } },
       });
+      return updated;
+    }).then(async (updated) => {
+      /**
+       * Being shortlisted or turned down is news.
+       *
+       * Only acceptance notified, so a creator who was rejected heard nothing
+       * and one who was shortlisted heard nothing — which trains people to
+       * keep opening the app to check, and teaches them that most applications
+       * simply vanish. Outside the transaction because a notification failing
+       * must not roll back a decision the brand has made.
+       */
+      const message =
+        status === ApplicationStatus.SHORTLISTED
+          ? {
+              title: 'You have been shortlisted',
+              body: `${app.campaign.title} — the brand is considering you. They may send an offer next.`,
+            }
+          : status === ApplicationStatus.REJECTED
+            ? {
+                title: 'Not taken forward',
+                body: reason?.trim()
+                  ? `${app.campaign.title}: ${reason.trim()}`
+                  : `${app.campaign.title} has gone with someone else this time.`,
+              }
+            : null;
+
+      if (message) {
+        await this.notifier.notify({
+          userId: app.creatorId,
+          key: `application.${status.toLowerCase()}:${id}`,
+          type: NotificationType.APPLICATION,
+          ...message,
+          data: { applicationId: id, campaignId: app.campaignId },
+        });
+      }
       return updated;
     });
   }

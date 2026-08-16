@@ -1,8 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator, View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
-  Share,
-} from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -177,14 +174,21 @@ export default function CampaignDetailScreen() {
    * The server claims the campaign's slot inside a transaction, so a full
    * campaign answers "no places left" rather than quietly over-accepting.
    */
-  const decide = async (app: any, status: 'ACCEPTED' | 'REJECTED') => {
+  const decide = async (app: any, status: 'ACCEPTED' | 'REJECTED' | 'SHORTLISTED', reason?: string) => {
     setDecidingId(app.id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      await api.updateApplication(app.id, status);
+      await api.updateApplication(app.id, status, reason);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', status === 'ACCEPTED' ? 'Creator accepted' : 'Application declined',
-        app.creator?.name ?? 'The creator');
+      showToast(
+        'success',
+        status === 'ACCEPTED'
+          ? 'Creator accepted'
+          : status === 'SHORTLISTED'
+            ? 'Shortlisted'
+            : 'Application declined',
+        app.creator?.name ?? 'The creator',
+      );
       setRemote(await api.getCampaign(String(id)));
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -801,6 +805,23 @@ export default function CampaignDetailScreen() {
                     </TouchableOpacity>
                   )}
 
+                  {/* Shortlist: "interested, not decided".
+                      The status has always been brand-settable and the UI only
+                      ever sent ACCEPTED or REJECTED, so a brand working through
+                      twenty pitches had two buttons and no middle — which is
+                      why the usual outcome is accepting the first two and
+                      ghosting the rest. */}
+                  {canRunCampaigns && pending && app.status !== 'SHORTLISTED' && (
+                    <TouchableOpacity
+                      onPress={() => decide(app, 'SHORTLISTED')}
+                      disabled={busy}
+                      activeOpacity={0.85}
+                      style={[s.decideBtn, s.shortlistBtn]}>
+                      <Ionicons name="bookmark-outline" size={14} color={palette.cyan} />
+                      <Text style={[s.decideText, { color: palette.cyan }]}>Shortlist</Text>
+                    </TouchableOpacity>
+                  )}
+
                   {/* Deciding on an application is the step between a pitch and
                       a paid deal, and there was no way to do it: the API had
                       existed the whole time with nothing calling it. */}
@@ -830,8 +851,28 @@ export default function CampaignDetailScreen() {
 
                   {canRunCampaigns && pending && (
                     <View style={s.decideRow}>
+                      {/* Declining used to be silent and final. The creator
+                          heard nothing, learned nothing, and applied to the
+                          next thing exactly as badly. A reason is optional —
+                          the point is that it is offered. */}
                       <TouchableOpacity
-                        onPress={() => decide(app, 'REJECTED')}
+                        onPress={() =>
+                          Alert.prompt
+                            ? Alert.prompt(
+                                'Decline this application',
+                                'Tell them why, if you can. It goes to them as you write it.',
+                                [
+                                  { text: 'Cancel', style: 'cancel' },
+                                  {
+                                    text: 'Decline',
+                                    style: 'destructive',
+                                    onPress: (reason?: string) => decide(app, 'REJECTED', reason),
+                                  },
+                                ],
+                                'plain-text',
+                              )
+                            : decide(app, 'REJECTED')
+                        }
                         disabled={busy}
                         activeOpacity={0.85}
                         style={[s.decideBtn, s.rejectBtn]}>
@@ -1059,6 +1100,10 @@ const s = StyleSheet.create({
   addWorkText: { color: palette.primary, fontSize: 14, fontWeight: '600' },
   negotiateBtn: { backgroundColor: alpha(palette.primary, 0.12), marginTop: 10 },
   acceptBtn: { backgroundColor: alpha(palette.mint, 0.12), borderColor: alpha(palette.mint, 0.3) },
+  shortlistBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: alpha(palette.cyan, 0.12),
+  },
   rejectBtn: { backgroundColor: palette.surfaceRaised, borderColor: 'transparent' },
   decideText: { fontSize: 13, fontWeight: '700' },
   creatorRow: {

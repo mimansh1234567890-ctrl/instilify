@@ -82,8 +82,14 @@ class ApplyDto {
   @IsOptional() @IsInt() @Min(0) proposedRate?: number;
 }
 
+class ApplicationNoteDto {
+  @IsString() @Length(0, 2000) note: string;
+}
+
 class ApplicationStatusDto {
   @IsEnum(ApplicationStatus) status: ApplicationStatus;
+  /** The brand's own words, sent to the creator with the rejection. */
+  @IsOptional() @IsString() @Length(0, 500) reason?: string;
 }
 
 class MilestoneDto {
@@ -191,7 +197,21 @@ export class CampaignsController {
   @Roles(UserRole.BRAND)
   @Put('applications/:appId')
   async updateApplication(@Param('appId') appId: string, @Req() req: any, @Body() body: ApplicationStatusDto) {
-    return this.campaignsService.updateApplication(appId, req.user.id, body.status);
+    return this.campaignsService.updateApplication(appId, req.user.id, body.status, body.reason);
+  }
+
+  /**
+   * A private note on an applicant.
+   *
+   * `brandNotes` has been a column with nothing reading or writing it. A brand
+   * working through twenty pitches had nowhere to put "good fit, wrong price",
+   * so by the bottom of the list they had forgotten the top of it.
+   */
+  @Roles(UserRole.BRAND)
+  @Put('applications/:appId/note')
+  @ApiOperation({ summary: "The brand's private note on an applicant" })
+  async setApplicationNote(@Param('appId') appId: string, @Req() req: any, @Body() body: ApplicationNoteDto) {
+    return this.campaignsService.setApplicationNote(appId, req.user.id, body.note);
   }
 
   @Roles(UserRole.BRAND)

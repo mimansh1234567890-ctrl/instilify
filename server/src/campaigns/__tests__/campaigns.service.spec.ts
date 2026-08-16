@@ -332,13 +332,13 @@ describe('updateApplication keeps the slot count honest', () => {
     // against a column that was always zero — a one-slot campaign could
     // accept every applicant.
     const { service, tx } = makeService({ application });
-    await service.updateApplication('app-1', BRAND_ID, ApplicationStatus.ACCEPTED);
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.ACCEPTED);
     expect(tx.campaign.updateMany.mock.calls[0][0].data).toEqual({ acceptedCount: { increment: 1 } });
   });
 
   it('claims the slot conditionally, so two accepts cannot both take the last one', async () => {
     const { service, tx } = makeService({ application });
-    await service.updateApplication('app-1', BRAND_ID, ApplicationStatus.ACCEPTED);
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.ACCEPTED);
     expect(tx.campaign.updateMany.mock.calls[0][0].where).toEqual({
       id: 'camp-1',
       acceptedCount: { lt: 1 },
@@ -348,7 +348,7 @@ describe('updateApplication keeps the slot count honest', () => {
   it('refuses the acceptance when the campaign is already full', async () => {
     const { service, tx } = makeService({ application, slotClaimed: 0 });
     await expect(
-      service.updateApplication('app-1', BRAND_ID, ApplicationStatus.ACCEPTED),
+      service.updateApplication('app-1', BRAND, ApplicationStatus.ACCEPTED),
     ).rejects.toThrow('no places left');
     expect(tx.campaignApplication.update).not.toHaveBeenCalled();
   });
@@ -360,20 +360,20 @@ describe('updateApplication keeps the slot count honest', () => {
     const accepted = { ...application, status: ApplicationStatus.ACCEPTED };
     const { service } = makeService({ application: accepted, liveEscrow: { id: 'esc-1', status: 'FUNDED' } } as never);
     await expect(
-      service.updateApplication('app-1', BRAND_ID, ApplicationStatus.REJECTED),
+      service.updateApplication('app-1', BRAND, ApplicationStatus.REJECTED),
     ).rejects.toThrow(/held in escrow/i);
   });
 
   it('gives the slot back when an acceptance is withdrawn', async () => {
     const accepted = { ...application, status: ApplicationStatus.ACCEPTED };
     const { service, tx } = makeService({ application: accepted });
-    await service.updateApplication('app-1', BRAND_ID, ApplicationStatus.REJECTED);
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.REJECTED);
     expect(tx.campaign.update.mock.calls[0][0].data).toEqual({ acceptedCount: { decrement: 1 } });
   });
 
   it('does not move the count for status changes that are not about acceptance', async () => {
     const { service, tx } = makeService({ application });
-    await service.updateApplication('app-1', BRAND_ID, ApplicationStatus.SHORTLISTED);
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.SHORTLISTED);
     expect(tx.campaign.updateMany).not.toHaveBeenCalled();
     expect(tx.campaign.update).not.toHaveBeenCalled();
   });
@@ -654,5 +654,84 @@ describe('creating a campaign with a brief', () => {
     expect(prisma.campaign.update.mock.calls[0][0].data.deliverables).toEqual([
       { format: 'YouTube video', quantity: 1 },
     ]);
+  });
+});
+
+/**
+ * Working through twenty pitches.
+ *
+ * A vertical list with Accept and Reject is the whole applicant product today,
+ * so a brand with real volume accepts the first two and ghosts the rest — and
+ * the rejected creator learns nothing and remembers the platform as the place
+ * that ignored them. SHORTLISTED has always been settable and brandNotes has
+ * always been a column; neither was reachable.
+ */
+describe('processing applicants', () => {
+  const pending = {
+    id: 'app-1',
+    creatorId: CREATOR,
+    status: ApplicationStatus.PENDING,
+    campaignId: 'camp-1',
+    campaign: { id: 'camp-1', brandId: BRAND, title: 'Launch', maxCreators: 5, acceptedCount: 0 },
+  };
+
+  it('tells a creator they were shortlisted', async () => {
+    const { service, notifier } = makeService({ application: pending });
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.SHORTLISTED);
+    expect(notifier.notify.mock.calls[0][0]).toMatchObject({
+      userId: CREATOR,
+      title: 'You have been shortlisted',
+    });
+  });
+
+  it('tells a creator they were turned down', async () => {
+    const { service, notifier } = makeService({ application: pending });
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.REJECTED);
+    expect(notifier.notify.mock.calls[0][0].title).toBe('Not taken forward');
+  });
+
+  it("passes on the brand's reason rather than summarising it", async () => {
+    const { service, notifier, tx } = makeService({ application: pending });
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.REJECTED, 'Rate is above our budget');
+    expect(tx.campaignApplication.update.mock.calls[0][0].data.rejectionReason).toBe(
+      'Rate is above our budget',
+    );
+    expect(notifier.notify.mock.calls[0][0].body).toMatch(/Rate is above our budget/);
+  });
+
+  it('does not store a reason on an acceptance', async () => {
+    const { service, tx } = makeService({ application: pending });
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.ACCEPTED, 'ignored');
+    expect(tx.campaignApplication.update.mock.calls[0][0].data.rejectionReason).toBeUndefined();
+  });
+
+  it('carries the ids so the notification can be opened', async () => {
+    const { service, notifier } = makeService({ application: pending });
+    await service.updateApplication('app-1', BRAND, ApplicationStatus.SHORTLISTED);
+    expect(notifier.notify.mock.calls[0][0].data).toMatchObject({ applicationId: 'app-1' });
+  });
+});
+
+describe('a private note on an applicant', () => {
+  const noted = {
+    id: 'app-1',
+    creatorId: CREATOR,
+    status: ApplicationStatus.PENDING,
+    campaign: { brandId: BRAND },
+  };
+
+  it('saves it for the campaign owner', async () => {
+    const { service, prisma } = makeService({ application: noted });
+    await service.setApplicationNote('app-1', BRAND, 'Good fit, wrong price');
+    expect(prisma.campaignApplication.update.mock.calls[0][0].data.brandNotes).toBe(
+      'Good fit, wrong price',
+    );
+  });
+
+  it('refuses a brand who does not own the campaign', async () => {
+    const { service } = makeService({ application: noted });
+    await expect(
+      service.setApplicationNote('app-1', 'another-brand', 'nosy'),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

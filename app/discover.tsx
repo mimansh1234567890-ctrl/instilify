@@ -14,6 +14,15 @@ import { alpha, gradients, palette } from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
 
 const { width } = Dimensions.get('window');
+
+/** `ContentPlatform`, labelled the way a person says it. */
+const DISCOVER_PLATFORMS = [
+  { value: 'INSTAGRAM', label: 'Instagram' },
+  { value: 'YOUTUBE', label: 'YouTube' },
+  { value: 'TIKTOK', label: 'TikTok' },
+  { value: 'TWITTER', label: 'X' },
+  { value: 'LINKEDIN', label: 'LinkedIn' },
+];
 const CARD_W = (width - 52) / 2;
 
 /** "4.8%" -> 4.8, for the AI-match sort. */
@@ -92,6 +101,21 @@ export default function DiscoverScreen() {
   const [creators, setCreators] = useState<Creator[]>([]);
   const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
   const [maxRate, setMaxRate] = useState('');
+  /**
+   * The filters the server has always had.
+   *
+   * `searchCreators` supports platform, minimum followers and verified-only —
+   * the UI sent three of seven, so a brand staffing a campaign could ask for
+   * "fashion under ₹15,000" and nothing else. Sourcing ten people out of a
+   * large pool is the first thing a brand does and the thing that decides
+   * whether they post a second campaign.
+   */
+  const [platforms, setPlatforms] = useState<string[]>([]);
+  const [minFollowers, setMinFollowers] = useState('');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilters =
+    platforms.length + (minFollowers ? 1 : 0) + (verifiedOnly ? 1 : 0) + (maxRate ? 1 : 0);
 
   /**
    * Every filter goes to the server.
@@ -106,10 +130,14 @@ export default function DiscoverScreen() {
     const timer = setTimeout(async () => {
       try {
         const rupees = Number(maxRate.replace(/[^0-9.]/g, ''));
+        const followers = Number(minFollowers.replace(/[^0-9]/g, ''));
         const res = (await api.searchCreators({
           q: query.trim() || undefined,
           niche: activeCat === 'All' ? undefined : activeCat,
           maxRate: rupees > 0 ? toMinor(rupees) : undefined,
+          minFollowers: followers > 0 ? followers : undefined,
+          platforms: platforms.length ? platforms : undefined,
+          verified: verifiedOnly || undefined,
         })) as { creators?: ServerCreator[] };
         if (cancelled) return;
         setCreators((res?.creators ?? []).map(creatorFromServer));
@@ -122,7 +150,7 @@ export default function DiscoverScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, activeCat, maxRate]);
+  }, [query, activeCat, maxRate, minFollowers, platforms, verifiedOnly]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -225,6 +253,79 @@ export default function DiscoverScreen() {
           </TouchableOpacity>
         )}
       </View>
+
+      {/* The rest of what the server can narrow on.
+          Behind a toggle rather than always open: a brand who wants "fashion
+          under ₹15,000" should not scroll past four controls to get there. */}
+      <TouchableOpacity style={s.moreFilters} onPress={() => setShowFilters((v) => !v)}>
+        <Ionicons name="options-outline" size={16} color={palette.textDim} />
+        <Text style={s.moreFiltersText}>
+          {showFilters ? 'Fewer filters' : 'More filters'}
+          {activeFilters > 0 ? ` · ${activeFilters}` : ''}
+        </Text>
+        <Ionicons name={showFilters ? 'chevron-up' : 'chevron-down'} size={16} color={palette.textDim} />
+      </TouchableOpacity>
+
+      {showFilters && (
+        <View style={s.filterPanel}>
+          <Text style={s.filterLabel}>Posts on</Text>
+          <View style={s.chipWrap}>
+            {DISCOVER_PLATFORMS.map((p) => {
+              const on = platforms.includes(p.value);
+              return (
+                <TouchableOpacity
+                  key={p.value}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setPlatforms((prev) => (on ? prev.filter((x) => x !== p.value) : [...prev, p.value]));
+                  }}
+                  style={[s.filterChip, on && s.filterChipOn]}>
+                  <Text style={[s.filterChipText, on && s.filterChipTextOn]}>{p.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={s.filterLabel}>At least this many followers</Text>
+          <TextInput
+            value={minFollowers}
+            onChangeText={setMinFollowers}
+            placeholder="any"
+            placeholderTextColor={palette.textGhost}
+            keyboardType="number-pad"
+            style={s.filterInput}
+            accessibilityLabel="Minimum followers"
+          />
+
+          <TouchableOpacity
+            style={s.verifiedRow}
+            onPress={() => {
+              Haptics.selectionAsync();
+              setVerifiedOnly((v) => !v);
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: verifiedOnly }}>
+            <Ionicons
+              name={verifiedOnly ? 'checkbox' : 'square-outline'}
+              size={20}
+              color={verifiedOnly ? palette.primary : palette.textDim}
+            />
+            <Text style={s.verifiedText}>Verified accounts only</Text>
+          </TouchableOpacity>
+
+          {activeFilters > 0 && (
+            <TouchableOpacity
+              onPress={() => {
+                setPlatforms([]);
+                setMinFollowers('');
+                setVerifiedOnly(false);
+                setMaxRate('');
+              }}>
+              <Text style={s.clearAll}>Clear all filters</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Categories */}
       <View>
@@ -366,6 +467,31 @@ const s = StyleSheet.create({
   },
   searchInput: { flex: 1, color: palette.text, fontSize: 14 },
 
+  moreFilters: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 20, paddingBottom: 10,
+  },
+  moreFiltersText: { flex: 1, color: palette.textDim, fontSize: 13, fontWeight: '600' },
+  filterPanel: {
+    marginHorizontal: 20, marginBottom: 12, padding: 14,
+    borderRadius: 14, backgroundColor: palette.surface, gap: 10,
+  },
+  filterLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filterChip: {
+    paddingVertical: 8, paddingHorizontal: 13, borderRadius: 999,
+    backgroundColor: alpha(palette.textDim, 0.12),
+  },
+  filterChipOn: { backgroundColor: alpha(palette.primary, 0.2) },
+  filterChipText: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
+  filterChipTextOn: { color: palette.primary },
+  filterInput: {
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: palette.bg, color: palette.text, fontSize: 14,
+  },
+  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  verifiedText: { color: palette.text, fontSize: 14 },
+  clearAll: { color: palette.primary, fontSize: 13, fontWeight: '600', paddingTop: 4 },
   budgetRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16, marginTop: 10,
