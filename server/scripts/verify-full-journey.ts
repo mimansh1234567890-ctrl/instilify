@@ -9,6 +9,7 @@
  * Nothing here is faked. A step that cannot run says so.
  */
 import { PrismaClient } from '@prisma/client';
+import { seedFundedEscrow } from './seed-escrow';
 
 const API = 'http://localhost:3001/api';
 const prisma = new PrismaClient();
@@ -275,19 +276,25 @@ async function main() {
     `HTTP ${wrongFund.status}: ${wrongFund.body?.message}`,
   );
 
-  const escrow = await prisma.escrow.create({
-    data: {
-      campaignId,
-      brandId: brand.id,
-      creatorId: creator.id,
-      amount: 300_000n,
-      platformFee: 15_000n,
-      creatorAmount: 285_000n,
-      status: 'FUNDED',
-      fundingKey: `journey-${stamp}`,
-    },
+  /**
+   * Seeded, but seeded honestly.
+   *
+   * There are no Cashfree credentials here, so no script can produce a real
+   * charge. What `seedFundedEscrow` guarantees is the narrower thing that
+   * matters: the ledger afterwards says exactly what it would say if a brand
+   * really had paid. Creating the row alone — which this used to do — left
+   * every subsequent release debiting ESCROW_HELD with nothing to debit from.
+   */
+  const escrow = await seedFundedEscrow(prisma, {
+    campaignId,
+    brandId: brand.id,
+    creatorId: creator.id,
+    amount: 300_000n,
+    platformFee: 15_000n,
+    creatorAmount: 285_000n,
+    fundingKey: `journey-${stamp}`,
   });
-  journey.push('  ⚠ escrow seeded directly — Cashfree has no sandbox credentials here');
+  journey.push('  ⚠ escrow seeded with its funding posting — Cashfree has no sandbox credentials here');
 
   // ── Deliver ─────────────────────────────────────────────────────────
   journey.push('\nDELIVER');

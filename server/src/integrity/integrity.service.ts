@@ -6,21 +6,34 @@ import { LedgerService } from '../ledger/ledger.service';
 import {
   MUST_BE_EMPTY,
   NON_NEGATIVE_ACCOUNTS,
-  expectedHeld,
+  classify,
+  signed,
   violation,
+  type MovementKind,
   type Violation,
 } from './money-invariants';
+
+/** One ESCROW_HELD movement, with enough context to say what it was. */
+type Movement = {
+  escrowId: string;
+  kind: MovementKind;
+  /** Signed: positive puts money into escrow, negative takes it out. */
+  delta: bigint;
+  postingId: string;
+  idempotencyKey: string;
+};
 
 /**
  * Does the money say what the domain says?
  *
- * Six independent questions, each answerable from rows the application already
- * writes. None of them mutates anything: a detector that repairs is a detector
- * nobody can trust, because a green result then means "no problem *now*" rather
- * than "no problem happened".
+ * Seven independent questions, every one answered from ledger postings rather
+ * than from convenience columns. Read `money-invariants.ts` first — it explains
+ * why `reconcile()` cannot answer any of them, and why the first version of
+ * this file was wrong to derive expected balances from `releasedAmount`.
  *
- * Read `money-invariants.ts` first — it explains why the existing
- * `reconcile()` cannot answer any of these.
+ * Nothing here mutates. A detector that repairs is a detector nobody can trust,
+ * because a green result then means "no problem *now*" rather than "no problem
+ * happened".
  */
 @Injectable()
 export class IntegrityService {
@@ -29,13 +42,6 @@ export class IntegrityService {
     private ledger: LedgerService,
   ) {}
 
-  /**
-   * Everything, in one pass.
-   *
-   * Deliberately not parallelised across invariants: this runs against a live
-   * database and being slow and gentle is better than being fast and adding
-   * load to the thing an operator is already worried about.
-   */
   async check(): Promise<{
     healthy: boolean;
     checkedAt: string;
@@ -44,14 +50,18 @@ export class IntegrityService {
     violations: Violation[];
   }> {
     const global = await this.ledger.reconcile();
+    const movements = await this.escrowMovements();
 
     const violations: Violation[] = [
       ...(await this.accountsNonNegative()),
-      ...(await this.escrowHeldMatches()),
-      ...(await this.terminalEscrowsEmpty()),
+      ...(await this.escrowHeldSound(movements)),
+      ...(await this.terminalEscrowsEmpty(movements)),
+      ...(await this.releasedAmountMatchesLedger(movements)),
+      ...(await this.creatorCreditsBelongToTheirEscrow()),
       ...(await this.walletCacheMatchesLedger()),
       ...(await this.withdrawalReservations()),
-      ...(await this.platformFees()),
+      ...(await this.platformFees(movements)),
+      ...this.unclassified(movements),
     ];
 
     /**
@@ -118,65 +128,44 @@ export class IntegrityService {
       );
   }
 
-  // ── B. ESCROW_HELD must match what each escrow says is left ──────────
+  // ── B. Per-escrow soundness, from the ledger alone ───────────────────
 
   /**
-   * Two independent answers to "how much is still held", compared.
+   * An escrow can never hold less than nothing, or more than went in.
    *
-   * The escrow's own columns say `amount − releasedAmount − settled refunds`.
-   * The ledger says the net of every ESCROW_HELD entry attributable to it. They
-   * are written by different code at different times, so agreement is evidence
-   * and disagreement is a real defect — money attributed to the wrong escrow,
-   * a release that moved the column but not the ledger, or the reverse.
+   * Both bounds come from the postings themselves, so every terminal outcome —
+   * release, partial release, cancellation, refund, dispute in either direction
+   * — satisfies them without the checker needing to know which happened. That
+   * is the point: the previous version asked "what should this hold, given
+   * `releasedAmount`" and got dispute awards wrong, because dispute awards do
+   * not touch that column.
    *
-   * Refunds reach an escrow through the `Refund` row rather than the posting
-   * reference, which is exactly why that row had to exist: before it, a refund
-   * posting carried a provider reference and could not be attributed to any
-   * escrow at all, so this invariant was not computable.
+   * The upper bound is the one that catches misattribution: money debited
+   * against an escrow that was never credited to it shows up as a negative
+   * balance on that escrow while the global sum stays perfectly zero.
    */
-  private async escrowHeldMatches(): Promise<Violation[]> {
-    const escrows = await this.prisma.escrow.findMany({
-      select: {
-        id: true,
-        status: true,
-        amount: true,
-        creatorAmount: true,
-        platformFee: true,
-        releasedAmount: true,
-      },
-    });
-    if (escrows.length === 0) return [];
+  private async escrowHeldSound(movements: Movement[]): Promise<Violation[]> {
+    const byEscrow = new Map<string, { held: bigint; funded: bigint }>();
+    for (const m of movements) {
+      const row = byEscrow.get(m.escrowId) ?? { held: 0n, funded: 0n };
+      row.held += m.delta;
+      if (m.kind === 'funding' && m.delta > 0n) row.funded += m.delta;
+      byEscrow.set(m.escrowId, row);
+    }
 
-    const held = await this.escrowHeldByEscrow();
-    const refunded = await this.settledRefundsByEscrow();
     const out: Violation[] = [];
-
-    for (const escrow of escrows) {
-      const actual = held.get(escrow.id) ?? 0n;
-      /**
-       * The fee is not subtracted here, and that is on purpose.
-       *
-       * `releaseEscrow` takes the whole `platformFee` out of ESCROW_HELD when
-       * the last milestone pays, and cancellation takes a pro-rata share. So
-       * `amount − releasedAmount` overstates what is left by exactly the fee
-       * already taken — which is read from the ledger rather than recomputed,
-       * because re-deriving `splitOnCancellation` here would create the second
-       * source of truth this whole file exists to catch.
-       */
-      const feeTaken = await this.feeTakenFor(escrow.id);
-      const expected = expectedHeld(escrow, refunded.get(escrow.id) ?? 0n) - feeTaken;
-
-      if (expected !== actual) {
+    for (const [escrowId, { held, funded }] of byEscrow) {
+      if (held < 0n) {
         out.push(
-          violation(
-            'escrow-held-attribution',
-            'CRITICAL',
-            'escrow',
-            escrow.id,
-            expected,
-            actual,
-            `Escrow is ${escrow.status}. Its columns imply ${expected} still held; the ledger has ${actual} attributed to it.`,
-          ),
+          violation('escrow-held-negative', 'CRITICAL', 'escrow', escrowId, 0n, held,
+            `More has been taken out of escrow ${escrowId} than was ever put in. Money debited against it was credited elsewhere.`),
+        );
+        continue;
+      }
+      if (held > funded) {
+        out.push(
+          violation('escrow-held-exceeds-funding', 'CRITICAL', 'escrow', escrowId, funded, held,
+            `Escrow ${escrowId} holds more than was ever funded into it.`),
         );
       }
     }
@@ -188,80 +177,158 @@ export class IntegrityService {
   /**
    * Terminal and non-empty is the definition of stranded money.
    *
-   * RELEASED and REFUNDED are final — no path exists that moves money on them
-   * again, so anything left is unreachable by construction. CANCELLED is
-   * checked differently: it legitimately holds the brand's money until the
-   * provider confirms the refund, so what matters there is whether a refund
-   * exists and is progressing.
+   * RELEASED and REFUNDED are final — no path moves money on them again, so
+   * anything left is unreachable by construction. CANCELLED and DISPUTED
+   * legitimately hold money while a refund is in flight, and are checked for a
+   * live refund instead.
    */
-  private async terminalEscrowsEmpty(): Promise<Violation[]> {
-    const escrows = await this.prisma.escrow.findMany({
+  private async terminalEscrowsEmpty(movements: Movement[]): Promise<Violation[]> {
+    const held = this.heldByEscrow(movements);
+    const out: Violation[] = [];
+
+    const terminal = await this.prisma.escrow.findMany({
       where: { status: { in: MUST_BE_EMPTY as never[] } },
       select: { id: true, status: true },
     });
-    const held = await this.escrowHeldByEscrow();
-    const out: Violation[] = [];
-
-    for (const escrow of escrows) {
+    for (const escrow of terminal) {
       const actual = held.get(escrow.id) ?? 0n;
       if (actual !== 0n) {
         out.push(
-          violation(
-            'terminal-escrow-empty',
-            'CRITICAL',
-            'escrow',
-            escrow.id,
-            0n,
-            actual,
-            `Escrow is ${escrow.status} but ${actual} is still held against it. No path can move it.`,
-          ),
+          violation('terminal-escrow-empty', 'CRITICAL', 'escrow', escrow.id, 0n, actual,
+            `Escrow is ${escrow.status} but ${actual} is still held against it. No path can move it.`),
         );
       }
     }
 
     /**
-     * A cancelled deal with money still held and no refund to explain it.
+     * A closed deal with money held and no refund to explain it.
      *
-     * This is the shape the cancellation rollback used to produce: the escrow
-     * was put back to FUNDED while a refund was in flight, or the refund was
-     * never recorded at all. Either way the money sits with nothing owning it.
+     * This is the shape the cancellation rollback used to produce, and the shape
+     * a dispute refund produced before it was given a durable row: the money is
+     * sitting there and nothing on record is going to return it.
      */
-    const cancelled = await this.prisma.escrow.findMany({
-      where: { status: 'CANCELLED' },
-      select: { id: true, refunds: { select: { id: true, status: true } } },
+    const awaiting = await this.prisma.escrow.findMany({
+      where: { status: { in: ['CANCELLED', 'DISPUTED'] as never[] } },
+      select: { id: true, status: true, refunds: { select: { status: true } } },
     });
-    for (const escrow of cancelled) {
+    for (const escrow of awaiting) {
       const actual = held.get(escrow.id) ?? 0n;
       if (actual === 0n) continue;
+      // A DISPUTED escrow with money and no refund is simply an open dispute.
+      if (escrow.status === 'DISPUTED' && escrow.refunds.length === 0) continue;
       const live = escrow.refunds.filter((r) => r.status !== RefundStatus.FAILED);
       if (live.length === 0) {
         out.push(
-          violation(
-            'cancelled-escrow-has-refund',
-            'CRITICAL',
-            'escrow',
-            escrow.id,
-            0n,
-            actual,
-            `Escrow is CANCELLED holding ${actual}, and no refund exists to return it.`,
-          ),
+          violation('closed-escrow-has-refund', 'CRITICAL', 'escrow', escrow.id, 0n, actual,
+            `Escrow is ${escrow.status} holding ${actual}, and no refund exists to return it.`),
         );
       }
     }
     return out;
   }
 
-  // ── D. The wallet cache must match the ledger it caches ──────────────
+  // ── D. The column must agree with the ledger it summarises ───────────
 
   /**
-   * `wallet.balance` is a cache and the ledger is authoritative — but four
-   * different places increment it, three of them outside the ledger's own
-   * transaction. Drift here is silent: `getBalance` returns the ledger figure,
-   * so a creator sees the right number while every other reader of the column
-   * sees a wrong one.
+   * `releasedAmount` is a claim, and this is where it gets checked.
    *
-   * Reported as a WARNING rather than CRITICAL: no money is lost or created by
-   * drift, and treating it as critical would mask the invariants that mean it.
+   * It is not the source of truth — that mistake is what made the previous
+   * version reject healthy dispute outcomes — but it *is* consumed by
+   * cancellation arithmetic, receipts and the financial read models, so a drift
+   * between it and the release postings would quietly misprice a cancellation.
+   *
+   * Compared only against `escrow-release:` movements, because that is the only
+   * path that writes it. Dispute awards deliberately do not.
+   */
+  private async releasedAmountMatchesLedger(movements: Movement[]): Promise<Violation[]> {
+    const released = new Map<string, bigint>();
+    for (const m of movements) {
+      if (m.kind !== 'release') continue;
+      released.set(m.escrowId, (released.get(m.escrowId) ?? 0n) - m.delta); // delta is negative
+    }
+
+    const escrows = await this.prisma.escrow.findMany({
+      select: { id: true, releasedAmount: true },
+    });
+    return escrows
+      .map((e) => ({ e, ledger: released.get(e.id) ?? 0n }))
+      .filter(({ e, ledger }) => e.releasedAmount !== ledger)
+      .map(({ e, ledger }) =>
+        violation('released-amount-matches-ledger', 'CRITICAL', 'escrow', e.id, ledger, e.releasedAmount,
+          `The escrow says ${e.releasedAmount} has been released; the ledger records ${ledger} in release postings.`),
+      );
+  }
+
+  // ── E. The money must reach the creator it was owed to ───────────────
+
+  /**
+   * Right amount, right account, **wrong person** — the gap nothing else sees.
+   *
+   * A release that debits ESCROW_HELD correctly and credits USER_AVAILABLE of
+   * the wrong creator balances perfectly. The global sum is zero, the escrow
+   * balance is right, no account is negative, and if the wallet cache was
+   * incremented for the same wrong creator there is not even any drift. Every
+   * other invariant here passes while a creator has been paid someone else's
+   * money.
+   *
+   * The only thing that catches it is asking who the escrow said should be
+   * paid. That is what this does.
+   */
+  private async creatorCreditsBelongToTheirEscrow(): Promise<Violation[]> {
+    const entries = await this.prisma.ledgerEntry.findMany({
+      where: {
+        direction: LedgerDirection.CREDIT,
+        account: { type: LedgerAccountType.USER_AVAILABLE },
+        posting: { refType: 'escrow' },
+      },
+      select: {
+        amount: true,
+        account: { select: { userId: true } },
+        posting: { select: { id: true, refId: true, idempotencyKey: true } },
+      },
+    });
+    if (entries.length === 0) return [];
+
+    const escrows = await this.prisma.escrow.findMany({
+      where: { id: { in: [...new Set(entries.map((e) => e.posting.refId!).filter(Boolean))] } },
+      select: { id: true, creatorId: true },
+    });
+    const owedTo = new Map(escrows.map((e) => [e.id, e.creatorId]));
+
+    const out: Violation[] = [];
+    for (const entry of entries) {
+      const escrowId = entry.posting.refId;
+      if (!escrowId) continue;
+      const creator = owedTo.get(escrowId);
+      if (!creator) {
+        out.push(
+          violation('escrow-credit-unattributable', 'CRITICAL', 'ledger_posting', entry.posting.id, 0n, entry.amount,
+            `A posting credits a creator against escrow ${escrowId}, which does not exist.`),
+        );
+        continue;
+      }
+      if (entry.account.userId !== creator) {
+        out.push(
+          violation('escrow-credit-wrong-creator', 'CRITICAL', 'escrow', escrowId, 0n, entry.amount,
+            `${entry.amount} from escrow ${escrowId} was credited to user ${entry.account.userId}, but the escrow is owed to ${creator}. Posting ${entry.posting.idempotencyKey}.`),
+        );
+      }
+    }
+    return out;
+  }
+
+  // ── F. The wallet cache must match the ledger it caches ──────────────
+
+  /**
+   * `wallet.balance` is a cache and the ledger is authoritative — but several
+   * places increment it, some outside the ledger's own transaction. Drift is
+   * silent: `getBalance` returns the ledger figure, so a creator sees the right
+   * number while every other reader of the column sees a wrong one.
+   *
+   * WARNING rather than CRITICAL: no money is lost or created by drift, and
+   * treating it as critical would drown the invariants that mean it. Note that
+   * a wrong-creator credit is caught by `escrow-credit-wrong-creator` above,
+   * precisely because it may leave no drift at all.
    */
   private async walletCacheMatchesLedger(): Promise<Violation[]> {
     const wallets = await this.prisma.wallet.findMany({
@@ -273,31 +340,20 @@ export class IntegrityService {
       const ledgerBalance = await this.ledger.availableBalance(wallet.userId);
       if (ledgerBalance !== wallet.balance) {
         out.push(
-          violation(
-            'wallet-cache-drift',
-            'WARNING',
-            'wallet',
-            wallet.id,
-            ledgerBalance,
-            wallet.balance,
-            `Cached balance for user ${wallet.userId} disagrees with the ledger by ${wallet.balance - ledgerBalance}.`,
-          ),
+          violation('wallet-cache-drift', 'WARNING', 'wallet', wallet.id, ledgerBalance, wallet.balance,
+            `Cached balance for user ${wallet.userId} disagrees with the ledger by ${wallet.balance - ledgerBalance}.`),
         );
       }
     }
     return out;
   }
 
-  // ── E. Every payout reservation must have its matching effect ────────
+  // ── G. Every payout reservation must have its matching effect ────────
 
   /**
    * A payout debits the creator before the provider is called. That debit is a
-   * reservation, and every terminal outcome has to dispose of it exactly once:
-   * a settled payout keeps it, a failed or reversed one gives it back.
-   *
-   * The failure this catches is the one that cost the most to find: a transfer
-   * the provider accepted and then failed asynchronously left the reservation
-   * in place and nothing to explain it.
+   * reservation, and every terminal outcome disposes of it exactly once: a
+   * settled payout keeps it, a failed or reversed one gives it back.
    */
   private async withdrawalReservations(): Promise<Violation[]> {
     const withdrawals = await this.prisma.withdrawal.findMany({
@@ -339,15 +395,8 @@ export class IntegrityService {
 
       if (held !== w.amount) {
         out.push(
-          violation(
-            'withdrawal-reservation',
-            'CRITICAL',
-            'withdrawal',
-            w.id,
-            w.amount,
-            held,
-            `Withdrawal is ${w.status} for ${w.amount} but the ledger reserved ${held}.`,
-          ),
+          violation('withdrawal-reservation', 'CRITICAL', 'withdrawal', w.id, w.amount, held,
+            `Withdrawal is ${w.status} for ${w.amount} but the ledger reserved ${held}.`),
         );
         continue;
       }
@@ -357,126 +406,124 @@ export class IntegrityService {
       const expectedBack = shouldBeReturned ? w.amount : 0n;
       if (back !== expectedBack) {
         out.push(
-          violation(
-            'withdrawal-reservation-release',
-            'CRITICAL',
-            'withdrawal',
-            w.id,
-            expectedBack,
-            back,
+          violation('withdrawal-reservation-release', 'CRITICAL', 'withdrawal', w.id, expectedBack, back,
             w.status === TransactionStatus.COMPLETED
               ? `A settled payout returned ${back} to the creator; a settled payout returns nothing.`
-              : `Withdrawal is ${w.status} but ${back} of ${w.amount} was returned to the creator.`,
-          ),
+              : `Withdrawal is ${w.status} but ${back} of ${w.amount} was returned to the creator.`),
         );
       }
     }
     return out;
   }
 
-  // ── F. Platform fees ─────────────────────────────────────────────────
+  // ── H. Platform fees ─────────────────────────────────────────────────
 
   /**
    * A fee is earned on money that actually moved, once.
    *
-   * Two failures are possible and neither is visible to the global check: the
-   * same escrow's fee posted twice under two different keys, and a fee taken on
-   * an escrow where nothing was ever released. The second is the one that
-   * matters commercially — it is the platform charging for work it did not
-   * broker.
+   * Driven from every escrow that has *had any movement at all*, not from the
+   * set that already has a fee posting — the previous version queried only the
+   * latter, which meant "fee missing" could never fire, because an escrow with
+   * no fee entries was never in the collection being checked.
    */
-  private async platformFees(): Promise<Violation[]> {
-    const feeAccount = await this.prisma.ledgerAccount.findFirst({
-      where: { type: LedgerAccountType.PLATFORM_FEE, userId: null },
-      select: { id: true },
-    });
-    if (!feeAccount) return [];
-
-    const entries = await this.prisma.ledgerEntry.findMany({
-      where: { accountId: feeAccount.id },
-      select: {
-        direction: true,
-        amount: true,
-        posting: { select: { refType: true, refId: true, idempotencyKey: true } },
-      },
-    });
-
-    const byEscrow = new Map<string, bigint>();
-    for (const e of entries) {
-      if (e.posting.refType !== 'escrow' || !e.posting.refId) continue;
-      const delta = e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount;
-      byEscrow.set(e.posting.refId, (byEscrow.get(e.posting.refId) ?? 0n) + delta);
+  private async platformFees(movements: Movement[]): Promise<Violation[]> {
+    const feeTaken = new Map<string, bigint>();
+    const releasedOut = new Map<string, bigint>();
+    for (const m of movements) {
+      if (m.kind === 'completion-fee' || m.kind === 'cancellation-fee') {
+        feeTaken.set(m.escrowId, (feeTaken.get(m.escrowId) ?? 0n) - m.delta);
+      }
+      if (m.kind === 'release' || m.kind === 'dispute-award') {
+        releasedOut.set(m.escrowId, (releasedOut.get(m.escrowId) ?? 0n) - m.delta);
+      }
     }
-    if (byEscrow.size === 0) return [];
 
+    const ids = [...new Set(movements.map((m) => m.escrowId))];
+    if (ids.length === 0) return [];
     const escrows = await this.prisma.escrow.findMany({
-      where: { id: { in: [...byEscrow.keys()] } },
-      select: { id: true, status: true, platformFee: true, releasedAmount: true },
+      where: { id: { in: ids } },
+      select: { id: true, status: true, platformFee: true },
     });
 
     const out: Violation[] = [];
     for (const escrow of escrows) {
-      const taken = byEscrow.get(escrow.id) ?? 0n;
+      const taken = feeTaken.get(escrow.id) ?? 0n;
+      const paidOut = releasedOut.get(escrow.id) ?? 0n;
 
       if (taken < 0n) {
-        out.push(
-          violation('platform-fee-negative', 'CRITICAL', 'escrow', escrow.id, 0n, taken,
-            'Platform fee on this escrow is negative.'),
-        );
+        out.push(violation('platform-fee-negative', 'CRITICAL', 'escrow', escrow.id, 0n, taken,
+          'Platform fee on this escrow is negative.'));
         continue;
       }
       if (taken > escrow.platformFee) {
-        out.push(
-          violation('platform-fee-overcharged', 'CRITICAL', 'escrow', escrow.id, escrow.platformFee, taken,
-            `More fee was taken than this escrow ever withheld — most likely posted twice under different keys.`),
-        );
+        out.push(violation('platform-fee-overcharged', 'CRITICAL', 'escrow', escrow.id, escrow.platformFee, taken,
+          'More fee was taken than this escrow ever withheld — most likely posted twice under different keys.'));
         continue;
       }
-      if (taken > 0n && escrow.releasedAmount === 0n) {
-        out.push(
-          violation('platform-fee-unearned', 'CRITICAL', 'escrow', escrow.id, 0n, taken,
-            'A fee was earned on an escrow where nothing was ever released to the creator.'),
-        );
+      if (taken > 0n && paidOut === 0n) {
+        out.push(violation('platform-fee-unearned', 'CRITICAL', 'escrow', escrow.id, 0n, taken,
+          'A fee was earned on an escrow where nothing ever reached the creator.'));
         continue;
       }
-      if (escrow.status === 'RELEASED' && taken !== escrow.platformFee) {
-        out.push(
-          violation('platform-fee-missing', 'CRITICAL', 'escrow', escrow.id, escrow.platformFee, taken,
-            'This escrow is fully released but its platform fee was never taken out of ESCROW_HELD.'),
-        );
+      /**
+       * A fully released escrow has taken its whole fee.
+       *
+       * Scoped to RELEASED reached by the release path — an escrow that got
+       * there through a dispute award never had a fee posted, by design, and
+       * `paidOut` distinguishes the two without this needing to know about
+       * disputes.
+       */
+      if (escrow.status === 'RELEASED' && (releasedOut.get(escrow.id) ?? 0n) > 0n) {
+        const viaRelease = movements.some((m) => m.escrowId === escrow.id && m.kind === 'release');
+        if (viaRelease && taken !== escrow.platformFee) {
+          out.push(violation('platform-fee-missing', 'CRITICAL', 'escrow', escrow.id, escrow.platformFee, taken,
+            'This escrow is fully released but its platform fee was never taken out of ESCROW_HELD.'));
+        }
       }
     }
     return out;
   }
 
-  // ── shared reads ─────────────────────────────────────────────────────
+  // ── I. A posting nobody can explain ──────────────────────────────────
 
-  private async balancesByAccount(): Promise<Map<string, bigint>> {
-    const rows = await this.prisma.ledgerEntry.groupBy({
-      by: ['accountId', 'direction'],
-      _sum: { amount: true },
-    });
-    const balances = new Map<string, bigint>();
-    for (const row of rows) {
-      const amount = row._sum.amount ?? 0n;
-      const current = balances.get(row.accountId) ?? 0n;
-      balances.set(row.accountId, current + (row.direction === LedgerDirection.CREDIT ? amount : -amount));
-    }
-    return balances;
+  /**
+   * Reported rather than ignored.
+   *
+   * Every ESCROW_HELD movement should be one of six known kinds. One that is
+   * not means a new financial writer appeared without this file being told —
+   * which is the exact circumstance in which every expectation above silently
+   * stops meaning anything.
+   */
+  private unclassified(movements: Movement[]): Violation[] {
+    return movements
+      .filter((m) => m.kind === 'unclassified')
+      .map((m) =>
+        violation('escrow-movement-unclassified', 'CRITICAL', 'ledger_posting', m.postingId, 0n, m.delta,
+          `Posting ${m.idempotencyKey} moves ESCROW_HELD but matches no known movement kind.`),
+      );
   }
 
-  /** Net ESCROW_HELD attributable to each escrow, from postings and refunds. */
-  private async escrowHeldByEscrow(): Promise<Map<string, bigint>> {
+  // ── shared reads ─────────────────────────────────────────────────────
+
+  /**
+   * Every ESCROW_HELD movement, attributed to an escrow and classified.
+   *
+   * Refund postings reference the `Refund` row rather than the escrow — that
+   * indirection is deliberate, and it is what made per-escrow attribution
+   * possible at all, since a refund posting used to carry only a provider
+   * reference belonging to no local object.
+   */
+  private async escrowMovements(): Promise<Movement[]> {
     const entries = await this.prisma.ledgerEntry.findMany({
       where: { account: { type: LedgerAccountType.ESCROW_HELD } },
       select: {
         direction: true,
         amount: true,
-        posting: { select: { refType: true, refId: true } },
+        posting: { select: { id: true, refType: true, refId: true, idempotencyKey: true } },
       },
     });
+    if (entries.length === 0) return [];
 
-    // Refund postings reference the Refund row, which knows its escrow.
     const refundIds = entries
       .filter((e) => e.posting.refType === 'refund' && e.posting.refId)
       .map((e) => e.posting.refId!);
@@ -489,39 +536,42 @@ export class IntegrityService {
       for (const r of refunds) refundToEscrow.set(r.id, r.escrowId);
     }
 
-    const held = new Map<string, bigint>();
+    const out: Movement[] = [];
     for (const e of entries) {
-      const { refType, refId } = e.posting;
+      const { refType, refId, id, idempotencyKey } = e.posting;
       if (!refId) continue;
-      const escrowId = refType === 'escrow' ? refId : refType === 'refund' ? refundToEscrow.get(refId) : undefined;
+      const escrowId =
+        refType === 'escrow' ? refId : refType === 'refund' ? refundToEscrow.get(refId) : undefined;
       if (!escrowId) continue;
-      const delta = e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount;
-      held.set(escrowId, (held.get(escrowId) ?? 0n) + delta);
+      const delta = signed(e.direction, e.amount);
+      out.push({
+        escrowId,
+        kind: classify(idempotencyKey, refType, delta),
+        delta,
+        postingId: id,
+        idempotencyKey,
+      });
     }
+    return out;
+  }
+
+  private heldByEscrow(movements: Movement[]): Map<string, bigint> {
+    const held = new Map<string, bigint>();
+    for (const m of movements) held.set(m.escrowId, (held.get(m.escrowId) ?? 0n) + m.delta);
     return held;
   }
 
-  private async settledRefundsByEscrow(): Promise<Map<string, bigint>> {
-    const rows = await this.prisma.refund.groupBy({
-      by: ['escrowId'],
-      where: { status: RefundStatus.SUCCEEDED },
+  private async balancesByAccount(): Promise<Map<string, bigint>> {
+    const rows = await this.prisma.ledgerEntry.groupBy({
+      by: ['accountId', 'direction'],
       _sum: { amount: true },
     });
-    return new Map(rows.map((r) => [r.escrowId, r._sum.amount ?? 0n]));
-  }
-
-  /** Fee actually moved out of ESCROW_HELD for one escrow, read not recomputed. */
-  private async feeTakenFor(escrowId: string): Promise<bigint> {
-    const entries = await this.prisma.ledgerEntry.findMany({
-      where: {
-        account: { type: LedgerAccountType.PLATFORM_FEE },
-        posting: { refType: 'escrow', refId: escrowId },
-      },
-      select: { direction: true, amount: true },
-    });
-    return entries.reduce(
-      (sum, e) => sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
-      0n,
-    );
+    const balances = new Map<string, bigint>();
+    for (const row of rows) {
+      const amount = row._sum.amount ?? 0n;
+      const current = balances.get(row.accountId) ?? 0n;
+      balances.set(row.accountId, current + signed(row.direction, amount));
+    }
+    return balances;
   }
 }

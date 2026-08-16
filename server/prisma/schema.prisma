@@ -1000,7 +1000,19 @@ model Escrow {
   fundedAt        DateTime?
   releasedAt      DateTime?
   refundedAt      DateTime?
-  paymentIntentId String?
+  /// The provider's merchant order id for this escrow's charge.
+  ///
+  /// Unique, and provably so rather than hopefully so: it is written only from
+  /// `providerRefFor(fundingKey)`, `fundingKey` is itself unique, and the two
+  /// retry paths reuse an existing escrow's own key rather than minting a new
+  /// one. So it is a deterministic function of a unique column.
+  ///
+  /// The constraint is what makes webhook resolution safe. `refund.succeeded`
+  /// finds an escrow by this value, and a `findFirst` over a non-unique column
+  /// would silently pick one of several — attributing a real refund to the
+  /// wrong deal. If `providerRefFor`'s hash ever collides, this raises an error
+  /// instead of misfiling money.
+  paymentIntentId String?      @unique
   metadata        Json         @default("{}")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt

@@ -9,6 +9,7 @@
  * layout, and it is reported that way.
  */
 import { PrismaClient } from '@prisma/client';
+import { seedFundedEscrow } from './seed-escrow';
 
 const API = 'http://localhost:3001/api';
 const prisma = new PrismaClient();
@@ -135,17 +136,14 @@ async function main() {
     body: { creatorId: creator.id },
   });
 
-  const escrow = await prisma.escrow.create({
-    data: {
-      campaignId,
-      brandId: brand.id,
-      creatorId: creator.id,
-      amount: 300_000n,
-      platformFee: 15_000n,
-      creatorAmount: 285_000n,
-      status: 'FUNDED',
-      fundingKey: `ui-${stamp}`,
-    },
+  const escrow = await seedFundedEscrow(prisma, {
+    campaignId,
+    brandId: brand.id,
+    creatorId: creator.id,
+    amount: 300_000n,
+    platformFee: 15_000n,
+    creatorAmount: 285_000n,
+    fundingKey: `ui-${stamp}`,
   });
 
   // ── milestone.tsx / milestone-new.tsx ──

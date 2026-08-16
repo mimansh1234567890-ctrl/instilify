@@ -12,19 +12,23 @@ import { LedgerAccountType, LedgerDirection } from '@prisma/client';
  * `post()`, and nothing in this codebase writes any. It is green for reasons
  * that have nothing to do with whether the money is right.
  *
- * What it cannot see:
+ * ── Why the first version of this file was wrong ───────────────────────
  *
- *   • an account driven negative
- *   • money posted to the wrong account, or attributed to the wrong escrow
- *   • an escrow that settled without ESCROW_HELD emptying
- *   • `wallet.balance` drifting from the ledger it caches
- *   • a payout reservation with no matching terminal effect
- *   • a platform fee taken twice, or taken on money never released
+ * It derived what an escrow *should* still hold from `escrow.releasedAmount` —
+ * a convenience column written by one code path out of several. Dispute awards
+ * move money out of ESCROW_HELD without touching it, so a dispute resolved
+ * correctly in a creator's favour came back CRITICAL. A detector that cries
+ * wolf on healthy outcomes gets switched off, which makes it worse than none.
  *
- * Every check below is derived from postings the application already makes.
- * Nothing here invents an accounting rule: the expected values come from the
- * keys, reference types and leg directions written by `wallet.service.ts`,
- * `webhooks.service.ts`, `cancellations.service.ts` and `disputes.service.ts`.
+ * The rule that replaced it:
+ *
+ *   **Never derive expected money from a convenience field when the ledger
+ *   already records the authoritative movement.**
+ *
+ * So every expected balance below is computed from postings, classified by the
+ * idempotency keys the application itself writes. `releasedAmount` is still
+ * checked — but as a *claim to be verified against the ledger*, not as the
+ * source of truth it never was.
  *
  * This is a detector. It reads, it reports, and it never writes.
  */
@@ -66,67 +70,77 @@ export const NON_NEGATIVE_ACCOUNTS: LedgerAccountType[] = [
   LedgerAccountType.PLATFORM_FEE,
 ];
 
-/** One ledger entry, reduced to what an invariant needs. */
-export type EntryRow = {
-  direction: LedgerDirection;
-  amount: bigint;
-  accountType: LedgerAccountType;
+/**
+ * The kinds of money movement an escrow can experience.
+ *
+ * Derived from the idempotency keys the application writes, which are the only
+ * durable record of *why* a posting happened. Reading the reason off the key is
+ * not elegant, but the alternative is a `kind` column that a future writer can
+ * forget to set — and a classification that silently defaults is worse than one
+ * that visibly refuses.
+ */
+export type MovementKind =
+  | 'funding'
+  | 'release'
+  | 'completion-fee'
+  | 'cancellation-fee'
+  | 'dispute-award'
+  | 'refund'
+  | 'unclassified';
+
+/** Where each movement is written. Kept next to the classifier on purpose. */
+export const MOVEMENT_SOURCES: Record<Exclude<MovementKind, 'unclassified'>, string> = {
+  funding: 'webhooks.service.ts — payment.succeeded',
+  release: 'wallet.service.ts — releaseEscrow',
+  'completion-fee': 'wallet.service.ts — releaseEscrow, final milestone',
+  'cancellation-fee': 'cancellations.service.ts — accept',
+  'dispute-award': 'disputes.service.ts — resolve',
+  refund: 'webhooks.service.ts — refund.succeeded',
 };
 
-/** Signed contribution of an entry to its account's balance. */
-export function signed(entry: EntryRow): bigint {
-  return entry.direction === LedgerDirection.CREDIT ? entry.amount : -entry.amount;
-}
-
 /**
- * What ESCROW_HELD should still hold for one escrow.
+ * What kind of movement a posting is.
  *
- * Derived from the postings the code actually makes against `refType: 'escrow'`
- * plus refunds, which reach an escrow through the `Refund` row rather than the
- * posting reference:
- *
- *   + funding          `amount`          (webhooks: payment.succeeded)
- *   − release          `creatorPayout`   (wallet: releaseEscrow, per milestone)
- *   − completion fee   `platformFee`     (wallet: releaseEscrow, on the last one)
- *   − cancellation fee `feeEarned`       (cancellations: accept)
- *   − dispute award    `toCreator`       (disputes: resolve)
- *   − settled refund   `amount`          (webhooks: refund.succeeded)
- *
- * So the expected balance is simply the net of every ESCROW_HELD entry
- * attributable to the escrow — and the point of the check is that it must equal
- * what the escrow's own columns say is left, computed independently.
+ * `unclassified` is not a failure mode to be swallowed — it is reported, because
+ * a posting nobody can explain is exactly the thing this file exists to surface.
  */
-export function expectedHeld(escrow: {
-  status: string;
-  amount: bigint;
-  creatorAmount: bigint;
-  platformFee: bigint;
-  releasedAmount: bigint;
-}, settledRefunds: bigint): bigint {
-  // Never funded: nothing was ever credited, so nothing should be held.
-  if (escrow.status === 'PENDING_PAYMENT') return 0n;
-
+export function classify(
+  idempotencyKey: string,
+  refType: string | null,
+  /** Signed: positive puts money into escrow, negative takes it out. */
+  delta: bigint,
+): MovementKind {
+  if (refType === 'refund') return 'refund';
+  if (idempotencyKey.startsWith('escrow-release:')) return 'release';
+  if (idempotencyKey.startsWith('escrow-fee:')) return 'completion-fee';
+  if (idempotencyKey.startsWith('deal-cancel:')) return 'cancellation-fee';
+  if (idempotencyKey.startsWith('dispute-award:')) return 'dispute-award';
   /**
-   * The fee is taken only when the escrow completes, and the two paths that
-   * complete it take different amounts — `releaseEscrow` takes the whole
-   * `platformFee` when the last milestone pays, and cancellation takes the
-   * pro-rata share of it. Rather than re-deriving which happened, the fee
-   * actually taken is read from the ledger by the caller and passed through
-   * `feeTaken`, because re-implementing `splitOnCancellation` here would create
-   * exactly the second source of truth this file exists to detect.
+   * Funding is the only ESCROW_HELD **credit**, and its key is the provider's
+   * event id, which has no prefix we control — so it is recognised by shape
+   * rather than by name.
+   *
+   * The direction matters. Without it, any debit carrying `refType: 'escrow'`
+   * and an unrecognised key was silently filed as funding, which is precisely
+   * the posting most worth noticing: money leaving an escrow for a reason
+   * nothing in this system can name.
    */
-  return escrow.amount - escrow.releasedAmount - settledRefunds;
+  if (refType === 'escrow' && delta > 0n) return 'funding';
+  return 'unclassified';
 }
 
 /**
- * Terminal states, and whether money may still sit against them.
+ * Escrow states in which no money may remain.
  *
- * `CANCELLED` is deliberately not treated as "must be empty". A cancelled deal
- * holds the brand's money until the provider confirms the refund, which is a
- * real and legitimate window — the check that matters there is whether a refund
- * exists and is progressing, not whether the balance is zero. That is a
- * separate invariant, because conflating them would either cry wolf on every
+ * `CANCELLED` is deliberately absent. A cancelled deal holds the brand's money
+ * until the provider confirms the refund, which is a real and legitimate window
+ * — what matters there is whether a refund exists and is progressing, and that
+ * is a separate invariant. Conflating them would either cry wolf on every
  * in-flight refund or stay silent on a refund that never happened.
+ *
+ * `DISPUTED` is absent for the same reason: since dispute resolution stopped
+ * writing REFUNDED on provider acceptance, a disputed escrow legitimately holds
+ * money until `refund.succeeded` settles it.
  */
 export const MUST_BE_EMPTY: string[] = ['RELEASED', 'REFUNDED'];
 
@@ -149,4 +163,9 @@ export function violation(
     actual: actual.toString(),
     detail,
   };
+}
+
+/** Signed contribution of an entry to its account's balance. */
+export function signed(direction: LedgerDirection, amount: bigint): bigint {
+  return direction === LedgerDirection.CREDIT ? amount : -amount;
 }

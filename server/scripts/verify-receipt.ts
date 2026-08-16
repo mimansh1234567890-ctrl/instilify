@@ -7,6 +7,7 @@
  * signature, and stop working eventually.
  */
 import { PrismaClient } from '@prisma/client';
+import { seedFundedEscrow } from './seed-escrow';
 const API = 'http://localhost:3001/api';
 const prisma = new PrismaClient();
 const s = Date.now();
@@ -37,7 +38,7 @@ async function reg(role: string, tag: string) {
   await api(`/offers/${off.body.id}/accept`, { method: 'POST', token: c.token });
   const ms = await api(`/campaigns/${camp.body.id}/milestones`, { method: 'POST', token: b.token, body: { title: 'The reel', amount: 300000 } });
   await api(`/milestones/${ms.body.id}/assign`, { method: 'POST', token: b.token, body: { creatorId: c.id } });
-  const escrow = await prisma.escrow.create({ data: { campaignId: camp.body.id, brandId: b.id, creatorId: c.id, amount: 300000n, platformFee: 15000n, creatorAmount: 285000n, status: 'FUNDED', fundingKey: `rc-${s}` } });
+  const escrow = await seedFundedEscrow(prisma, { campaignId: camp.body.id, brandId: b.id, creatorId: c.id, amount: 300000n, platformFee: 15000n, creatorAmount: 285000n, fundingKey: `rc-${s}` });
 
   const early = await api(`/wallet/escrow/${escrow.id}/receipt`, { token: b.token });
   ok('no receipt before anything is released', early.status === 400, early.body?.message);

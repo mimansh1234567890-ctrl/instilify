@@ -22,7 +22,7 @@ import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import { fromMinor } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
-import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
+import { RefundsService } from '../refunds/refunds.service';
 import { OPEN_DISPUTE_STATUSES, canTransition } from './dispute-state';
 import { clampTake } from '../common/pagination';
 
@@ -67,7 +67,7 @@ export class DisputesService {
     private prisma: PrismaService,
     private ledger: LedgerService,
     private audit: AuditService,
-    @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
+    private refunds: RefundsService,
     private notifier: DealNotifier,
   ) {}
 
@@ -346,11 +346,25 @@ export class DisputesService {
     //
     // Both calls are keyed on the dispute, so retrying after a partial failure
     // repeats neither the refund nor the posting.
+    /**
+     * Through the shared refund service, which records it before asking.
+     *
+     * This called the provider directly and wrote nothing down. Once the
+     * settlement webhook was hardened to require a durable `Refund` row, every
+     * dispute refunded to a brand asked Cashfree for real money and then failed
+     * its own webhook forever — the money left the provider and ESCROW_HELD was
+     * never debited. Cancellation had the row; this path did not; the split was
+     * the bug. There is one refund state machine now.
+     */
     if (toBrand > 0n) {
-      await this.payments.refund({
-        providerRef: dispute.escrow.paymentIntentId!,
-        money: { amount: toBrand, currency: dispute.escrow.currency },
+      await this.refunds.request({
+        escrowId: dispute.escrow.id,
+        providerRef: dispute.escrow.paymentIntentId,
+        amount: toBrand,
+        currency: dispute.escrow.currency,
         idempotencyKey: `dispute-refund:${id}`,
+        reason: award.resolution.trim(),
+        actorId: caller.id,
       });
     }
 
@@ -386,12 +400,26 @@ export class DisputesService {
         include: this.parties,
       });
 
+      /**
+       * REFUNDED is not ours to declare.
+       *
+       * This wrote REFUNDED the moment the provider *accepted* the refund
+       * request, which is a queue acknowledgement and not a settlement — the
+       * same mistake the payout path already corrected when it stopped writing
+       * COMPLETED on `createTransfer`. An escrow marked REFUNDED while money is
+       * still held reads as finished to every other part of the system, and the
+       * integrity checker rightly calls it stranded.
+       *
+       * When nothing goes back to the brand, the deal really is over here and
+       * RELEASED is correct. When something does, the escrow stays DISPUTED
+       * until `refund.succeeded` says the money actually left — that handler
+       * writes REFUNDED, in the same breath as the ledger posting.
+       */
       await tx.escrow.update({
         where: { id: dispute.escrow.id },
         data: {
-          status: toBrand === 0n ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
+          ...(toBrand === 0n && { status: EscrowStatus.RELEASED }),
           releasedAt: toCreator > 0n ? new Date() : undefined,
-          refundedAt: toBrand > 0n ? new Date() : undefined,
         },
       });
 

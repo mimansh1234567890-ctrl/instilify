@@ -383,8 +383,28 @@ describe('reviewing a partially released, then cancelled deal (e2e)', () => {
       await http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(staff))
         .send({ amountBrand: AGREED, amountCreator: 0, resolution: 'Nothing delivered.' }).expect(201);
 
-      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('REFUNDED');
-      await complete(deal.brand, deal.campaignId);
+      /**
+       * DISPUTED until the refund actually settles, not REFUNDED.
+       *
+       * Resolution used to write REFUNDED the moment the provider *accepted*
+       * the refund request — an acknowledgement, not a settlement — so an
+       * escrow read as finished while its money was still held. The status now
+       * follows the money: `refund.succeeded` writes it, in the same
+       * transaction as the ledger posting.
+       */
+      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('DISPUTED');
+
+      /**
+       * And the campaign cannot be closed while that money is still held.
+       *
+       * `assertSettled` refuses, correctly: the brand's refund has been
+       * requested but not confirmed, so the deal is not over. It closes when
+       * `refund.succeeded` arrives — which is the point of the change.
+       */
+      await http.put(`/campaigns/${deal.campaignId}`).set(auth(deal.brand))
+        .send({ status: 'COMPLETED' }).expect(400);
+
+      // Nothing reached the creator, so there is nothing to review either way.
       await review(deal.brand, deal.campaignId).expect(400);
     });
   });

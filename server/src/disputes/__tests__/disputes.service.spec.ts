@@ -40,6 +40,8 @@ function makeService(over: {
   escrow?: Partial<typeof escrow> & { releasedAmount?: bigint };
   /** Debits already posted against the escrow, i.e. released earlier. */
   released?: bigint;
+  /** What the shared refund service does when asked. */
+  refundThrows?: unknown;
 } = {}) {
   const escrowRow = { ...escrow, ...over.escrow };
   const disputeRow = over.dispute === null ? null : { ...dispute, ...over.dispute, escrow: escrowRow };
@@ -88,11 +90,24 @@ function makeService(over: {
   const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
   const payments = { refund: jest.fn().mockResolvedValue({ providerRef: 're_1' }) };
 
+  /**
+   * The shared refund service both this path and cancellation now go through.
+   *
+   * The dispute path used to call the provider directly and write nothing down,
+   * which is what left a dispute refund with no `Refund` row for its own
+   * settlement webhook to find.
+   */
+  const refunds = {
+    request: (over as any).refundThrows
+      ? jest.fn().mockRejectedValue((over as any).refundThrows)
+      : jest.fn().mockResolvedValue({ id: 'ref-1', status: 'PROCESSING' }),
+    safeToUndo: jest.fn().mockResolvedValue(true),
+  };
   const service = new DisputesService(
-      prisma as never, ledger as never, audit as never, payments as never,
+      prisma as never, ledger as never, audit as never, refunds as never,
       notifier as never,
     );
-  return { service, prisma, tx, audit, ledger, payments };
+  return { service, prisma, tx, audit, ledger, payments, refunds };
 }
 
 const award = { amountBrand: 0, amountCreator: 5000000, resolution: 'Deliverables were met.' };
@@ -167,7 +182,7 @@ describe('resolve', () => {
   });
 
   it('credits the creator internally and refunds the brand through the provider', async () => {
-    const { service, ledger, payments } = makeService();
+    const { service, ledger, refunds } = makeService();
     await service.resolve('dsp-1', STAFF, {
       amountBrand: 2000000,
       amountCreator: 3000000,
@@ -178,8 +193,8 @@ describe('resolve', () => {
     const legs = ledger.post.mock.calls[0][0].legs;
     expect(legs).toHaveLength(2);
     expect(legs.find((l: never) => (l as { direction: string }).direction === LedgerDirection.DEBIT).amount).toBe(3000000n);
-    expect(payments.refund).toHaveBeenCalledWith(
-      expect.objectContaining({ providerRef: 'pi_123', money: { amount: 2000000n, currency: 'INR' } }),
+    expect(refunds.request).toHaveBeenCalledWith(
+      expect.objectContaining({ providerRef: 'pi_123', amount: 2000000n, currency: 'INR' }),
     );
   });
 
@@ -187,8 +202,8 @@ describe('resolve', () => {
     // Found live: the ledger leg posted first, then the provider threw because
     // no Stripe key was set. The creator had been paid, the brand had not been
     // refunded, and the dispute was still UNDER_REVIEW.
-    const { service, ledger, payments, tx } = makeService();
-    payments.refund.mockRejectedValue(new Error('stripe is not configured on this server'));
+    const { service, ledger, refunds, tx } = makeService();
+    refunds.request.mockRejectedValue(new Error('stripe is not configured on this server'));
     await expect(
       service.resolve('dsp-1', STAFF, { amountBrand: 2000000, amountCreator: 3000000, resolution: 'Split.' }),
     ).rejects.toThrow('not configured');
@@ -197,20 +212,23 @@ describe('resolve', () => {
   });
 
   it('posts nothing when the whole award goes to the brand', async () => {
-    const { service, ledger, payments } = makeService();
+    const { service, ledger, refunds } = makeService();
     await service.resolve('dsp-1', STAFF, { amountBrand: 5000000, amountCreator: 0, resolution: 'Not delivered.' });
     expect(ledger.post).not.toHaveBeenCalled();
-    expect(payments.refund).toHaveBeenCalled();
+    expect(refunds.request).toHaveBeenCalled();
   });
 
   it('refuses a brand award when there is no charge to refund against', async () => {
-    const { service, ledger, payments } = makeService({ escrow: { paymentIntentId: null } });
+    const { service, ledger, refunds } = makeService({
+      escrow: { paymentIntentId: null },
+      refundThrows: new Error('This escrow has no recorded payment to refund against'),
+    });
     await expect(
       service.resolve('dsp-1', STAFF, { amountBrand: 5000000, amountCreator: 0, resolution: 'x' }),
     ).rejects.toThrow('no recorded payment to refund against');
     // And nothing partial happened on the way to refusing.
     expect(ledger.post).not.toHaveBeenCalled();
-    expect(payments.refund).not.toHaveBeenCalled();
+    expect(refunds.request).not.toHaveBeenCalled();
   });
 
   it('refuses to resolve a dispute that is not open for a decision', async () => {

@@ -8,6 +8,7 @@
  * printed as BLOCKED rather than passed.
  */
 import { PrismaClient } from '@prisma/client';
+import { seedFundedEscrow } from './seed-escrow';
 
 const API = 'http://localhost:3001/api';
 const prisma = new PrismaClient();
@@ -235,18 +236,14 @@ async function main() {
 
   // Escrow is seeded directly: funding calls Cashfree, which is unconfigured
   // here. The guard above is the part that runs before the provider.
-  const escrow = await prisma.escrow.create({
-    data: {
-      campaignId,
-      brandId: brand.id,
-      creatorId: creator.id,
-      amount: 300_000n,
-      platformFee: 15_000n,
-      creatorAmount: 285_000n,
-      releasedAmount: 0n,
-      status: 'FUNDED',
-      fundingKey: `p0-verify-${stamp}`,
-    },
+  const escrow = await seedFundedEscrow(prisma, {
+    campaignId,
+    brandId: brand.id,
+    creatorId: creator.id,
+    amount: 300_000n,
+    platformFee: 15_000n,
+    creatorAmount: 285_000n,
+    fundingKey: `p0-verify-${stamp}`,
   });
 
   // Naming the milestone, because a release must settle a specific piece of

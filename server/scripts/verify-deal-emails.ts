@@ -12,6 +12,7 @@
  * endpoint, and this says so rather than implying otherwise.
  */
 import { PrismaClient } from '@prisma/client';
+import { seedFundedEscrow } from './seed-escrow';
 
 const API = 'http://localhost:3001/api';
 const MAILPIT = 'http://localhost:8025';
@@ -127,17 +128,14 @@ async function main() {
     body: { creatorId: creator.id },
   });
 
-  const escrow = await prisma.escrow.create({
-    data: {
-      campaignId,
-      brandId: brand.id,
-      creatorId: creator.id,
-      amount: 300_000n,
-      platformFee: 15_000n,
-      creatorAmount: 285_000n,
-      status: 'FUNDED',
-      fundingKey: `mail-${stamp}`,
-    },
+  const escrow = await seedFundedEscrow(prisma, {
+    campaignId,
+    brandId: brand.id,
+    creatorId: creator.id,
+    amount: 300_000n,
+    platformFee: 15_000n,
+    creatorAmount: 285_000n,
+    fundingKey: `mail-${stamp}`,
   });
 
   await api(`/milestones/${milestoneId}/start`, { method: 'POST', token: creator.token });
@@ -176,17 +174,14 @@ async function main() {
   check('creator is emailed when they are paid', creatorMail.includes('You have been paid'), creatorMail.join(' | '));
 
   // ── dispute ──────────────────────────────────────────────────────────
-  const escrow2 = await prisma.escrow.create({
-    data: {
-      campaignId,
-      brandId: brand.id,
-      creatorId: creator.id,
-      amount: 100_000n,
-      platformFee: 5_000n,
-      creatorAmount: 95_000n,
-      status: 'FUNDED',
-      fundingKey: `mail2-${stamp}`,
-    },
+  const escrow2 = await seedFundedEscrow(prisma, {
+    campaignId,
+    brandId: brand.id,
+    creatorId: creator.id,
+    amount: 100_000n,
+    platformFee: 5_000n,
+    creatorAmount: 95_000n,
+    fundingKey: `mail2-${stamp}`,
   });
   await api('/disputes', {
     method: 'POST',

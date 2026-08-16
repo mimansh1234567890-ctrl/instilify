@@ -45,6 +45,12 @@ const FUNDABLE_ON_PAYMENT: EscrowStatus[] = [
   EscrowStatus.RELEASED,
 ];
 
+/** Either the Prisma client or a transaction client — both read the same. */
+type PrismaLike = {
+  refund: { findMany: (args: any) => Promise<{ id: string }[]> };
+  ledgerEntry: { findMany: (args: any) => Promise<{ direction: LedgerDirection; amount: bigint }[]> };
+};
+
 @Injectable()
 export class WebhooksService {
   private readonly log = new Logger(WebhooksService.name);
@@ -251,13 +257,19 @@ export class WebhooksService {
     );
   }
 
-  /** ESCROW_HELD still attributable to one escrow, summed from postings. */
-  private async heldAgainst(escrowId: string): Promise<bigint> {
-    const refunds = await this.prisma.refund.findMany({
+  /**
+   * ESCROW_HELD still attributable to one escrow, summed from postings.
+   *
+   * Takes the transaction client so the read happens inside the same locked
+   * unit as the posting that depends on it — reading it outside was how two
+   * refunds could both decide there was room for the same money.
+   */
+  private async heldAgainst(escrowId: string, db: PrismaLike = this.prisma): Promise<bigint> {
+    const refunds = await db.refund.findMany({
       where: { escrowId },
       select: { id: true },
     });
-    const entries = await this.prisma.ledgerEntry.findMany({
+    const entries = await db.ledgerEntry.findMany({
       where: {
         account: { type: LedgerAccountType.ESCROW_HELD },
         posting: {
@@ -270,7 +282,8 @@ export class WebhooksService {
       select: { direction: true, amount: true },
     });
     return entries.reduce(
-      (sum, e) => sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
+      (sum: bigint, e: { direction: LedgerDirection; amount: bigint }) =>
+        sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
       0n,
     );
   }
@@ -569,80 +582,123 @@ export class WebhooksService {
         }
 
         /**
-         * And there has to be enough left to give back.
+         * ── One transaction, and the order inside it ──────────────────
          *
-         * Summed from the postings attributable to this escrow, not from a
-         * column, because the column is what a bug would have corrupted. A
-         * refund larger than what is actually held would drive ESCROW_HELD
-         * negative — and the global reconciliation would still report balanced,
-         * because the posting itself balances perfectly.
-         */
-        const held = await this.heldAgainst(refund.escrowId);
-        if (money.amount > held) {
-          throw new Error(
-            `Refund ${refund.id} for ${money.amount} exceeds the ${held} still held against escrow ${refund.escrowId} — refusing to post it`,
-          );
-        }
-
-        /**
-         * Claim it before posting.
+         * Two separate defects met here.
          *
-         * The same conditional-update pattern every other money transition
-         * uses. Two deliveries arriving together: one changes a row, the other
-         * finds nothing to change and stops.
+         * The sufficiency check read the held balance, then the claim ran, then
+         * the posting — three statements, no lock. Two refunds against one
+         * escrow could each read the same balance, each decide there was room,
+         * and both post; ESCROW_HELD went negative and the global
+         * reconciliation still reported balanced, because each posting balanced
+         * perfectly on its own.
+         *
+         * And the claim ran *before* the posting, which inverts the discipline
+         * every other handler in this file follows. If the posting then failed,
+         * the refund row already said SUCCEEDED, the retry hit the
+         * already-settled guard above and returned early, and the money stayed
+         * in ESCROW_HELD with nothing able to move it.
+         *
+         * Both are closed the same way: lock the escrow row, and do the read,
+         * the posting and the claim as one atomic unit. Refunds on the same
+         * escrow serialise on that row; refunds on different escrows do not
+         * contend at all. If anything in here throws, nothing happened, the
+         * webhook is marked FAILED, and the provider's retry does the whole
+         * thing again from a clean state.
          */
-        const claimed = await this.prisma.refund.updateMany({
-          where: {
-            id: refund.id,
-            status: { in: [RefundStatus.REQUESTED, RefundStatus.PROCESSING, RefundStatus.UNKNOWN] },
-          },
-          data: {
-            status: RefundStatus.SUCCEEDED,
-            settledAt: new Date(),
-            providerRef: event.refundRef ?? refund.providerRef,
-          },
-        });
-        if (claimed.count === 0) return 'IGNORED';
-
         const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH, currency: money.currency });
         const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD, currency: money.currency });
 
-        await this.ledger.post({
-          idempotencyKey: `${provider}:${event.id}`,
-          description: 'Refund to brand',
+        const settled = await this.prisma.$transaction(async (tx) => {
+          // Serialises every refund settlement against this one escrow.
+          await tx.$queryRaw`SELECT id FROM "Escrow" WHERE id = ${refund.escrowId} FOR UPDATE`;
+
           /**
-           * Referenced to the `Refund` row, which knows its escrow.
+           * And there has to be enough left to give back.
            *
-           * This used to carry the provider's own reference, so a refund
-           * posting could not be attributed to any escrow at all — which is
-           * precisely why "how much is still held against this escrow" was not
-           * computable and the integrity checker could not exist.
+           * Summed from the postings attributable to this escrow, not from a
+           * column, because the column is what a bug would have corrupted. A
+           * refund larger than what is actually held would drive ESCROW_HELD
+           * negative — and the global reconciliation would still report
+           * balanced, because the posting itself balances.
            */
-          refType: 'refund',
-          refId: refund.id,
-          currency: money.currency,
-          legs: [
-            { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: money.amount },
-            { accountId: cash, direction: LedgerDirection.CREDIT, amount: money.amount },
-          ],
+          const held = await this.heldAgainst(refund.escrowId, tx);
+          if (money.amount > held) {
+            throw new Error(
+              `Refund ${refund.id} for ${money.amount} exceeds the ${held} still held against escrow ${refund.escrowId} — refusing to post it`,
+            );
+          }
+
+          await this.ledger.post(
+            {
+              idempotencyKey: `${provider}:${event.id}`,
+              description: 'Refund to brand',
+              /**
+               * Referenced to the `Refund` row, which knows its escrow.
+               *
+               * This used to carry the provider's own reference, so a refund
+               * posting could not be attributed to any escrow at all — which is
+               * precisely why "how much is still held against this escrow" was
+               * not computable and the integrity checker could not exist.
+               */
+              refType: 'refund',
+              refId: refund.id,
+              currency: money.currency,
+              legs: [
+                { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: money.amount },
+                { accountId: cash, direction: LedgerDirection.CREDIT, amount: money.amount },
+              ],
+            },
+            tx,
+          );
+
+          /**
+           * Claimed after the money moved, not before.
+           *
+           * Still conditional, so a redelivery that somehow reaches here finds
+           * nothing to change — but the posting is keyed on the event id and is
+           * idempotent on its own, so a repeat is a no-op either way.
+           */
+          const claimed = await tx.refund.updateMany({
+            where: {
+              id: refund.id,
+              status: { in: [RefundStatus.REQUESTED, RefundStatus.PROCESSING, RefundStatus.UNKNOWN] },
+            },
+            data: {
+              status: RefundStatus.SUCCEEDED,
+              settledAt: new Date(),
+              providerRef: event.refundRef ?? refund.providerRef,
+            },
+          });
+          if (claimed.count === 0) return false;
+
+          /**
+           * The escrow catches up with the money.
+           *
+           * Only when nothing is left: a partial refund on a deal that also paid
+           * the creator leaves the escrow where it was.
+           *
+           * DISPUTED becomes REFUNDED here, and nowhere else. Dispute resolution
+           * used to write it the moment the provider *accepted* the request,
+           * which is an acknowledgement rather than a settlement — so an escrow
+           * read as refunded while its money was still held. CANCELLED keeps its
+           * own status because a mutual exit is not a dispute outcome and the
+           * trust metrics count them apart; it gets `refundedAt` instead.
+           */
+          if (money.amount === held) {
+            await tx.escrow.updateMany({
+              where: { id: refund.escrowId, status: EscrowStatus.DISPUTED },
+              data: { status: EscrowStatus.REFUNDED, refundedAt: new Date() },
+            });
+            await tx.escrow.updateMany({
+              where: { id: refund.escrowId, status: EscrowStatus.CANCELLED },
+              data: { refundedAt: new Date() },
+            });
+          }
+          return true;
         });
 
-        /**
-         * A fully refunded escrow says so.
-         *
-         * Only when nothing is left: a partial refund on a deal that also paid
-         * the creator leaves the escrow where it was. Scoped to CANCELLED and
-         * DISPUTED so this cannot pull a live escrow into a terminal state.
-         */
-        if (money.amount === held) {
-          await this.prisma.escrow.updateMany({
-            where: {
-              id: refund.escrowId,
-              status: { in: [EscrowStatus.CANCELLED, EscrowStatus.DISPUTED] },
-            },
-            data: { refundedAt: new Date() },
-          });
-        }
+        if (!settled) return 'IGNORED';
 
         await this.audit.record({
           userId: refund.escrow.brandId,
@@ -890,44 +946,67 @@ export class WebhooksService {
     });
 
     /**
-     * Claimed before anything is posted.
+     * The posting and the claim, as one unit.
      *
-     * Scoped to COMPLETED, so ten redeliveries of the same reversal produce one
-     * effect and the other nine find nothing to change. The ledger key would
-     * deduplicate the posting on its own; this also keeps the audit row, the
-     * notification and the wallet cache from running more than once.
+     * These were two statements with the claim first, which inverts the
+     * discipline `payment.succeeded` and the pre-settlement reversal both
+     * follow. A claim that succeeded and a posting that then failed left the
+     * withdrawal REVERSED with no ledger credit — and the redelivery found it
+     * no longer COMPLETED, matched nothing, and returned. The creator's money
+     * simply never came back.
+     *
+     * In one transaction the two cannot come apart: either the reversal is
+     * fully recorded or the webhook fails and the provider's retry does it
+     * again from an untouched state.
      */
-    const claimed = await this.prisma.withdrawal.updateMany({
-      where: { id: withdrawal.id, status: TransactionStatus.COMPLETED },
-      data: {
-        status: TransactionStatus.REVERSED,
-        reversedAt: new Date(),
-        failedReason:
-          'The bank returned this payout after it had been sent. The amount is back in your balance.',
-      },
-    });
-    if (claimed.count === 0) return 'IGNORED';
+    const reversed = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.withdrawal.updateMany({
+        where: { id: withdrawal.id, status: TransactionStatus.COMPLETED },
+        data: {
+          status: TransactionStatus.REVERSED,
+          reversedAt: new Date(),
+          failedReason:
+            'The bank returned this payout after it had been sent. The amount is back in your balance.',
+        },
+      });
+      if (claimed.count === 0) return false;
 
-    await this.ledger.post({
-      /**
-       * A key of its own.
-       *
-       * Deliberately not `withdrawal-reversal:{id}` — that key belongs to the
-       * reversal of a payout that never settled, and sharing it would let one
-       * of the two swallow the other. A payout can fail before settlement *or*
-       * be reversed after it, never both, but the keys must still be distinct
-       * or the invariant checker cannot tell the two apart.
-       */
-      idempotencyKey: `withdrawal-settled-reversal:${withdrawal.id}`,
-      description: 'Settled payout reversed by the provider',
-      refType: 'withdrawal',
-      refId: withdrawal.id,
-      currency: withdrawal.currency,
-      legs: [
-        { accountId: cash, direction: LedgerDirection.DEBIT, amount: withdrawal.amount },
-        { accountId: available, direction: LedgerDirection.CREDIT, amount: withdrawal.amount },
-      ],
+      await this.ledger.post(
+        {
+          /**
+           * A key of its own.
+           *
+           * Deliberately not `withdrawal-reversal:{id}` — that key belongs to
+           * the reversal of a payout that never settled, and sharing it would
+           * let one of the two swallow the other. A payout can fail before
+           * settlement *or* be reversed after it, never both, but the keys must
+           * still be distinct or the invariant checker cannot tell them apart.
+           */
+          idempotencyKey: `withdrawal-settled-reversal:${withdrawal.id}`,
+          description: 'Settled payout reversed by the provider',
+          refType: 'withdrawal',
+          refId: withdrawal.id,
+          currency: withdrawal.currency,
+          legs: [
+            { accountId: cash, direction: LedgerDirection.DEBIT, amount: withdrawal.amount },
+            { accountId: available, direction: LedgerDirection.CREDIT, amount: withdrawal.amount },
+          ],
+        },
+        tx,
+      );
+
+      // The cache follows the ledger, both halves of it, in the same unit.
+      await tx.wallet.updateMany({
+        where: { userId: withdrawal.userId },
+        data: {
+          balance: { increment: withdrawal.amount },
+          totalWithdrawn: { decrement: withdrawal.amount },
+        },
+      });
+      return true;
     });
+
+    if (!reversed) return 'IGNORED';
 
     await this.prisma.transaction.updateMany({
       where: {
@@ -936,15 +1015,6 @@ export class WebhooksService {
         status: TransactionStatus.COMPLETED,
       },
       data: { status: TransactionStatus.REVERSED },
-    });
-
-    // The cache follows the ledger, both halves of it.
-    await this.prisma.wallet.updateMany({
-      where: { userId: withdrawal.userId },
-      data: {
-        balance: { increment: withdrawal.amount },
-        totalWithdrawn: { decrement: withdrawal.amount },
-      },
     });
 
     await this.audit.record({

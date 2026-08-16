@@ -6,7 +6,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { IntegrityService } from '../src/integrity/integrity.service';
 import { LedgerService } from '../src/ledger/ledger.service';
 import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
-import { paymentWebhook, signWebhook } from './payment-provider.mock';
+import { paymentWebhook, refundWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
 
 assertTestDatabase();
 
@@ -130,6 +130,36 @@ describe('money integrity detector (e2e)', () => {
       .expect(201);
   }
 
+  /**
+   * Writes a *balanced* posting straight into the ledger, bypassing `post()`.
+   *
+   * Realistic corruption looks like this: both legs present, the arithmetic
+   * perfect, and the meaning wrong. A one-legged entry is easy to catch and is
+   * not a shape any bug in this codebase can produce, because `post()` refuses
+   * to write one.
+   */
+  async function forgePosting(
+    key: string,
+    legs: { type: LedgerAccountType; direction: LedgerDirection; amount: bigint; userId?: string }[],
+    ref: { refType?: string; refId?: string } = {},
+  ) {
+    const posting = await prisma.ledgerPosting.create({
+      data: { idempotencyKey: key, description: 'Forged by a test fixture', ...ref },
+    });
+    for (const leg of legs) {
+      await prisma.ledgerEntry.create({
+        data: {
+          postingId: posting.id,
+          accountId: await ledger.accountFor({ type: leg.type, userId: leg.userId }),
+          direction: leg.direction,
+          amount: leg.amount,
+          currency: 'INR',
+        },
+      });
+    }
+    return posting.id;
+  }
+
   /** Writes entries straight into the ledger, bypassing `post()`. */
   async function forgeEntry(accountType: LedgerAccountType, direction: LedgerDirection, amount: bigint, opts: {
     refType?: string; refId?: string; userId?: string;
@@ -148,6 +178,32 @@ describe('money integrity detector (e2e)', () => {
     });
     return posting.id;
   }
+
+  /** ESCROW_HELD still attributable to one escrow. */
+  async function heldFor(escrowId: string): Promise<bigint> {
+    const refunds = await prisma.refund.findMany({ where: { escrowId }, select: { id: true } });
+    const entries = await prisma.ledgerEntry.findMany({
+      where: {
+        account: { type: LedgerAccountType.ESCROW_HELD },
+        posting: {
+          OR: [
+            { refType: 'escrow', refId: escrowId },
+            { refType: 'refund', refId: { in: refunds.map((r) => r.id) } },
+          ],
+        },
+      },
+      select: { direction: true, amount: true },
+    });
+    return entries.reduce(
+      (sum, e) => sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
+      0n,
+    );
+  }
+
+  /** A creator with a payout account, so `requestPayout` will run. */
+  const connectPayout = (creator: string) =>
+    http.post('/wallet/payout/account').set(auth(creator))
+      .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' }).expect(201);
 
   const critical = (r: Awaited<ReturnType<IntegrityService['check']>>, invariant: string) =>
     r.violations.filter((v) => v.invariant === invariant && v.severity === 'CRITICAL');
@@ -232,26 +288,22 @@ describe('money integrity detector (e2e)', () => {
     const a = await fundedDeal('attr-a');
     const b = await fundedDeal('attr-b');
 
-    const escrowAcct = await ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
-    const cashAcct = await ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH });
-    const posting = await prisma.ledgerPosting.create({
-      data: { idempotencyKey: 'forged:misattributed', description: 'x', refType: 'escrow', refId: b.escrowId },
-    });
-    await prisma.ledgerEntry.createMany({
-      data: [
-        { postingId: posting.id, accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: 100_000n, currency: 'INR' },
-        { postingId: posting.id, accountId: cashAcct, direction: LedgerDirection.CREDIT, amount: 100_000n, currency: 'INR' },
+    await forgePosting(
+      'forged:misattributed',
+      [
+        { type: LedgerAccountType.ESCROW_HELD, direction: LedgerDirection.DEBIT, amount: 100_000n },
+        { type: LedgerAccountType.PLATFORM_CASH, direction: LedgerDirection.CREDIT, amount: 100_000n },
       ],
-    });
+      { refType: 'escrow', refId: b.escrowId },
+    );
 
     expect((await ledger.reconcile()).balanced).toBe(true); // ← blind
     const result = await integrity.check();
-    const found = critical(result, 'escrow-held-attribution');
+    // Money left an escrow for a reason nothing in the system can name.
+    const found = critical(result, 'escrow-movement-unclassified');
     expect(found).toHaveLength(1);
-    expect(found[0].resourceId).toBe(b.escrowId);
-    expect(found[0].expected).toBe('600000');
-    expect(found[0].actual).toBe('500000');
-    expect(a.escrowId).not.toBe(found[0].resourceId);
+    expect(found[0].detail).toContain('forged:misattributed');
+    expect(a.escrowId).not.toBe(b.escrowId);
   });
 
   // ── C. Stranded terminal escrow ──────────────────────────────────────
@@ -260,10 +312,7 @@ describe('money integrity detector (e2e)', () => {
     // Exactly the shape the original P0 produced: terminal state, money left,
     // and no code path able to move it.
     const deal = await fundedDeal('stranded');
-    await prisma.escrow.update({
-      where: { id: deal.escrowId },
-      data: { status: 'RELEASED', releasedAmount: 570_000n },
-    });
+    await prisma.escrow.update({ where: { id: deal.escrowId }, data: { status: 'RELEASED' } });
 
     const result = await integrity.check();
     expect(critical(result, 'terminal-escrow-empty')).toHaveLength(1);
@@ -276,7 +325,7 @@ describe('money integrity detector (e2e)', () => {
     await prisma.escrow.update({ where: { id: deal.escrowId }, data: { status: 'CANCELLED' } });
 
     const result = await integrity.check();
-    expect(critical(result, 'cancelled-escrow-has-refund')).toHaveLength(1);
+    expect(critical(result, 'closed-escrow-has-refund')).toHaveLength(1);
   });
 
   it('does NOT fail a cancelled escrow whose refund is still in flight', async () => {
@@ -294,7 +343,106 @@ describe('money integrity detector (e2e)', () => {
     });
 
     const result = await integrity.check();
-    expect(critical(result, 'cancelled-escrow-has-refund')).toHaveLength(0);
+    expect(critical(result, 'closed-escrow-has-refund')).toHaveLength(0);
+  });
+
+  // ── The blind spot every other invariant has ─────────────────────────
+
+  describe('money that reached the wrong creator', () => {
+    /**
+     * Right amount, right account type, **wrong person**.
+     *
+     * This is the corruption nothing else here can see. The escrow is debited
+     * correctly, a creator's USER_AVAILABLE is credited correctly, the posting
+     * balances, no account goes negative, the escrow's own held balance is
+     * exactly right — and if the wallet cache is incremented for the same wrong
+     * creator there is not even any drift to notice. `reconcile()` returns zero
+     * and always will.
+     *
+     * The only question that catches it is who the escrow said should be paid.
+     */
+    async function payTheWrongCreator(suffix: string) {
+      const deal = await fundedDeal(suffix);
+      const stranger = await register(`mi-wrong-${suffix}@instilify.com`, 'CREATOR');
+      const strangerId = idOf(stranger);
+
+      await forgePosting(
+        `escrow-release:${deal.escrowId}:285000`,
+        [
+          { type: LedgerAccountType.ESCROW_HELD, direction: LedgerDirection.DEBIT, amount: 285_000n },
+          { type: LedgerAccountType.USER_AVAILABLE, direction: LedgerDirection.CREDIT, amount: 285_000n, userId: strangerId },
+        ],
+        { refType: 'escrow', refId: deal.escrowId },
+      );
+      // The escrow's own column agrees, so that cross-check passes too.
+      await prisma.escrow.update({
+        where: { id: deal.escrowId },
+        data: { releasedAmount: 285_000n, status: 'PARTIAL_RELEASE' },
+      });
+      // And the cache is incremented for the same wrong creator, so there is
+      // no drift either.
+      await prisma.wallet.upsert({
+        where: { userId: strangerId },
+        create: { userId: strangerId, balance: 285_000n, totalEarned: 285_000n },
+        update: { balance: 285_000n, totalEarned: 285_000n },
+      });
+      return { deal, strangerId };
+    }
+
+    it('leaves the old reconciliation completely satisfied', async () => {
+      await payTheWrongCreator('recon');
+      const recon = await ledger.reconcile();
+      expect(recon.balanced).toBe(true);
+      expect(recon.difference).toBe(0n);
+    });
+
+    it('leaves every balance-shaped invariant satisfied too', async () => {
+      await payTheWrongCreator('balances');
+      const result = await integrity.check();
+      for (const blind of [
+        'account-non-negative',
+        'escrow-held-negative',
+        'escrow-held-exceeds-funding',
+        'released-amount-matches-ledger',
+        'wallet-cache-drift',
+      ]) {
+        expect(result.violations.filter((v) => v.invariant === blind)).toEqual([]);
+      }
+    });
+
+    it('and the detector FAILS anyway, naming the escrow and the wrong user', async () => {
+      const { deal, strangerId } = await payTheWrongCreator('caught');
+      const result = await integrity.check();
+
+      const found = critical(result, 'escrow-credit-wrong-creator');
+      expect(found).toHaveLength(1);
+      expect(found[0].resourceId).toBe(deal.escrowId);
+      expect(found[0].detail).toContain(strangerId);
+      expect(found[0].detail).toContain(deal.creatorId);
+      expect(result.healthy).toBe(false);
+    });
+
+    it('is happy when the right creator is paid', async () => {
+      const deal = await fundedDeal('rightperson');
+      await releaseOne(deal);
+      const result = await integrity.check();
+      expect(critical(result, 'escrow-credit-wrong-creator')).toEqual([]);
+      expect(result.violations).toEqual([]);
+    });
+
+    it('flags a credit against an escrow that does not exist', async () => {
+      const creator = await register('mi-ghost@instilify.com', 'CREATOR');
+      await forgePosting(
+        'escrow-release:ghost:1',
+        [
+          { type: LedgerAccountType.ESCROW_HELD, direction: LedgerDirection.DEBIT, amount: 1_000n },
+          { type: LedgerAccountType.USER_AVAILABLE, direction: LedgerDirection.CREDIT, amount: 1_000n, userId: idOf(creator) },
+        ],
+        { refType: 'escrow', refId: 'no-such-escrow' },
+      );
+      const result = await integrity.check();
+      expect(critical(result, 'escrow-credit-unattributable')).toHaveLength(1);
+    });
   });
 
   // ── D. Wallet cache drift ────────────────────────────────────────────
@@ -384,10 +532,16 @@ describe('money integrity detector (e2e)', () => {
   // ── F. Platform fee ──────────────────────────────────────────────────
 
   it('FAILS on a fee earned where nothing was released', async () => {
+    // The platform charging for work it never brokered.
     const deal = await fundedDeal('unearned');
-    await forgeEntry(LedgerAccountType.PLATFORM_FEE, LedgerDirection.CREDIT, 30_000n, {
-      refType: 'escrow', refId: deal.escrowId,
-    });
+    await forgePosting(
+      `escrow-fee:${deal.escrowId}`,
+      [
+        { type: LedgerAccountType.ESCROW_HELD, direction: LedgerDirection.DEBIT, amount: 30_000n },
+        { type: LedgerAccountType.PLATFORM_FEE, direction: LedgerDirection.CREDIT, amount: 30_000n },
+      ],
+      { refType: 'escrow', refId: deal.escrowId },
+    );
 
     const result = await integrity.check();
     expect(critical(result, 'platform-fee-unearned')).toHaveLength(1);
@@ -399,12 +553,165 @@ describe('money integrity detector (e2e)', () => {
     // The real fee posted when the escrow completed. This is a *second* one
     // under a different key — which the ledger's own idempotency cannot
     // prevent, precisely because the key is different.
-    await forgeEntry(LedgerAccountType.PLATFORM_FEE, LedgerDirection.CREDIT, 30_000n, {
-      refType: 'escrow', refId: deal.escrowId,
-    });
+    await forgePosting(
+      `escrow-fee:${deal.escrowId}:again`,
+      [
+        { type: LedgerAccountType.ESCROW_HELD, direction: LedgerDirection.DEBIT, amount: 30_000n },
+        { type: LedgerAccountType.PLATFORM_FEE, direction: LedgerDirection.CREDIT, amount: 30_000n },
+      ],
+      { refType: 'escrow', refId: deal.escrowId },
+    );
 
     const result = await integrity.check();
     expect(critical(result, 'platform-fee-overcharged')).toHaveLength(1);
+  });
+
+  // ── Every terminal outcome the system can produce ────────────────────
+
+  /**
+   * The matrix the previous detector failed.
+   *
+   * It derived what an escrow should hold from `releasedAmount`, and dispute
+   * awards do not write that column — so a dispute resolved correctly in a
+   * creator's favour came back CRITICAL. A detector that is wrong about healthy
+   * outcomes gets switched off, and then it is worth nothing at all.
+   *
+   * Every path an escrow or a payout can finish on, asserted clean.
+   */
+  describe('every healthy terminal state', () => {
+    const makeStaff = async (email: string) => {
+      await register(email, 'CREATOR');
+      await prisma.user.update({ where: { email }, data: { role: UserRole.ADMIN } });
+      const res = await http.post('/auth/login').send({ email, password: 'password123' }).expect(200);
+      return res.body.accessToken as string;
+    };
+
+    const deliver = (payload: unknown) => {
+      const { body, signature, timestamp } = signWebhook(payload);
+      return http.post('/webhooks/cashfree')
+        .set('Content-Type', 'application/json')
+        .set('x-webhook-signature', signature)
+        .set('x-webhook-timestamp', timestamp)
+        .send(body);
+    };
+
+    const clean = async () => (await integrity.check()).violations;
+
+    it('1. fully released', async () => {
+      const deal = await fundedDeal('t1');
+      await releaseFully(deal);
+      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('RELEASED');
+      expect(await clean()).toEqual([]);
+    });
+
+    it('2. partially released', async () => {
+      const deal = await fundedDeal('t2');
+      await releaseOne(deal);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('3. cancelled with nothing released', async () => {
+      const deal = await fundedDeal('t3');
+      const proposed = await http.post(`/escrows/${deal.escrowId}/cancellations`).set(auth(deal.brand))
+        .send({ reason: 'The campaign was shelved.' }).expect(201);
+      await http.post(`/cancellations/${proposed.body.id}/accept`).set(auth(deal.creator)).expect(201);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('4. cancelled after a partial release', async () => {
+      const deal = await fundedDeal('t4');
+      await releaseOne(deal);
+      const proposed = await http.post(`/escrows/${deal.escrowId}/cancellations`).set(auth(deal.brand))
+        .send({ reason: 'Stopping here.' }).expect(201);
+      await http.post(`/cancellations/${proposed.body.id}/accept`).set(auth(deal.creator)).expect(201);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('5. refunded — the refund actually settled', async () => {
+      const deal = await fundedDeal('t5');
+      const order = mockProvider.orderForEscrow(deal.escrowId)!.orderId;
+      const proposed = await http.post(`/escrows/${deal.escrowId}/cancellations`).set(auth(deal.brand))
+        .send({ reason: 'Shelved.' }).expect(201);
+      await http.post(`/cancellations/${proposed.body.id}/accept`).set(auth(deal.creator)).expect(201);
+      await deliver(refundWebhook(mockProvider.refundForOrder(order)!)).expect(201);
+
+      expect(await heldFor(deal.escrowId)).toBe(0n);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('6. dispute awarded to the creator', async () => {
+      /**
+       * The case that made the previous detector unusable.
+       *
+       * A dispute award moves money out of ESCROW_HELD without touching
+       * `releasedAmount`, and the old invariant expected the escrow to still
+       * hold everything. It reported CRITICAL on a perfectly correct outcome.
+       */
+      const deal = await fundedDeal('t6');
+      const dispute = await http.post('/disputes').set(auth(deal.creator))
+        .send({ escrowId: deal.escrowId, reason: 'Delivered and approved but never released.' }).expect(201);
+      const staff = await makeStaff('mi-t6-staff@instilify.com');
+      await http.post(`/disputes/${dispute.body.id}/status`).set(auth(staff))
+        .send({ status: 'UNDER_REVIEW' }).expect(201);
+      await http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(staff))
+        .send({ amountBrand: 0, amountCreator: 600_000, resolution: 'Delivered as agreed.' }).expect(201);
+
+      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('RELEASED');
+      expect(await heldFor(deal.escrowId)).toBe(0n);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('7. dispute refunded to the brand, through to settlement', async () => {
+      const deal = await fundedDeal('t7');
+      const order = mockProvider.orderForEscrow(deal.escrowId)!.orderId;
+      const dispute = await http.post('/disputes').set(auth(deal.brand))
+        .send({ escrowId: deal.escrowId, reason: 'Nothing was ever delivered.' }).expect(201);
+      const staff = await makeStaff('mi-t7-staff@instilify.com');
+      await http.post(`/disputes/${dispute.body.id}/status`).set(auth(staff))
+        .send({ status: 'UNDER_REVIEW' }).expect(201);
+      await http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(staff))
+        .send({ amountBrand: 600_000, amountCreator: 0, resolution: 'Nothing delivered.' }).expect(201);
+
+      // Not REFUNDED yet — the provider only accepted the request.
+      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('DISPUTED');
+      expect(await clean()).toEqual([]);
+
+      await deliver(refundWebhook(mockProvider.refundForOrder(order)!)).expect(201);
+      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('REFUNDED');
+      expect(await heldFor(deal.escrowId)).toBe(0n);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('8. payout completed', async () => {
+      const deal = await fundedDeal('t8');
+      await releaseOne(deal);
+      await connectPayout(deal.creator);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      const transfer = mockProvider.transfers.at(-1)!;
+      await deliver(transferWebhook(transfer, 'success')).expect(201);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('9. payout failed before settling', async () => {
+      const deal = await fundedDeal('t9');
+      await releaseOne(deal);
+      await connectPayout(deal.creator);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      const transfer = mockProvider.transfers.at(-1)!;
+      await deliver(transferWebhook(transfer, 'failed')).expect(201);
+      expect(await clean()).toEqual([]);
+    });
+
+    it('10. payout reversed after settling', async () => {
+      const deal = await fundedDeal('t10');
+      await releaseOne(deal);
+      await connectPayout(deal.creator);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      const transfer = mockProvider.transfers.at(-1)!;
+      await deliver(transferWebhook(transfer, 'success')).expect(201);
+      await deliver(transferWebhook(transfer, 'failed', { eventId: 'cftr_rev' })).expect(201);
+      expect(await clean()).toEqual([]);
+    });
   });
 
   // ── The operations surface ───────────────────────────────────────────

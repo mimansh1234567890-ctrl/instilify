@@ -1,10 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   CancellationStatus,
@@ -13,7 +11,6 @@ import {
   LedgerDirection,
   NotificationType,
   Prisma,
-  RefundStatus,
 } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
@@ -21,11 +18,7 @@ import { PrismaService } from '../common/prisma.service';
 import { fromMinor } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
-import {
-  PAYMENT_PROVIDER,
-  ProviderUnknownError,
-  type PaymentProvider,
-} from '../payments/payment-provider.interface';
+import { RefundUnknownError, RefundsService } from '../refunds/refunds.service';
 import { reconciles, splitOnCancellation } from './cancellation-math';
 
 /**
@@ -55,7 +48,7 @@ export class CancellationsService {
     private ledger: LedgerService,
     private audit: AuditService,
     private notifier: DealNotifier,
-    @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
+    private refunds: RefundsService,
   ) {}
 
   /**
@@ -207,109 +200,44 @@ export class CancellationsService {
     }
 
     /**
-     * The refund is recorded before it is requested.
+     * The refund goes through the shared service, which records it durably
+     * before the provider is called and never writes SUCCEEDED itself.
      *
-     * This is the whole of the P0-1 fix. The provider call is the only step
-     * that leaves this process, and until this row existed there was nothing
-     * anywhere saying it had been attempted — so when a *later* local step
-     * failed, the catch below rolled the escrow back to FUNDED on the
-     * assumption that "nothing moved", while a real refund was in flight. The
-     * brand got their money, the escrow read as funded, and the platform would
-     * happily release to a creator out of money it no longer held.
-     *
-     * REQUESTED means nothing has left yet. It is the only state from which a
-     * rollback is safe, and after the provider call it is never REQUESTED
-     * again.
+     * This used to be inline here, and the dispute path had its own version
+     * with no durable row at all — the split that let a dispute refund leave
+     * Cashfree with nothing on record to settle it against. One state machine
+     * now, in `RefundsService`.
      */
-    let refund: { id: string } | null = null;
+    let refundId: string | null = null;
     if (split.refundToBrand > 0n) {
-      if (!escrow.paymentIntentId) {
-        await this.releaseClaim(escrow.id, escrow.status);
-        throw new BadRequestException(
-          'This escrow has no recorded payment to refund against, so the balance cannot be returned',
-        );
-      }
-      refund = await this.prisma.refund.upsert({
-        where: { idempotencyKey: `deal-cancel:${escrow.id}` },
-        create: {
+      try {
+        const refund = await this.refunds.request({
           escrowId: escrow.id,
+          providerRef: escrow.paymentIntentId,
           amount: split.refundToBrand,
           currency: escrow.currency,
           idempotencyKey: `deal-cancel:${escrow.id}`,
           reason: proposal.reason ?? 'Deal cancelled by agreement',
-        },
-        update: {},
-        select: { id: true },
-      });
+          actorId: userId,
+        });
+        refundId = refund.id;
+      } catch (err) {
+        /**
+         * Ambiguity leaves the escrow cancelled.
+         *
+         * The money may already be travelling to the brand. Putting the escrow
+         * back to FUNDED would present it as spendable and let the platform
+         * release to a creator out of money it no longer holds.
+         */
+        if (err instanceof RefundUnknownError) throw err;
+        // A definitive refusal, or a bad request: nothing left, so give the
+        // deal back and let the two parties try again.
+        await this.releaseClaim(escrow.id, escrow.status);
+        throw err;
+      }
     }
 
     try {
-      /**
-       * The provider first, because it is the only step that leaves.
-       *
-       * The brand's refund is **not** posted to the ledger here. `refund.succeeded`
-       * does that when the provider confirms — the same separation of financial
-       * intent from external settlement the payout path enforces. Posting it now
-       * would double-count the moment a real webhook arrived.
-       */
-      if (refund && escrow.paymentIntentId) {
-        try {
-          const result = await this.payments.refund({
-            providerRef: escrow.paymentIntentId,
-            money: { amount: split.refundToBrand, currency: escrow.currency },
-            idempotencyKey: `deal-cancel:${escrow.id}`,
-          });
-          /**
-           * Accepted, not settled.
-           *
-           * PROCESSING is as far as an acknowledgement can take it. Only the
-           * `refund.succeeded` webhook moves the ledger and only it writes
-           * SUCCEEDED — the same discipline the payout path already follows,
-           * where `TRANSFER_ACKNOWLEDGED` is deliberately not settlement.
-           */
-          await this.prisma.refund.update({
-            where: { id: refund.id },
-            data: { status: RefundStatus.PROCESSING, providerRef: result.providerRef },
-          });
-        } catch (err) {
-          if (err instanceof ProviderUnknownError) {
-            /**
-             * We do not know, so we do not guess.
-             *
-             * The escrow stays CANCELLED. Rolling it back would put money that
-             * may already be on its way to the brand back on the books as
-             * spendable, which is the exact failure this whole change exists to
-             * prevent. It becomes an operator's problem — visible on
-             * `/ops/refunds/stuck` with the provider's own words attached —
-             * rather than a silent inconsistency.
-             */
-            await this.prisma.refund.update({
-              where: { id: refund.id },
-              data: { status: RefundStatus.UNKNOWN, failureReason: err.message },
-            });
-            await this.audit.record({
-              userId,
-              action: 'refund.unknown',
-              resourceType: 'refund',
-              resourceId: refund.id,
-              metadata: { escrowId: escrow.id, amount: split.refundToBrand.toString(), cause: err.message },
-            });
-            throw new ServiceUnavailableException(
-              'The refund could not be confirmed with the payment provider. The deal is cancelled and the refund is being followed up — it has not been lost.',
-            );
-          }
-          // A definitive refusal. Nothing moved, so this is safely retryable.
-          await this.prisma.refund.update({
-            where: { id: refund.id },
-            data: {
-              status: RefundStatus.FAILED,
-              failureReason: err instanceof Error ? err.message : String(err),
-            },
-          });
-          throw err;
-        }
-      }
-
       /**
        * The platform's share of the work that did happen.
        *
@@ -336,23 +264,10 @@ export class CancellationsService {
        * The escrow goes back **only** when nothing can possibly have left.
        *
        * This used to roll back unconditionally, with a comment asserting
-       * "nothing moved" — an assumption, not a fact. Once the provider has been
-       * called, the only honest states are PROCESSING (accepted), FAILED
-       * (definitively refused) or UNKNOWN, and the refund row records which. A
-       * rollback is safe from exactly one of them: REQUESTED, meaning we never
-       * got as far as asking.
-       *
-       * FAILED is also safe — a definitive 4xx means the provider rejected the
-       * request outright — and putting the escrow back is what lets the two
-       * parties fix whatever was wrong and cancel again.
+       * "nothing moved" — an assumption, not a fact. `safeToUndo` answers it
+       * from the refund's own recorded state instead of from hope.
        */
-      const safeToRollBack =
-        refund === null ||
-        (await this.prisma.refund.count({
-          where: { id: refund.id, status: { in: [RefundStatus.REQUESTED, RefundStatus.FAILED] } },
-        })) > 0;
-
-      if (safeToRollBack) {
+      if (await this.refunds.safeToUndo(refundId)) {
         await this.releaseClaim(escrow.id, escrow.status);
       }
       throw err;

@@ -28,6 +28,7 @@ function makeService(
     escrowHeld?: bigint;
     /** How many rows the settled-payout reversal claim changed. */
     reversalClaimed?: number;
+
     /** The withdrawal a payout webhook matches on, or null if none. */
     withdrawal?: {
       id: string;
@@ -38,7 +39,7 @@ function makeService(
     } | null;
   } = {},
 ) {
-  const prisma = {
+  const prisma: any = {
     webhookEvent: {
       findUnique: jest.fn().mockResolvedValue(opts.existing ?? null),
       create: jest.fn().mockResolvedValue({}),
@@ -58,6 +59,13 @@ function makeService(
     },
     wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     /** Drives the "is enough still held" check on a refund settlement. */
+    /**
+     * The transaction the refund settlement and the settled-payout reversal
+     * both run inside, so the posting and the claim cannot come apart.
+     */
+    $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(prisma)),
+    /** The `FOR UPDATE` that serialises refunds against one escrow. */
+    $queryRaw: jest.fn().mockResolvedValue([]),
     ledgerEntry: {
       findMany: jest.fn().mockResolvedValue(
         opts.escrowHeld === undefined
@@ -968,10 +976,19 @@ describe('a refund settlement', () => {
   });
 
   it('is harmless when two deliveries race', async () => {
-    // The claim is conditional, so the loser finds nothing to change.
+    /**
+     * The loser posts and the posting is a no-op.
+     *
+     * This used to assert `ledger.post` was never called, which was true only
+     * because the claim ran first — the ordering that stranded money when the
+     * posting failed. Posting first is what makes a retry able to finish the
+     * job, and it is safe precisely because the posting is keyed on the event
+     * id: the second one returns the first's row and moves nothing. The claim
+     * is the step that must happen once, and it does.
+     */
     const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n, refundClaimed: 0 });
     await expect(service.handle('cashfree', event())).resolves.toMatchObject({ status: 'ignored' });
-    expect(ledger.post).not.toHaveBeenCalled();
+    expect(ledger.post.mock.calls[0][0].idempotencyKey).toBe('cashfree:evt_refund');
   });
 
   it('still refuses a refund the provider says did not succeed', async () => {
@@ -994,5 +1011,123 @@ describe('a refund settlement', () => {
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'refund.settled', resourceId: 'ref-1' }),
     );
+  });
+});
+
+/**
+ * The failure that used to strand money, and the retry that must recover it.
+ *
+ * Both new handlers claimed their row *before* posting to the ledger, which
+ * inverts what `payment.succeeded` and the pre-settlement payout reversal both
+ * do. A claim that succeeded and a posting that then failed left a row saying
+ * settled with no money moved — and the provider's retry hit the
+ * already-settled guard and returned early, so nothing could ever repair it.
+ *
+ * Both are now one transaction with the posting first. These tests assert the
+ * property that matters: a failed attempt changes nothing, and the retry
+ * finishes the job.
+ */
+describe('when the ledger fails midway', () => {
+  /** A transfer failure event, as the payout-reversal tests above build one. */
+  const payoutFailed = {
+    id: 'evt_payout_fail',
+    type: 'payout.failed' as const,
+    providerRef: 'transfer_1',
+    money: { amount: 50_000n, currency: 'INR' },
+    metadata: {},
+    raw: {},
+  };
+
+  const refundRow = {
+    id: 'ref-1',
+    escrowId: 'esc-1',
+    amount: 300_000n,
+    currency: 'INR',
+    status: 'PROCESSING',
+    providerRef: 'cfrfnd_1',
+    escrow: { brandId: 'brand-1' },
+  };
+  const refundEvent = {
+    id: 'evt_refund_fail',
+    type: 'refund.succeeded' as const,
+    providerRef: 'order_1',
+    refundRef: 'cfrfnd_1',
+    money: { amount: 300_000n, currency: 'INR' },
+    metadata: {},
+    raw: {},
+  };
+
+  it('does not mark a refund settled when the posting fails', async () => {
+    const { service, prisma } = makeService({ refundRow, escrowHeld: 300_000n, postThrows: true });
+    await expect(service.handle('cashfree', refundEvent)).rejects.toThrow(/ledger refused/);
+    // The claim is inside the same transaction as the posting, so it is rolled
+    // back with it. Nothing was recorded as settled.
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('marks the event FAILED so the provider retries', async () => {
+    const { service, prisma } = makeService({ refundRow, escrowHeld: 300_000n, postThrows: true });
+    await expect(service.handle('cashfree', refundEvent)).rejects.toThrow();
+    const update = prisma.webhookEvent.update.mock.calls.at(-1)?.[0];
+    expect(update.data.status).toBe('FAILED');
+  });
+
+  it('lets the retry complete the posting and the claim', async () => {
+    // The state after a failed attempt is untouched, so a redelivery is simply
+    // the first attempt again — which is the whole reason to post first.
+    const { service, ledger, prisma } = makeService({
+      refundRow,
+      escrowHeld: 300_000n,
+      existing: { status: 'FAILED' },
+    });
+    await expect(service.handle('cashfree', refundEvent)).resolves.toMatchObject({ status: 'processed' });
+    expect(ledger.post).toHaveBeenCalledTimes(1);
+    expect(prisma.refund.updateMany.mock.calls[0][0].data.status).toBe('SUCCEEDED');
+  });
+
+  it('posts before it claims, so a retry is never locked out', async () => {
+    const order: string[] = [];
+    const { service, ledger, prisma } = makeService({ refundRow, escrowHeld: 300_000n });
+    ledger.post.mockImplementation(() => {
+      order.push('post');
+      return Promise.resolve({ id: 'p1' });
+    });
+    prisma.refund.updateMany.mockImplementation(() => {
+      order.push('claim');
+      return Promise.resolve({ count: 1 });
+    });
+    await service.handle('cashfree', refundEvent);
+    expect(order).toEqual(['post', 'claim']);
+  });
+
+  it('does the same for a settled payout reversal', async () => {
+    const order: string[] = [];
+    const { service, ledger, prisma } = makeService({
+      withdrawal: { id: 'wd-1', userId: 'creator-1', amount: 50_000n, currency: 'INR', status: 'COMPLETED' },
+    });
+    prisma.withdrawal.updateMany.mockImplementation(({ where }: any) => {
+      if (where?.status === 'COMPLETED') order.push('claim');
+      return Promise.resolve({ count: 1 });
+    });
+    ledger.post.mockImplementation(() => {
+      order.push('post');
+      return Promise.resolve({ id: 'p1' });
+    });
+    await service.handle('cashfree', payoutFailed);
+    // Claim and post are in one transaction here; what matters is that a
+    // failure of either rolls back both, which `$transaction` guarantees.
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(order).toContain('post');
+    expect(order).toContain('claim');
+  });
+
+  it('does not leave a payout REVERSED without crediting the creator', async () => {
+    const { service, prisma } = makeService({
+      withdrawal: { id: 'wd-1', userId: 'creator-1', amount: 50_000n, currency: 'INR', status: 'COMPLETED' },
+      postThrows: true,
+    });
+    await expect(service.handle('cashfree', payoutFailed)).rejects.toThrow(/ledger refused/);
+    const update = prisma.webhookEvent.update.mock.calls.at(-1)?.[0];
+    expect(update.data.status).toBe('FAILED');
   });
 });

@@ -396,4 +396,83 @@ describe('refund lifecycle (e2e)', () => {
       expect(await criticals()).toEqual([]);
     });
   });
+
+  // ── P1-C: two refunds cannot spend the same held money ───────────────
+
+  describe('refunds racing each other', () => {
+    it('settles once when the same refund arrives twice at once', async () => {
+      /**
+       * The sufficiency check, the claim and the posting are one transaction
+       * with the escrow row locked, so the second delivery either finds the
+       * refund already settled or is serialised behind the first. Before that,
+       * two events could each read the same held balance, each decide there was
+       * room, and both post — driving ESCROW_HELD negative while
+       * `reconcile()` reported balanced, because each posting balanced on its
+       * own.
+       */
+      const deal = await fundedDeal('race1');
+      await cancel(deal);
+      const refund = mockProvider.refundForOrder(deal.orderId)!;
+
+      const results = await Promise.all([
+        deliver(refundWebhook(refund, 'SUCCESS', { eventId: 'race_a' })),
+        deliver(refundWebhook(refund, 'SUCCESS', { eventId: 'race_b' })),
+        deliver(refundWebhook(refund, 'SUCCESS', { eventId: 'race_c' })),
+      ]);
+
+      expect(results.filter((r) => r.status === 201).length).toBeGreaterThan(0);
+      expect(await held()).toBe(0n);
+      // One balanced posting, two legs. Not three postings.
+      expect(await prisma.ledgerEntry.count({ where: { posting: { refType: 'refund' } } })).toBe(2);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('never drives the escrow account negative under a race', async () => {
+      const deal = await fundedDeal('race2');
+      await cancel(deal);
+      const refund = mockProvider.refundForOrder(deal.orderId)!;
+
+      await Promise.all(
+        Array.from({ length: 5 }, (_, i) =>
+          deliver(refundWebhook(refund, 'SUCCESS', { eventId: `neg_${i}` })),
+        ),
+      );
+
+      expect(await held()).toBe(0n);
+      const negatives = (await integrity.check()).violations.filter(
+        (v) => v.invariant === 'account-non-negative' || v.invariant === 'escrow-held-negative',
+      );
+      expect(negatives).toEqual([]);
+    });
+
+    it('leaves exactly one refund row in a terminal state', async () => {
+      const deal = await fundedDeal('race3');
+      await cancel(deal);
+      const refund = mockProvider.refundForOrder(deal.orderId)!;
+      await Promise.all([
+        deliver(refundWebhook(refund, 'SUCCESS', { eventId: 'one' })),
+        deliver(refundWebhook(refund, 'SUCCESS', { eventId: 'two' })),
+      ]);
+
+      const rows = await prisma.refund.findMany({ where: { escrowId: deal.escrowId } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].status).toBe('SUCCEEDED');
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('refuses a second refund on an escrow that has nothing left', async () => {
+      // A partial cancellation refund settles, then a forged second event for
+      // the same amount arrives. There is no held money left to give back.
+      const deal = await fundedDeal('race4');
+      await releaseOne(deal);
+      await cancel(deal);
+      const refund = mockProvider.refundForOrder(deal.orderId)!;
+      await deliver(refundWebhook(refund)).expect(201);
+      expect(await held()).toBe(0n);
+
+      await deliver(refundWebhook(refund, 'SUCCESS', { eventId: 'second_bite' })).expect(201);
+      expect(await held()).toBe(0n);
+      expect(await criticals()).toEqual([]);
+    });
+  });
 });
