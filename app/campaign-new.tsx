@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,8 +17,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type CampaignStatus } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
-import { useCampaigns } from '@/lib/campaigns';
+import { useCampaigns, type CampaignDeliverable } from '@/lib/campaigns';
+import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
+
+/** `ContentPlatform` as the server spells it, labelled as a person reads it. */
+const PLATFORMS = [
+  { value: 'INSTAGRAM', label: 'Instagram' },
+  { value: 'YOUTUBE', label: 'YouTube' },
+  { value: 'TIKTOK', label: 'TikTok' },
+  { value: 'TWITTER', label: 'X' },
+  { value: 'LINKEDIN', label: 'LinkedIn' },
+  { value: 'FACEBOOK', label: 'Facebook' },
+];
 
 const STATUSES: CampaignStatus[] = ['Draft', 'Open', 'Active'];
 
@@ -48,7 +59,47 @@ export default function NewCampaignScreen() {
     brand: '',
     budget: prefill.rebookBudget ?? '',
     slots: prefill.rebookCreator ? '1' : '',
+    brief: '',
   });
+
+  /**
+   * The brief, which the campaign did not have.
+   *
+   * A campaign was a title, a budget and a slot count. A creator reading it had
+   * no idea what they would be making, on which platform, or by when — so they
+   * applied blind, the offer was a number attached to a slogan, and the
+   * milestones were invented after the money had already moved. Every column
+   * below has existed in the schema since it was written; nothing wrote them.
+   */
+  const [platforms, setPlatforms] = useState<string[]>([]);
+  const [deliverables, setDeliverables] = useState<CampaignDeliverable[]>([]);
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [templateId, setTemplateId] = useState<string | null>(null);
+
+  useEffect(() => {
+    // `GET /campaigns/brief-templates` shipped with five written briefs and had
+    // no callers at all — a brand who cannot write a brief was left to invent
+    // one, which is the gap the templates were built to close.
+    api.getBriefTemplates()
+      .then((t: any) => setTemplates(t as any[]))
+      .catch(() => setTemplates([]));
+  }, []);
+
+  const applyTemplate = (t: any) => {
+    Haptics.selectionAsync();
+    setTemplateId(t.id);
+    setForm((prev) => ({ ...prev, brief: t.brief }));
+    setDeliverables(
+      (t.milestones ?? []).map((m: any) => ({ format: m.title, quantity: 1, notes: m.description })),
+    );
+  };
+
+  const addDeliverable = () =>
+    setDeliverables((prev) => [...prev, { format: '', quantity: 1 }]);
+  const setDeliverable = (i: number, patch: Partial<CampaignDeliverable>) =>
+    setDeliverables((prev) => prev.map((d, n) => (n === i ? { ...d, ...patch } : d)));
+  const removeDeliverable = (i: number) =>
+    setDeliverables((prev) => prev.filter((_, n) => n !== i));
   const [status, setStatus] = useState<CampaignStatus>('Draft');
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +121,15 @@ export default function NewCampaignScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     // addCampaign inserts optimistically, then reconciles with the server.
     // Awaiting it means the toast reflects what actually happened.
-    await addCampaign({ ...form, status });
+    await addCampaign({
+      ...form,
+      status,
+      platforms: platforms.length ? platforms : undefined,
+      // Blank rows are a half-typed thought, not a deliverable.
+      deliverables: deliverables.filter((d) => d.format.trim()).length
+        ? deliverables.filter((d) => d.format.trim())
+        : undefined,
+    });
     showToast('success', 'Campaign created! 🚀', `"${form.title}" is now ${status.toLowerCase()}`);
     router.back();
   };
@@ -103,6 +162,24 @@ export default function NewCampaignScreen() {
         contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
+        {/* A brief a brand can start from.
+            Five are written and served by GET /campaigns/brief-templates, and
+            nothing had ever asked for them. */}
+        {templates.length > 0 && (
+          <Field label="Start from a brief">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {templates.map((t) => (
+                <TouchableOpacity
+                  key={t.id}
+                  onPress={() => applyTemplate(t)}
+                  style={[s.chip, templateId === t.id && s.chipOn]}>
+                  <Text style={[s.chipText, templateId === t.id && s.chipTextOn]}>{t.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </Field>
+        )}
+
         <Field label="Campaign title">
           <TextInput
             value={form.title}
@@ -125,7 +202,10 @@ export default function NewCampaignScreen() {
 
         <View style={s.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Budget (USD)">
+            {/* INR. The product is paise-denominated end to end and this said
+                USD, which is the kind of label that ends in a hundredfold
+                argument. */}
+            <Field label="Budget (₹)">
               <TextInput
                 value={form.budget}
                 onChangeText={set('budget')}
@@ -151,6 +231,66 @@ export default function NewCampaignScreen() {
         </View>
 
         <Text style={s.label}>Status</Text>
+        <Field label="What are you asking for?">
+          <TextInput
+            value={form.brief}
+            onChangeText={set('brief')}
+            placeholder={'One 30s reel on your own profile.\nSay the product name once.\nDo not compare us to a competitor.'}
+            placeholderTextColor={palette.textGhost}
+            multiline
+            style={[s.input, { minHeight: 120, textAlignVertical: 'top' }]}
+          />
+        </Field>
+
+        <Field label="Where does it go?">
+          <View style={s.chipWrap}>
+            {PLATFORMS.map((p) => {
+              const on = platforms.includes(p.value);
+              return (
+                <TouchableOpacity
+                  key={p.value}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setPlatforms((prev) =>
+                      on ? prev.filter((x) => x !== p.value) : [...prev, p.value],
+                    );
+                  }}
+                  style={[s.chip, on && s.chipOn]}>
+                  <Text style={[s.chipText, on && s.chipTextOn]}>{p.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </Field>
+
+        {/* The list a milestone can be built from, and an offer can price. */}
+        <Field label="What will they make?">
+          {deliverables.map((d, i) => (
+            <View key={i} style={s.delivRow}>
+              <TextInput
+                value={d.format}
+                onChangeText={(v) => setDeliverable(i, { format: v })}
+                placeholder="Instagram Reel"
+                placeholderTextColor={palette.textGhost}
+                style={[s.input, { flex: 1 }]}
+              />
+              <TextInput
+                value={String(d.quantity)}
+                onChangeText={(v) => setDeliverable(i, { quantity: Math.max(1, parseInt(v, 10) || 1) })}
+                keyboardType="number-pad"
+                style={[s.input, { width: 58, textAlign: 'center' }]}
+              />
+              <TouchableOpacity onPress={() => removeDeliverable(i)} hitSlop={8}>
+                <Ionicons name="close-circle" size={20} color={palette.textDim} />
+              </TouchableOpacity>
+            </View>
+          ))}
+          <TouchableOpacity onPress={addDeliverable} style={s.addDeliv}>
+            <Ionicons name="add" size={16} color={palette.primary} />
+            <Text style={s.addDelivText}>Add a deliverable</Text>
+          </TouchableOpacity>
+        </Field>
+
         <View style={s.statusRow}>
           {STATUSES.map((st) => (
             <TouchableOpacity
@@ -221,6 +361,17 @@ const s = StyleSheet.create({
   input: { color: palette.text, fontSize: 15, paddingVertical: 14 },
   row: { flexDirection: 'row', gap: 12 },
 
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999,
+    backgroundColor: alpha(palette.textDim, 0.1),
+  },
+  chipOn: { backgroundColor: alpha(palette.primary, 0.18) },
+  chipText: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
+  chipTextOn: { color: palette.primary },
+  delivRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  addDeliv: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
+  addDelivText: { color: palette.primary, fontSize: 14, fontWeight: '600' },
   statusRow: { flexDirection: 'row', gap: 10 },
   statusChip: {
     flex: 1,

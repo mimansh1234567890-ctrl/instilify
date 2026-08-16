@@ -600,3 +600,59 @@ describe('creating a campaign with a status', () => {
     expect(prisma.campaign.create.mock.calls[0][0].data.status).toBe(CampaignStatus.DRAFT);
   });
 });
+
+/**
+ * A campaign that says what the job is.
+ *
+ * `deliverables`, `dos`, `donts`, `requirements` and `applicationDeadline` have
+ * been columns since the schema was written and nothing wrote them — so a
+ * campaign was a title, a budget and a slot count, a creator applied blind, and
+ * the offer that followed was a rupee figure attached to a slogan.
+ */
+describe('creating a campaign with a brief', () => {
+  const brief = {
+    title: 'Launch',
+    brief: 'One 30s reel on your own profile.',
+    deliverables: [{ format: 'Instagram Reel', quantity: 2 }],
+    dos: ['Say the product name once'],
+    donts: ['Do not name a competitor'],
+    requirements: 'Shot on a phone is fine.',
+  };
+
+  it('stores what the creator has to make', async () => {
+    const { service, prisma } = makeService();
+    await service.create(BRAND, brief as never);
+    expect(prisma.campaign.create.mock.calls[0][0].data.deliverables).toEqual([
+      { format: 'Instagram Reel', quantity: 2 },
+    ]);
+  });
+
+  it('stores the things brands assume are obvious', async () => {
+    // Almost every revision round starts with one of these.
+    const { service, prisma } = makeService();
+    await service.create(BRAND, brief as never);
+    const data = prisma.campaign.create.mock.calls[0][0].data;
+    expect(data.dos).toEqual(['Say the product name once']);
+    expect(data.donts).toEqual(['Do not name a competitor']);
+    expect(data.requirements).toBe('Shot on a phone is fine.');
+  });
+
+  it('leaves them alone when the brand gave none', async () => {
+    // A campaign with no brief is still a valid campaign; it must not be
+    // written with empty arrays that read as "explicitly nothing".
+    const { service, prisma } = makeService();
+    await service.create(BRAND, { title: 'Launch' });
+    const data = prisma.campaign.create.mock.calls[0][0].data;
+    expect(data.deliverables).toBeUndefined();
+    expect(data.dos).toBeUndefined();
+  });
+
+  it('lets the brief be corrected afterwards', async () => {
+    // Editable, because a typo in the deliverable list was otherwise permanent.
+    const { service, prisma } = makeService({ campaign: openCampaign });
+    await service.update('camp-1', BRAND, { deliverables: [{ format: 'YouTube video', quantity: 1 }] });
+    expect(prisma.campaign.update.mock.calls[0][0].data.deliverables).toEqual([
+      { format: 'YouTube video', quantity: 1 },
+    ]);
+  });
+});

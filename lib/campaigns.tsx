@@ -9,6 +9,14 @@ import { scopedKey, usePersistedState } from './usePersistedState';
 
 const STORAGE_KEY = 'instilify.campaigns';
 
+/** One thing the creator has to make. */
+export type CampaignDeliverable = {
+  format: string;
+  quantity: number;
+  platform?: string;
+  notes?: string;
+};
+
 export type NewCampaign = {
   title: string;
   brand: string;
@@ -16,6 +24,18 @@ export type NewCampaign = {
   slots: string;
   status: CampaignStatus;
   description?: string;
+  /**
+   * The brief. A campaign used to be a title, a budget and a slot count, so a
+   * creator applying had no idea what they were agreeing to make — and the
+   * offer that followed was a rupee figure attached to a slogan.
+   */
+  brief?: string;
+  platforms?: string[];
+  deliverables?: CampaignDeliverable[];
+  dos?: string[];
+  donts?: string[];
+  applicationDeadline?: string;
+  endDate?: string;
 };
 
 type CampaignsState = {
@@ -168,6 +188,14 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
           description: input.description?.trim() || local.title,
           budgetTotal,
           maxCreators: slots,
+          // The brief, which the server has always had columns for.
+          ...(input.brief?.trim() && { brief: input.brief.trim() }),
+          ...(input.platforms?.length && { platforms: input.platforms }),
+          ...(input.deliverables?.length && { deliverables: input.deliverables }),
+          ...(input.dos?.length && { dos: input.dos }),
+          ...(input.donts?.length && { donts: input.donts }),
+          ...(input.applicationDeadline && { applicationDeadline: input.applicationDeadline }),
+          ...(input.endDate && { endDate: input.endDate }),
         })) as ServerCampaign;
         const mapped = fromServer(saved);
         setCampaigns((prev) => prev.map((c) => (c.id === local.id ? mapped : c)));

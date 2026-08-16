@@ -5,8 +5,10 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
-  IsArray, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Length, Min,
+  ArrayMaxSize, IsArray, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString,
+  Length, Max, Min, ValidateNested,
 } from 'class-validator';
 import { CampaignsService } from './campaigns.service';
 import { CampaignStatus, ApplicationStatus, ContentPlatform } from '@prisma/client';
@@ -22,6 +24,22 @@ import { CampaignStatus, ApplicationStatus, ContentPlatform } from '@prisma/clie
  * Money is paise and integer-only, which is also where a rupee figure sent by
  * a client now gets rejected rather than quietly stored a hundredth of size.
  */
+/**
+ * One thing the creator has to make.
+ *
+ * The campaign carried a title, a budget and free text, so "what am I actually
+ * being asked for" had no structured answer anywhere — negotiation was a rupee
+ * figure attached to a slogan, and milestones were invented after the money
+ * moved. `Campaign.deliverables` has been a Json column the whole time with
+ * nothing writing it.
+ */
+class DeliverableDto {
+  @IsString() @Length(1, 120) format: string;
+  @IsInt() @Min(1) @Max(50) quantity: number;
+  @IsOptional() @IsEnum(ContentPlatform) platform?: ContentPlatform;
+  @IsOptional() @IsString() @Length(0, 500) notes?: string;
+}
+
 class CampaignBodyDto {
   @IsOptional() @IsString() @Length(1, 140) title?: string;
   @IsOptional() @IsString() @Length(0, 5000) description?: string;
@@ -33,6 +51,18 @@ class CampaignBodyDto {
   @IsOptional() @IsArray() @IsIn(Object.values(ContentPlatform), { each: true }) platforms?: ContentPlatform[];
   @IsOptional() @IsDateString() startDate?: string;
   @IsOptional() @IsDateString() endDate?: string;
+  /** After this, the campaign stops taking applications. */
+  @IsOptional() @IsDateString() applicationDeadline?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => DeliverableDto)
+  deliverables?: DeliverableDto[];
+  @IsOptional() @IsString() @Length(0, 5000) requirements?: string;
+  /** The things brands assume are obvious and creators cannot know. */
+  @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @Length(1, 200, { each: true })
+  dos?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @Length(1, 200, { each: true })
+  donts?: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(10) revisionLimit?: number;
+  @IsOptional() @IsString() @Length(0, 500) usageRights?: string;
 }
 
 class CreateCampaignDto extends CampaignBodyDto {

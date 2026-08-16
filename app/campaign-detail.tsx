@@ -277,10 +277,13 @@ export default function CampaignDetailScreen() {
     platforms: remote?.platforms ?? [],
     description: remote?.description ?? '',
     brief: remote?.brief ?? '',
+    requirements: remote?.requirements ?? '',
   };
 
   const escrows: any[] = remote?.escrows ?? [];
   const applications: any[] = remote?.applications ?? [];
+  // Stored as Json, so it arrives as whatever was written — guard the shape.
+  const deliverables: any[] = Array.isArray(remote?.deliverables) ? remote.deliverables : [];
   const milestones: any[] = remote?.milestones ?? [];
 
   /**
@@ -572,11 +575,36 @@ export default function CampaignDetailScreen() {
             <Text style={s.sectionLabel}>Description</Text>
             <Text style={s.description}>{campaign.description}</Text>
 
-            <Text style={s.sectionLabel}>Brief</Text>
-            <View style={s.briefCard}>
-              <Ionicons name="document-text" size={16} color={palette.primary} />
-              <Text style={s.briefText}>{campaign.brief}</Text>
-            </View>
+            {!!campaign.brief && (
+              <>
+                <Text style={s.sectionLabel}>Brief</Text>
+                <View style={s.briefCard}>
+                  <Ionicons name="document-text" size={16} color={palette.primary} />
+                  <Text style={s.briefText}>{campaign.brief}</Text>
+                </View>
+              </>
+            )}
+
+            {/* What the creator is actually being asked to make.
+                The campaign carried a title and a budget, so this question had
+                no structured answer anywhere — a creator applied blind and the
+                milestones were invented after the money moved. */}
+            {deliverables.length > 0 && (
+              <>
+                <Text style={s.sectionLabel}>Deliverables</Text>
+                {deliverables.map((d: any, i: number) => (
+                  <View key={i} style={s.delivCard}>
+                    <View style={s.delivQty}>
+                      <Text style={s.delivQtyText}>{d.quantity ?? 1}×</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.delivFormat}>{d.format}</Text>
+                      {!!d.notes && <Text style={s.delivNotes}>{d.notes}</Text>}
+                    </View>
+                  </View>
+                ))}
+              </>
+            )}
 
             <Text style={s.sectionLabel}>Details</Text>
             <View style={s.detailGrid}>
@@ -917,6 +945,18 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.sm, marginTop: spacing.lg,
   },
   description: { fontSize: 14, color: palette.textMuted, lineHeight: 22 },
+  delivCard: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    marginHorizontal: spacing.lg, marginBottom: 8, padding: 12,
+    borderRadius: 12, backgroundColor: palette.surface,
+  },
+  delivQty: {
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
+    backgroundColor: alpha(palette.primary, 0.15),
+  },
+  delivQtyText: { color: palette.primary, fontSize: 13, fontWeight: '800' },
+  delivFormat: { color: palette.text, fontSize: 14, fontWeight: '600' },
+  delivNotes: { color: palette.textDim, fontSize: 12, marginTop: 2, lineHeight: 17 },
   briefCard: {
     flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.surfaceRaised,
     borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border,

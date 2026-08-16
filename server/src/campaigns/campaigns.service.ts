@@ -28,7 +28,15 @@ export class CampaignsService {
     // pretending the client can send one.
     startDate?: string | Date;
     endDate?: string | Date;
+    applicationDeadline?: string | Date;
     status?: CampaignStatus;
+    /** `[{ format, quantity, platform?, notes? }]` — what the creator makes. */
+    deliverables?: unknown[];
+    requirements?: string;
+    dos?: string[];
+    donts?: string[];
+    revisionLimit?: number;
+    usageRights?: string;
   }) {
     /**
      * A campaign created as ACTIVE is published.
@@ -61,6 +69,26 @@ export class CampaignsService {
         platforms: data.platforms,
         startDate: data.startDate ? new Date(data.startDate) : undefined,
         endDate: data.endDate ? new Date(data.endDate) : undefined,
+        applicationDeadline: data.applicationDeadline ? new Date(data.applicationDeadline) : undefined,
+        /**
+         * The brief, stored rather than dropped.
+         *
+         * These columns have existed since the schema was written and nothing
+         * ever wrote them, so every campaign was a title and a number and a
+         * creator had to guess the job before applying to it.
+         */
+        ...(data.deliverables && { deliverables: data.deliverables as never }),
+        ...(data.requirements !== undefined && { requirements: data.requirements }),
+        ...(data.dos && { dos: data.dos }),
+        ...(data.donts && { donts: data.donts }),
+        // Terms that seed the first offer; kept on metadata so they travel with
+        // the campaign without inventing columns the model does not have.
+        ...((data.revisionLimit !== undefined || data.usageRights !== undefined) && {
+          metadata: {
+            ...(data.revisionLimit !== undefined && { revisionLimit: data.revisionLimit }),
+            ...(data.usageRights !== undefined && { usageRights: data.usageRights }),
+          } as never,
+        }),
       },
     });
   }
@@ -186,6 +214,9 @@ export class CampaignsService {
   private static readonly EDITABLE_FIELDS = [
     'title', 'description', 'brief', 'budgetTotal', 'status',
     'maxCreators', 'niche', 'platforms', 'startDate', 'endDate',
+    // The brief itself, which could be created but never corrected — a typo in
+    // the deliverable list was permanent.
+    'applicationDeadline', 'deliverables', 'requirements', 'dos', 'donts',
   ] as const;
 
   async update(id: string, brandId: string, input: Record<string, unknown> | object) {
@@ -197,9 +228,8 @@ export class CampaignsService {
     const data: Record<string, unknown> = {};
     for (const field of CampaignsService.EDITABLE_FIELDS) {
       if (source[field] === undefined) continue;
-      data[field] = field === 'startDate' || field === 'endDate'
-        ? new Date(source[field] as string)
-        : source[field];
+      const isDate = field === 'startDate' || field === 'endDate' || field === 'applicationDeadline';
+      data[field] = isDate ? new Date(source[field] as string) : source[field];
     }
 
     const nextStatus = data.status as CampaignStatus | undefined;
