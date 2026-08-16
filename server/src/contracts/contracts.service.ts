@@ -6,6 +6,8 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { canTransition } from './contract-state';
 import { clampTake } from '../common/pagination';
+import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
+import { key } from '../scheduler/task-registry';
 import { fromMinor } from '../common/money';
 
 /**
@@ -71,6 +73,7 @@ export class ContractsService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private tasks: ScheduledTaskService,
   ) {}
 
   /** Contracts this user is a party to. Nobody else can list them. */
@@ -274,6 +277,23 @@ export class ContractsService {
     await this.audit.record({
       userId, action: 'contract.sent', resourceType: 'contract', resourceId: id, ...ctx,
     });
+
+    /**
+     * An unsigned contract should not sit open forever.
+     *
+     * Only ever retires one still PENDING_SIGNATURE — the handler re-checks,
+     * because a SIGNED or ACTIVE contract may have money held against it and
+     * tearing that up on a timer is not a decision a scheduler gets to make.
+     */
+    if (expiresAt) {
+      await this.tasks.schedule({
+        kind: 'contract-expiry',
+        idempotencyKey: key.contractExpiry(id),
+        runAt: expiresAt,
+        payload: { id },
+      });
+    }
+
     return updated;
   }
 

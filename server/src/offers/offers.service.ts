@@ -4,6 +4,8 @@ import { fromMinor } from '../common/money';
 
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
+import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
+import { key } from '../scheduler/task-registry';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 
@@ -46,6 +48,7 @@ export class OffersService {
     private prisma: PrismaService,
     private audit: AuditService,
     private notifier: DealNotifier,
+    private tasks: ScheduledTaskService,
   ) {}
 
   /** The negotiation history, newest first. Parties only. */
@@ -160,6 +163,37 @@ export class OffersService {
       body: `${fromMinor(created.amount)} — open it to accept or counter.`,
       data: { offerId: created.id, applicationId },
     });
+
+    /**
+     * The deadline becomes real here.
+     *
+     * Scheduled at the boundary rather than swept for: a job that scans every
+     * offer in the database on every tick is a job that gets slower as the
+     * product succeeds. One offer with a deadline is one task, keyed to the
+     * offer, so proposing twice cannot schedule twice.
+     *
+     * `lapseIfDue` on read still stands — this makes the deadline true even
+     * when nobody opens the page, which is the whole point.
+     */
+    if (created.expiresAt) {
+      await this.tasks.schedule({
+        kind: 'offer-expiry',
+        idempotencyKey: key.offerExpiry(created.id),
+        runAt: created.expiresAt,
+        payload: { id: created.id },
+      });
+
+      // An invitation whose only offer lapses has nothing left on the table.
+      if (application.invitedById) {
+        await this.tasks.schedule({
+          kind: 'invitation-expiry',
+          idempotencyKey: key.invitationExpiry(applicationId),
+          // A minute later, so the offer has certainly been retired first.
+          runAt: new Date(created.expiresAt.getTime() + 60_000),
+          payload: { id: applicationId },
+        });
+      }
+    }
 
     return created;
   }
@@ -326,6 +360,25 @@ export class OffersService {
    * The write is conditional on PENDING, so it cannot overwrite a real
    * decision that landed in the same instant.
    */
+  /**
+   * The scheduler's entry point to the rule above.
+   *
+   * Deliberately a thin wrapper rather than a second implementation: expiry is
+   * one rule, written once, and `lapseIfDue` is still the only thing that knows
+   * it. Reading an offer keeps working exactly as before — the scheduler simply
+   * means the deadline is now true even when nobody opens the page.
+   */
+  async expireIfDue(offerId: string): Promise<'expired' | 'unchanged' | 'missing'> {
+    const offer = await this.prisma.offer.findUnique({
+      where: { id: offerId },
+      select: { id: true, status: true, expiresAt: true },
+    });
+    if (!offer) return 'missing';
+    const before = offer.status;
+    const after = await this.lapseIfDue(offer);
+    return after.status !== before ? 'expired' : 'unchanged';
+  }
+
   private async lapseIfDue<T extends { id: string; status: OfferStatus; expiresAt: Date | null }>(
     offer: T,
   ): Promise<T> {

@@ -1,0 +1,339 @@
+import { ApplicationStatus, ContractStatus, EscrowStatus, MilestoneStatus, TransactionStatus } from '@prisma/client';
+
+import { TaskHandlersService } from '../task-handlers.service';
+
+/**
+ * The nine jobs.
+ *
+ * Every assertion here is about restraint: what the scheduler must *not* do.
+ * It must not expire an accepted offer, must not declare anyone in breach,
+ * must not move money on a timer, and must not rewrite a historical term.
+ */
+function makeService(opts: Record<string, any> = {}) {
+  const prisma = {
+    offer: { findUnique: jest.fn().mockResolvedValue(opts.offer ?? null) },
+    campaignApplication: {
+      findUnique: jest.fn().mockResolvedValue(opts.application ?? null),
+      updateMany: jest.fn().mockResolvedValue({ count: opts.appChanged ?? 1 }),
+    },
+    milestone: { findUnique: jest.fn().mockResolvedValue(opts.milestone ?? null) },
+    contract: {
+      findUnique: jest.fn().mockResolvedValue(opts.contract ?? null),
+      updateMany: jest.fn().mockResolvedValue({ count: opts.contractChanged ?? 1 }),
+      update: jest.fn(),
+    },
+    escrow: { findUnique: jest.fn().mockResolvedValue(opts.escrow ?? null), update: jest.fn(), updateMany: jest.fn() },
+    withdrawal: { findUnique: jest.fn().mockResolvedValue(opts.withdrawal ?? null), update: jest.fn(), updateMany: jest.fn() },
+    contentLicence: { findUnique: jest.fn().mockResolvedValue(opts.licence ?? null), update: jest.fn() },
+    ledgerPosting: { create: jest.fn() },
+  };
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+  const offers = { expireIfDue: jest.fn().mockResolvedValue(opts.expireResult ?? 'expired') };
+  return {
+    service: new TaskHandlersService(prisma as never, audit as never, notifier as never, offers as never),
+    prisma,
+    audit,
+    notifier,
+    offers,
+  };
+}
+
+const past = new Date(Date.now() - 86_400_000);
+const future = new Date(Date.now() + 86_400_000);
+
+describe('offer expiry', () => {
+  const offer = {
+    applicationId: 'app-1',
+    proposedById: 'brand-1',
+    application: { creatorId: 'creator-1', campaignId: 'camp-1' },
+  };
+
+  it('delegates the rule rather than reimplementing it', async () => {
+    const { service, offers } = makeService({ offer });
+    await service.run('offer-expiry', { id: 'o1' });
+    expect(offers.expireIfDue).toHaveBeenCalledWith('o1');
+  });
+
+  it('does nothing to an offer that was already answered', async () => {
+    // An accepted offer must never become expired.
+    const { service, audit, notifier } = makeService({ expireResult: 'unchanged' });
+    expect(await service.run('offer-expiry', { id: 'o1' })).toBe('skipped');
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('records the system as the actor, not a person', async () => {
+    // Attributing an automated expiry to the brand who made the offer would be
+    // a lie in the one record written to be believed.
+    const { service, audit } = makeService({ offer });
+    await service.run('offer-expiry', { id: 'o1' });
+    expect(audit.record.mock.calls[0][0]).toMatchObject({ userId: null, action: 'offer.expired' });
+  });
+});
+
+describe('invitation expiry', () => {
+  const invitation = {
+    id: 'app-1',
+    status: ApplicationStatus.NEGOTIATING,
+    invitedById: 'brand-1',
+    creatorId: 'creator-1',
+    campaignId: 'camp-1',
+    offers: [],
+  };
+
+  it('retires an invitation nobody answered', async () => {
+    const { service, prisma } = makeService({ application: invitation });
+    expect(await service.run('invitation-expiry', { id: 'app-1' })).toBe('done');
+    expect(prisma.campaignApplication.updateMany.mock.calls[0][0].data.status).toBe(
+      ApplicationStatus.WITHDRAWN,
+    );
+  });
+
+  it('leaves an accepted invitation alone', async () => {
+    const { service, prisma } = makeService({
+      application: { ...invitation, status: ApplicationStatus.ACCEPTED },
+    });
+    expect(await service.run('invitation-expiry', { id: 'app-1' })).toBe('skipped');
+    expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('leaves one with a live offer alone', async () => {
+    // A counter-offer on the table means the invitation is still working.
+    const { service, prisma } = makeService({
+      application: { ...invitation, offers: [{ id: 'o2' }] },
+    });
+    expect(await service.run('invitation-expiry', { id: 'app-1' })).toBe('skipped');
+    expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('ignores an ordinary application that was never an invitation', async () => {
+    const { service } = makeService({ application: { ...invitation, invitedById: null } });
+    expect(await service.run('invitation-expiry', { id: 'app-1' })).toBe('skipped');
+  });
+});
+
+describe('milestone reminders', () => {
+  const milestone = {
+    id: 'ms-1',
+    title: 'Draft reel',
+    status: MilestoneStatus.IN_PROGRESS,
+    dueDate: future,
+    creatorId: 'creator-1',
+    campaignId: 'camp-1',
+    campaign: { brandId: 'brand-1' },
+  };
+
+  it('reminds the creator before the date', async () => {
+    const { service, notifier } = makeService({ milestone });
+    expect(await service.run('milestone-due-soon', { id: 'ms-1' })).toBe('done');
+    expect(notifier.notify.mock.calls[0][0].userId).toBe('creator-1');
+  });
+
+  it('says nothing about finished work', async () => {
+    const { service, notifier } = makeService({
+      milestone: { ...milestone, status: MilestoneStatus.APPROVED },
+    });
+    expect(await service.run('milestone-due-soon', { id: 'ms-1' })).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('does not invent an OVERDUE state, because the model has none', async () => {
+    // Overdue is a derived fact about a date and a status. Adding a status
+    // would collide with the transition matrix that governs real work.
+    const { service, prisma } = makeService({ milestone: { ...milestone, dueDate: past } });
+    await service.run('milestone-overdue', { id: 'ms-1' });
+    expect(prisma.milestone.findUnique).toHaveBeenCalled();
+    expect((prisma.milestone as any).update).toBeUndefined();
+  });
+
+  it('tells both sides a date has passed, and declares nobody in breach', async () => {
+    const { service, notifier, audit } = makeService({ milestone: { ...milestone, dueDate: past } });
+    expect(await service.run('milestone-overdue', { id: 'ms-1' })).toBe('done');
+    expect(notifier.notify).toHaveBeenCalledTimes(2);
+    expect(audit.record.mock.calls[0][0].action).toBe('milestone.overdue');
+    const bodies = notifier.notify.mock.calls.map((c: any[]) => c[0].body).join(' ');
+    expect(bodies).not.toMatch(/breach|default|penalty/i);
+  });
+
+  it('does not call approved work overdue', async () => {
+    const { service, notifier } = makeService({
+      milestone: { ...milestone, dueDate: past, status: MilestoneStatus.APPROVED },
+    });
+    expect(await service.run('milestone-overdue', { id: 'ms-1' })).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('nudges the brand about work still waiting', async () => {
+    const { service, notifier } = makeService({
+      milestone: { ...milestone, status: MilestoneStatus.SUBMITTED },
+    });
+    expect(await service.run('review-nudge', { id: 'ms-1' })).toBe('done');
+    expect(notifier.notify.mock.calls[0][0].userId).toBe('brand-1');
+  });
+
+  it('stops nudging once the work has been reviewed', async () => {
+    const { service, notifier } = makeService({
+      milestone: { ...milestone, status: MilestoneStatus.APPROVED },
+    });
+    expect(await service.run('review-nudge', { id: 'ms-1' })).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('contract expiry', () => {
+  const contract = {
+    id: 'ct-1',
+    status: ContractStatus.PENDING_SIGNATURE,
+    expiresAt: past,
+    brandId: 'brand-1',
+    creatorId: 'creator-1',
+  };
+
+  it('retires one nobody signed', async () => {
+    const { service, prisma } = makeService({ contract });
+    expect(await service.run('contract-expiry', { id: 'ct-1' })).toBe('done');
+    expect(prisma.contract.updateMany.mock.calls[0][0].data.status).toBe(ContractStatus.TERMINATED);
+  });
+
+  it('never tears up a signed contract on a timer', async () => {
+    // Money may be held against it, and terminating a live agreement is a
+    // decision with consequences that belongs to a person.
+    const { service, prisma } = makeService({
+      contract: { ...contract, status: ContractStatus.SIGNED },
+    });
+    expect(await service.run('contract-expiry', { id: 'ct-1' })).toBe('skipped');
+    expect(prisma.contract.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('never rewrites the terms', async () => {
+    const { service, prisma } = makeService({ contract });
+    await service.run('contract-expiry', { id: 'ct-1' });
+    expect(prisma.contract.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('escrow ageing', () => {
+  const escrow = {
+    id: 'esc-1',
+    status: EscrowStatus.FUNDED,
+    amount: 300_000n,
+    releasedAmount: 0n,
+    fundedAt: past,
+    brandId: 'brand-1',
+    campaignId: 'camp-1',
+  };
+
+  it('raises a hand', async () => {
+    const { service, audit, notifier } = makeService({ escrow });
+    expect(await service.run('escrow-ageing', { id: 'esc-1' })).toBe('done');
+    expect(audit.record.mock.calls[0][0].action).toBe('escrow.ageing_flagged');
+    expect(notifier.notify).toHaveBeenCalled();
+  });
+
+  it('MOVES NO MONEY', async () => {
+    // A scheduler that could move money on a timer would be a scheduler that
+    // could empty an escrow because of a clock bug.
+    const { service, prisma } = makeService({ escrow });
+    await service.run('escrow-ageing', { id: 'esc-1' });
+    expect(prisma.escrow.update).not.toHaveBeenCalled();
+    expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
+    expect(prisma.ledgerPosting.create).not.toHaveBeenCalled();
+  });
+
+  it('ignores an escrow that is already settled', async () => {
+    const { service, audit } = makeService({ escrow: { ...escrow, status: EscrowStatus.RELEASED } });
+    expect(await service.run('escrow-ageing', { id: 'esc-1' })).toBe('skipped');
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('payout reconciliation', () => {
+  const withdrawal = {
+    id: 'wd-1',
+    status: TransactionStatus.PENDING,
+    userId: 'creator-1',
+    amount: 285_000n,
+    providerTxId: 'tr_1',
+    requestedAt: past,
+  };
+
+  it('flags a payout that never settled', async () => {
+    const { service, audit } = makeService({ withdrawal });
+    expect(await service.run('payout-reconciliation', { id: 'wd-1' })).toBe('done');
+    expect(audit.record.mock.calls[0][0].action).toBe('payout.reconciliation_needed');
+  });
+
+  it('SETTLES NOTHING', async () => {
+    // Marking a withdrawal COMPLETED because a timer fired is exactly the
+    // defect already removed from this codebase twice: treating a queue
+    // acknowledgement as a settlement.
+    const { service, prisma } = makeService({ withdrawal });
+    await service.run('payout-reconciliation', { id: 'wd-1' });
+    expect(prisma.withdrawal.update).not.toHaveBeenCalled();
+    expect(prisma.withdrawal.updateMany).not.toHaveBeenCalled();
+    expect(prisma.ledgerPosting.create).not.toHaveBeenCalled();
+  });
+
+  it('leaves a settled payout alone', async () => {
+    const { service, audit } = makeService({
+      withdrawal: { ...withdrawal, status: TransactionStatus.COMPLETED },
+    });
+    expect(await service.run('payout-reconciliation', { id: 'wd-1' })).toBe('skipped');
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('licence expiry', () => {
+  const licence = {
+    id: 'lic-1',
+    expiresAt: past,
+    scope: 'BOOST',
+    renewedBy: null,
+    content: { id: 'content-1', brandId: 'brand-1', creatorId: 'creator-1', campaignId: 'camp-1' },
+  };
+
+  it('tells the brand their rights have ended', async () => {
+    const { service, notifier } = makeService({ licence });
+    expect(await service.run('licence-expiry', { id: 'lic-1' })).toBe('done');
+    expect(notifier.notify.mock.calls[0][0].userId).toBe('brand-1');
+  });
+
+  it('never rewrites the historical term', async () => {
+    // The row IS the record of what was agreed. `expiresAt` already says when
+    // it ended; marking it "expired" would destroy the fact it exists to hold.
+    const { service, prisma } = makeService({ licence });
+    await service.run('licence-expiry', { id: 'lic-1' });
+    expect(prisma.contentLicence.update).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when the term was renewed', async () => {
+    // The rights continue, so this is not an expiry anyone needs telling about.
+    const { service, notifier } = makeService({ licence: { ...licence, renewedBy: { id: 'lic-2' } } });
+    expect(await service.run('licence-expiry', { id: 'lic-1' })).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('does nothing before the term is up', async () => {
+    const { service, notifier } = makeService({ licence: { ...licence, expiresAt: future } });
+    expect(await service.run('licence-expiry', { id: 'lic-1' })).toBe('skipped');
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('entities that changed or vanished before the task ran', () => {
+  it.each([
+    ['offer-expiry', 'expireResult', 'missing'],
+    ['invitation-expiry', 'application', null],
+    ['milestone-due-soon', 'milestone', null],
+    ['milestone-overdue', 'milestone', null],
+    ['review-nudge', 'milestone', null],
+    ['contract-expiry', 'contract', null],
+    ['escrow-ageing', 'escrow', null],
+    ['payout-reconciliation', 'withdrawal', null],
+    ['licence-expiry', 'licence', null],
+  ])('%s survives a deleted entity', async (kind, field, value) => {
+    const { service } = makeService({ [field]: value });
+    await expect(service.run(kind as never, { id: 'gone' })).resolves.toBe('skipped');
+  });
+});

@@ -81,8 +81,10 @@ function makeService(
   };
   const audit = { record: jest.fn(), recordIn: jest.fn() };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  // Deadlines are scheduled at this boundary; the worker is Phase 1.
+  const tasks = { schedule: jest.fn().mockResolvedValue(null) };
   return {
-    service: new OffersService(prisma as never, audit as never, notifier as never),
+    service: new OffersService(prisma as never, audit as never, notifier as never, tasks as never),
     prisma,
     tx,
     audit,

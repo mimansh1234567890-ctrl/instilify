@@ -4,6 +4,9 @@ import { DeliverableStatus, MilestoneStatus, NotificationType } from '@prisma/cl
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { ContentService } from '../content/content.service';
+import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
+import { key, THRESHOLDS } from '../scheduler/task-registry';
+import { withinISTBusinessHours } from '../scheduler/scheduled-task.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 import { fromMinor } from '../common/money';
@@ -37,6 +40,7 @@ export class MilestonesService {
     private audit: AuditService,
     private notifier: DealNotifier,
     private content: ContentService,
+    private tasks: ScheduledTaskService,
   ) {}
 
   /** Milestones on a campaign the caller is party to. */
@@ -137,6 +141,31 @@ export class MilestonesService {
      * The ids go on the notification so a tap opens the work rather than a
      * restatement of the sentence.
      */
+    /**
+     * The deadline starts mattering once somebody owns it.
+     *
+     * Scheduled on assignment rather than creation: an unassigned milestone has
+     * nobody to remind. Keyed to the milestone, so reassigning does not stack
+     * up duplicate reminders.
+     */
+    if (updated.dueDate) {
+      const dueSoon = new Date(updated.dueDate.getTime() - THRESHOLDS.dueSoonHours * 3_600_000);
+      if (dueSoon.getTime() > Date.now()) {
+        await this.tasks.schedule({
+          kind: 'milestone-due-soon',
+          idempotencyKey: key.milestoneDueSoon(id),
+          runAt: withinISTBusinessHours(dueSoon),
+          payload: { id },
+        });
+      }
+      await this.tasks.schedule({
+        kind: 'milestone-overdue',
+        idempotencyKey: key.milestoneOverdue(id),
+        runAt: withinISTBusinessHours(new Date(updated.dueDate.getTime() + 3_600_000)),
+        payload: { id },
+      });
+    }
+
     await this.notifier.notify({
       userId: creatorId,
       key: `milestone.assigned:${id}`,
@@ -288,6 +317,21 @@ export class MilestonesService {
       title: 'Work submitted for review',
       body: `"${milestone.title}" is ready for you to look at.`,
       data: { milestoneId: id, campaignId: milestone.campaignId },
+    });
+
+    /**
+     * A brand who forgets to look is the commonest way a deal stalls.
+     *
+     * The creator has done their part and the money is held; nothing is
+     * released until somebody reviews it. Keyed by the day so a resubmission
+     * after a revision books a fresh nudge rather than colliding with the old
+     * one, and the handler stops if the work is no longer SUBMITTED.
+     */
+    await this.tasks.schedule({
+      kind: 'review-nudge',
+      idempotencyKey: key.reviewNudge(id, String(milestone.revisionCount)),
+      runAt: withinISTBusinessHours(new Date(Date.now() + THRESHOLDS.reviewNudgeHours * 3_600_000)),
+      payload: { id },
     });
 
     return submitted;

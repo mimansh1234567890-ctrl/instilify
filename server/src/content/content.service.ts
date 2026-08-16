@@ -10,6 +10,8 @@ import {
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
+import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
+import { key } from '../scheduler/task-registry';
 
 /**
  * The verified work record.
@@ -45,6 +47,7 @@ export class ContentService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private tasks: ScheduledTaskService,
   ) {}
 
   /**
@@ -287,6 +290,10 @@ export class ContentService {
       metadata: { licenceId: licence.id, scope: input.scope, durationDays: input.durationDays ?? null },
     });
 
+    // A term with a known end books its own expiry. One without a start date
+    // gets scheduled when publication gives it one.
+    await this.scheduleLicenceExpiry(licence.id, licence.expiresAt);
+
     return licence;
   }
 
@@ -342,6 +349,8 @@ export class ContentService {
       resourceId: previous.contentId,
       metadata: { from: previous.id, to: renewed.id, durationDays },
     });
+
+    await this.scheduleLicenceExpiry(renewed.id, renewed.expiresAt);
 
     return renewed;
   }
@@ -449,15 +458,25 @@ export class ContentService {
       select: { id: true, durationDays: true },
     });
     for (const licence of waiting) {
+      const expiresAt = this.expiry(publishedAt, licence.durationDays);
       await this.prisma.contentLicence.update({
         where: { id: licence.id },
-        data: {
-          publicationId,
-          startsAt: publishedAt,
-          expiresAt: this.expiry(publishedAt, licence.durationDays),
-        },
+        data: { publicationId, startsAt: publishedAt, expiresAt },
       });
+      // Now that the term has an end, it can be scheduled.
+      await this.scheduleLicenceExpiry(licence.id, expiresAt);
     }
+  }
+
+  /** Perpetual terms have no expiry to schedule, which is not an error. */
+  private async scheduleLicenceExpiry(licenceId: string, expiresAt: Date | null) {
+    if (!expiresAt) return;
+    await this.tasks.schedule({
+      kind: 'licence-expiry',
+      idempotencyKey: key.licenceExpiry(licenceId),
+      runAt: expiresAt,
+      payload: { id: licenceId },
+    });
   }
 
   /** Null duration means perpetual, which is a real thing a buyout can be. */

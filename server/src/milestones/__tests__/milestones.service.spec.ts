@@ -87,13 +87,16 @@ function makeService(
   const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
   // Approval is what creates content; nothing else in this service touches it.
   const content = { createOnApproval: jest.fn().mockResolvedValue({ id: 'content-1' }) };
+  // Deadlines are booked at the domain boundary; the worker is separate.
+  const tasks = { schedule: jest.fn().mockResolvedValue(null) };
   return {
-    service: new MilestonesService(prisma as never, audit as never, notifier as never, content as never),
+    service: new MilestonesService(prisma as never, audit as never, notifier as never, content as never, tasks as never),
     prisma,
     tx,
     audit,
     notifier,
     content,
+    tasks,
   };
 }
 

@@ -58,7 +58,9 @@ function makeService(
     campaign: { findUnique: jest.fn().mockResolvedValue({ brandId: BRAND }) },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  return { service: new ContentService(prisma as never, audit as never), prisma, audit };
+  // Deadlines are booked at the domain boundary; the worker is separate.
+  const tasks = { schedule: jest.fn().mockResolvedValue(null) };
+  return { service: new ContentService(prisma as never, audit as never, tasks as never), prisma, audit };
 }
 
 describe('createOnApproval', () => {

@@ -82,7 +82,9 @@ function makeService(
     },
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
   };
-  return { service: new ContractsService(prisma as never, audit as never), prisma, tx, audit };
+  // Deadlines are booked at the domain boundary; the worker is separate.
+  const tasks = { schedule: jest.fn().mockResolvedValue(null) };
+  return { service: new ContractsService(prisma as never, audit as never, tasks as never), prisma, tx, audit };
 }
 
 const draft = { creatorId: CREATOR, title: 'Reel campaign', content: 'Deliver 3 reels.', totalAmount: 5000000 };
