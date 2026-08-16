@@ -206,9 +206,64 @@ describe('the reviewed party replies once', () => {
 });
 
 describe('eligibility proves money moved', () => {
-  it('only counts a RELEASED escrow', async () => {
+  /**
+   * Asserted as a rule, not as a query shape.
+   *
+   * This used to read `where.status` straight off the mock call and compare it
+   * to RELEASED, which pinned the predicate's *structure* rather than its
+   * meaning — so it passed happily while a paid-then-cancelled deal was being
+   * turned away, and it would have had to be rewritten by anyone fixing that.
+   * A test that has to change when a bug is fixed is describing the bug.
+   */
+  const states = () => {
     const { service, prisma } = makeService();
-    await service.eligibility('camp-1', BRAND);
-    expect(prisma.escrow.findFirst.mock.calls[0][0].where.status).toBe(EscrowStatus.RELEASED);
+    return { service, prisma, run: () => service.eligibility('camp-1', BRAND) };
+  };
+
+  /** The OR-list the query was built from, whatever it is nested inside. */
+  const predicate = (prisma: any) => {
+    const where = prisma.escrow.findFirst.mock.calls[0][0].where;
+    return (where.AND?.[0]?.OR ?? [where]) as Record<string, unknown>[];
+  };
+
+  it('accepts a deal that was released', async () => {
+    const { prisma, run } = states();
+    await run();
+    expect(predicate(prisma)).toContainEqual({ status: EscrowStatus.RELEASED });
+  });
+
+  it('accepts a cancelled deal only when money reached the creator', async () => {
+    const { prisma, run } = states();
+    await run();
+    expect(predicate(prisma)).toContainEqual({
+      status: EscrowStatus.CANCELLED,
+      releasedAmount: { gt: 0 },
+    });
+  });
+
+  it('asks for nothing else', async () => {
+    // Funding, approval, contract acceptance and a cancellation proposal are
+    // all things that happen without anyone being paid. None of them count.
+    const { prisma, run } = states();
+    await run();
+    expect(predicate(prisma)).toHaveLength(2);
+  });
+
+  it('does not require a released amount on a RELEASED escrow', async () => {
+    // A dispute resolved for the creator sets RELEASED and writes `releasedAt`
+    // but never `releasedAmount`. Adding the condition here would have made
+    // every dispute-resolved deal unreviewable.
+    const { prisma, run } = states();
+    await run();
+    const released = predicate(prisma).find((c) => c.status === EscrowStatus.RELEASED);
+    expect(released).not.toHaveProperty('releasedAmount');
+  });
+
+  it('still requires the caller to be one of the two parties', async () => {
+    const { prisma, run } = states();
+    await run();
+    const where = prisma.escrow.findFirst.mock.calls[0][0].where;
+    expect(where.OR).toEqual([{ brandId: BRAND }, { creatorId: BRAND }]);
+    expect(where.campaignId).toBe('camp-1');
   });
 });

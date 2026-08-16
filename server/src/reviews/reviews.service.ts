@@ -36,6 +36,34 @@ export type ActorContext = { ipAddress?: string | null; userAgent?: string | nul
 /** The structured factors, all optional, all 1–5 when given. */
 const FACTORS = ['communication', 'quality', 'timeliness', 'professionalism'] as const;
 
+/**
+ * Deals that produced something worth reviewing.
+ *
+ * This asked for RELEASED alone, which quietly excluded the ending Phase 2 had
+ * introduced: a deal paid in part and then closed by mutual agreement. Real
+ * money, approved work, a real working relationship — and neither side could
+ * say a word about it, because the leftover had been cancelled. That is the
+ * ordinary shape of a campaign cut short, and it was losing exactly the
+ * reputation data the platform exists to accumulate.
+ *
+ * `releasedAmount` is the test for a cancelled deal, and it is the right one:
+ * it is written only inside the release transaction, under a conditional claim
+ * on its own previous value, so it counts money that reached the creator on
+ * *this* escrow and nothing else — not the refund, not what is still held, not
+ * a pending payout, not their wallet balance from other work.
+ *
+ * RELEASED deliberately carries no `releasedAmount` condition. A dispute
+ * resolved in the creator's favour sets the escrow RELEASED and writes
+ * `releasedAt`, but never touches `releasedAmount` — the award posts to the
+ * ledger through its own path. Requiring `releasedAmount > 0` here would
+ * therefore have silently stripped reviewability from every dispute-resolved
+ * deal on the platform, trading one lost-reputation bug for another.
+ */
+const REVIEWABLE_ESCROW: Prisma.EscrowWhereInput[] = [
+  { status: EscrowStatus.RELEASED },
+  { status: EscrowStatus.CANCELLED, releasedAmount: { gt: 0 } },
+];
+
 @Injectable()
 export class ReviewsService {
   constructor(
@@ -184,8 +212,9 @@ export class ReviewsService {
     const settled = await this.prisma.escrow.findFirst({
       where: {
         campaignId,
-        status: EscrowStatus.RELEASED,
+        // A party to the deal, and a deal that actually paid someone.
         OR: [{ brandId: userId }, { creatorId: userId }],
+        AND: [{ OR: REVIEWABLE_ESCROW }],
       },
       select: { brandId: true, creatorId: true },
     });
