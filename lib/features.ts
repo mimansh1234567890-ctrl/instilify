@@ -25,6 +25,7 @@ export type Feature =
   | 'hashtagResearch'
   | 'growthTracker'
   | 'socialAnalytics'
+  | 'audienceDemographics'
   | 'revenueAnalytics'
   | 'contentPerformance'
   | 'campaignAnalytics'
@@ -70,6 +71,16 @@ const ENABLED: Record<Feature, boolean> = {
   hashtagResearch: false,
   growthTracker: false,
   socialAnalytics: false,
+  /**
+   * Audience demographics — gender split, age bands, top cities.
+   *
+   * Every number on that screen is written into the file: 62% female, 38% aged
+   * 18–24, Mumbai 22%. Instilify does not connect to Instagram or YouTube, so
+   * there is no source for any of it — and a brand deciding a ₹1 lakh spend on
+   * invented demographics is the most expensive lie the product could tell.
+   * `CreatorProfile.audienceData` exists in the schema with nothing writing it.
+   */
+  audienceDemographics: false,
   // Every one of these renders invented figures. `socialAnalytics` was already
   // false while the screens it describes shipped anyway, which is the exact
   // gap this flag exists to close.
@@ -117,6 +128,8 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   hashtagResearch: 'This needs a social data source that is not connected.',
   growthTracker: 'This needs social analytics ingestion, which does not exist.',
   socialAnalytics: 'Social platform data is not ingested yet.',
+  audienceDemographics:
+    'Instilify does not connect to Instagram or YouTube, so there is no source for a gender split or a city breakdown. Inventing them would be handing you fabricated evidence for a spending decision.',
   revenueAnalytics: 'Revenue reporting needs completed campaigns to report on. The Financial Centre shows what is real.',
   contentPerformance: 'Post performance needs social data the platform does not collect.',
   campaignAnalytics: 'Campaign reporting is not computed yet. The deal timeline shows what actually happened.',

@@ -9,10 +9,25 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline } from '@/components/Charts';
 import { shareText } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * Gated: every figure below is invented.
+ *
+ * Instilify connects to no social platform, so there is no source for a gender
+ * split or a city breakdown. Shipping them would be handing a brand fabricated
+ * evidence for a spending decision — `CreatorProfile.audienceData` exists in
+ * the schema and nothing writes it.
+ */
 export default function AudienceScreen() {
+  return <FeatureGate feature="audienceDemographics">{null}</FeatureGate>;
+}
+
+/** The old screen, kept only so the gate above has something to replace. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function FabricatedAudience() {
   const router = useRouter();
   const [platform, setPlatform] = useState<'all' | 'instagram' | 'youtube' | 'tiktok'>('all');
 

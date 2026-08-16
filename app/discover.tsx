@@ -66,7 +66,20 @@ export default function DiscoverScreen() {
 
   const [query, setQuery] = useState('');
   const [activeCat, setActiveCat] = useState<string>('All');
-  const [aiMatch, setAiMatch] = useState(params.ai === '1');
+  /**
+   * A sort, called a sort.
+   *
+   * This was "AI Smart Match": a sparkles button that set a flag, and the flag
+   * client-sorted the twenty rows already on screen by engagement. No model was
+   * involved and no request was made — `POST /discover/ai-match` exists, is
+   * OpenAI-backed with its own engagement fallback, and had zero callers.
+   *
+   * Wiring it properly needs a campaign brief to match *against*, which is the
+   * campaign-brief work this does not have yet. Until then the control says
+   * what it does. Calling a sort "AI" is the same class of thing as a fabricated
+   * payout history: it is a claim the product cannot support.
+   */
+  const [byEngagement, setByEngagement] = useState(params.ai === '1');
   const [refreshing, setRefreshing] = useState(false);
   /**
    * Real creators only.
@@ -127,8 +140,8 @@ export default function DiscoverScreen() {
    * creators the server correctly returned.
    */
   const results = useMemo(
-    () => (aiMatch ? [...creators].sort((a, b) => engagementValue(b) - engagementValue(a)) : creators),
-    [creators, aiMatch],
+    () => (byEngagement ? [...creators].sort((a, b) => engagementValue(b) - engagementValue(a)) : creators),
+    [creators, byEngagement],
   );
 
   /**
@@ -160,12 +173,12 @@ export default function DiscoverScreen() {
         </TouchableOpacity>
         <Text style={s.headerTitle}>Discover Creators</Text>
         <TouchableOpacity
-          style={[s.aiBtn, aiMatch && { backgroundColor: alpha(palette.amber, 0.22) }]}
+          style={[s.aiBtn, byEngagement && { backgroundColor: alpha(palette.amber, 0.22) }]}
           accessibilityRole="switch"
-          accessibilityLabel="AI Smart Match"
-          accessibilityState={{ checked: aiMatch }}
-          onPress={() => setAiMatch((v) => !v)}>
-          <Ionicons name="sparkles" size={18} color={palette.amber} />
+          accessibilityLabel="Sort by engagement"
+          accessibilityState={{ checked: byEngagement }}
+          onPress={() => setByEngagement((v) => !v)}>
+          <Ionicons name="trending-up" size={18} color={palette.amber} />
         </TouchableOpacity>
       </View>
 
@@ -224,23 +237,29 @@ export default function DiscoverScreen() {
         </ScrollView>
       </View>
 
-      {/* AI Banner */}
-      <TouchableOpacity style={s.aiBanner} activeOpacity={0.8} onPress={() => setAiMatch((v) => !v)}>
+      {/* Sort banner. Was "AI Smart Match" — see the note on `byEngagement`. */}
+      <TouchableOpacity style={s.aiBanner} activeOpacity={0.8} onPress={() => setByEngagement((v) => !v)}>
         <LinearGradient
           colors={gradients.card}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[s.aiBannerInner, aiMatch && { borderColor: alpha(palette.amber, 0.35) }]}>
+          style={[s.aiBannerInner, byEngagement && { borderColor: alpha(palette.amber, 0.35) }]}>
           <View style={s.aiBannerIcon}>
-            <Ionicons name="sparkles" size={20} color={palette.amber} />
+            <Ionicons name="trending-up" size={20} color={palette.amber} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.aiBannerTitle}>AI Smart Match</Text>
+            <Text style={s.aiBannerTitle}>Sort by engagement</Text>
             <Text style={s.aiBannerSub}>
-              {aiMatch ? 'On — ranked by engagement rate' : 'Find creators tailored to your campaign goals'}
+              {byEngagement
+                ? 'On — highest engagement rate first'
+                : 'Order these results by engagement rate'}
             </Text>
           </View>
-          <Ionicons name={aiMatch ? 'checkmark-circle' : 'chevron-forward'} size={18} color={aiMatch ? palette.amber : palette.textGhost} />
+          <Ionicons
+            name={byEngagement ? 'checkmark-circle' : 'chevron-forward'}
+            size={18}
+            color={byEngagement ? palette.amber : palette.textGhost}
+          />
         </LinearGradient>
       </TouchableOpacity>
 

@@ -188,3 +188,24 @@ describe('the screens after a deal is agreed', () => {
     expect(app('withdraw.tsx')).toMatch(/'\/payout-account'/);
   });
 });
+
+describe('claims the product cannot support', () => {
+  it('does not call a client-side sort "AI"', () => {
+    // The sparkles button set a flag, and the flag sorted the twenty rows
+    // already on screen by engagement. No model, no request — while
+    // POST /discover/ai-match exists, is OpenAI-backed, and had zero callers.
+    const discover = app('discover.tsx');
+    expect(discover).not.toMatch(/aiBannerTitle}>AI Smart Match/);
+    expect(discover).toMatch(/Sort by engagement/);
+  });
+
+  it('does not offer an "AI Match" tile that is a sort', () => {
+    expect(app('(tabs)/index.tsx')).not.toMatch(/label: 'AI Match'/);
+  });
+
+  it('gates the fabricated audience demographics', () => {
+    // 62% female, 38% aged 18-24, Mumbai 22% — all written into the file, with
+    // no social ingestion anywhere in the product to source them from.
+    expect(app('audience.tsx')).toMatch(/FeatureGate feature="audienceDemographics"/);
+  });
+});

@@ -147,8 +147,12 @@ export default function HomeScreen() {
     },
     { icon: 'search' as const, label: 'Discover', color: palette.mint, onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
     {
-      icon: 'sparkles' as const,
-      label: 'AI Match',
+      // Was "AI Match", which opened Discover with a client-side engagement
+      // sort switched on. No model was involved. The server has a real
+      // OpenAI-backed matcher; it needs a campaign brief to match against,
+      // which is work this does not have yet.
+      icon: 'trending-up' as const,
+      label: 'Top engagement',
       color: palette.amber,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/discover', params: { ai: '1' } }); },
     },
