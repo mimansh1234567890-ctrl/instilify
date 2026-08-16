@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
 
-import { paiseToRupeeString } from '../src/payments/cashfree.provider';
+import { paiseToRupeeString, providerRefFor } from '../src/payments/cashfree.provider';
 import type {
   IntentResult,
   NormalisedEvent,
@@ -57,9 +57,20 @@ export class MockPaymentProvider implements PaymentProvider {
     return true;
   }
 
-  /** The same sanitising the real adapter does, so ids match what it would send. */
+  /**
+   * The adapter's own function, not a copy of it.
+   *
+   * This used to re-implement the rule as sanitise-then-truncate, and the two
+   * had drifted: the adapter *hashes* a key longer than the limit, because a
+   * funding key is `escrow-fund:{campaign-uuid}:{creator-uuid}:{amount}` and
+   * truncating it at 45 characters throws away everything that distinguishes
+   * one attempt from another. The mock therefore merged two distinct orders
+   * into one and reported the application's behaviour as broken when it was
+   * the mock that was wrong. Calling the real function makes the two agree by
+   * construction rather than by someone remembering to update both.
+   */
   private orderIdFor(idempotencyKey: string): string {
-    return idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 45);
+    return providerRefFor(idempotencyKey, 45);
   }
 
   async createIntent(params: {
@@ -168,7 +179,19 @@ export function paymentWebhook(
         order_tags: over.metadata ?? order.metadata,
       },
       payment: {
-        cf_payment_id: over.paymentId ?? `cfpay_${order.orderId}`,
+        /**
+         * Per attempt, not per order — because that is how Cashfree issues it.
+         *
+         * A declined card and a later successful one are two payments on the
+         * same order with two `cf_payment_id`s. Deriving it from the order
+         * alone gave both the same event id, so the success was discarded as a
+         * redelivery of the failure and the escrow stayed unfunded. That is a
+         * routine sequence for a real brand, and the mock was hiding it.
+         *
+         * A genuine redelivery is the same outcome for the same order and
+         * still produces the same id, which is what the dedup tests rely on.
+         */
+        cf_payment_id: over.paymentId ?? `cfpay_${order.orderId}_${outcome}`,
         payment_amount: Number(paiseToRupeeString(amount)),
         payment_status: outcome === 'success' ? 'SUCCESS' : 'FAILED',
       },

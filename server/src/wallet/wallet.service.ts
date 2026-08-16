@@ -241,15 +241,52 @@ export class WalletService {
     }
 
     const { fee: platformFee, net: creatorAmount } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
-    const fundingKey = `escrow-fund:${campaignId}:${creatorUserId}:${minor}`;
 
-    const existing = await this.prisma.escrow.findUnique({ where: { fundingKey } });
+    /**
+     * A funding attempt, not "the" funding attempt.
+     *
+     * The key used to be `escrow-fund:{campaign}:{creator}:{amount}` and the
+     * lookup returned whatever it found, **whatever state it was in**. So a
+     * brand who cancelled a deal and then went ahead again at the same price
+     * got the CANCELLED escrow back with a fresh payment session — and when
+     * that payment succeeded the webhook posted to ESCROW_HELD and then failed
+     * to claim the row, because the claim is scoped to PENDING_PAYMENT. Money
+     * credited, escrow terminal, and no path could move it: release refuses
+     * CANCELLED and so does cancellation. The money was stranded.
+     *
+     * Deals are looked up by what actually identifies them — campaign, creator,
+     * amount — rather than by parsing a string, so a ₹3,000 deal can never be
+     * confused with a ₹30,000 one by prefix. Only a live PENDING_PAYMENT
+     * attempt is reusable; anything terminal is history and stays untouched.
+     */
+    const attempts = await this.prisma.escrow.findMany({
+      where: { campaignId, creatorId: creatorUserId, amount: minor },
+      select: { id: true, status: true, fundingKey: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const baseKey = `escrow-fund:${campaignId}:${creatorUserId}:${minor}`;
+    /**
+     * A second attempt is a new financial object and needs its own identity —
+     * the provider deduplicates on the order id, so reusing it would make
+     * Cashfree treat the new payment as the old one and leave the webhook
+     * unable to say which escrow it funded.
+     *
+     * Derived from the attempt count rather than random, so two concurrent
+     * requests build the same key: one wins the unique index and the other
+     * takes the P2002 path below and is handed the winner. Idempotency is
+     * preserved by the constraint, exactly as it was.
+     */
+    const fundingKey = attempts.length === 0 ? baseKey : `${baseKey}#${attempts.length + 1}`;
+
+    const existing = attempts.find((e) => e.status === EscrowStatus.PENDING_PAYMENT);
     if (existing) {
       // Same attempt as before. Hand back the same escrow and a fresh client
       // secret for the same charge rather than starting a second one.
       const retry = await this.payments.createIntent({
         money: { amount: minor, currency: 'INR' },
-        idempotencyKey: fundingKey,
+        // The open attempt's own key, so the provider sees the same order.
+        idempotencyKey: existing.fundingKey ?? baseKey,
         metadata: {
           campaignId,
           userId: brandUserId,
@@ -290,8 +327,9 @@ export class WalletService {
       /**
        * Two "Fund" taps at once.
        *
-       * The `findUnique` above is a read, so both miss and both insert; the
-       * unique `fundingKey` refuses the second. It was never a double-charge —
+       * The attempt lookup above is a read, so both racers see the same
+       * attempt count, build the same key and insert; the unique `fundingKey`
+       * refuses the second. It was never a double-charge —
        * that is what the key is for — but the loser got a 500 on the funding
        * path, which is indistinguishable from a real failure to the brand
        * looking at it. Same treatment `ledger.post` already gives the same

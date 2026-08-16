@@ -36,6 +36,8 @@ function makeService(overrides: {
   application?: { status: string } | null;
   /** An escrow already funded for this pair, which blocks a second one. */
   existingEscrow?: { id: string } | null;
+  /** Every funding attempt already made for this campaign+creator+amount. */
+  escrowAttempts?: { id: string; status: string; fundingKey: string }[];
   /** Milestones assigned to the payee, for the ready-to-fund sum. */
   fundMilestones?: { amount: bigint }[];
 } = {}) {
@@ -43,7 +45,20 @@ function makeService(overrides: {
     // Reported on readiness, never a gate — funding does not require one.
     contract: { findFirst: jest.fn().mockResolvedValue((overrides as any).contract ?? null) },
     escrow: {
-      findUnique: jest.fn().mockResolvedValue(overrides.escrow ?? null),
+      /**
+       * Two callers ask this two different questions: releases look an escrow
+       * up by id, funding looks for a previous attempt by fundingKey. Answering
+       * both with one value made the funding tests pass vacuously.
+       */
+      findUnique: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where?.fundingKey !== undefined
+            ? ((overrides as any).escrowAttempts ?? []).find((e: any) => e.fundingKey === where.fundingKey) ?? null
+            : (overrides.escrow ?? null),
+        ),
+      ),
+      /** Every attempt already made for this campaign + creator + amount. */
+      findMany: jest.fn().mockResolvedValue((overrides as any).escrowAttempts ?? []),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'esc-new', ...data })),
       // The conditional claim. `count: 0` means someone else got there first.
@@ -444,7 +459,8 @@ describe('requestPayout', () => {
 describe('fundEscrow', () => {
   function fundService(existing: unknown = null) {
     const { service, prisma, stripe, ledger } = makeService();
-    prisma.escrow.findUnique.mockResolvedValue(existing);
+    // Previous attempts on this deal, which is what funding now looks up.
+    prisma.escrow.findMany.mockResolvedValue(existing ? [existing] : []);
     (prisma.escrow as any).create = jest.fn().mockResolvedValue({ id: 'esc-new' });
     (prisma.escrow as any).update = jest.fn().mockImplementation(({ data }: any) =>
       Promise.resolve({ id: 'esc-new', ...data }),
@@ -474,7 +490,12 @@ describe('fundEscrow', () => {
   it('returns the existing escrow on a retry instead of creating a second one', async () => {
     // The PaymentIntent was already idempotent; escrow.create was not, so a
     // retry deduplicated the charge and wrote another escrow against it.
-    const existing = { id: 'esc-old', fundingKey: 'escrow-fund:camp-1:creator-1:10000' };
+    // Still open, so it is genuinely the same attempt and reusable.
+    const existing = {
+      id: 'esc-old',
+      status: EscrowStatus.PENDING_PAYMENT,
+      fundingKey: 'escrow-fund:camp-1:creator-1:10000',
+    };
     const { service, prisma } = fundService(existing);
     const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 10000);
     expect(result.escrow).toBe(existing);
@@ -1001,5 +1022,97 @@ describe('ready to fund', () => {
     await expect(service.fundEscrow('c1', BRAND, CREATOR, 300_000)).rejects.toThrow(
       /assign the remaining/,
     );
+  });
+});
+
+/**
+ * A cancelled deal must never become the target of a new payment.
+ *
+ * The stranded-money path this closes: fundingKey is
+ * `escrow-fund:{campaign}:{creator}:{amount}`, so a brand who cancels a deal
+ * and then goes ahead again *at the same price* produced the identical key. The
+ * lookup returned the CANCELLED escrow with a fresh payment session, and when
+ * the payment succeeded the webhook posted to ESCROW_HELD and then failed to
+ * claim the row — because the claim is scoped to PENDING_PAYMENT and the escrow
+ * was CANCELLED. Money credited, escrow terminal, and no path could move it:
+ * release refuses CANCELLED and cancellation refuses it too.
+ */
+describe('funding a deal that was cancelled at the same price', () => {
+  const base = { wallet: { id: 'w1', balance: 0 }, agreedAmount: 300_000n };
+
+  it('does not hand back the cancelled escrow', async () => {
+    const { service } = makeService({
+      ...base,
+      escrowAttempts: [
+        { id: 'esc-cancelled', status: EscrowStatus.CANCELLED, fundingKey: 'escrow-fund:camp-1:creator-1:300000' },
+      ],
+    } as never);
+
+    const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
+    expect(result.escrow.id).not.toBe('esc-cancelled');
+  });
+
+  it('gives the new attempt its own funding identity', async () => {
+    // A second attempt is a new financial object. Reusing the key would make
+    // the provider treat it as the same order and the webhook ambiguous.
+    const { service, prisma } = makeService({
+      ...base,
+      escrowAttempts: [
+        { id: 'esc-cancelled', status: EscrowStatus.CANCELLED, fundingKey: 'escrow-fund:camp-1:creator-1:300000' },
+      ],
+    } as never);
+
+    await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
+    const created = prisma.escrow.create.mock.calls[0][0].data;
+    expect(created.fundingKey).not.toBe('escrow-fund:camp-1:creator-1:300000');
+    expect(created.fundingKey).toMatch(/^escrow-fund:camp-1:creator-1:300000#2$/);
+  });
+
+  it('leaves the cancelled escrow exactly as it was', async () => {
+    // The old deal remains historically true. Nothing about it is rewritten.
+    const { service, prisma } = makeService({
+      ...base,
+      escrowAttempts: [
+        { id: 'esc-cancelled', status: EscrowStatus.CANCELLED, fundingKey: 'escrow-fund:camp-1:creator-1:300000' },
+      ],
+    } as never);
+
+    await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
+    expect(prisma.escrow.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'esc-cancelled' } }),
+    );
+  });
+
+  it('never reuses a released escrow either', async () => {
+    const { service } = makeService({
+      ...base,
+      escrowAttempts: [{ id: 'esc-done', status: EscrowStatus.RELEASED, fundingKey: 'escrow-fund:camp-1:creator-1:300000' }],
+    } as never);
+    const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
+    expect(result.escrow.id).not.toBe('esc-done');
+  });
+
+  it('never reuses a refunded escrow either', async () => {
+    const { service } = makeService({
+      ...base,
+      escrowAttempts: [{ id: 'esc-back', status: EscrowStatus.REFUNDED, fundingKey: 'escrow-fund:camp-1:creator-1:300000' }],
+    } as never);
+    const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
+    expect(result.escrow.id).not.toBe('esc-back');
+  });
+
+  it('still reuses a genuinely open payment attempt', async () => {
+    // The idempotency that already worked must not be weakened: tapping Fund
+    // twice on a live checkout is one order, not two.
+    const { service, prisma } = makeService({
+      ...base,
+      escrowAttempts: [
+        { id: 'esc-open', status: EscrowStatus.PENDING_PAYMENT, fundingKey: 'escrow-fund:camp-1:creator-1:300000' },
+      ],
+    } as never);
+
+    const result = await service.fundEscrow('camp-1', BRAND, CREATOR, 300_000);
+    expect(result.escrow.id).toBe('esc-open');
+    expect(prisma.escrow.create).not.toHaveBeenCalled();
   });
 });

@@ -17,7 +17,7 @@ function makeService(
     postThrows?: boolean;
     withdrawals?: number;
     /** The escrow row a payment webhook is checked against. */
-    escrowRow?: { amount: bigint; currency?: string } | null;
+    escrowRow?: { amount: bigint; currency?: string; status?: string } | null;
     /** How many rows the FUNDED claim changed — 0 means a redelivery. */
     claimed?: number;
     /** The withdrawal a payout webhook matches on, or null if none. */
@@ -654,5 +654,90 @@ describe('a webhook that races its own redelivery', () => {
     const { service, prisma } = makeService();
     prisma.webhookEvent.create.mockRejectedValue(new Error('disk on fire'));
     await expect(service.handle('cashfree', funding)).rejects.toThrow('disk on fire');
+  });
+});
+
+/**
+ * The second half of the stranded-money bug.
+ *
+ * `fundEscrow` handing back a CANCELLED escrow was how a live payment got
+ * pointed at a dead deal; this is what happened when that payment succeeded.
+ * The ledger post ran unconditionally and *then* the claim tried PENDING_PAYMENT
+ * → FUNDED, matched nothing, and returned. ESCROW_HELD held real money against
+ * an escrow that release refuses and cancellation refuses, and the webhook said
+ * `processed`. Both halves are fixed; either one alone would have left a hole.
+ */
+describe('a payment against an escrow that cannot be funded', () => {
+  const funded = {
+    id: 'evt-guard',
+    type: 'payment.succeeded' as const,
+    providerRef: 'order_guard',
+    money: { amount: 1_000_000n, currency: 'INR' },
+    metadata: { campaignId: 'camp-1', escrowId: 'esc-1' },
+    raw: {},
+  };
+
+  const row = (status: string) => ({
+    id: 'esc-1',
+    amount: 1_000_000n,
+    currency: 'INR',
+    brandId: 'brand-1',
+    creatorId: 'creator-1',
+    campaignId: 'camp-1',
+    creatorAmount: 900_000n,
+    status,
+    campaign: { title: 'A campaign' },
+    creator: { name: 'A Creator' },
+  });
+
+  it('refuses to post against a cancelled escrow', async () => {
+    const { service, ledger } = makeService({ escrowRow: row('CANCELLED') as never });
+    await expect(service.handle('cashfree', funded)).rejects.toThrow(/CANCELLED/);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('refuses to post against a refunded escrow', async () => {
+    const { service, ledger } = makeService({ escrowRow: row('REFUNDED') as never });
+    await expect(service.handle('cashfree', funded)).rejects.toThrow(/REFUNDED/);
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+
+  it('marks the event failed so an operator sees it', async () => {
+    // Refunding this payment needs a person. FAILED puts it on the ops console
+    // with the reason attached; IGNORED would erase the only record of it.
+    const { service, prisma } = makeService({ escrowRow: row('CANCELLED') as never });
+    await expect(service.handle('cashfree', funded)).rejects.toThrow();
+    const update = prisma.webhookEvent.update.mock.calls.at(-1)?.[0];
+    expect(update.data.status).toBe('FAILED');
+    expect(update.data.error).toMatch(/CANCELLED/);
+  });
+
+  it('does not touch the escrow it refused', async () => {
+    const { service, prisma } = makeService({ escrowRow: row('CANCELLED') as never });
+    await expect(service.handle('cashfree', funded)).rejects.toThrow();
+    expect(prisma.escrow.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('still posts for the normal case', async () => {
+    const { service, ledger } = makeService({ escrowRow: row('PENDING_PAYMENT') as never });
+    await expect(service.handle('cashfree', funded)).resolves.toMatchObject({ status: 'processed' });
+    expect(ledger.post).toHaveBeenCalled();
+  });
+
+  it('still accepts a redelivery of an escrow already funded', async () => {
+    // Same event id, so the ledger key makes the post a no-op. Refusing here
+    // would turn every Cashfree retry into a permanent FAILED row.
+    const { service } = makeService({ escrowRow: row('FUNDED') as never, claimed: 0 });
+    await expect(service.handle('cashfree', funded)).resolves.toMatchObject({ status: 'processed' });
+  });
+
+  it('still accepts a redelivery mid-release', async () => {
+    const { service } = makeService({ escrowRow: row('PARTIAL_RELEASE') as never, claimed: 0 });
+    await expect(service.handle('cashfree', funded)).resolves.toMatchObject({ status: 'processed' });
+  });
+
+  it('still accepts a redelivery after the deal settled', async () => {
+    const { service } = makeService({ escrowRow: row('RELEASED') as never, claimed: 0 });
+    await expect(service.handle('cashfree', funded)).resolves.toMatchObject({ status: 'processed' });
   });
 });

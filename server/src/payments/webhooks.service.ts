@@ -31,6 +31,19 @@ import type { NormalisedEvent } from './payment-provider.interface';
  * Nothing here trusts the request body for amounts — the signature is what
  * makes the payload believable, and it is verified before this runs.
  */
+/**
+ * Escrow states a successful payment is allowed to post against.
+ *
+ * Named at module scope so the rule is one list rather than a condition inline
+ * in a 200-line switch, and so a future state has to be considered explicitly.
+ */
+const FUNDABLE_ON_PAYMENT: EscrowStatus[] = [
+  EscrowStatus.PENDING_PAYMENT,
+  EscrowStatus.FUNDED,
+  EscrowStatus.PARTIAL_RELEASE,
+  EscrowStatus.RELEASED,
+];
+
 @Injectable()
 export class WebhooksService {
   private readonly log = new Logger(WebhooksService.name);
@@ -221,12 +234,12 @@ export class WebhooksService {
         const row = metadata.escrowId
           ? await this.prisma.escrow.findUnique({
               where: { id: String(metadata.escrowId) },
-              select: { id: true, amount: true, currency: true },
+              select: { id: true, amount: true, currency: true, status: true },
             })
           : event.providerRef
             ? await this.prisma.escrow.findFirst({
                 where: { paymentIntentId: event.providerRef },
-                select: { id: true, amount: true, currency: true },
+                select: { id: true, amount: true, currency: true, status: true },
               })
             : null;
 
@@ -269,6 +282,34 @@ export class WebhooksService {
             );
           }
         }
+        /**
+         * And the escrow has to be one this money can still fund.
+         *
+         * This is checked *before* the posting, not after, because the ordering
+         * is the whole bug: the ledger post ran unconditionally and only then
+         * did the claim below try to move PENDING_PAYMENT → FUNDED. Against a
+         * CANCELLED escrow the claim matched nothing, so ESCROW_HELD was
+         * credited with real money attached to a deal that no path could ever
+         * settle — release refuses CANCELLED, and so does cancellation. The
+         * money was in the books, unreachable, and the webhook reported success.
+         *
+         * The permitted states are the ones where this payment is genuinely
+         * this escrow's money: PENDING_PAYMENT is the normal case, and the
+         * funded states are redeliveries, which the idempotency key turns into
+         * a no-op. CANCELLED and REFUNDED are refused — in both, the money
+         * either never was or is already on its way back.
+         *
+         * Refused loudly rather than ignored. This is a real payment sitting at
+         * the provider that has to be refunded by a person; marking the event
+         * FAILED puts it on the operations console with the reason attached,
+         * where returning IGNORED would delete the only evidence it happened.
+         */
+        if (!FUNDABLE_ON_PAYMENT.includes(row.status)) {
+          throw new Error(
+            `Payment ${event.providerRef ?? '(no reference)'} is for escrow ${escrowId}, which is ${row.status} — refusing to post it to the ledger`,
+          );
+        }
+
         const cash = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_CASH, currency: money.currency });
         const escrow = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD, currency: money.currency });
 
