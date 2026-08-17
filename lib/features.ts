@@ -31,6 +31,7 @@ export type Feature =
   | 'campaignAnalytics'
   | 'globalSearch'
   | 'contentReviewQueue'
+  | 'referrals'
   | 'securityLog'
   | 'activityFeed'
   | 'dealTracker'
@@ -93,6 +94,7 @@ const ENABLED: Record<Feature, boolean> = {
   campaignAnalytics: false,
   globalSearch: false,
   contentReviewQueue: false,
+  referrals: false,
   securityLog: false,
   activityFeed: false,
   dealTracker: false,
@@ -146,6 +148,8 @@ export const FEATURE_REASONS: Record<Feature, string> = {
     'Search across campaigns, creators and invoices needs a search endpoint that does not exist yet. Discover and the campaign marketplace both search real data.',
   contentReviewQueue:
     'A cross-campaign review queue needs an endpoint that does not exist yet. Approving work happens per milestone, against real submissions.',
+  referrals:
+    'Referrals need a backend that issues codes, tracks who joined and pays a bonus. None of it exists — there is no referral model, no endpoint and no API method.',
   securityLog:
     'A per-account security log needs an endpoint that records sign-ins, devices and IP addresses. AuditLog exists server-side for money and deal events, but nothing exposes a user-facing session history yet.',
   activityFeed:

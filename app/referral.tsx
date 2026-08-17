@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -34,6 +35,27 @@ const ACHIEVEMENTS: Achievement[] = [
 ];
 
 export default function ReferralScreen() {
+  /**
+   * Gated, because none of it is real.
+   *
+   * This shipped live rendering a referral code belonging to somebody else,
+   * offered to share it with the user's contacts, and reported invited/joined
+   * counts, rupee earnings, an XP total, a level and a tier with three
+   * achievements marked unlocked. It made no network request, and there is no
+   * referral model, endpoint or API method anywhere in the repository — so
+   * none of it could be made real by wiring it up.
+   *
+   * Handing a user another person's referral code to distribute is the worst
+   * of it: the invented numbers only mislead the person reading them.
+   */
+  return (
+    <FeatureGate feature="referrals">
+      <ReferralScreenBody />
+    </FeatureGate>
+  );
+}
+
+function ReferralScreenBody() {
   const router = useRouter();
 
   const handleShare = async () => {

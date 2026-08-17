@@ -86,9 +86,20 @@ export default function PayoutsScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const filtered = filter === 'all' ? rows : rows.filter((p) => p.status === filter);
-  const totalPaid = rows
-    .filter((p) => p.status === 'completed')
-    .reduce((sum, p) => sum + parseInt(String(p.amount).replace(/[^0-9]/g, '') || '0', 10), 0);
+  const sumOf = (status: string) =>
+    rows
+      .filter((p) => p.status === status)
+      .reduce((sum, p) => sum + parseInt(String(p.amount).replace(/[^0-9]/g, '') || '0', 10), 0);
+
+  const totalPaid = sumOf('completed');
+  /**
+   * Computed from the same rows as everything beside it.
+   *
+   * This card read a hardcoded `₹25K` while the two either side of it were
+   * derived from `api.getTransactions()` — which is the worst kind of invented
+   * figure, because its neighbours make it look measured.
+   */
+  const processing = sumOf('pending') + sumOf('processing');
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -108,7 +119,7 @@ export default function PayoutsScreen() {
             <Text style={s.summaryLabel}>Total Paid</Text>
           </View>
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.amber }]}>₹25K</Text>
+            <Text style={[s.summaryValue, { color: palette.amber }]}>{moneyShort(processing)}</Text>
             <Text style={s.summaryLabel}>Processing</Text>
           </View>
           <View style={s.summaryCard}>

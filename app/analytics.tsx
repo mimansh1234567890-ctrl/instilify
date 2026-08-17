@@ -39,19 +39,6 @@ const seriesFor: Record<Period, { bars: number[]; labels: string[]; spend: strin
   },
 };
 
-const platforms = [
-  { name: 'Instagram', pct: 45, color: palette.pink, icon: 'logo-instagram' as const },
-  { name: 'TikTok', pct: 30, color: palette.text, icon: 'musical-notes' as const },
-  { name: 'YouTube', pct: 18, color: palette.danger, icon: 'logo-youtube' as const },
-  { name: 'Twitter', pct: 7, color: palette.blue, icon: 'logo-twitter' as const },
-];
-
-const topCreators = [
-  { name: 'Sarah C.', roi: '420%', color: palette.mint },
-  { name: 'Alex R.', roi: '380%', color: palette.primary },
-  { name: 'Priya S.', roi: '310%', color: palette.pink },
-];
-
 type Dashboard = {
   spend: number;
   earned: number;
@@ -155,15 +142,16 @@ export default function AnalyticsScreen() {
       {/* Key Metrics */}
       <View style={s.kpiRow}>
         {[
-          { label: 'Total Spend', value: data.spend, change: '+18%', color: palette.mint },
-          { label: 'Total ROI', value: data.roi, change: '+52%', color: palette.primary },
+          { label: 'Total Spend', value: data.spend, color: palette.mint },
+          { label: 'Total ROI', value: data.roi, color: palette.primary },
         ].map((k) => (
           <View key={k.label} style={s.kpiCard}>
             <Text style={s.kpiLabel}>{k.label}</Text>
             <Text style={s.kpiValue}>{k.value}</Text>
             <View style={[s.kpiBadge, { backgroundColor: alpha(k.color, 0.07) }]}>
               <Ionicons name="trending-up" size={12} color={k.color} />
-              <Text style={[s.kpiChange, { color: k.color }]}>{k.change}</Text>
+              {/* A "+18%" delta beside a real figure was a literal. Instilify
+                  keeps no prior-period comparison, so there is nothing to show. */}
             </View>
           </View>
         ))}
@@ -200,73 +188,19 @@ export default function AnalyticsScreen() {
         </View>
       </View>
 
-      {/* Engagement Stats */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>Engagement</Text>
-        <View style={s.engRow}>
-          {[
-            { label: 'Impressions', value: '12.4M', icon: 'eye-outline' as const, color: palette.primary },
-            { label: 'Clicks', value: '842K', icon: 'hand-left-outline' as const, color: palette.mint },
-            { label: 'Conversions', value: '18.2K', icon: 'cart-outline' as const, color: palette.amber },
-          ].map((e) => (
-            <View key={e.label} style={s.engCard}>
-              <Ionicons name={e.icon} size={20} color={e.color} style={{ marginBottom: 8 }} />
-              <Text style={s.engValue}>{e.value}</Text>
-              <Text style={s.engLabel}>{e.label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* Platform Breakdown */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>Platform Mix</Text>
-        <View style={s.platformCard}>
-          <View style={s.platformBar}>
-            {platforms.map((p, i) => (
-              <View
-                key={p.name}
-                style={[
-                  s.platformSeg,
-                  {
-                    flex: p.pct,
-                    backgroundColor: p.color,
-                    borderTopLeftRadius: i === 0 ? 6 : 0,
-                    borderBottomLeftRadius: i === 0 ? 6 : 0,
-                    borderTopRightRadius: i === platforms.length - 1 ? 6 : 0,
-                    borderBottomRightRadius: i === platforms.length - 1 ? 6 : 0,
-                  },
-                ]}
-              />
-            ))}
-          </View>
-          {platforms.map((p) => (
-            <View key={p.name} style={s.platformRow}>
-              <Ionicons name={p.icon} size={18} color={p.color} />
-              <Text style={s.platformName}>{p.name}</Text>
-              <View style={{ flex: 1 }} />
-              <Text style={s.platformPct}>{p.pct}%</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* Top Performers */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>Top Performers</Text>
-        <View style={s.topCard}>
-          {topCreators.map((c, i) => (
-            <View key={c.name} style={[s.topItem, i === topCreators.length - 1 && { borderBottomWidth: 0 }]}>
-              <View style={s.topRank}>
-                <Text style={s.topRankText}>#{i + 1}</Text>
-              </View>
-              <Text style={s.topName}>{c.name}</Text>
-              <View style={{ flex: 1 }} />
-              <Text style={[s.topRoi, { color: c.color }]}>{c.roi} ROI</Text>
-            </View>
-          ))}
-        </View>
-      </View>
+      {/*
+        Three sections stood here and none of them had a source.
+        
+        "Engagement" reported 12.4M impressions, 842K clicks and 18.2K
+        conversions; "Platform Mix" split spend across Instagram, TikTok,
+        YouTube and Twitter; "Top Performers" named three creators with ROI
+        percentages. All six were literals in this file. Instilify has no
+        social integration, so it cannot see an impression or a click, and it
+        does not compute per-creator ROI anywhere.
+        
+        They sat directly beneath two figures that *are* real — spend and ROI
+        from `api.getDashboard()` — which is what made them convincing.
+      */}
     </ScrollView>
   );
 }

@@ -141,7 +141,9 @@ export default function RegisterScreen() {
             <Text style={s.logoText}>
               Join <Text style={s.logoAccent}>Instilify</Text>
             </Text>
-            <Text style={s.tagline}>Join 50,000+ creators & brands</Text>
+            {/* A claim about platform size nobody measured. The product's actual
+                promise is what replaces it. */}
+            <Text style={s.tagline}>Work that gets paid, with the money held in escrow</Text>
           </Animated.View>
 
           {/* Form Card */}

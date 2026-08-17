@@ -85,6 +85,10 @@ export default function CampaignMarketplace() {
     [filter, minBudget],
   );
   const briefs: Brief[] = (page?.campaigns ?? []).map(toBrief);
+  const totalBudget = (page?.campaigns ?? []).reduce(
+    (sum: number, c: any) => sum + fromMinor(Number(c.budgetTotal ?? 0)),
+    0,
+  );
 
   const filtered = briefs.filter(
     (b) =>
@@ -113,13 +117,16 @@ export default function CampaignMarketplace() {
             <Text style={[s.statValue, { color: palette.primary }]}>{briefs.length}</Text>
             <Text style={s.statLabel}>Open Briefs</Text>
           </View>
+          {/*
+            Budget is summed from the briefs actually on screen. The third card
+            used to read "193 Applications" — a number with no source at all,
+            sitting between two real ones. There is no endpoint that reports
+            applications across a marketplace, so the card is gone rather than
+            guessed.
+          */}
           <View style={s.statCard}>
-            <Text style={[s.statValue, { color: palette.mint }]}>₹3.5L+</Text>
+            <Text style={[s.statValue, { color: palette.mint }]}>{moneyShort(totalBudget)}</Text>
             <Text style={s.statLabel}>Total Budget</Text>
-          </View>
-          <View style={s.statCard}>
-            <Text style={[s.statValue, { color: palette.amber }]}>193</Text>
-            <Text style={s.statLabel}>Applications</Text>
           </View>
         </View>
 
