@@ -112,6 +112,22 @@ export default function ProfileScreen() {
       onPress: () => sheet('Connected Accounts', 'Link Instagram, YouTube and TikTok so Instilify can verify your reach automatically.', 'link', palette.pink),
     },
     {
+      /**
+       * The record, above the score, because it is the thing a creator can
+       * actually hand to someone else.
+       *
+       * The server has been able to issue signed, publicly verifiable earnings
+       * proofs — and render them at `/proof/:id` without a login — for some
+       * time, and nothing in the app linked to any of it. A creator could not
+       * see, issue or share the one document this platform can produce that
+       * nobody else can.
+       */
+      icon: 'shield-checkmark-outline' as const,
+      label: 'Your Record',
+      accent: palette.primaryLight,
+      onPress: () => router.push('/proof'),
+    },
+    {
       // Built from settled deals, not follower count — so it is worth showing
       // a creator exactly what moves it.
       icon: 'trending-up-outline' as const,

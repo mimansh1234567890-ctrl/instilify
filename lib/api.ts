@@ -111,6 +111,20 @@ export type DeliverableVersion = {
   submittedBy?: { id: string; name: string; handle: string };
 };
 
+/** A signed statement of what a creator was actually paid, over a closed period. */
+export type EarningsProof = {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  dealCount: number;
+  brandCount: number;
+  grossPaise: string | number;
+  issuedAt: string;
+  revokedAt: string | null;
+  /** Already signed by the server. Never built on the client. */
+  sharePath: string;
+};
+
 export type ReputationFactor = {
   name: string;
   /** 0–100, or null when there was nothing to measure. */
@@ -891,6 +905,49 @@ class ApiClient {
 
   myReputation(): Promise<Reputation> {
     return this.request('/me/reputation');
+  }
+
+  // ── Verified record ──
+
+  /**
+   * The creator's own earnings proofs.
+   *
+   * These already existed on the server, signed and publicly verifiable, and
+   * nothing in the app had ever asked for them — so a creator could not see,
+   * issue or share the one document Instilify can produce that nobody else can.
+   */
+  myEarningsProofs(): Promise<EarningsProof[]> {
+    return this.request('/earnings/proofs');
+  }
+
+  /**
+   * Issues a proof for a closed period.
+   *
+   * The server counts money released from escrow against approved work, and
+   * nothing else — no payouts, no dispute awards, nothing unsettled. Re-issuing
+   * the same period returns the existing document rather than a second one.
+   */
+  issueEarningsProof(periodStart: string, periodEnd: string): Promise<EarningsProof> {
+    return this.request('/earnings/proofs', {
+      method: 'POST',
+      body: JSON.stringify({ periodStart, periodEnd }),
+    });
+  }
+
+  /** Withdraws a proof. The row is kept, so anyone holding the link gets an answer. */
+  revokeEarningsProof(id: string): Promise<EarningsProof> {
+    return this.request(`/earnings/proofs/${id}/revoke`, { method: 'POST' });
+  }
+
+  /**
+   * The absolute URL for something the server renders publicly.
+   *
+   * `sharePath` comes back from the API already carrying its signature; this
+   * only puts the host in front of it, so the app never constructs a proof
+   * link itself.
+   */
+  publicUrl(sharePath: string): string {
+    return `${API_BASE}${sharePath}`;
   }
 
   // ── Saved creators & rebooking ──
