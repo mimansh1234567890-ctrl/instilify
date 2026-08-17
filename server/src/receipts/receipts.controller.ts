@@ -47,11 +47,12 @@ export class ReceiptsController {
   @ApiOperation({ summary: 'Printable one-pager of what the two sides agreed (signed link)' })
   async agreement(
     @Param('campaignId') campaignId: string,
+    @Query('creator') creatorId: string,
     @Query('expires') expires: string,
     @Query('signature') signature: string,
     @Res() res: Response,
   ) {
-    const html = await this.receipts.renderAgreement(campaignId, expires, signature);
+    const html = await this.receipts.renderAgreement(campaignId, creatorId, expires, signature);
     res.type('html').send(html);
   }
 
@@ -80,8 +81,12 @@ export class ReceiptLinksController {
     summary: 'A shareable link to the deal one-pager',
     description: 'Either party may ask. Signed and time-limited so it can be forwarded.',
   })
-  agreementLink(@Param('campaignId') campaignId: string, @Req() req: any) {
-    return this.receipts.agreementLinkFor(campaignId, req.user.id);
+  agreementLink(
+    @Param('campaignId') campaignId: string,
+    @Req() req: any,
+    @Query('creator') forCreatorId?: string,
+  ) {
+    return this.receipts.agreementLinkFor(campaignId, req.user.id, forCreatorId);
   }
 
   @Get('wallet/escrow/:escrowId/receipt')

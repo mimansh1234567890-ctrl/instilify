@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EscrowStatus } from '@prisma/client';
+import { EscrowStatus, ApplicationStatus } from '@prisma/client';
 import { createHmac, timingSafeEqual } from 'crypto';
 
 import { PrismaService } from '../common/prisma.service';
@@ -107,31 +107,67 @@ export class ReceiptsService {
    *
    * Signing comes later. Paper that is true comes first.
    */
-  async agreementLinkFor(campaignId: string, userId: string, ttlSeconds = DEFAULT_TTL_SECONDS) {
+  async agreementLinkFor(
+    campaignId: string,
+    userId: string,
+    forCreatorId?: string,
+    ttlSeconds = DEFAULT_TTL_SECONDS,
+  ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
       select: { id: true, brandId: true },
     });
     if (!campaign) throw new NotFoundException('Campaign not found');
 
-    if (campaign.brandId !== userId) {
-      const onIt = await this.prisma.campaignApplication.findFirst({
-        where: { campaignId, creatorId: userId },
-        select: { id: true },
-      });
-      if (!onIt) throw new NotFoundException('Campaign not found');
-    }
+    /**
+     * Which deal this link is for — decided here, and carried in the signature.
+     *
+     * ── What this replaces ────────────────────────────────────────────
+     *
+     * The gate asked only whether the caller had *an* application on the
+     * campaign, with no status filter. Applications are self-service, and a
+     * rejection sets `status: REJECTED` rather than deleting the row — so a
+     * creator the brand had turned down still held a passing row forever. The
+     * signature then covered `agreement:{campaignId}:{expires}` and nothing
+     * else, and the renderer loaded `findFirst({ campaignId, status:
+     * 'ACCEPTED' })` with no reference to who was asking. A rejected applicant
+     * could read the winning creator's agreed price, name, handle and email,
+     * the brand's email, and every milestone. On a multi-creator campaign it
+     * was worse: `findFirst` picks arbitrarily, so an accepted creator opening
+     * "their" agreement could be shown a different creator's price.
+     *
+     * A status check alone would not have fixed the second half. The link has
+     * to name a deal, so the token is bound to `creatorId` and the renderer is
+     * given no freedom to choose.
+     */
+    const creatorId = campaign.brandId === userId
+      ? await this.soleAcceptedCreator(campaignId, forCreatorId)
+      : await this.ownAcceptedApplication(campaignId, userId);
 
     const expires = Math.floor(Date.now() / 1000) + ttlSeconds;
     const base = this.config.get<string>('PUBLIC_URL', 'http://localhost:3001');
+    const signature = this.signAgreement(campaignId, creatorId, expires);
     return {
-      url: `${base}/api/agreements/${campaignId}?expires=${expires}&signature=${this.signAgreement(campaignId, expires)}`,
+      url: `${base}/api/agreements/${campaignId}?creator=${creatorId}&expires=${expires}&signature=${signature}`,
       expiresAt: new Date(expires * 1000).toISOString(),
     };
   }
 
-  async renderAgreement(campaignId: string, expires: string, signature: string): Promise<string> {
-    this.assertSignature(this.signAgreement(campaignId, Number(expires)), expires, signature);
+  async renderAgreement(
+    campaignId: string,
+    creatorId: string,
+    expires: string,
+    signature: string,
+  ): Promise<string> {
+    /**
+     * The creator is part of what was signed, so it cannot be swapped in the
+     * URL to read someone else's deal.
+     */
+    this.assertSignature(
+      this.signAgreement(campaignId, creatorId, Number(expires)),
+      expires,
+      signature,
+    );
 
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -150,7 +186,9 @@ export class ReceiptsService {
     // The accepted application is the deal: it carries the agreed price, and
     // the accepted offer carries the terms the two sides actually discussed.
     const application = await this.prisma.campaignApplication.findFirst({
-      where: { campaignId, status: 'ACCEPTED' },
+      // Scoped to the creator the signature names. `findFirst` on campaign
+      // alone would return an arbitrary deal on a multi-creator campaign.
+      where: { campaignId, creatorId, status: 'ACCEPTED' },
       select: {
         agreedAmount: true,
         creatorId: true,
@@ -183,9 +221,57 @@ export class ReceiptsService {
   }
 
   /** A different prefix, so a receipt link cannot be replayed as an agreement. */
-  private signAgreement(campaignId: string, expires: number): string {
+  /**
+   * The creator this caller is entitled to see, or nothing.
+   *
+   * ACCEPTED only. A pending, viewed, shortlisted or rejected application is
+   * not a deal, and the agreement is the deal.
+   */
+  private async ownAcceptedApplication(campaignId: string, userId: string): Promise<string> {
+    const mine = await this.prisma.campaignApplication.findFirst({
+      where: { campaignId, creatorId: userId, status: ApplicationStatus.ACCEPTED },
+      select: { creatorId: true },
+    });
+    // NotFound rather than Forbidden: a creator who was turned down should not
+    // learn that somebody else's agreement exists.
+    if (!mine) throw new NotFoundException('Campaign not found');
+    return mine.creatorId;
+  }
+
+  /**
+   * For the brand, which of their own deals the link is for.
+   *
+   * A campaign may carry several accepted creators, and each has a different
+   * price. Asking the brand to name one is the only unambiguous answer; where
+   * there is exactly one, naming it is unnecessary.
+   */
+  private async soleAcceptedCreator(campaignId: string, asked?: string): Promise<string> {
+    const accepted = await this.prisma.campaignApplication.findMany({
+      where: { campaignId, status: ApplicationStatus.ACCEPTED },
+      select: { creatorId: true },
+    });
+    if (accepted.length === 0) {
+      throw new BadRequestException('Nothing has been agreed on this campaign yet');
+    }
+    if (asked) {
+      if (!accepted.some((a) => a.creatorId === asked)) {
+        throw new NotFoundException('Campaign not found');
+      }
+      return asked;
+    }
+    if (accepted.length > 1) {
+      throw new BadRequestException(
+        'This campaign has more than one agreed creator — name the one you want an agreement for',
+      );
+    }
+    return accepted[0].creatorId;
+  }
+
+  private signAgreement(campaignId: string, creatorId: string, expires: number): string {
     const secret = this.config.get<string>('JWT_SECRET')!;
-    return createHmac('sha256', secret).update(`agreement:${campaignId}:${expires}`).digest('hex');
+    return createHmac('sha256', secret)
+      .update(`agreement:${campaignId}:${creatorId}:${expires}`)
+      .digest('hex');
   }
 
   private assertSignature(expected: string, expires: string, signature: string) {
