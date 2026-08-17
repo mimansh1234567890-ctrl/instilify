@@ -475,4 +475,115 @@ describe('refund lifecycle (e2e)', () => {
       expect(await criticals()).toEqual([]);
     });
   });
+
+  // ── P2-2: the operator path out of UNKNOWN ───────────────────────────
+
+  describe('an operator chasing a refund nobody got an answer for', () => {
+    const staffToken = async (email: string) => {
+      await register(email, 'CREATOR');
+      await prisma.user.update({ where: { email }, data: { role: 'ADMIN' } });
+      const res = await http.post('/auth/login').send({ email, password: 'password123' }).expect(200);
+      return res.body.accessToken as string;
+    };
+
+    async function stuck(suffix: string) {
+      const deal = await fundedDeal(suffix);
+      mockProvider.refundThrows = new ProviderUnknownError('Cashfree POST /refunds', 'timeout');
+      expect((await cancel(deal, false)).status).toBe(503);
+      mockProvider.refundThrows = null;
+      const refund = await prisma.refund.findFirst({ where: { escrowId: deal.escrowId } });
+      expect(refund!.status).toBe('UNKNOWN');
+      return { deal, refundId: refund!.id };
+    }
+
+    it('re-sends it and moves it to PROCESSING, never to settled', async () => {
+      const { deal, refundId } = await stuck('opsretry');
+      const staff = await staffToken('rf-ops1@instilify.com');
+
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff))
+        .send({ reason: 'Chasing a timeout from this morning.' }).expect(201);
+
+      const after = await prisma.refund.findUnique({ where: { id: refundId } });
+      expect(after!.status).toBe('PROCESSING');
+      // Nothing moved. The money is still held until a webhook says otherwise.
+      expect(await held()).toBe(600_000n);
+      expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))!.status).toBe('CANCELLED');
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('creates one refund, not two', async () => {
+      const { deal, refundId } = await stuck('opsonce');
+      const staff = await staffToken('rf-ops2@instilify.com');
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff))
+        .send({ reason: 'Chasing it.' }).expect(201);
+
+      expect(await prisma.refund.count({ where: { escrowId: deal.escrowId } })).toBe(1);
+      expect(mockProvider.refunds).toHaveLength(1);
+    });
+
+    it('then settles normally when the webhook arrives', async () => {
+      const { deal, refundId } = await stuck('opssettle');
+      const staff = await staffToken('rf-ops3@instilify.com');
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff))
+        .send({ reason: 'Chasing it.' }).expect(201);
+
+      await deliver(refundWebhook(mockProvider.refundForOrder(deal.orderId)!)).expect(201);
+      expect(await held()).toBe(0n);
+      expect((await prisma.refund.findUnique({ where: { id: refundId } }))!.status).toBe('SUCCEEDED');
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('refuses to retry one that already has an answer', async () => {
+      const { deal, refundId } = await stuck('opsanswered');
+      const staff = await staffToken('rf-ops4@instilify.com');
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff))
+        .send({ reason: 'First go.' }).expect(201);
+      await deliver(refundWebhook(mockProvider.refundForOrder(deal.orderId)!)).expect(201);
+
+      // Now SUCCEEDED. Asking again is how a second refund gets made.
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff))
+        .send({ reason: 'Again.' }).expect(400);
+      expect(await held()).toBe(0n);
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('is closed to ordinary users', async () => {
+      const { refundId } = await stuck('opsauthz');
+      const nobody = await register('rf-nobody@instilify.com', 'CREATOR');
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(nobody))
+        .send({ reason: 'Let me in.' }).expect(403);
+      await http.post(`/ops/refunds/${refundId}/retry`).send({ reason: 'x' }).expect(401);
+    });
+
+    it('demands a reason, which is recorded', async () => {
+      const { refundId } = await stuck('opsreason');
+      const staff = await staffToken('rf-ops5@instilify.com');
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff)).send({}).expect(400);
+
+      await http.post(`/ops/refunds/${refundId}/retry`).set(auth(staff))
+        .send({ reason: 'Cashfree dashboard shows nothing for this order.' }).expect(201);
+      const audit = await prisma.auditLog.findFirst({
+        where: { action: 'ops.refund_retried' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(audit).not.toBeNull();
+      expect(JSON.stringify(audit!.metadata)).toContain('Cashfree dashboard');
+    });
+
+    it('offers no way to declare it settled', async () => {
+      // The guarantee, asserted rather than assumed: operations has no route
+      // that writes SUCCEEDED, edits the ledger, or marks an escrow REFUNDED.
+      const { refundId } = await stuck('opsnofake');
+      const staff = await staffToken('rf-ops6@instilify.com');
+      for (const path of [
+        `/ops/refunds/${refundId}/settle`,
+        `/ops/refunds/${refundId}/succeed`,
+        `/ops/refunds/${refundId}/mark-refunded`,
+        `/ops/ledger/adjust`,
+      ]) {
+        const res = await http.post(path).set(auth(staff)).send({ reason: 'x' });
+        expect(res.status).toBe(404);
+      }
+    });
+  });
 });

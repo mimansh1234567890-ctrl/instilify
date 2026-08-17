@@ -10,6 +10,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { IntegrityService } from '../integrity/integrity.service';
+import { RefundsService } from '../refunds/refunds.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { CashfreeProvider } from '../payments/cashfree.provider';
 import { WebhooksService } from '../payments/webhooks.service';
@@ -43,6 +44,7 @@ export class OperationsService {
     private webhooks: WebhooksService,
     private cashfree: CashfreeProvider,
     private integrity: IntegrityService,
+    private refunds: RefundsService,
   ) {}
 
   /**
@@ -68,6 +70,17 @@ export class OperationsService {
       },
     });
     return result;
+  }
+
+  /**
+   * Re-asks the provider about an UNKNOWN refund.
+   *
+   * Thin on purpose: the state machine lives in `RefundsService`, and an
+   * operations console that reimplements it would be a second source of truth
+   * for the most delicate transition in the system.
+   */
+  async retryRefund(id: string, staffId: string, reason: string) {
+    return this.refunds.retryUnknown(id, staffId, reason);
   }
 
   /**

@@ -177,6 +177,12 @@ model Refund {
   /// Why it failed, or what was ambiguous about it.
   failureReason  String?
   requestedAt    DateTime     @default(now())
+  /// When the provider was actually called.
+  ///
+  /// Written before the call, not after. The gap between "we asked" and "we
+  /// know what happened" is the only window in which money can be in motion
+  /// with nothing on record saying so, and this is what closes it.
+  attemptedAt    DateTime?
   settledAt      DateTime?
   updatedAt      DateTime     @updatedAt
 

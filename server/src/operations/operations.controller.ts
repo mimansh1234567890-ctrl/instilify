@@ -79,6 +79,23 @@ export class OperationsController {
    * important row here: it means a provider call timed out and we genuinely do
    * not know whether the money moved.
    */
+  /**
+   * Re-asks the provider about a refund nobody could get an answer for.
+   *
+   * OPERATOR, audited, and deliberately narrow: it re-sends the same request
+   * under the same idempotency key, which Cashfree deduplicates, so it cannot
+   * make a second refund. It cannot confirm one either — `SUCCEEDED` is
+   * unreachable from here and settlement still arrives only as a signed
+   * webhook. There is no "mark this refunded" action and there will not be
+   * one; operations does not get to invent provider truth.
+   */
+  @Post('refunds/:id/retry')
+  @Staff('OPERATOR')
+  @ApiOperation({ summary: 'Re-send a refund whose outcome is unknown' })
+  retryRefund(@Param('id') id: string, @Req() req: any, @Body() body: ReasonDto) {
+    return this.ops.retryRefund(id, req.user.id, body.reason);
+  }
+
   @Get('refunds/stuck')
   @Staff('READ')
   @ApiOperation({ summary: 'Refunds requested, unknown, or processing too long' })

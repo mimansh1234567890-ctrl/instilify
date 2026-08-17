@@ -96,13 +96,48 @@ describe('requesting a refund', () => {
     expect(payments.refund.mock.calls[0][0].idempotencyKey).toBe('deal-cancel:esc-1');
   });
 
+  it('marks it PROCESSING before the provider is called', async () => {
+    /**
+     * The ordering P2-1 corrected.
+     *
+     * PROCESSING used to be written from the *response*, leaving a window where
+     * the request had gone out and the row still said REQUESTED — the one state
+     * `safeToUndo` reports as "nothing left". A crash there would have told a
+     * caller it could restore an escrow to spendable while a refund travelled
+     * to the brand. No transaction can span an HTTP call, so the choice is
+     * which side to be wrong on, and overstating is the safe one.
+     */
+    const order: string[] = [];
+    const { service, prisma, payments } = makeService();
+    prisma.refund.update.mockImplementation(({ data }: any) => {
+      order.push(data.status === 'PROCESSING' ? 'processing' : 'outcome');
+      return Promise.resolve({});
+    });
+    payments.refund.mockImplementation(() => {
+      order.push('provider');
+      return Promise.resolve({ providerRef: 'cfrfnd_1' });
+    });
+
+    await service.request(request);
+    expect(order[0]).toBe('processing');
+    expect(order[1]).toBe('provider');
+  });
+
+  it('records when the provider was actually called', async () => {
+    const { service, prisma } = makeService();
+    await service.request(request);
+    expect(prisma.refund.update.mock.calls[0][0].data.attemptedAt).toBeInstanceOf(Date);
+  });
+
   it('records acceptance as PROCESSING, never as settled', async () => {
     // Acceptance is a queue acknowledgement. Only the signed webhook settles.
     const { service, prisma } = makeService();
     const out = await service.request(request);
     expect(out.status).toBe('PROCESSING');
     expect(prisma.refund.update.mock.calls[0][0].data.status).toBe('PROCESSING');
-    expect(prisma.refund.update.mock.calls[0][0].data.providerRef).toBe('cfrfnd_1');
+    // The second write only learns the provider's reference.
+    expect(prisma.refund.update.mock.calls[1][0].data.providerRef).toBe('cfrfnd_1');
+    expect(prisma.refund.update.mock.calls[1][0].data.status).toBeUndefined();
   });
 
   it('refuses without a provider reference rather than calling blind', async () => {
@@ -126,13 +161,13 @@ describe('when the provider does not answer definitively', () => {
     // FAILED would tell the caller the money is safe. It is not known to be.
     const { service, prisma } = makeService({ refundThrows: timeout });
     await expect(service.request(request)).rejects.toThrow(RefundUnknownError);
-    expect(prisma.refund.update.mock.calls[0][0].data.status).toBe('UNKNOWN');
+    expect(prisma.refund.update.mock.calls.at(-1)![0].data.status).toBe('UNKNOWN');
   });
 
   it('keeps the provider’s own words for the operator', async () => {
     const { service, prisma } = makeService({ refundThrows: timeout });
     await expect(service.request(request)).rejects.toThrow();
-    expect(prisma.refund.update.mock.calls[0][0].data.failureReason).toMatch(/no response/);
+    expect(prisma.refund.update.mock.calls.at(-1)![0].data.failureReason).toMatch(/no response/);
   });
 
   it('audits it, because someone has to chase it', async () => {
@@ -172,7 +207,7 @@ describe('when the provider definitively refuses', () => {
   it('marks it FAILED so it can be retried', async () => {
     const { service, prisma } = makeService({ refundThrows: refused });
     await expect(service.request(request)).rejects.toThrow(/already fully refunded/);
-    expect(prisma.refund.update.mock.calls[0][0].data.status).toBe('FAILED');
+    expect(prisma.refund.update.mock.calls.at(-1)![0].data.status).toBe('FAILED');
   });
 
   it('audits the refusal', async () => {
@@ -237,5 +272,127 @@ describe('whether a caller may undo what it claimed', () => {
     // PROCESSING, UNKNOWN and SUCCEEDED all mean money may be in motion.
     const { service } = makeService({ undoableCount: 0 });
     await expect(service.safeToUndo('ref-1')).resolves.toBe(false);
+  });
+});
+
+/**
+ * The crash window, and what each state means afterwards.
+ *
+ * No database transaction can span an HTTP request, so a process can always die
+ * between asking the provider and learning the answer. What matters is which
+ * side of the call the durable write happens on, because that decides what a
+ * caller believes when it comes back.
+ */
+describe('what survives a crash', () => {
+  it('leaves REQUESTED only when the provider was never called', async () => {
+    // The service throws before the call in this case, so the row stays as the
+    // upsert left it — and REQUESTED is safe to undo, correctly.
+    const { service, prisma, payments } = makeService();
+    await expect(service.request({ ...request, providerRef: null })).rejects.toThrow();
+    expect(payments.refund).not.toHaveBeenCalled();
+    expect(prisma.refund.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves PROCESSING if the process dies after the provider succeeded', async () => {
+    /**
+     * Simulated by making the *post-call* write throw: the provider has
+     * answered, and the only remaining work — recording its reference — fails.
+     * The row is already PROCESSING because that was written first, so a caller
+     * asking `safeToUndo` is told no, which is the truth.
+     */
+    const { service, prisma } = makeService();
+    let call = 0;
+    prisma.refund.update.mockImplementation(({ data }: any) => {
+      call += 1;
+      if (call === 1) return Promise.resolve({});           // PROCESSING, durable
+      return Promise.reject(new Error('process died'));      // learning the ref
+    });
+    await expect(service.request(request)).rejects.toThrow('process died');
+    expect(prisma.refund.update.mock.calls[0][0].data.status).toBe('PROCESSING');
+  });
+
+  it('a caller may not undo a PROCESSING refund', async () => {
+    const { service } = makeService({ undoableCount: 0 });
+    await expect(service.safeToUndo('ref-1')).resolves.toBe(false);
+  });
+
+  it('does not call the provider twice for a row left PROCESSING', async () => {
+    // The retry finds it already in flight and stops. The provider would
+    // deduplicate anyway, but overwriting a status an operator is working on
+    // is its own harm.
+    const { service, payments } = makeService({
+      existing: { id: 'ref-1', status: 'PROCESSING', amount: 300_000n },
+    });
+    await service.request(request);
+    expect(payments.refund).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The operator path out of UNKNOWN.
+ *
+ * An ambiguous refund blocks its escrow, and its campaign with it. Waiting was
+ * the only option, and "someone edits the database" is not an option at all.
+ */
+describe('retrying a refund nobody got an answer for', () => {
+  function withRefund(status: string) {
+    const { service, prisma, payments, audit } = makeService();
+    prisma.refund.findUnique = jest.fn().mockResolvedValue({
+      id: 'ref-1',
+      status,
+      amount: 300_000n,
+      currency: 'INR',
+      idempotencyKey: 'deal-cancel:esc-1',
+      escrowId: 'esc-1',
+      reason: 'Shelved.',
+      escrow: { paymentIntentId: 'order_1' },
+    });
+    prisma.refund.updateMany = jest.fn().mockResolvedValue({ count: status === 'UNKNOWN' ? 1 : 0 });
+    return { service, prisma, payments, audit };
+  }
+
+  it('re-sends under the same key, so it cannot make a second refund', async () => {
+    const { service, payments } = withRefund('UNKNOWN');
+    await service.retryUnknown('ref-1', 'staff-1', 'Chasing a timeout from Tuesday.');
+    expect(payments.refund.mock.calls[0][0].idempotencyKey).toBe('deal-cancel:esc-1');
+  });
+
+  it('cannot reach SUCCEEDED — only the webhook can', async () => {
+    const { service, prisma } = withRefund('UNKNOWN');
+    const out = await service.retryUnknown('ref-1', 'staff-1', 'Chasing it.');
+    expect(out.status).toBe('PROCESSING');
+    const statuses = prisma.refund.update.mock.calls.map((c: any) => c[0].data.status);
+    expect(statuses).not.toContain('SUCCEEDED');
+  });
+
+  it('refuses to retry anything that already has an answer', async () => {
+    for (const settled of ['SUCCEEDED', 'FAILED', 'PROCESSING', 'REQUESTED']) {
+      const { service, payments } = withRefund(settled);
+      await expect(service.retryUnknown('ref-1', 'staff-1', 'x')).rejects.toThrow(/UNKNOWN/);
+      expect(payments.refund).not.toHaveBeenCalled();
+    }
+  });
+
+  it('records who asked and why', async () => {
+    const { service, audit } = withRefund('UNKNOWN');
+    await service.retryUnknown('ref-1', 'staff-1', 'Chasing a timeout from Tuesday.');
+    expect(audit.record.mock.calls[0][0]).toMatchObject({
+      action: 'ops.refund_retried',
+      userId: 'staff-1',
+      resourceId: 'ref-1',
+    });
+    expect(audit.record.mock.calls[0][0].metadata.reason).toMatch(/Tuesday/);
+  });
+
+  it('lets only one of two operators pressing at once through', async () => {
+    const { service, prisma } = withRefund('UNKNOWN');
+    prisma.refund.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    await expect(service.retryUnknown('ref-1', 'staff-1', 'x')).rejects.toThrow(/changed while/i);
+  });
+
+  it('refuses a refund that does not exist', async () => {
+    const { service, prisma } = makeService();
+    prisma.refund.findUnique = jest.fn().mockResolvedValue(null);
+    await expect(service.retryUnknown('nope', 'staff-1', 'x')).rejects.toThrow(/not found/i);
   });
 });

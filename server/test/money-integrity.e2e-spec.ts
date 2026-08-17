@@ -205,6 +205,10 @@ describe('money integrity detector (e2e)', () => {
     http.post('/wallet/payout/account').set(auth(creator))
       .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' }).expect(201);
 
+  /** Every CRITICAL, whatever the invariant. */
+  const criticalsAll = async () =>
+    (await integrity.check()).violations.filter((v) => v.severity === 'CRITICAL');
+
   const critical = (r: Awaited<ReturnType<IntegrityService['check']>>, invariant: string) =>
     r.violations.filter((v) => v.invariant === invariant && v.severity === 'CRITICAL');
 
@@ -711,6 +715,88 @@ describe('money integrity detector (e2e)', () => {
       await deliver(transferWebhook(transfer, 'success')).expect(201);
       await deliver(transferWebhook(transfer, 'failed', { eventId: 'cftr_rev' })).expect(201);
       expect(await clean()).toEqual([]);
+    });
+  });
+
+  // ── The cache is a cache, and nothing decides money from it ──────────
+
+  /**
+   * `wallet.balance` is written in five places, three of them outside the
+   * ledger's own transaction, so it can drift. The question that matters is not
+   * whether it drifts — it is whether anything *believes* it.
+   *
+   * Audited: every money decision reads the ledger. Payout sufficiency goes
+   * through `postIfSufficient`, which locks the USER_AVAILABLE account row and
+   * sums its entries; the balance endpoint, the financial dashboard and the
+   * account-deletion gate all call `ledger.availableBalance`. The column is
+   * read only by the drift diagnostic and by this detector.
+   *
+   * These tests make it wrong on purpose and prove all three properties.
+   */
+  describe('when the wallet cache is wrong', () => {
+    async function driftedCreator(suffix: string, cached: bigint) {
+      const deal = await fundedDeal(suffix);
+      await releaseOne(deal);
+      const wallet = await prisma.wallet.findFirst({ where: { userId: deal.creatorId } });
+      await prisma.wallet.update({ where: { id: wallet!.id }, data: { balance: cached } });
+      return deal;
+    }
+
+    it('the balance shown comes from the ledger, not the column', async () => {
+      const deal = await driftedCreator('cache-read', 99_999_999n);
+      const res = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      expect(BigInt(res.body.available)).toBe(285_000n);
+      // The column is returned alongside, labelled, so drift is visible.
+      expect(BigInt(res.body._cachedBalance)).toBe(99_999_999n);
+    });
+
+    it('a payout cannot spend money the ledger does not have', async () => {
+      /**
+       * The decision that would actually lose money if the cache were trusted.
+       * The creator's column says nine hundred thousand; the ledger says
+       * 285,000; the payout must refuse anything above the ledger figure.
+       */
+      const deal = await driftedCreator('cache-payout', 900_000n);
+      await http.post('/wallet/payout/account').set(auth(deal.creator))
+        .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' }).expect(201);
+
+      const res = await http.post('/wallet/payout').set(auth(deal.creator))
+        .send({ amount: 900_000 });
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(res.body)).toMatch(/insufficient/i);
+
+      // And the honest amount still goes through.
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+    });
+
+    it('the detector reports the drift', async () => {
+      const deal = await driftedCreator('cache-detect', 99_999_999n);
+      const result = await integrity.check();
+      const found = result.violations.filter((v) => v.invariant === 'wallet-cache-drift');
+      expect(found).toHaveLength(1);
+      expect(found[0].expected).toBe('285000');
+      expect(found[0].actual).toBe('99999999');
+      expect(deal.creatorId).toBeTruthy();
+    });
+
+    it('no money was created or lost by the drift', async () => {
+      await driftedCreator('cache-nomoney', 99_999_999n);
+      const recon = await ledger.reconcile();
+      expect(recon.difference).toBe(0n);
+      // Drift is a WARNING; nothing about the money itself is wrong.
+      expect(await criticalsAll()).toEqual([]);
+    });
+
+    it('the cache can be rebuilt from the ledger, because it is derived', async () => {
+      // Not an endpoint — the point is that the authoritative value is always
+      // recomputable, so a drifted cache is a nuisance rather than a loss.
+      const deal = await driftedCreator('cache-rebuild', 99_999_999n);
+      const truth = await ledger.availableBalance(deal.creatorId);
+      const wallet = await prisma.wallet.findFirst({ where: { userId: deal.creatorId } });
+      await prisma.wallet.update({ where: { id: wallet!.id }, data: { balance: truth } });
+
+      const result = await integrity.check();
+      expect(result.violations.filter((v) => v.invariant === 'wallet-cache-drift')).toEqual([]);
     });
   });
 

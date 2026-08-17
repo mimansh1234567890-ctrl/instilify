@@ -74,15 +74,86 @@ export async function bootE2E(): Promise<NestExpressApplication> {
  * CASCADE handles the foreign keys. `_prisma_migrations` is left alone — the
  * schema stays; only the data goes.
  */
+/**
+ * The table list, read once per process rather than once per test.
+ *
+ * It cannot change while a suite runs — migrations are applied before jest
+ * starts — so re-reading it before every test was 153 round trips buying
+ * nothing.
+ */
+let tableNames: string[] | null = null;
+
+/**
+ * Empties the database between tests.
+ *
+ * ── Why this is not the obvious one-liner ──────────────────────────────
+ *
+ * It used to be `TRUNCATE TABLE <all 60 tables> RESTART IDENTITY CASCADE`, and
+ * that was the direct cause of an intermittent suite failure that looked for a
+ * while like a money bug. Measured on this database:
+ *
+ *     RESTART IDENTITY CASCADE   mean 2991ms   max 18160ms
+ *     CASCADE, no RESTART        mean 1107ms   max  1561ms
+ *     only the non-empty tables  mean   24ms   max    98ms
+ *
+ * At roughly three seconds a test across 153 tests, the reset alone accounted
+ * for most of the run — and the 18-second tail was enough to blow jest's 30s
+ * hook timeout under load. The failures moved between suites from run to run,
+ * which is exactly what a shared fixture cost looks like and exactly what a
+ * concurrency bug does not.
+ *
+ * `RESTART IDENTITY` was pure waste: every primary key in this schema is a
+ * uuid, so there are no sequences to restart. It was most of the cost.
+ *
+ * The remaining trick is to touch only tables that actually have rows. The
+ * tempting source for that is `pg_stat_user_tables.n_live_tup`, which is a
+ * *statistics estimate* maintained by autovacuum — a stale zero would silently
+ * leave rows behind and make tests pass or fail depending on when autovacuum
+ * last ran. Trading a slow-but-correct reset for a fast-but-unsound one would
+ * be the same class of mistake this whole exercise has been about. So the probe
+ * below asks each table directly whether it has a row: one round trip, sixty
+ * `EXISTS` checks against tiny tables, exact by construction.
+ */
 export async function resetDb(app: NestExpressApplication): Promise<void> {
   const prisma = app.get(PrismaService);
-  const rows = await prisma.$queryRawUnsafe<{ tablename: string }[]>(
-    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
-  );
-  const list = rows.map((r) => `"${r.tablename}"`).join(', ');
-  if (list) {
-    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+
+  if (!tableNames) {
+    const rows = await prisma.$queryRawUnsafe<{ tablename: string }[]>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
+    );
+    tableNames = rows.map((r) => r.tablename);
   }
+  if (tableNames.length === 0) return;
+
+  const probe = tableNames
+    .map((t) => `SELECT '${t}' AS t WHERE EXISTS (SELECT 1 FROM "${t}")`)
+    .join(' UNION ALL ');
+  const dirty = await prisma.$queryRawUnsafe<{ t: string }[]>(probe);
+  if (dirty.length === 0) return;
+
+  /**
+   * A bounded wait, so a blocked reset says so instead of eating the budget.
+   *
+   * `TRUNCATE` needs ACCESS EXCLUSIVE on every table it touches, which means it
+   * waits for any transaction still holding a row there. When that happened the
+   * hook simply consumed jest's whole 30-second allowance and reported
+   * "Exceeded timeout of 30000 ms for a hook" — a message that says nothing
+   * about why, and which sent an investigation looking for a money bug that did
+   * not exist.
+   *
+   * Five seconds is far beyond the ~800ms this normally takes, so exceeding it
+   * means something is genuinely holding a lock. Postgres then names the
+   * relation in the error, which is the difference between a mystery and a
+   * bug report.
+   *
+   * `SET LOCAL` scopes it to this transaction, so nothing else inherits it.
+   */
+  await prisma.$transaction([
+    prisma.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`),
+    prisma.$executeRawUnsafe(
+      `TRUNCATE TABLE ${dirty.map((r) => `"${r.t}"`).join(', ')} CASCADE`,
+    ),
+  ]);
 }
 
 /** A guard so a misconfigured run cannot truncate a real database. */

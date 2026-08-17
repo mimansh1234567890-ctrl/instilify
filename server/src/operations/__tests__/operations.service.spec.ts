@@ -59,6 +59,7 @@ function makeService(
       opts.normalised === undefined ? { id: 'evt_1', type: 'payment.succeeded', metadata: {}, raw: {} } : opts.normalised,
     ),
   };
+  const refunds = { retryUnknown: jest.fn().mockResolvedValue({ id: 'ref-1', status: 'PROCESSING' }) };
   const integrity = {
     check: jest.fn().mockResolvedValue({
       healthy: true,
@@ -76,6 +77,7 @@ function makeService(
       webhooks as never,
       cashfree as never,
       integrity as never,
+      refunds as never,
     ),
     prisma,
     ledger,

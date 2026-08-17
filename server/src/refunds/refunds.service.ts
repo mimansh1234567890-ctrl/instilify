@@ -1,4 +1,10 @@
-import { BadRequestException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { RefundStatus } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
@@ -126,6 +132,31 @@ export class RefundsService {
       );
     }
 
+    /**
+     * PROCESSING is written **before** the provider is called.
+     *
+     * This used to be written after a successful response, which left a window
+     * with a precise and dangerous meaning: the request had gone out, the
+     * provider may have accepted it, and the row still said REQUESTED — the one
+     * state `safeToUndo` reports as "nothing left". A crash in that window
+     * would have told a caller it could restore an escrow to spendable while a
+     * refund was travelling to the brand.
+     *
+     * No database transaction can span an HTTP request, so the fix is not
+     * atomicity — it is choosing which side of the call to be wrong on. Marking
+     * PROCESSING first can only ever overstate: at worst the call never left
+     * and a refund sits PROCESSING that the provider never saw, which surfaces
+     * on `/ops/refunds/stuck` and is retryable. The other ordering understates,
+     * and understating money that has left is how it gets lost.
+     *
+     * REQUESTED therefore means exactly one thing from here on: the intent is
+     * recorded and the provider has not been called.
+     */
+    await this.prisma.refund.update({
+      where: { id: refund.id },
+      data: { status: RefundStatus.PROCESSING, attemptedAt: new Date() },
+    });
+
     try {
       const result = await this.payments.refund({
         providerRef: params.providerRef,
@@ -134,15 +165,16 @@ export class RefundsService {
       });
 
       /**
-       * PROCESSING, never SUCCEEDED.
+       * Still PROCESSING, never SUCCEEDED.
        *
        * The provider has taken the request. Whether the money reaches the
        * brand's card is a separate fact that arrives as a webhook, and that is
-       * the only thing allowed to move the ledger.
+       * the only thing allowed to move the ledger. All that changes here is
+       * that we now know the provider's own reference for it.
        */
       await this.prisma.refund.update({
         where: { id: refund.id },
-        data: { status: RefundStatus.PROCESSING, providerRef: result.providerRef },
+        data: { providerRef: result.providerRef },
       });
       return { id: refund.id, status: RefundStatus.PROCESSING };
     } catch (err) {
@@ -188,6 +220,92 @@ export class RefundsService {
       });
       throw err;
     }
+  }
+
+  /**
+   * Asks the provider again, from an ambiguous state.
+   *
+   * ── What this is, and what it deliberately is not ──────────────────
+   *
+   * An UNKNOWN refund means a provider call timed out and nobody knows whether
+   * the money moved. Before this existed the only options were to wait
+   * indefinitely or to have someone edit the database — and an escrow in that
+   * state blocks its campaign from closing, so waiting is not free.
+   *
+   * This does **not** establish provider truth, and it must never pretend to.
+   * It re-sends the *same* refund request under the *same* idempotency key.
+   * Cashfree deduplicates on that key, so one of two things happens: the refund
+   * already exists there and we get its reference back, or it never arrived and
+   * this creates it. Either way there is exactly one refund, and settlement
+   * still arrives only as a signed webhook.
+   *
+   * What it cannot do is confirm one. `SUCCEEDED` is unreachable from here, by
+   * construction — the status returned is at best PROCESSING. An operator who
+   * needs to know whether the money actually left has to look at Cashfree's own
+   * dashboard, and no button here will substitute for that.
+   */
+  async retryUnknown(refundId: string, staffId: string, reason: string) {
+    const refund = await this.prisma.refund.findUnique({
+      where: { id: refundId },
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        currency: true,
+        idempotencyKey: true,
+        escrowId: true,
+        reason: true,
+        escrow: { select: { paymentIntentId: true } },
+      },
+    });
+    if (!refund) throw new NotFoundException('Refund not found');
+
+    /**
+     * Only from UNKNOWN.
+     *
+     * REQUESTED never left, so the ordinary path retries it. PROCESSING is
+     * already with the provider. SUCCEEDED and FAILED are answers, and an
+     * operator re-asking a settled question is how a second refund gets made.
+     */
+    if (refund.status !== RefundStatus.UNKNOWN) {
+      throw new BadRequestException(
+        `Only a refund in UNKNOWN can be retried; this one is ${refund.status}`,
+      );
+    }
+
+    await this.audit.record({
+      userId: staffId,
+      action: 'ops.refund_retried',
+      resourceType: 'refund',
+      resourceId: refund.id,
+      metadata: { escrowId: refund.escrowId, amount: refund.amount.toString(), reason },
+    });
+
+    /**
+     * Put it back to REQUESTED so the ordinary path owns the transition.
+     *
+     * Conditional on it still being UNKNOWN, so two operators pressing at once
+     * produce one retry. Everything after this is `request()` — the same
+     * durable PROCESSING-before-the-call ordering, the same UNKNOWN handling,
+     * the same refusal to write SUCCEEDED.
+     */
+    const claimed = await this.prisma.refund.updateMany({
+      where: { id: refund.id, status: RefundStatus.UNKNOWN },
+      data: { status: RefundStatus.REQUESTED },
+    });
+    if (claimed.count === 0) {
+      throw new BadRequestException('This refund changed while the retry was being started');
+    }
+
+    return this.request({
+      escrowId: refund.escrowId,
+      providerRef: refund.escrow.paymentIntentId,
+      amount: refund.amount,
+      currency: refund.currency,
+      idempotencyKey: refund.idempotencyKey,
+      reason: refund.reason,
+      actorId: staffId,
+    });
   }
 
   /**
