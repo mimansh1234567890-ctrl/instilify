@@ -6,6 +6,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { LedgerService } from '../src/ledger/ledger.service';
 import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook } from './payment-provider.mock';
+import { pendingOfferId } from './fixtures';
 
 assertTestDatabase();
 
@@ -87,8 +88,8 @@ describe('funding again after a cancellation (e2e)', () => {
 
     await http.post(`/campaigns/${campaignId}/invite`).set(auth(brand))
       .send({ creatorId, message: 'One reel for our launch, please.', amount: AGREED }).expect(201);
-    const inbox = await http.get('/campaigns/applications/mine').set(auth(creator)).expect(200);
-    await http.post(`/offers/${inbox.body[0].offers[0].id}/accept`).set(auth(creator)).expect(201);
+    const offerId = await pendingOfferId(http, creator, campaignId);
+    await http.post(`/offers/${offerId}/accept`).set(auth(creator)).expect(201);
 
     return { brand, creator, creatorId, campaignId };
   }

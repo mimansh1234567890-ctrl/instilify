@@ -7,6 +7,7 @@ import { LedgerAccountType } from '@prisma/client';
 import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
 import { IntegrityService } from '../src/integrity/integrity.service';
+import { pendingOfferId } from './fixtures';
 
 assertTestDatabase();
 
@@ -102,8 +103,8 @@ describe('payout lifecycle (e2e)', () => {
       .set(auth(brand))
       .send({ creatorId, message: 'One 30s reel for our launch, please.', amount: AGREED })
       .expect(201);
-    const inbox = await http.get('/campaigns/applications/mine').set(auth(creator)).expect(200);
-    await http.post(`/offers/${inbox.body[0].offers[0].id}/accept`).set(auth(creator)).expect(201);
+    const offerId = await pendingOfferId(http, creator, campaignId);
+    await http.post(`/offers/${offerId}/accept`).set(auth(creator)).expect(201);
 
     // Fund it for real: order, then signed webhook.
     const funded = await http

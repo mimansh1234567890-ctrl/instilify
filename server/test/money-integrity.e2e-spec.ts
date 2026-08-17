@@ -7,6 +7,7 @@ import { IntegrityService } from '../src/integrity/integrity.service';
 import { LedgerService } from '../src/ledger/ledger.service';
 import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, refundWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
+import { pendingOfferId } from './fixtures';
 
 assertTestDatabase();
 
@@ -88,8 +89,8 @@ describe('money integrity detector (e2e)', () => {
 
     await http.post(`/campaigns/${campaignId}/invite`).set(auth(brand))
       .send({ creatorId, message: 'Two reels for our launch, please.', amount: AGREED }).expect(201);
-    const inbox = await http.get('/campaigns/applications/mine').set(auth(creator)).expect(200);
-    await http.post(`/offers/${inbox.body[0].offers[0].id}/accept`).set(auth(creator)).expect(201);
+    const offerId = await pendingOfferId(http, creator, campaignId);
+    await http.post(`/offers/${offerId}/accept`).set(auth(creator)).expect(201);
 
     const funded = await http.post('/wallet/escrow/fund').set(auth(brand))
       .send({ campaignId, creatorUserId: creatorId, amount: AGREED }).expect(201);
