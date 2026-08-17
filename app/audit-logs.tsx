@@ -5,8 +5,30 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 export default function AuditLogsScreen() {
+  /**
+   * Gated, because every entry below is invented.
+   *
+   * This shipped live listing sign-ins with IP addresses, device names, cities
+   * and a payment-method change naming a bank and the last four digits of an
+   * account — none of it from any request. A fabricated security log is
+   * uniquely harmful: a user reading it cannot tell that their account has
+   * *not* been reviewed, and would have no reason to look for a real breach.
+   *
+   * `AuditLog` exists server-side and records money and deal events, but
+   * nothing exposes a user-facing session history, so this cannot be made real
+   * by wiring it up.
+   */
+  return (
+    <FeatureGate feature="securityLog">
+      <AuditLogsScreenBody />
+    </FeatureGate>
+  );
+}
+
+function AuditLogsScreenBody() {
   const router = useRouter();
 
   const logs = [

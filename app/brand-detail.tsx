@@ -8,6 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { palette, radius, spacing } from '@/constants/theme';
 import { api, type BrandTrust } from '@/lib/api';
+import {
+  identityLine, paymentView, rateBasis, rateView, reviewsView, showsNewNotice,
+} from '@/lib/trust';
 
 /**
  * Should I work with this brand?
@@ -106,7 +109,7 @@ export default function BrandDetailScreen() {
             A brand with no history is told to be new, not told to be safe.
             The server decides this; the screen only renders its verdict.
           */}
-          {trust.standing === 'new' && trust.note ? (
+          {showsNewNotice(trust) ? (
             <View style={s.newBox}>
               <Ionicons name="sparkles-outline" size={16} color={palette.textMuted} />
               <Text style={s.newText}>{trust.note}</Text>
@@ -114,24 +117,7 @@ export default function BrandDetailScreen() {
           ) : null}
 
           <Section title="How quickly they pay">
-            {trust.payment.known ? (
-              <>
-                <Text style={s.headline}>{trust.payment.summary}</Text>
-                <Text style={s.detail}>
-                  Typically {formatHours(trust.payment.medianHours)} from approving work to releasing
-                  money. Slowest so far {formatHours(trust.payment.slowestHours)}, across{' '}
-                  {trust.payment.payments} payments.
-                </Text>
-              </>
-            ) : (
-              <Unknown
-                label={
-                  trust.payment.reason === 'no-payments'
-                    ? 'They have not paid anyone through Instilify yet'
-                    : `Only ${trust.payment.payments} payments so far — not enough to say`
-                }
-              />
-            )}
+            <Payment view={paymentView(trust.payment)} />
             <Basis text={trust.basis.payment} />
           </Section>
 
@@ -155,24 +141,7 @@ export default function BrandDetailScreen() {
           </Section>
 
           <Section title="What creators said">
-            {trust.reviews.known ? (
-              <>
-                <Text style={s.headline}>
-                  {trust.reviews.average.toFixed(1)} out of 5
-                </Text>
-                <Text style={s.detail}>
-                  From {trust.reviews.count} creators who worked with them.
-                </Text>
-              </>
-            ) : (
-              <Unknown
-                label={
-                  trust.reviews.count === 0
-                    ? 'No creator has reviewed them yet'
-                    : `Only ${trust.reviews.count} reviews so far — not enough to average`
-                }
-              />
-            )}
+            <Payment view={reviewsView(trust.reviews)} />
             <Basis text={trust.basis.reviews} />
           </Section>
 
@@ -211,11 +180,7 @@ function Identity({ trust }: { trust: BrandTrust }) {
             <Ionicons name="checkmark-circle" size={16} color={palette.primaryLight} />
           ) : null}
         </View>
-        <Text style={s.meta}>
-          {[trust.industry, `on Instilify since ${new Date(trust.memberSince).getFullYear()}`]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
+        <Text style={s.meta}>{identityLine(trust)}</Text>
         {trust.website ? (
           <TouchableOpacity
             onPress={() => Linking.openURL(trust.website!)}
@@ -262,28 +227,41 @@ const Rate = ({
       <Text style={s.rateLabel}>{label}</Text>
       {note ? <Text style={s.rateNote}>{note}</Text> : null}
     </View>
-    {rate.known ? (
-      <Text style={s.rateValue}>
-        {rate.percent}%<Text style={s.rateOf}> of {rate.of}</Text>
-      </Text>
-    ) : (
-      <Text style={s.rateUnknown}>Not enough deals</Text>
-    )}
+    {/*
+      `rateView` is the one function that must never turn an unknown ratio into
+      a zero — a brand with too little history would otherwise be handed a
+      clean record on the screen someone uses to decide whether to trust them.
+    */}
+    <Text style={rate.known ? s.rateValue : s.rateUnknown}>
+      {rateView(rate)}
+      {rateBasis(rate) ? <Text style={s.rateOf}> {rateBasis(rate)}</Text> : null}
+    </Text>
   </View>
 );
 
-const Unknown = ({ label }: { label: string }) => (
-  <View style={s.unknown}>
-    <Ionicons name="help-circle-outline" size={15} color={palette.textFaint} />
-    <Text style={s.unknownText}>{label}</Text>
-  </View>
-);
+/**
+ * A known figure, or the server's reason for having none.
+ *
+ * One component for both because the shape of the decision is identical, and
+ * because the unknown branch must look like an answer rather than a gap — an
+ * empty space reads as "nothing to worry about", which is exactly what it is
+ * not.
+ */
+const Payment = ({ view }: { view: { known: boolean; headline: string; detail?: string } }) =>
+  view.known ? (
+    <>
+      <Text style={s.headline}>{view.headline}</Text>
+      {view.detail ? <Text style={s.detail}>{view.detail}</Text> : null}
+    </>
+  ) : (
+    <View style={s.unknown}>
+      <Ionicons name="help-circle-outline" size={15} color={palette.textFaint} />
+      <Text style={s.unknownText}>{view.headline}</Text>
+    </View>
+  );
 
 /** The server's own words about what produced a figure. */
 const Basis = ({ text }: { text: string }) => <Text style={s.basis}>{text}</Text>;
-
-const formatHours = (h: number) =>
-  h < 24 ? `${Math.round(h)} hours` : `${(h / 24).toFixed(h < 48 ? 1 : 0)} days`;
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },

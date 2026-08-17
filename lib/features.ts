@@ -31,6 +31,7 @@ export type Feature =
   | 'campaignAnalytics'
   | 'globalSearch'
   | 'contentReviewQueue'
+  | 'securityLog'
   | 'activityFeed'
   | 'dealTracker'
   | 'brandDirectory'
@@ -92,6 +93,7 @@ const ENABLED: Record<Feature, boolean> = {
   campaignAnalytics: false,
   globalSearch: false,
   contentReviewQueue: false,
+  securityLog: false,
   activityFeed: false,
   dealTracker: false,
   brandDirectory: false,
@@ -144,6 +146,8 @@ export const FEATURE_REASONS: Record<Feature, string> = {
     'Search across campaigns, creators and invoices needs a search endpoint that does not exist yet. Discover and the campaign marketplace both search real data.',
   contentReviewQueue:
     'A cross-campaign review queue needs an endpoint that does not exist yet. Approving work happens per milestone, against real submissions.',
+  securityLog:
+    'A per-account security log needs an endpoint that records sign-ins, devices and IP addresses. AuditLog exists server-side for money and deal events, but nothing exposes a user-facing session history yet.',
   activityFeed:
     'A single feed of everything that has happened needs an endpoint that does not exist yet. The deal timeline shows the same events per deal, from real audit rows.',
   brandDirectory: 'Brand profiles are not built yet.',

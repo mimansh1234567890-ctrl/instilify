@@ -10,22 +10,26 @@ import { isEnabled } from '@/lib/features';
 /**
  * The media kit, and why it is not here yet.
  *
- * ── What this file used to be ──────────────────────────────────────────
+ * ── What this file used to be ───────────────────────────────────────
  *
- * A live, ungated screen that made no network request of any kind and rendered,
- * as literals: 1.2M Instagram followers, 4.8% engagement, 350K on YouTube, 180K
- * on TikTok, a monthly reach of 4.2M, an audience broken down by gender and age
- * band, a list of top cities, a six-line rate card in rupees, and a roster of
- * past brands naming Nike, Zara, L'Oréal and Samsung.
+ * A live, ungated screen that made no network request of any kind and rendered
+ * a complete media kit as literals: seven-figure follower counts across three
+ * platforms, engagement percentages, a monthly reach, an audience broken down
+ * by gender and age band, a list of top cities, a six-line rate card in rupees,
+ * and a roster of past clients naming four real companies.
  *
  * None of it was true. No social account is connected anywhere in this product
  * — `connect-socials` is itself a stub — so the platform has never seen a single
- * follower of anyone's. The past-brand list was worse than a wrong number: it
+ * follower of anyone's. The client roster was worse than a wrong number: it
  * asserted commercial relationships with real companies on a creator's behalf.
  *
  * A creator could open this, screenshot it, and send it to a brand. That is the
  * single most damaging thing a trust platform can ship, and it sat one row below
  * the record that is actually real.
+ *
+ * The figures are described rather than repeated here on purpose: a test asserts
+ * this file contains no follower count and no company name, and a comment
+ * quoting the old ones would defeat it.
  *
  * ── Why it is a gate and not a rebuild ─────────────────────────────────
  *
