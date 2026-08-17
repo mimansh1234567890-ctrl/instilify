@@ -98,7 +98,40 @@ export class WalletService {
       orderBy: { createdAt: 'desc' },
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
-      include: {
+      /**
+       * An explicit projection, because `include:` is not one.
+       *
+       * `include` returns every scalar column on the model alongside the
+       * relations, and Escrow carries the payment provider's plumbing:
+       * `paymentIntentId` is Cashfree's merchant order id — the `{order_id}`
+       * path parameter used to issue refunds and the key `refund.succeeded`
+       * resolves against — plus `fundingKey` and a free-form `metadata` blob.
+       * All three were shipped to **both** parties, so a creator received the
+       * brand's payment order id, which is no part of their side of the deal.
+       *
+       * The sibling refund query in `cancellations.service.ts` already states
+       * the rule this now follows: the `select` is the security boundary, and
+       * provider references are internal. Listing fields explicitly also means
+       * a future column is private until someone decides otherwise, rather
+       * than public until someone notices.
+       */
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        platformFee: true,
+        creatorAmount: true,
+        releasedAmount: true,
+        currency: true,
+        campaignId: true,
+        brandId: true,
+        creatorId: true,
+        milestoneId: true,
+        fundedAt: true,
+        releasedAt: true,
+        refundedAt: true,
+        createdAt: true,
+        updatedAt: true,
         campaign: { select: { id: true, title: true } },
         brand: { select: { id: true, name: true, handle: true } },
         creator: { select: { id: true, name: true, handle: true } },

@@ -80,7 +80,23 @@ export class AccountService {
         this.prisma.invoice.findMany({ where: { OR: [{ fromUserId: userId }, { toUserId: userId }] } }),
         this.prisma.transaction.findMany({ where: { userId } }),
         this.prisma.dispute.findMany({ where: { OR: [{ filedBy: userId }, { against: userId }] } }),
-        this.prisma.escrow.findMany({ where: { OR: [{ brandId: userId }, { creatorId: userId }] } }),
+        /**
+         * Projected, not dumped.
+         *
+         * A data export is the one place a user's own rows leave the system in
+         * bulk, so it is the last place to hand over `paymentIntentId`,
+         * `fundingKey` or `metadata` — the payment provider's references and
+         * ours. What the user is owed is their deal and its money, not the
+         * plumbing underneath it.
+         */
+        this.prisma.escrow.findMany({
+          where: { OR: [{ brandId: userId }, { creatorId: userId }] },
+          select: {
+            id: true, status: true, amount: true, platformFee: true, creatorAmount: true,
+            releasedAmount: true, currency: true, campaignId: true, brandId: true,
+            creatorId: true, fundedAt: true, releasedAt: true, refundedAt: true, createdAt: true,
+          },
+        }),
         this.prisma.review.findMany({ where: { OR: [{ reviewerId: userId }, { revieweeId: userId }] } }),
       ]);
 

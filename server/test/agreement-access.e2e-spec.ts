@@ -222,4 +222,68 @@ describe('agreement access (e2e)', () => {
     const otherBrand = await register('ag-b2-mine@instilify.com', 'BRAND');
     await linkFor(otherBrand, mine.campaignId).expect(404);
   });
+
+  // ── F1: the escrow list must not ship provider plumbing ──────────────
+
+  describe('what an escrow response contains', () => {
+    /**
+     * `include:` returns every scalar on the model. Escrow carries the payment
+     * provider's references — `paymentIntentId` is Cashfree's merchant order
+     * id, the `{order_id}` used to issue refunds — plus `fundingKey` and a
+     * free-form `metadata` blob. All three went to both parties, so a creator
+     * held the brand's payment order id.
+     */
+    const FORBIDDEN = ['paymentIntentId', 'fundingKey', 'metadata'];
+
+    async function fundedEscrow(suffix: string) {
+      const deal = await campaignWithDeal(suffix);
+      await http.post('/wallet/escrow/fund').set(auth(deal.brand))
+        .send({ campaignId: deal.campaignId, creatorUserId: deal.winnerId, amount: 300_000 })
+        .expect(201);
+      return deal;
+    }
+
+    it('does not send provider references to the brand', async () => {
+      const deal = await fundedEscrow('leak-brand');
+      const res = await http.get('/wallet/escrows').set(auth(deal.brand)).expect(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      for (const field of FORBIDDEN) {
+        expect(JSON.stringify(res.body)).not.toContain(field);
+      }
+    });
+
+    it('does not send them to the creator either', async () => {
+      // The creator has no role in the brand's payment at all.
+      const deal = await fundedEscrow('leak-creator');
+      const res = await http.get('/wallet/escrows').set(auth(deal.winner)).expect(200);
+      for (const field of FORBIDDEN) {
+        expect(JSON.stringify(res.body)).not.toContain(field);
+      }
+    });
+
+    it('still sends everything the screens actually need', async () => {
+      // A projection that broke the product would be a worse bug than the leak.
+      const deal = await fundedEscrow('leak-shape');
+      const res = await http.get('/wallet/escrows').set(auth(deal.brand)).expect(200);
+      const row = res.body[0];
+      for (const field of [
+        'id', 'status', 'amount', 'releasedAmount', 'currency', 'campaignId',
+        'brandId', 'creatorId', 'refundedAt', 'createdAt',
+      ]) {
+        expect(row).toHaveProperty(field);
+      }
+      expect(row.campaign).toHaveProperty('title');
+      expect(row.creator).toHaveProperty('name');
+      expect(row.disputes).toBeDefined();
+    });
+
+    it('keeps them out of the account export as well', async () => {
+      const deal = await fundedEscrow('leak-export');
+      const res = await http.get('/account/export').set(auth(deal.brand)).expect(200);
+      const escrows = JSON.stringify(res.body.escrows ?? []);
+      for (const field of FORBIDDEN) {
+        expect(escrows).not.toContain(field);
+      }
+    });
+  });
 });
