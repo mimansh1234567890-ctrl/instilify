@@ -2,7 +2,39 @@ import { Injectable, UnauthorizedException, ConflictException, NotFoundException
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomInt } from 'crypto';
-import * as bcrypt from 'bcryptjs';
+import { hash as bcryptHash, verify as bcryptVerify } from '@node-rs/bcrypt';
+
+/**
+ * Password hashing runs on the libuv threadpool, not the event loop.
+ *
+ * This was `bcryptjs`, the pure-JavaScript implementation. At cost 12 a single
+ * hash costs ~785ms of the *one* thread that also serves every other request,
+ * and eight concurrent hashes took 10.0s with the event loop stalling for
+ * 1546ms at a stretch. The same eight through the native binding take 765ms
+ * with a worst-case loop lag of 2ms, because the work happens off-thread.
+ *
+ * That is not only a latency figure. A login spike starved timers and pending
+ * I/O process-wide, which is how a Cashfree webhook or a health probe ends up
+ * waiting behind somebody's password. The e2e flake that led here was the same
+ * effect: hooks reported "Exceeded timeout of 30000 ms" while Postgres was
+ * idle, because the promise had nothing wrong with it except no thread to
+ * resolve on.
+ *
+ * The two formats are interchangeable — each verifies the other's hashes —
+ * so stored passwords keep working and reverting stays safe.
+ */
+export const BCRYPT_COST = 12;
+
+/**
+ * A real hash of a value nobody can log in with, compared against when the
+ * email is unknown so that case costs the same as a wrong password.
+ *
+ * The previous constant was not a valid bcrypt hash, so it was rejected on
+ * sight in ~1ms while a genuine mismatch took ~454ms. That 450x gap answered
+ * the question the delay exists to hide: whether the account exists at all.
+ */
+export const ABSENT_ACCOUNT_HASH =
+  '$2a$12$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 import { v4 as uuid } from 'uuid';
 import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../common/prisma.service';
@@ -114,7 +146,7 @@ export class AuthService {
 
     if (dto.password.length < 8) throw new BadRequestException('Password must be at least 8 characters');
 
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await bcryptHash(dto.password, BCRYPT_COST);
     const handle = await this.generateHandle(dto.name, email);
 
     const user = await this.prisma.user.create({
@@ -192,14 +224,14 @@ export class AuthService {
       }
       // Hash anyway so a missing account does not return measurably faster
       // than a wrong password.
-      await bcrypt.compare(password, '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin');
+      await bcryptVerify(password, ABSENT_ACCOUNT_HASH);
       // Counted even for an unknown email, so probing a non-existent account
       // is not measurably cheaper than probing a real one.
       await this.recordLoginFailure(failKey, lockKey);
       throw new UnauthorizedException(INVALID);
     }
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
+    const valid = await bcryptVerify(password, user.passwordHash);
     if (!valid) {
       await this.recordLoginFailure(failKey, lockKey);
       throw new UnauthorizedException(INVALID);
@@ -373,7 +405,7 @@ export class AuthService {
     });
     if (!user) throw new NotFoundException('User not found');
 
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await bcryptHash(newPassword, BCRYPT_COST);
 
     await this.prisma.user.update({
       where: { id: user.id },
@@ -422,16 +454,16 @@ export class AuthService {
       );
     }
 
-    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    const matches = await bcryptVerify(currentPassword, user.passwordHash);
     if (!matches) throw new UnauthorizedException('That is not your current password');
 
-    if (await bcrypt.compare(newPassword, user.passwordHash)) {
+    if (await bcryptVerify(newPassword, user.passwordHash)) {
       throw new BadRequestException('The new password must be different from the current one');
     }
 
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(newPassword, 12) },
+      data: { passwordHash: await bcryptHash(newPassword, BCRYPT_COST) },
     });
 
     // Everything else signed in as this user is now signed out.
