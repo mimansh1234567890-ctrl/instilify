@@ -6,7 +6,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { IntegrityService } from '../src/integrity/integrity.service';
 import { LedgerService } from '../src/ledger/ledger.service';
 import { ProviderUnknownError } from '../src/payments/payment-provider.interface';
-import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, refundWebhook, signWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -31,7 +31,7 @@ assertTestDatabase();
  */
 describe('refund lifecycle (e2e)', () => {
   let app: NestExpressApplication;
-  let http: request.SuperTest<request.Test>;
+  let http: ReturnType<typeof request>;
   let prisma: PrismaService;
   let ledger: LedgerService;
   let integrity: IntegrityService;
@@ -48,7 +48,7 @@ describe('refund lifecycle (e2e)', () => {
     integrity = app.get(IntegrityService);
   });
 
-  afterAll(async () => await app?.close());
+  afterAll(async () => await closeE2E(app));
 
   beforeEach(async () => {
     await resetDb(app);

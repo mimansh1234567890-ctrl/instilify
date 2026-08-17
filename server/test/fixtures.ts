@@ -35,7 +35,7 @@ import request = require('supertest');
  * what was found instead of what was missing.
  */
 export async function pendingOfferId(
-  http: request.SuperTest<request.Test>,
+  http: ReturnType<typeof request>,
   token: string,
   campaignId: string,
 ): Promise<string> {

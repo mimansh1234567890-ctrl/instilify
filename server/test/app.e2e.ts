@@ -7,6 +7,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { PAYMENT_PROVIDER } from '../src/payments/payment-provider.interface';
 import { CashfreePayoutsService } from '../src/wallet/cashfree-payouts.service';
 import { MockPaymentProvider } from './payment-provider.mock';
+import { captureRequests, flush, note, timed } from './forensics';
 
 /**
  * The provider stand-in, shared by every suite in a run.
@@ -50,6 +51,12 @@ const mockPayouts = {
  * concern, and leaving it off keeps the specs readable.
  */
 export async function bootE2E(): Promise<NestExpressApplication> {
+  // TEMPORARY forensics — buffered in memory, flushed once in closeE2E.
+  captureRequests(require('supertest'));
+  return timed('bootE2E', () => bootE2EInner());
+}
+
+async function bootE2EInner(): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PAYMENT_PROVIDER)
     .useValue(mockProvider)
@@ -153,6 +160,11 @@ let tableNames: string[] | null = null;
  * `EXISTS` checks against tiny tables, exact by construction.
  */
 export async function resetDb(app: NestExpressApplication): Promise<void> {
+  // TEMPORARY forensics.
+  return timed('resetDb', () => resetDbInner(app));
+}
+
+async function resetDbInner(app: NestExpressApplication): Promise<void> {
   const prisma = app.get(PrismaService);
 
   if (!tableNames) {
@@ -192,6 +204,25 @@ export async function resetDb(app: NestExpressApplication): Promise<void> {
       `TRUNCATE TABLE ${dirty.map((r) => `"${r.t}"`).join(', ')} CASCADE`,
     ),
   ]);
+}
+
+/**
+ * Closes the application at the end of a suite.
+ *
+ * `agreement-access` already imported this and it did not exist — the build
+ * never said so, because `tsconfig.json` includes only `src/**` and the `test/`
+ * directory is compiled by ts-jest at run time rather than typechecked. So an
+ * `afterAll` was calling `undefined`, which leaves the listener and the Prisma
+ * connection alive into whatever suite runs next.
+ *
+ * TEMPORARY forensics ride along here on purpose: `flush` is the only I/O the
+ * harness does, and it happens after the last assertion rather than inside a
+ * timing-sensitive hook.
+ */
+export async function closeE2E(app: NestExpressApplication | undefined): Promise<void> {
+  if (!app) return;
+  await timed('app.close', () => app.close());
+  flush(String(expect.getState()?.testPath ?? 'suite').split('/').pop()!);
 }
 
 /** A guard so a misconfigured run cannot truncate a real database. */

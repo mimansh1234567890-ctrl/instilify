@@ -1,0 +1,10 @@
+{
+  // The build compiles only `src`, so nothing ever typechecked `test/`. That is
+  // how `agreement-access.e2e-spec.ts` came to import a `closeE2E` that did not
+  // exist: ts-jest transpiles per-file without cross-checking exports, so the
+  // suite ran with an `afterAll` calling `undefined` and never closed its app.
+  // This config exists purely to typecheck; it emits nothing.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "noEmit": true },
+  "include": ["src/**/*", "test/**/*"]
+}

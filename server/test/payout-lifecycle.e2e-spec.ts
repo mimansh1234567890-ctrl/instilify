@@ -27,7 +27,7 @@ assertTestDatabase();
  */
 describe('payout lifecycle (e2e)', () => {
   let app: NestExpressApplication;
-  let http: request.SuperTest<request.Test>;
+  let http: ReturnType<typeof request>;
   let prisma: PrismaService;
   let ledger: LedgerService;
 

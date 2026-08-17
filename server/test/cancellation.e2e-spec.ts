@@ -4,7 +4,7 @@ import { LedgerAccountType } from '@prisma/client';
 
 import { PrismaService } from '../src/common/prisma.service';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -19,7 +19,7 @@ assertTestDatabase();
  */
 describe('deal cancellation (e2e)', () => {
   let app: NestExpressApplication;
-  let http: request.SuperTest<request.Test>;
+  let http: ReturnType<typeof request>;
   let prisma: PrismaService;
   let ledger: LedgerService;
 
@@ -32,7 +32,7 @@ describe('deal cancellation (e2e)', () => {
     ledger = app.get(LedgerService);
   });
 
-  afterAll(async () => await app?.close());
+  afterAll(async () => await closeE2E(app));
 
   beforeEach(async () => {
     await resetDb(app);
