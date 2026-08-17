@@ -1,6 +1,6 @@
 import {
   agreedSplit, availableAction, dealState, moneyExplanation, moneyHeadline, moneyState, paise,
-  timeline, type Cancellation, type EscrowMoney,
+  timeline, type Cancellation, type EscrowMoney, type RefundView,
 } from '../resolution';
 
 /**
@@ -98,7 +98,7 @@ describe('where the money is', () => {
    */
   it('does NOT say returned merely because both sides agreed', () => {
     const agreedNotSettled = escrow({ status: 'CANCELLED', refundedAt: null });
-    expect(moneyState(agreedNotSettled, proposal({ status: 'ACCEPTED' }))).toBe('awaiting-provider');
+    expect(moneyState(agreedNotSettled, proposal({ status: 'ACCEPTED' }))).not.toBe('returned');
   });
 
   it('says nothing was owed when the split refunded nothing', () => {
@@ -109,7 +109,7 @@ describe('where the money is', () => {
 });
 
 describe('what a party is told about an unsettled refund', () => {
-  const text = moneyExplanation('awaiting-provider');
+  const text = moneyExplanation('processing');
 
   it('does not promise the money is coming', () => {
     expect(text).not.toMatch(/will be|on its way|guarantee|expect|shortly|soon/i);
@@ -136,8 +136,8 @@ describe('what a party is told about an unsettled refund', () => {
   });
 
   it('never headlines an unsettled refund as complete', () => {
-    expect(moneyHeadline('awaiting-provider')).toBe('Not back yet');
-    expect(moneyHeadline('awaiting-provider')).not.toMatch(/complete|done|returned|success/i);
+    expect(moneyHeadline('processing')).toBe('Not back yet');
+    expect(moneyHeadline('processing')).not.toMatch(/complete|done|returned|success/i);
   });
 });
 
@@ -224,5 +224,110 @@ describe('the agreed split', () => {
 
   it('is nothing when there is no proposal', () => {
     expect(agreedSplit(null)).toBeNull();
+  });
+});
+
+/**
+ * The refund's own state, now that a party can see it.
+ *
+ * `GET /escrows/:id/cancellations` returns a server-side projection —
+ * status, amounts and timestamps, with `providerRef`, `idempotencyKey` and
+ * `failureReason` deliberately withheld. These tests are about what each state
+ * is allowed to say, because the four unsettled ones mean very different things
+ * and the wrong sentence on any of them is a lie about someone's money.
+ */
+describe('the refund states a party can now see', () => {
+  const refund = (over: Partial<RefundView> = {}): RefundView => ({
+    id: 'r1',
+    status: 'PROCESSING',
+    amount: 300_000,
+    currency: 'INR',
+    requestedAt: '2026-08-02T10:00:00.000Z',
+    attemptedAt: '2026-08-02T10:00:01.000Z',
+    settledAt: null,
+    ...over,
+  });
+  const agreed = proposal({ status: 'ACCEPTED' });
+  const open = escrow({ status: 'CANCELLED', refundedAt: null });
+
+  it('distinguishes all four unsettled states', () => {
+    // They used to collapse into one "not back yet", which told a brand whose
+    // refund had been refused the same thing as one whose refund was in flight.
+    expect(moneyState(open, agreed, refund({ status: 'REQUESTED' }))).toBe('requested');
+    expect(moneyState(open, agreed, refund({ status: 'PROCESSING' }))).toBe('processing');
+    expect(moneyState(open, agreed, refund({ status: 'UNKNOWN' }))).toBe('unconfirmed');
+    expect(moneyState(open, agreed, refund({ status: 'FAILED' }))).toBe('refused');
+  });
+
+  it('believes the escrow over the projection when they disagree', () => {
+    /**
+     * `refundedAt` is written by the settlement webhook inside the same
+     * transaction as the ledger posting; the projection is a different row. If
+     * they ever disagree, the one tied to the money is the one to trust, and
+     * the weaker reading is the safe one.
+     */
+    expect(moneyState(open, agreed, refund({ status: 'SUCCEEDED' }))).toBe('processing');
+    const settled = escrow({ status: 'CANCELLED', refundedAt: '2026-08-03T09:00:00.000Z' });
+    expect(moneyState(settled, agreed, refund({ status: 'PROCESSING' }))).toBe('returned');
+  });
+
+  it('degrades safely when the projection is missing', () => {
+    // An older client, or a malformed response. Falls back to the honest bit.
+    expect(moneyState(open, agreed, undefined)).toBe('processing');
+    expect(moneyState(open, agreed, null)).toBe('processing');
+  });
+
+  it('never calls an unconfirmed refund a failure', () => {
+    const text = moneyExplanation('unconfirmed');
+    expect(text).not.toMatch(/failed|rejected|refused/i);
+    expect(text).toMatch(/may or may not/i);
+    expect(moneyHeadline('unconfirmed')).toBe('Not confirmed');
+  });
+
+  it('never calls a refused refund unconfirmed', () => {
+    const text = moneyExplanation('refused');
+    expect(text).toMatch(/rejected/i);
+    // And says where the money actually is, which is still here.
+    expect(text).toMatch(/still held/i);
+  });
+
+  it('says nothing has left while a refund is only recorded', () => {
+    expect(moneyExplanation('requested')).toMatch(/nothing has left/i);
+  });
+
+  it('offers a route out of every unsettled state', () => {
+    for (const state of ['requested', 'processing', 'unconfirmed', 'refused'] as const) {
+      expect(moneyExplanation(state)).toMatch(/support/i);
+    }
+  });
+
+  it('promises nothing and estimates nothing, in any state', () => {
+    for (const state of ['held', 'returned', 'requested', 'processing', 'unconfirmed', 'refused', 'nothing-to-return'] as const) {
+      const text = moneyExplanation(state);
+      expect(text).not.toMatch(/\b\d+\s*(hour|day|week|business)/i);
+      expect(text).not.toMatch(/on its way|guarantee|shortly/i);
+    }
+  });
+
+  it('marks the request step sent only once the provider was actually called', () => {
+    // REQUESTED means recorded, not asked — `attemptedAt` is what separates them.
+    const notYet = timeline(agreed, open, refund({ status: 'REQUESTED', attemptedAt: null }));
+    expect(notYet.find((s) => s.key === 'requested')).toMatchObject({ state: 'current' });
+    expect(notYet.some((s) => s.key === 'settled')).toBe(false);
+
+    const sent = timeline(agreed, open, refund({ status: 'PROCESSING' }));
+    expect(sent.find((s) => s.key === 'requested')).toMatchObject({ state: 'done' });
+  });
+
+  it('stops the timeline on a refusal rather than waiting forever', () => {
+    const steps = timeline(agreed, open, refund({ status: 'FAILED' }));
+    expect(steps.find((s) => s.key === 'settled')).toMatchObject({ state: 'stopped' });
+  });
+
+  it('stops the timeline on no answer, without calling it done', () => {
+    const steps = timeline(agreed, open, refund({ status: 'UNKNOWN' }));
+    const last = steps.find((s) => s.key === 'settled')!;
+    expect(last.state).toBe('stopped');
+    expect(last.label).not.toMatch(/confirm(ed)?$/i);
   });
 });

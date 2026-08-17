@@ -47,6 +47,23 @@ export type Cancellation = {
   createdAt: string;
 };
 
+/**
+ * The refund, as a party is allowed to see it.
+ *
+ * A server-side projection, not the row: `providerRef`, `idempotencyKey` and
+ * `failureReason` are deliberately absent — the last of those carries the
+ * provider's own error text, written for an operator.
+ */
+export type RefundView = {
+  id: string;
+  status: 'REQUESTED' | 'PROCESSING' | 'UNKNOWN' | 'SUCCEEDED' | 'FAILED';
+  amount: string | number;
+  currency: string;
+  requestedAt: string;
+  attemptedAt: string | null;
+  settledAt: string | null;
+};
+
 export type EscrowMoney = {
   status: string;
   amount: string | number;
@@ -96,8 +113,14 @@ export type MoneyState =
   | 'held'
   /** Agreed, and the refund has actually settled. */
   | 'returned'
-  /** Agreed, and the platform is waiting on the payment provider. */
-  | 'awaiting-provider'
+  /** Recorded, but the provider has not been asked yet. */
+  | 'requested'
+  /** The provider has it. No confirmation yet. */
+  | 'processing'
+  /** The provider did not answer. Nobody knows whether it moved. */
+  | 'unconfirmed'
+  /** The provider refused it outright. */
+  | 'refused'
   /** Agreed, and nothing was owed back. */
   | 'nothing-to-return';
 
@@ -109,11 +132,41 @@ export type MoneyState =
  * it cannot be set unless the money moved. Its absence, though, means only
  * "not settled yet" — never "failed", and never "on its way".
  */
-export function moneyState(escrow: EscrowMoney, latest: Cancellation | null): MoneyState {
+export function moneyState(
+  escrow: EscrowMoney,
+  latest: Cancellation | null,
+  refund?: RefundView | null,
+): MoneyState {
   if (!latest || latest.status !== 'ACCEPTED') return 'held';
+  /**
+   * `refundedAt` still wins.
+   *
+   * It is written by the settlement webhook inside the same transaction as the
+   * ledger posting, so it cannot be set unless the money actually moved. The
+   * refund's own status is read from a projection of a different row; where the
+   * two could ever disagree, the one tied to the ledger is the one to believe.
+   */
   if (escrow.refundedAt) return 'returned';
   if (paise(latest.proposedRefund) === 0) return 'nothing-to-return';
-  return 'awaiting-provider';
+
+  switch (refund?.status) {
+    case 'SUCCEEDED':
+      // The projection says settled but the escrow does not. Report the weaker
+      // of the two rather than the more flattering one.
+      return 'processing';
+    case 'FAILED':
+      return 'refused';
+    case 'UNKNOWN':
+      return 'unconfirmed';
+    case 'PROCESSING':
+      return 'processing';
+    case 'REQUESTED':
+      return 'requested';
+    default:
+      // No projection — an older client, or a deal whose refund row predates
+      // it. Falls back to the one honest bit: not settled yet.
+      return 'processing';
+  }
 }
 
 /**
@@ -132,8 +185,13 @@ export function moneyHeadline(state: MoneyState): string {
       return 'Returned to the brand';
     case 'nothing-to-return':
       return 'Nothing was owed back';
-    case 'awaiting-provider':
+    case 'requested':
+    case 'processing':
       return 'Not back yet';
+    case 'unconfirmed':
+      return 'Not confirmed';
+    case 'refused':
+      return 'The provider refused it';
   }
 }
 
@@ -145,16 +203,21 @@ export function moneyExplanation(state: MoneyState): string {
       return 'The payment provider confirmed the refund and it was recorded against this deal.';
     case 'nothing-to-return':
       return 'The agreed split left nothing to refund — the creator kept what had already been released.';
-    case 'awaiting-provider':
+    case 'requested':
+      return 'The refund is recorded and about to be sent. Instilify marks money returned only when the payment provider confirms it. Nothing has left yet, and support can trace it if it stays here.';
+    case 'processing':
+      return 'The payment provider has the refund. Instilify marks money returned only when the payment provider confirms it, and that confirmation has not arrived yet. If it does not, support can trace it.';
+    case 'unconfirmed':
       /**
-       * Deliberately says what we do not know.
+       * The state that must not be softened.
        *
-       * The refund's real state — processing, refused, or unconfirmed — lives
-       * in a record only staff can read. Implying progress would be a guess,
-       * and a guess about someone's money is the one thing this screen must
-       * not make.
+       * A timeout is not a failure and not a success. The provider may have
+       * acted; nobody here knows. Saying so is worse reading than a progress
+       * bar and is the only truthful option.
        */
-      return 'The refund has been requested. Instilify records it as returned only when the payment provider confirms it, and that confirmation has not arrived. If it does not, support can trace it.';
+      return 'The payment provider did not answer when we asked. They may or may not have processed it, and your money has not been marked as returned. Support can trace this with the provider.';
+    case 'refused':
+      return 'The payment provider rejected the refund request, so nothing was sent. The money is still held against this deal and support can look at why.';
   }
 }
 
@@ -178,6 +241,7 @@ export type Step = {
 export function timeline(
   latest: Cancellation | null,
   escrow: EscrowMoney,
+  refund?: RefundView | null,
 ): Step[] {
   if (!latest) return [];
 
@@ -203,12 +267,30 @@ export function timeline(
 
   if (paise(latest.proposedRefund) === 0) return steps;
 
-  steps.push({ key: 'requested', label: 'Refund requested from the provider', state: 'done', at: null });
+  /**
+   * The request step is only `done` once the provider was actually called.
+   *
+   * REQUESTED means the intent is recorded and nothing has left, which is a
+   * different thing from having asked — and the difference is exactly what
+   * `attemptedAt` records.
+   */
   steps.push(
-    escrow.refundedAt
-      ? { key: 'settled', label: 'Refund confirmed by the provider', state: 'done', at: escrow.refundedAt }
-      : { key: 'settled', label: 'Waiting for the provider to confirm', state: 'current', at: null },
+    refund && refund.status === 'REQUESTED'
+      ? { key: 'requested', label: 'Refund recorded, not yet sent', state: 'current', at: refund.requestedAt }
+      : { key: 'requested', label: 'Refund sent to the provider', state: 'done', at: refund?.attemptedAt ?? null },
   );
+
+  if (refund?.status === 'REQUESTED') return steps;
+
+  if (escrow.refundedAt) {
+    steps.push({ key: 'settled', label: 'Refund confirmed by the provider', state: 'done', at: escrow.refundedAt });
+  } else if (refund?.status === 'FAILED') {
+    steps.push({ key: 'settled', label: 'The provider rejected it — nothing was sent', state: 'stopped', at: null });
+  } else if (refund?.status === 'UNKNOWN') {
+    steps.push({ key: 'settled', label: 'No answer from the provider', state: 'stopped', at: null });
+  } else {
+    steps.push({ key: 'settled', label: 'Waiting for the provider to confirm', state: 'current', at: null });
+  }
   return steps;
 }
 

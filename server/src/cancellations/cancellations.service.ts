@@ -379,10 +379,44 @@ export class CancellationsService {
   /** What either party can see about ending this deal. */
   async forEscrow(escrowId: string, userId: string) {
     await this.loadEscrow(escrowId, userId);
-    return this.prisma.dealCancellation.findMany({
-      where: { escrowId },
-      orderBy: { createdAt: 'desc' },
-    });
+
+    const [cancellations, refunds] = await Promise.all([
+      this.prisma.dealCancellation.findMany({
+        where: { escrowId },
+        orderBy: { createdAt: 'desc' },
+      }),
+      /**
+       * A projection, not the row.
+       *
+       * `Refund` was readable by four services and none of them was
+       * party-facing, so a brand waiting for their money could see only
+       * `escrow.refundedAt` — settled, or not settled. Not settled covers a
+       * refund progressing normally, one the provider definitively refused, and
+       * one that timed out into UNKNOWN, and those are three different problems
+       * with three different answers.
+       *
+       * The `select` is the security boundary and is deliberately narrow.
+       * `providerRef` and `idempotencyKey` are Cashfree's plumbing and ours;
+       * `failureReason` carries the provider's own error text, which is written
+       * for an operator and can quote request detail. None of it helps a party
+       * understand their own refund, and all of it is internal.
+       */
+      this.prisma.refund.findMany({
+        where: { escrowId },
+        orderBy: { requestedAt: 'desc' },
+        select: {
+          id: true,
+          status: true,
+          amount: true,
+          currency: true,
+          requestedAt: true,
+          attemptedAt: true,
+          settledAt: true,
+        },
+      }),
+    ]);
+
+    return { cancellations, refunds };
   }
 
   // ── internals ──────────────────────────────────────────────────────

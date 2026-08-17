@@ -586,4 +586,123 @@ describe('refund lifecycle (e2e)', () => {
       }
     });
   });
+
+  // ── The party-scoped projection ──────────────────────────────────────
+
+  describe('what a party can see about their own refund', () => {
+    it('exposes the refund state, not just settled or not', async () => {
+      /**
+       * The gap this closes. `escrow.refundedAt` said only "settled" or "not
+       * settled", and not-settled covers a refund progressing normally, one the
+       * provider refused, and one that timed out — three different problems.
+       */
+      const deal = await fundedDeal('proj');
+      await cancel(deal);
+
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`)
+        .set(auth(deal.brand)).expect(200);
+
+      expect(res.body.cancellations).toHaveLength(1);
+      expect(res.body.refunds).toHaveLength(1);
+      expect(res.body.refunds[0]).toMatchObject({ status: 'PROCESSING', currency: 'INR' });
+      expect(res.body.refunds[0].requestedAt).toBeTruthy();
+      expect(res.body.refunds[0].attemptedAt).toBeTruthy();
+      expect(res.body.refunds[0].settledAt).toBeNull();
+    });
+
+    it('never leaks provider plumbing or the operator’s error text', async () => {
+      // The select is the security boundary. `failureReason` carries the
+      // provider's own words, written for an operator.
+      const deal = await fundedDeal('leak');
+      mockProvider.refundThrows = new ProviderUnknownError('Cashfree POST /refunds', 'timeout');
+      expect((await cancel(deal, false)).status).toBe(503);
+      mockProvider.refundThrows = null;
+
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`)
+        .set(auth(deal.brand)).expect(200);
+
+      expect(res.body.refunds[0].status).toBe('UNKNOWN');
+      const serialised = JSON.stringify(res.body);
+      for (const secret of ['providerRef', 'idempotencyKey', 'failureReason', 'deal-cancel:', 'Cashfree']) {
+        expect(serialised).not.toContain(secret);
+      }
+    });
+
+    it('shows SUCCEEDED once the provider confirms', async () => {
+      const deal = await fundedDeal('projok');
+      await cancel(deal);
+      await deliver(refundWebhook(mockProvider.refundForOrder(deal.orderId)!)).expect(201);
+
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`)
+        .set(auth(deal.brand)).expect(200);
+      expect(res.body.refunds[0].status).toBe('SUCCEEDED');
+      expect(res.body.refunds[0].settledAt).toBeTruthy();
+      expect(await criticals()).toEqual([]);
+    });
+
+    it('shows FAILED when the provider definitively refused', async () => {
+      const deal = await fundedDeal('projfail');
+      mockProvider.refundThrows = new Error('order already fully refunded');
+      expect((await cancel(deal, false)).status).toBe(500);
+      mockProvider.refundThrows = null;
+
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`)
+        .set(auth(deal.brand)).expect(200);
+      expect(res.body.refunds[0].status).toBe('FAILED');
+      expect(res.body.refunds[0].settledAt).toBeNull();
+    });
+
+    it('is empty, not absent, when no refund exists', async () => {
+      const deal = await fundedDeal('projnone');
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`)
+        .set(auth(deal.brand)).expect(200);
+      expect(res.body.cancellations).toEqual([]);
+      expect(res.body.refunds).toEqual([]);
+    });
+
+    // ── Authorization ──────────────────────────────────────────────────
+
+    it('shows the creator their own deal’s refund', async () => {
+      // Both parties are entitled to it — the creator's own settlement depends
+      // on the same escrow.
+      const deal = await fundedDeal('projcreator');
+      await cancel(deal);
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`)
+        .set(auth(deal.creator)).expect(200);
+      expect(res.body.refunds[0].status).toBe('PROCESSING');
+    });
+
+    it('tells an unrelated brand the deal does not exist', async () => {
+      const deal = await fundedDeal('idor-brand');
+      await cancel(deal);
+      const stranger = await register('rf-stranger-b@instilify.com', 'BRAND');
+
+      const res = await http.get(`/escrows/${deal.escrowId}/cancellations`).set(auth(stranger));
+      // NotFound rather than Forbidden: the route must not confirm the deal exists.
+      expect(res.status).toBe(404);
+      expect(JSON.stringify(res.body)).not.toContain('PROCESSING');
+    });
+
+    it('tells an unrelated creator the deal does not exist', async () => {
+      const deal = await fundedDeal('idor-creator');
+      await cancel(deal);
+      const stranger = await register('rf-stranger-c@instilify.com', 'CREATOR');
+      await http.get(`/escrows/${deal.escrowId}/cancellations`).set(auth(stranger)).expect(404);
+    });
+
+    it('refuses an unauthenticated reader outright', async () => {
+      const deal = await fundedDeal('idor-anon');
+      await http.get(`/escrows/${deal.escrowId}/cancellations`).expect(401);
+    });
+
+    it('does not leak one deal’s refund through another deal’s id', async () => {
+      // The classic shape: a real party, someone else's escrow id.
+      const mine = await fundedDeal('idor-mine');
+      const theirs = await fundedDeal('idor-theirs');
+      await cancel(theirs);
+
+      await http.get(`/escrows/${theirs.escrowId}/cancellations`)
+        .set(auth(mine.brand)).expect(404);
+    });
+  });
 });

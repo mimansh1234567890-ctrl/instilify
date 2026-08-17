@@ -1,4 +1,4 @@
-import type { Cancellation } from './resolution';
+import type { Cancellation, RefundView } from './resolution';
 import { getItem, setItem, removeItem } from './storage';
 
 /**
@@ -957,7 +957,7 @@ class ApiClient {
    * services and none of them is party-facing. `escrow.refundedAt` is the only
    * settlement signal a party can see.
    */
-  escrowCancellations(escrowId: string): Promise<Cancellation[]> {
+  escrowCancellations(escrowId: string): Promise<{ cancellations: Cancellation[]; refunds: RefundView[] }> {
     return this.request(`/escrows/${escrowId}/cancellations`);
   }
 

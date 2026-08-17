@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { fromMinor } from '@/lib/money';
 import {
   agreedSplit, availableAction, dealState, moneyExplanation, moneyHeadline, moneyState, paise,
-  timeline, type Cancellation, type EscrowMoney, type Step,
+  timeline, type Cancellation, type EscrowMoney, type RefundView, type Step,
 } from '@/lib/resolution';
 
 /**
@@ -52,6 +52,7 @@ export default function ResolutionScreen() {
 
   const [escrow, setEscrow] = useState<(EscrowMoney & { id: string; campaign?: { title?: string } }) | null>(null);
   const [cancellations, setCancellations] = useState<Cancellation[] | null>(null);
+  const [refunds, setRefunds] = useState<RefundView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [acting, setActing] = useState(false);
@@ -75,7 +76,10 @@ export default function ResolutionScreen() {
         return;
       }
       setEscrow(mine);
-      setCancellations(rows);
+      // The projection is server-derived and deliberately narrow — no provider
+      // reference, no idempotency key, no operator error text.
+      setCancellations(rows.cancellations ?? []);
+      setRefunds(rows.refunds ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load this deal.');
     }
@@ -111,6 +115,7 @@ export default function ResolutionScreen() {
   };
 
   const latest = cancellations?.[0] ?? null;
+  const refund = refunds[0] ?? null;
   const viewerId = user?.id ?? '';
 
   return (
@@ -156,8 +161,8 @@ export default function ResolutionScreen() {
             </View>
           ) : (
             <>
-              <MoneyCard escrow={escrow} latest={latest} />
-              <Timeline steps={timeline(latest, escrow)} />
+              <MoneyCard escrow={escrow} latest={latest} refund={refund} />
+              <Timeline steps={timeline(latest, escrow, refund)} />
               <Split latest={latest} />
               <Reason latest={latest} />
               <Actions
@@ -181,8 +186,14 @@ export default function ResolutionScreen() {
  * Kept at the top, in the largest type on the screen, and worded by the tested
  * module rather than inline — "Not back yet" has to survive a redesign.
  */
-function MoneyCard({ escrow, latest }: { escrow: EscrowMoney; latest: Cancellation }) {
-  const state = moneyState(escrow, latest);
+function MoneyCard({
+  escrow, latest, refund,
+}: {
+  escrow: EscrowMoney;
+  latest: Cancellation;
+  refund: RefundView | null;
+}) {
+  const state = moneyState(escrow, latest, refund);
   const settled = state === 'returned';
   return (
     <View style={[s.money, settled && s.moneySettled]}>
