@@ -64,6 +64,44 @@ export async function bootE2E(): Promise<NestExpressApplication> {
   configureApp(app);
 
   await app.init();
+
+  /**
+   * Listen once, here, rather than letting supertest do it per request.
+   *
+   * ── The mechanism this removes ─────────────────────────────────────
+   *
+   * `request(server)` decides whether to bind based on the server's address:
+   *
+   *     const addr = app.address();
+   *     if (!addr) this._server = app.listen(0);      // supertest/lib/test.js:61
+   *
+   * and then, in `end()`:
+   *
+   *     if (server && server._handle) return server.close(…);   // :134
+   *
+   * `app.init()` wires the application without ever listening, so
+   * `getHttpServer().address()` was null and **every request in the suite bound
+   * a fresh ephemeral port and closed it again**. A forensic run recorded 31
+   * distinct ports among the failing requests alone; a full run makes hundreds.
+   *
+   * That churn is a plausible single explanation for two separate intermittent
+   * failures. It is CPU work with no database wait behind it — which is exactly
+   * what an external observer measured during the 30-second hook timeouts
+   * (process in state R at 50–97% CPU, `pg_stat_activity` showing one session
+   * and nothing blocked). And rapid bind/close cycles leave sockets in
+   * TIME_WAIT, which produces responses that never reached the application at
+   * all — which is what a `401` with an empty body on the *public, unguarded*
+   * `POST /auth/register` was.
+   *
+   * Binding once makes `address()` non-null, so supertest takes neither branch:
+   * it reuses this listener and closes nothing. One listener per suite instead
+   * of one per request.
+   *
+   * Nothing else changes. Same Express instance, same `configureApp`, same body
+   * parser and therefore the same `rawBody` the webhook signature check
+   * depends on, same guards, same routes. Only the transport binding moves.
+   */
+  await app.listen(0);
   return app;
 }
 
