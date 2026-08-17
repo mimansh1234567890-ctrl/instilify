@@ -29,6 +29,9 @@ export type Feature =
   | 'revenueAnalytics'
   | 'contentPerformance'
   | 'campaignAnalytics'
+  | 'globalSearch'
+  | 'contentReviewQueue'
+  | 'activityFeed'
   | 'dealTracker'
   | 'brandDirectory'
   | 'savedContent'
@@ -87,6 +90,9 @@ const ENABLED: Record<Feature, boolean> = {
   revenueAnalytics: false,
   contentPerformance: false,
   campaignAnalytics: false,
+  globalSearch: false,
+  contentReviewQueue: false,
+  activityFeed: false,
   dealTracker: false,
   brandDirectory: false,
   savedContent: false,
@@ -134,6 +140,12 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   contentPerformance: 'Post performance needs social data the platform does not collect.',
   campaignAnalytics: 'Campaign reporting is not computed yet. The deal timeline shows what actually happened.',
   dealTracker: 'Your live deals are on the campaign screen; this duplicate was never wired up.',
+  globalSearch:
+    'Search across campaigns, creators and invoices needs a search endpoint that does not exist yet. Discover and the campaign marketplace both search real data.',
+  contentReviewQueue:
+    'A cross-campaign review queue needs an endpoint that does not exist yet. Approving work happens per milestone, against real submissions.',
+  activityFeed:
+    'A single feed of everything that has happened needs an endpoint that does not exist yet. The deal timeline shows the same events per deal, from real audit rows.',
   brandDirectory: 'Brand profiles are not built yet.',
   savedContent: 'Saved Creators is the real version of this.',
   mockMilestones: 'Open a campaign and use its milestones — this older screen showed placeholder work.',

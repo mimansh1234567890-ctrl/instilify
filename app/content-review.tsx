@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -23,6 +24,23 @@ const CONTENT: ContentItem[] = [
 ];
 
 export default function ContentReviewScreen() {
+  /**
+   * Gated, because every result below is invented.
+   *
+   * This shipped live with no network request behind it, listing campaigns and
+   * companies that do not exist alongside rupee amounts that were never paid.
+   * Real brand names attached to fabricated commercial activity is the most
+   * damaging thing a trust platform can display, and it was doing it on a
+   * screen any user could open.
+   */
+  return (
+    <FeatureGate feature="contentReviewQueue">
+      <ContentReviewScreenBody />
+    </FeatureGate>
+  );
+}
+
+function ContentReviewScreenBody() {
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'revision'>('all');
   const [comment, setComment] = useState('');

@@ -111,6 +111,41 @@ export type DeliverableVersion = {
   submittedBy?: { id: string; name: string; handle: string };
 };
 
+/**
+ * A brand's record, as the platform observed it.
+ *
+ * The `known: false` variants are deliberate and must be rendered as such: a
+ * ratio below its threshold is not zero, and showing zero would hand a brand a
+ * clean record they have not earned.
+ */
+export type BrandTrust = {
+  id: string;
+  name: string;
+  handle: string | null;
+  avatarUrl: string | null;
+  industry: string | null;
+  website: string | null;
+  /** Identity checked by Instilify. Not a quality judgement. */
+  verified: boolean;
+  memberSince: string;
+  standing: 'new' | 'established';
+  note: string | null;
+  history: {
+    campaignsCompleted: number;
+    dealsFunded: number;
+    dealsSettled: number;
+    creatorsWorkedWith: number;
+  };
+  payment:
+    | { known: false; payments: number; reason: 'no-payments' | 'not-enough-payments' }
+    | { known: true; payments: number; medianHours: number; slowestHours: number; summary: string };
+  cancellationRate: { known: false } | { known: true; percent: number; of: number };
+  disputeRate: { known: false } | { known: true; percent: number; of: number };
+  reviews: { known: false; count: number } | { known: true; count: number; average: number };
+  /** The thresholds behind the figures, so a reader can check rather than trust. */
+  basis: { payment: string; rates: string; reviews: string; withheld: string[] };
+};
+
 /** A signed statement of what a creator was actually paid, over a closed period. */
 export type EarningsProof = {
   id: string;
@@ -905,6 +940,20 @@ class ApiClient {
 
   myReputation(): Promise<Reputation> {
     return this.request('/me/reputation');
+  }
+
+  // ── Trust ──
+
+  /**
+   * What a creator can find out about a brand before agreeing to work.
+   *
+   * Every field is derived from records the platform wrote itself while money
+   * moved — nothing self-reported. The response carries its own `basis`, which
+   * names the thresholds behind each figure, so the screen can show the working
+   * rather than asking anyone to trust a number.
+   */
+  brandTrust(brandId: string): Promise<BrandTrust> {
+    return this.request(`/brands/${brandId}/trust`);
   }
 
   // ── Verified record ──

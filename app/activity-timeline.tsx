@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 type Activity = { id: string; type: string; action: string; detail: string; time: string; icon: string; color: string; };
 
@@ -22,6 +23,26 @@ const ACTIVITIES: Activity[] = [
 ];
 
 export default function ActivityTimelineScreen() {
+  /**
+   * Gated, because every row below is invented.
+   *
+   * This shipped live rendering fabricated activity — payments of ₹35,400 "from
+   * Nike India", a deposit to "HDFC Bank ****4523", briefs from L'Oréal — with
+   * no network request behind any of it. Fake money attributed to real
+   * companies is the most damaging thing a trust platform can display.
+   *
+   * There is no endpoint for a cross-deal activity feed, so this cannot be made
+   * real by wiring it up. `deal-timeline` already shows the same class of event
+   * per deal, built from actual audit rows.
+   */
+  return (
+    <FeatureGate feature="activityFeed">
+      <ActivityTimelineBody />
+    </FeatureGate>
+  );
+}
+
+function ActivityTimelineBody() {
   const router = useRouter();
 
   const groupByDate = () => {

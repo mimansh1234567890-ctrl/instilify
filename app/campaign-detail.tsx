@@ -390,7 +390,28 @@ export default function CampaignDetailScreen() {
                 <Text style={s.statusText}>{campaign.status}</Text>
               </View>
               <Text style={s.heroTitle}>{campaign.title}</Text>
-              <Text style={s.heroBrand}>{campaign.brand}</Text>
+              {/*
+                The brand's name, and a way through to their record.
+                
+                A creator deciding whether to take this campaign is the party
+                asked to work first and be paid later, and until now the only
+                thing they had about the other side was this string. The server
+                has answered "how do they behave" for some time; nothing asked.
+              */}
+              {remote?.brand?.id ? (
+                <TouchableOpacity
+                  onPress={() => router.push({ pathname: '/brand-detail', params: { id: remote.brand.id } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See ${campaign.brand}'s record on Instilify`}
+                  hitSlop={8}
+                  style={s.heroBrandRow}
+                >
+                  <Text style={s.heroBrand}>{campaign.brand}</Text>
+                  <Ionicons name="chevron-forward" size={14} color={palette.textDim} />
+                </TouchableOpacity>
+              ) : (
+                <Text style={s.heroBrand}>{campaign.brand}</Text>
+              )}
 
               <View style={s.heroStats}>
                 <View style={s.heroStat}>
@@ -952,6 +973,7 @@ const s = StyleSheet.create({
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.mint },
   statusText: { fontSize: 11, fontWeight: '700', color: '#fff' },
   heroTitle: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: 4 },
+  heroBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   heroBrand: { fontSize: 14, color: 'rgba(255,255,255,0.7)' },
   heroStats: { flexDirection: 'row', marginTop: spacing.xl, gap: spacing.lg },
   heroStat: { flex: 1, alignItems: 'center' },

@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -50,6 +51,23 @@ const typeLabels: Record<string, string> = {
 };
 
 export default function SearchScreen() {
+  /**
+   * Gated, because every result below is invented.
+   *
+   * This shipped live with no network request behind it, listing campaigns and
+   * companies that do not exist alongside rupee amounts that were never paid.
+   * Real brand names attached to fabricated commercial activity is the most
+   * damaging thing a trust platform can display, and it was doing it on a
+   * screen any user could open.
+   */
+  return (
+    <FeatureGate feature="globalSearch">
+      <SearchScreenBody />
+    </FeatureGate>
+  );
+}
+
+function SearchScreenBody() {
   const router = useRouter();
   const inputRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');

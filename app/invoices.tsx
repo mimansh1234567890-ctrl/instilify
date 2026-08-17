@@ -51,13 +51,6 @@ function fromServer(i: ServerInvoice): Invoice {
   };
 }
 
-const MOCK_INVOICES: Invoice[] = [
-  { id: '1', number: 'INV-2026-001', to: 'Nike India', amount: 15000, status: 'PAID', date: '2026-07-01', dueDate: '2026-07-15', campaign: 'Summer Fashion' },
-  { id: '2', number: 'INV-2026-002', to: 'Samsung', amount: 25000, status: 'SENT', date: '2026-07-15', dueDate: '2026-08-15', campaign: 'Tech Review' },
-  { id: '3', number: 'INV-2026-003', to: "L'Oréal", amount: 12000, status: 'OVERDUE', date: '2026-06-01', dueDate: '2026-07-01', campaign: 'Beauty Series' },
-  { id: '4', number: 'INV-2026-004', to: 'Zomato', amount: 8000, status: 'DRAFT', date: '2026-08-01', dueDate: '2026-09-01', campaign: 'Food Reviews' },
-  { id: '5', number: 'INV-2026-005', to: 'Riot Games', amount: 50000, status: 'PAID', date: '2026-06-15', dueDate: '2026-07-15', campaign: 'Gaming Launch' },
-];
 
 const statusConfig: Record<string, { label: string; color: string }> = {
   DRAFT: { label: 'Draft', color: palette.textDim },
@@ -70,11 +63,18 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 export default function InvoicesScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState('ALL');
-  const [invoices, setInvoices] = useState<Invoice[]>(MOCK_INVOICES);
+  /**
+   * Empty until the server answers, never seeded.
+   *
+   * This started as `MOCK_INVOICES` — three invoices billed to Nike India,
+   * Samsung and L'Oréal, one of them marked OVERDUE — shown for the moment
+   * before the fetch resolved, and permanently whenever it failed. A "demo"
+   * tag beside a rupee figure owed by a real company is not a disclaimer
+   * anyone reads; it is a screenshot waiting to happen. The empty state below
+   * is the honest answer while there is nothing to show.
+   */
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [live, setLive] = useState(false);
-
-  // Real invoices when the API answers; the seeded rows otherwise, tagged so
-  // demo figures are never mistaken for money that is actually owed.
   useEffect(() => {
     let cancelled = false;
     (async () => {
