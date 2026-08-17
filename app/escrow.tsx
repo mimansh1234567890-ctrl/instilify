@@ -214,6 +214,19 @@ export default function EscrowScreen() {
             const busy = busyId === item.id;
             return (
               <View key={item.id} style={s.escrowCard}>
+                {/*
+                  Through to the deal's resolution.
+                  
+                  A cancellation and its refund happen to one escrow and are
+                  invisible from a list — "is my money coming back" needs the
+                  timeline, not a status chip.
+                */}
+                <TouchableOpacity
+                  onPress={() => router.push({ pathname: '/resolution', params: { escrowId: item.id } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See what is happening to the ${item.campaign} deal`}
+                  activeOpacity={0.8}
+                >
                 <View style={s.escrowHeader}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.escrowCampaign}>{item.campaign}</Text>
@@ -237,6 +250,7 @@ export default function EscrowScreen() {
                     <Text style={[s.statusText, { color: cfg.color }]}>{cfg.label}</Text>
                   </View>
                 </View>
+                </TouchableOpacity>
 
                 {/* Release is the brand's call; either party can dispute. Both
                     were `notReady` stubs on a screen made of invented rows. */}

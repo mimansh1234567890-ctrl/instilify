@@ -1,3 +1,4 @@
+import type { Cancellation } from './resolution';
 import { getItem, setItem, removeItem } from './storage';
 
 /**
@@ -940,6 +941,28 @@ class ApiClient {
 
   myReputation(): Promise<Reputation> {
     return this.request('/me/reputation');
+  }
+
+  // ── Cancellation & resolution ──
+
+  /**
+   * Cancellation proposals on one deal, newest first.
+   *
+   * Party-scoped on the server: `forEscrow` loads the escrow through the same
+   * ownership gate every other cancellation route uses, and a non-party is told
+   * the deal does not exist rather than that they may not see it.
+   *
+   * Note what this does **not** return. `Refund` — the record that knows
+   * whether a refund is processing, refused or unconfirmed — is read by four
+   * services and none of them is party-facing. `escrow.refundedAt` is the only
+   * settlement signal a party can see.
+   */
+  escrowCancellations(escrowId: string): Promise<Cancellation[]> {
+    return this.request(`/escrows/${escrowId}/cancellations`);
+  }
+
+  respondToCancellation(id: string, decision: 'accept' | 'reject' | 'withdraw'): Promise<unknown> {
+    return this.request(`/cancellations/${id}/${decision}`, { method: 'POST' });
   }
 
   // ── Trust ──

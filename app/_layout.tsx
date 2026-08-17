@@ -178,6 +178,8 @@ function RootLayoutNav() {
         <Stack.Screen name="payout-account" />
         <Stack.Screen name="team" />
         <Stack.Screen name="brand-detail" />
+        <Stack.Screen name="resolution" />
+        <Stack.Screen name="proof" />
         <Stack.Screen name="content-library" />
         <Stack.Screen name="proposals" />
         <Stack.Screen name="integrations" />
