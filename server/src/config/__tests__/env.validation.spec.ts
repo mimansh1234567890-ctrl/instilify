@@ -33,6 +33,9 @@ const prodBase = {
   S3_BUCKET: 'instilify-prod',
   S3_ACCESS_KEY_ID: 'AKIAEXAMPLE',
   S3_SECRET_ACCESS_KEY: 'secret',
+  // Distinct from JWT_SECRET on purpose: reusing the signing secret would mean
+  // one leak compromises both the session layer and the second factor.
+  TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
 };
 
 describe('development', () => {

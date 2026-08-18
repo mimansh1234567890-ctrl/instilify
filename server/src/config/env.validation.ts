@@ -103,6 +103,34 @@ export function validateEnv(config: Env): Env {
      * other missing variable, so an operator fixes them in one pass instead of
      * discovering this one after the others are done.
      */
+    /**
+     * Two-factor secrets are encrypted with this, and it must live outside the
+     * database it protects -- otherwise one dump yields both the ciphertext and
+     * the key, and the second factor is decorative.
+     *
+     * Required in production and absent by default in development, so a
+     * developer never accidentally enrols against a key that ships in the repo.
+     *
+     * Key rotation: there is none, and pretending otherwise would be worse than
+     * saying so. Records carry a `v1:` prefix so a future scheme can be told
+     * apart, but nothing re-encrypts existing rows. Changing this value makes
+     * every enrolled secret undecryptable, and because decryption fails closed
+     * those users cannot complete login until an operator clears their 2FA
+     * enrolment. Treat it as permanent for the life of the data.
+     */
+    require('TWO_FACTOR_ENCRYPTION_KEY');
+    const twoFactorKey = config.TWO_FACTOR_ENCRYPTION_KEY ?? '';
+    if (twoFactorKey && twoFactorKey.length < 32) {
+      // The value is hashed to a 256-bit key, so a short input silently becomes
+      // a weak one -- the length has to be enforced here rather than assumed.
+      errors.push('TWO_FACTOR_ENCRYPTION_KEY must be at least 32 characters');
+    }
+    if (twoFactorKey && twoFactorKey === jwtSecret) {
+      // Reusing the signing secret means one leak compromises both the session
+      // layer and the factor meant to survive it.
+      errors.push('TWO_FACTOR_ENCRYPTION_KEY must not be the same value as JWT_SECRET');
+    }
+
     require('S3_BUCKET');
     require('S3_ACCESS_KEY_ID');
     require('S3_SECRET_ACCESS_KEY');

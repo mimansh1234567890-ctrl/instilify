@@ -1,7 +1,7 @@
 {
   "name": "instilify-server",
   "version": "1.0.0",
-  "description": "Instilify — Creator Commerce API",
+  "description": "Instilify \u2014 Creator Commerce API",
   "scripts": {
     "dev": "nest start --watch",
     "start": "node dist/main",
@@ -53,6 +53,8 @@
     "uuid": "^10.0.0"
   },
   "devDependencies": {
+    "@babel/core": "^8.0.1",
+    "@babel/preset-env": "^8.0.2",
     "@eslint/js": "^9.39.5",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/testing": "^11.1.29",
@@ -64,6 +66,7 @@
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^7.2.1",
     "@types/uuid": "^10.0.0",
+    "babel-jest": "^30.4.1",
     "eslint": "^9.39.5",
     "jest": "^30.4.2",
     "prisma": "^6.0.0",
@@ -86,8 +89,12 @@
       "json"
     ],
     "transform": {
-      "^.+\\.ts$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "^.+\\.js$": "babel-jest"
     },
-    "maxWorkers": "50%"
+    "maxWorkers": "50%",
+    "transformIgnorePatterns": [
+      "node_modules/(?!(@scure|@noble|otplib|@otplib)/)"
+    ]
   }
 }
