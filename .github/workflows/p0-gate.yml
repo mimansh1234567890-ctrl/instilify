@@ -1,0 +1,112 @@
+name: P0 gate
+
+# Manual only. This is not a pull-request check -- it runs the e2e suite ten
+# times in a row and takes the better part of an hour.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Consecutive clean runs required
+        default: '10'
+
+jobs:
+  gate:
+    name: 10 consecutive clean e2e runs
+    runs-on: ubuntu-latest
+    # A hosted runner is 4 vCPU / 16GB. The local machine this gate could not be
+    # measured on was 8GB with swap 90% full, and moved ~9GB through swap during
+    # a single 166-second run; the suite's resets stalled on page faults rather
+    # than on anything in the code.
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: instilify
+          POSTGRES_PASSWORD: instilify_dev_2026
+          POSTGRES_DB: instilify_e2e
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U instilify"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://instilify:instilify_dev_2026@localhost:5433/instilify_e2e?schema=public
+      REDIS_URL: redis://localhost:6380
+      JWT_SECRET: ci-test-secret-not-for-production
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Migrate the e2e database
+        run: npx prisma migrate deploy
+
+      - name: Record the environment
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate"
+          {
+            echo "sha=${{ github.sha }}"
+            echo "runner=${{ runner.os }} ${{ runner.arch }}"
+            nproc | sed 's/^/cores=/'
+            free -m | awk '/^Mem:/{print "ram_total_mb="$2"  ram_available_mb="$7}'
+            free -m | awk '/^Swap:/{print "swap_total_mb="$2"  swap_used_mb="$3}'
+            node -v | sed 's/^/node=/'
+          } | tee "$RUNNER_TEMP/gate/environment.txt"
+
+      - name: Gate
+        run: |
+          # No retries, no timeout changes, no skips. The raw output of every run
+          # is on disk before anything parses it, so a failure cannot be reduced
+          # to a count the way it was the first time this was attempted.
+          set -uo pipefail
+          D="$RUNNER_TEMP/gate"
+          N=${{ github.event.inputs.runs }}
+          for i in $(seq 1 "$N"); do
+            n=$(printf "%02d" "$i")
+            start=$(date +%s)
+            free -m | awk '/^Mem:/{print "ram_available_mb="$7}' > "$D/mem-before-$n.txt"
+            npm run test:e2e -- refund-lifecycle cancellation money-integrity > "$D/run-$n.log" 2>&1
+            code=$?
+            dur=$(( $(date +%s) - start ))
+            echo "RUN $n: exit=$code ${dur}s | $(grep -E '^Tests:' "$D/run-$n.log" | tail -1) | $(cat "$D/mem-before-$n.txt")"
+            if [ "$code" -ne 0 ]; then
+              echo "::error::P0 gate failed on run $n of $N -- stopping, no retry"
+              echo "───────── failing run $n, complete output ─────────"
+              cat "$D/run-$n.log"
+              exit 1
+            fi
+          done
+          echo "::notice::P0 gate: $N/$N clean"
+
+      - name: Preserve every run's output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-gate-logs
+          path: ${{ runner.temp }}/gate/
+          retention-days: 30
+
+      # Only after the gate, as asked -- these must not mask a gate failure.
+      - name: Type-check (src and test)
+        if: success()
+        run: npm run typecheck
+      - name: Unit and regression suites
+        if: success()
+        run: npm test

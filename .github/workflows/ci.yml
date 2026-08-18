@@ -70,8 +70,10 @@ jobs:
         run: npx prisma generate
       - name: Lint
         run: npm run lint:ci
-      - name: Type-check
-        run: npx tsc -p tsconfig.json --noEmit
+      # tsconfig.json compiles only src, so this used to skip test/ entirely --
+      # which is how a spec importing a non-existent export reached main.
+      - name: Type-check (src and test)
+        run: npm run typecheck
       - name: Unit tests
         run: npm test
       - name: Migrate the e2e database
@@ -95,7 +97,9 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - name: Type-check
-        run: npx tsc -p tsconfig.json --noEmit
+      # tsconfig.json compiles only src, so this used to skip test/ entirely --
+      # which is how a spec importing a non-existent export reached main.
+      - name: Type-check (src and test)
+        run: npm run typecheck
       - name: Build
         run: npm run build
