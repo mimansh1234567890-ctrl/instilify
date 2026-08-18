@@ -64,9 +64,36 @@ export function captureRequests(request: any): void {
   proto.__forensicsPatched = true;
 }
 
-/** Times a hook and records it, without writing anything. */
+/**
+ * Times a hook, and if it overruns, records what the process is waiting on.
+ *
+ * The CPU profile of a healthy run is 92.9% idle, so the remaining stalls are a
+ * wait rather than a computation, and postgres was observed unblocked
+ * throughout one. That leaves the question of which handle is outstanding,
+ * which is exactly what `getActiveResourcesInfo` answers. The watchdog is a
+ * timer, which is only reliable because the loop is no longer saturated -- it
+ * would have been useless before the hashing fix.
+ */
 export async function timed<T>(label: string, fn: () => Promise<T>): Promise<T> {
   const at = Date.now();
+  let fired = 0;
+  const watchdog = setInterval(() => {
+    // Bounded: jest starts the next beforeEach after a hook timeout while the
+    // previous call is still pending, so an unbounded watchdog reports mostly
+    // its own accumulated timers.
+    if (++fired > 3) { clearInterval(watchdog); return; }
+    const counts = new Map<string, number>();
+    for (const r of (process as any).getActiveResourcesInfo?.() ?? []) {
+      counts.set(r, (counts.get(r) ?? 0) + 1);
+    }
+    const summary = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}=${v}`)
+      .join(' ');
+    note('stall', `${label} still pending after ${Date.now() - at}ms | ${summary}`);
+  }, 8000);
+  if (typeof watchdog.unref === 'function') watchdog.unref();
+
   try {
     const out = await fn();
     note('hook', `${label} ok ${Date.now() - at}ms`);
@@ -74,6 +101,8 @@ export async function timed<T>(label: string, fn: () => Promise<T>): Promise<T> 
   } catch (err) {
     note('hook', `${label} THREW ${Date.now() - at}ms ${String(err).slice(0, 300)}`);
     throw err;
+  } finally {
+    clearInterval(watchdog);
   }
 }
 

@@ -3,7 +3,7 @@ import request = require('supertest');
 
 import { PrismaService } from '../src/common/prisma.service';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { assertTestDatabase, bootE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -44,7 +44,7 @@ describe('reviewing a partially released, then cancelled deal (e2e)', () => {
     ledger = app.get(LedgerService);
   });
 
-  afterAll(async () => await app?.close());
+  afterAll(async () => await closeE2E(app));
 
   beforeEach(async () => {
     await resetDb(app);
