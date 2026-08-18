@@ -71,12 +71,15 @@ jobs:
           } | tee "$RUNNER_TEMP/gate/environment.txt"
 
       - name: Gate
-        shell: bash    # not `bash -e`: the failure branch below must be reached
+        # `shell: bash` still expands to `bash -eo pipefail`, which aborted the
+        # step mid-run before it could print the run line or dump the log. The
+        # explicit form is the only way to actually own the flags.
+        shell: bash --noprofile --norc {0}
         run: |
           # No retries, no timeout changes, no skips. The raw output of every run
           # is on disk before anything parses it, so a failure cannot be reduced
           # to a count the way it was the first time this was attempted.
-          set -uo pipefail
+          set +e
           D="$RUNNER_TEMP/gate"
           N=${{ github.event.inputs.runs }}
           for i in $(seq 1 "$N"); do
@@ -85,6 +88,10 @@ jobs:
             free -m | awk '/^Mem:/{print "ram_available_mb="$7}' > "$D/mem-before-$n.txt"
             npm run test:e2e -- refund-lifecycle cancellation money-integrity > "$D/run-$n.log" 2>&1
             code=$?
+            # Printed for every run, pass or fail. Run 04 exited non-zero with
+            # all 104 tests reported passing, and the shell died before saying so.
+            echo "  jest exit code: $code"
+            tail -5 "$D/run-$n.log" | sed 's/^/  | /'
             dur=$(( $(date +%s) - start ))
             echo "RUN $n: exit=$code ${dur}s | $(grep -E '^Tests:' "$D/run-$n.log" | tail -1) | $(cat "$D/mem-before-$n.txt")"
             if [ "$code" -ne 0 ]; then
