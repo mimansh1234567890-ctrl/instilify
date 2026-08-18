@@ -521,3 +521,58 @@ describe('handle generation', () => {
     expect(prisma.user.create.mock.calls[0][0].data.handle).toMatch(/^priya2\d+$/);
   });
 });
+
+describe('Google sign-in', () => {
+  /**
+   * Binding an existing account to a Google identity is the step where a token
+   * decides *whose* account this is, so it is the step that has to be sure
+   * Google actually verified the address.
+   */
+  const withGoogleToken = (payload: Record<string, unknown>) => {
+    const { service, prisma } = makeService();
+    // The client is created lazily; replacing it avoids a network call while
+    // leaving the service's own logic exactly as it runs in production.
+    (service as never as { googleClient: unknown }).googleClient = {
+      verifyIdToken: jest.fn().mockResolvedValue({ getPayload: () => payload }),
+    };
+    return { service, prisma };
+  };
+
+  it('refuses a token whose email Google has not verified', async () => {
+    const { service, prisma } = withGoogleToken({
+      email: 'victim@example.com',
+      email_verified: false,
+      sub: 'attacker-google-id',
+      name: 'Not The Victim',
+    });
+    // The victim already has a password account at this address.
+    prisma.user.findFirst.mockResolvedValue({
+      id: 'victim-id',
+      email: 'victim@example.com',
+      role: 'CREATOR',
+      passwordHash: 'x',
+    });
+
+    await expect(service.googleAuth('id-token')).rejects.toThrow(/not verified/i);
+    // The point of the test: no session was minted for someone else's account.
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unverified address even when no account exists yet', async () => {
+    const { service, prisma } = withGoogleToken({
+      email: 'nobody@example.com',
+      email_verified: false,
+      sub: 'g-1',
+      name: 'Nobody',
+    });
+    prisma.user.findFirst.mockResolvedValue(null);
+
+    await expect(service.googleAuth('id-token')).rejects.toThrow(/not verified/i);
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a token with no email at all', async () => {
+    const { service } = withGoogleToken({ email_verified: true, sub: 'g-2' });
+    await expect(service.googleAuth('id-token')).rejects.toThrow(/Invalid Google token/i);
+  });
+});

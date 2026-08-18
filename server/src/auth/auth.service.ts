@@ -282,6 +282,26 @@ export class AuthService {
     // Same normalisation as password signup, or a Google token carrying a
     // capitalised address creates a second account for someone who already has
     // one.
+    /**
+     * Google must have verified the address before it can identify anybody.
+     *
+     * `email_verified` was read only when creating a new user, so an existing
+     * account was matched on the address alone. A Google token carrying an
+     * unverified address — which some Workspace and federated configurations
+     * will issue — therefore signed the holder straight into whatever password
+     * account already used that address, with no password and no consent. That
+     * is account takeover, and it needs no unusual capability beyond getting
+     * Google to mint a token for an address you do not own.
+     *
+     * Checked before the lookup rather than inside the create branch, because
+     * the lookup is the step that decides whose account this is.
+     */
+    if (!payload.email_verified) {
+      throw new UnauthorizedException(
+        'Google has not verified this email address, so it cannot be used to sign in',
+      );
+    }
+
     const googleEmail = normaliseEmail(payload.email);
     let user = await this.prisma.user.findFirst({
       where: { email: { equals: googleEmail, mode: 'insensitive' } },
@@ -302,7 +322,7 @@ export class AuthService {
           avatarUrl: payload.picture,
           provider: AuthProvider.GOOGLE,
           providerId: payload.sub,
-          verified: payload.email_verified || false,
+          verified: true,
           role: newRole,
         },
       });
