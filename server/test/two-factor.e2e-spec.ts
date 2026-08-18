@@ -12,13 +12,19 @@ const totp = new TOTP({ crypto: new NobleCryptoPlugin(), base32: new ScureBase32
 /**
  * A code from the following time step.
  *
- * Enrolment consumes the current step, and replay protection then refuses
- * anything at or before it — so a login moments later legitimately needs the
- * *next* code, which is exactly what a real user reads off their phone after
- * finishing setup. Generating it directly beats sleeping thirty seconds, and
- * unlike a sleep it states the reason.
+ * Enrolment consumes the current step and replay protection then refuses
+ * anything at or before it, so a login moments later legitimately needs the
+ * *next* code — which is what a real user reads off their phone after finishing
+ * setup. Generating it directly beats sleeping thirty seconds, and unlike a
+ * sleep it states the reason.
+ *
+ * `epoch` is **seconds**, not milliseconds. Passing `Date.now()` here produces
+ * a code for a time roughly fifty thousand years away, which verifies against
+ * nothing — that mistake is what made three of these tests look like a replay
+ * bug in the server.
  */
-const nextStepCode = (secret: string) => totp.generate({ secret, epoch: Date.now() + 30_000 });
+const nextStepCode = (secret: string) =>
+  totp.generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
 
 /**
  * The whole point of a second factor is the journey, not the service. These
