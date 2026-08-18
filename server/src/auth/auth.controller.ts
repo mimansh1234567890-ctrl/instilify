@@ -1,11 +1,16 @@
-import { Body, Controller, Get, Post, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, HttpCode, HttpStatus, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
+import { SessionsService } from './sessions.service';
 import { TwoFactorService } from './two-factor.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { REGISTERABLE_ROLES } from './registerable-roles';
+import { createHash } from 'crypto';
+
+/** Same derivation the auth service stores; the raw token never persists. */
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 class RegisterDto {
   @IsString() @IsNotEmpty() name: string;
@@ -55,6 +60,16 @@ class CompleteTwoFactorDto {
   @IsOptional() @IsString() recoveryCode?: string;
 }
 
+/**
+ * Keeping the current device signed in requires proving which one it is, and
+ * the refresh token is the only thing that identifies it. Optional: without it
+ * every session is revoked, which is the safer default for "sign out
+ * everywhere".
+ */
+class RevokeOthersDto {
+  @IsOptional() @IsString() refreshToken?: string;
+}
+
 class RefreshDto {
   @IsString() @IsNotEmpty() refreshToken: string;
 }
@@ -80,6 +95,7 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private twoFactor: TwoFactorService,
+    private sessions: SessionsService,
   ) {}
 
   @Post('register')
@@ -205,5 +221,44 @@ export class AuthController {
       code: dto.code,
       recoveryCode: dto.recoveryCode,
     });
+  }
+
+  // ── Signed-in devices ──────────────────────────────────────────────────
+  //
+  // A session is a RefreshToken row; there is no separate session store. The
+  // caller's own session is recognised by the refresh token it presents, never
+  // by an id it chooses, or it could name someone else's as "current".
+
+  @Get('sessions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Devices currently signed in to your account' })
+  async listSessions(@Req() req: any, @Query('refreshToken') refreshToken?: string) {
+    return this.sessions.list(req.user.id, refreshToken ? hashToken(refreshToken) : undefined);
+  }
+
+  @Post('sessions/:id/revoke')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign one device out' })
+  async revokeSession(@Req() req: any, @Param('id') id: string) {
+    // Scoped by the authenticated user inside the query: another account's
+    // session id is simply not found, which is also what stops the response
+    // confirming that it exists.
+    await this.sessions.revoke(req.user.id, id);
+    return { message: 'That device has been signed out.' };
+  }
+
+  @Post('sessions/revoke-others')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign out everywhere except this device' })
+  async revokeOtherSessions(@Req() req: any, @Body() dto: RevokeOthersDto) {
+    return this.sessions.revokeOthers(
+      req.user.id,
+      dto.refreshToken ? hashToken(dto.refreshToken) : undefined,
+    );
   }
 }
