@@ -27,3 +27,11 @@ process.env.NODE_ENV = 'test';
 process.env.CASHFREE_CLIENT_ID = process.env.CASHFREE_CLIENT_ID ?? 'e2e-cashfree-client-id';
 process.env.CASHFREE_CLIENT_SECRET =
   process.env.CASHFREE_CLIENT_SECRET ?? 'e2e-cashfree-secret-not-for-production';
+
+/**
+ * Two-factor secrets are encrypted, and the service refuses to operate without
+ * a key rather than falling back to plaintext — so the suite has to supply one.
+ * A fixed test value: it protects nothing real, and a random one per run would
+ * make an enrolment written in one test undecryptable in the next.
+ */
+process.env.TWO_FACTOR_ENCRYPTION_KEY ??= 'e2e-two-factor-encryption-key-not-a-real-secret';

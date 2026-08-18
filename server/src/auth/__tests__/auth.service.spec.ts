@@ -62,14 +62,29 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
     sendWelcome: jest.fn().mockResolvedValue(undefined),
   };
 
+  // 2FA is off for these accounts unless a test says otherwise, which keeps
+  // every existing expectation about login describing the no-2FA path.
+  const twoFactor = {
+    isEnabled: jest.fn().mockResolvedValue(false),
+    consumeToken: jest.fn().mockResolvedValue(undefined),
+    consumeRecoveryCode: jest.fn().mockResolvedValue(undefined),
+  };
+  const pending = {
+    create: jest.fn().mockResolvedValue({ pendingToken: 'pending-abc', expiresIn: 300 }),
+    userFor: jest.fn().mockResolvedValue('user-1'),
+    consume: jest.fn().mockResolvedValue(undefined),
+  };
+
   const service = new AuthService(
     prisma as never,
     redis as never,
     jwt as never,
     config as never,
     email as never,
+    twoFactor as never,
+    pending as never,
   );
-  return { service, prisma, redis, email, store, counters };
+  return { service, prisma, redis, email, store, counters, twoFactor, pending };
 }
 
 describe('login', () => {

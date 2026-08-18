@@ -40,6 +40,8 @@ import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
+import { PendingAuthService } from './pending-auth.service';
+import { TwoFactorService } from './two-factor.service';
 import { isRegisterableRole } from './registerable-roles';
 import { UserRole, AuthProvider } from '@prisma/client';
 
@@ -48,6 +50,20 @@ export type TokenPair = {
   refreshToken: string;
   expiresIn: number;
 };
+
+/**
+ * What primary authentication returns when a second factor is still owed.
+ *
+ * A distinct shape rather than a TokenPair with a flag, so a caller cannot
+ * accidentally treat it as a session: there is no `accessToken` to use.
+ */
+export type PendingTwoFactor = {
+  twoFactorRequired: true;
+  pendingToken: string;
+  expiresIn: number;
+};
+
+export type LoginResult = TokenPair | PendingTwoFactor;
 
 /**
  * SHA-256, not bcrypt.
@@ -93,6 +109,8 @@ export class AuthService {
     private jwt: JwtService,
     private config: ConfigService,
     private emailService: EmailService,
+    private twoFactor: TwoFactorService,
+    private pending: PendingAuthService,
   ) {}
 
   /**
@@ -187,7 +205,7 @@ export class AuthService {
 
   // ── Email/Password Login ──
 
-  async login(email: string, password: string): Promise<TokenPair> {
+  async login(email: string, password: string): Promise<LoginResult> {
     // One message for every failure. Saying which it was turns login into a way
     // to test whether an email is registered — the same leak forgotPassword
     // had, and the reason the lockout below must answer identically for an
@@ -240,6 +258,49 @@ export class AuthService {
     // A correct password clears the record — a legitimate user who mistyped a
     // few times is not carrying that history around.
     await this.redis.del(failKey);
+
+    /**
+     * A correct password is the first factor, not the session.
+     *
+     * Issuing tokens here and asking for a code afterwards would make the
+     * second factor advisory: the caller already holds everything it needs and
+     * can simply not ask. The pending ticket carries no privileges, so the only
+     * way forward is to present the factor.
+     */
+    if (await this.twoFactor.isEnabled(user.id)) {
+      const { pendingToken, expiresIn } = await this.pending.create(user.id);
+      return { twoFactorRequired: true, pendingToken, expiresIn };
+    }
+
+    return this.issueTokens(user.id, user.email, user.role);
+  }
+
+  /**
+   * Turns a pending ticket plus a second factor into a real session.
+   *
+   * The ticket is spent only after the factor is accepted: a wrong code should
+   * cost an attempt, not send the user back through their password. Spending is
+   * atomic, so a captured ticket cannot be replayed into a second session
+   * alongside the real one.
+   */
+  async completeTwoFactor(
+    pendingToken: string,
+    proof: { code?: string; recoveryCode?: string },
+  ): Promise<TokenPair> {
+    const userId = await this.pending.userFor(pendingToken);
+
+    if (proof.recoveryCode) {
+      await this.twoFactor.consumeRecoveryCode(userId, proof.recoveryCode);
+    } else if (proof.code) {
+      await this.twoFactor.consumeToken(userId, proof.code);
+    } else {
+      throw new UnauthorizedException('Enter a code from your authenticator app or a recovery code');
+    }
+
+    await this.pending.consume(pendingToken, userId);
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('Account not found');
     return this.issueTokens(user.id, user.email, user.role);
   }
 
@@ -271,7 +332,7 @@ export class AuthService {
    * a different email. An existing user's role is never changed by signing in —
    * that would let anyone flip their own account type at will.
    */
-  async googleAuth(idToken: string, role?: UserRole): Promise<TokenPair & { isNew: boolean }> {
+  async googleAuth(idToken: string, role?: UserRole): Promise<(TokenPair | PendingTwoFactor) & { isNew: boolean }> {
     const ticket = await this.getGoogleClient().verifyIdToken({
       idToken,
       audience: this.config.get('GOOGLE_CLIENT_ID'),
@@ -341,6 +402,19 @@ export class AuthService {
       this.emailService.sendWelcome(payload.email, payload.name || 'User').catch((err) => {
         console.error('Welcome email failed:', err.message);
       });
+    }
+
+    /**
+     * Google proves who you are; it does not prove you hold the second factor.
+     *
+     * Without this branch an account with 2FA enabled could be entered through
+     * OAuth alone, which makes the factor optional in exactly the way an
+     * attacker would choose. A verified Google identity is a first factor here,
+     * the same as a correct password.
+     */
+    if (await this.twoFactor.isEnabled(user.id)) {
+      const { pendingToken, expiresIn } = await this.pending.create(user.id);
+      return { twoFactorRequired: true, pendingToken, expiresIn, isNew };
     }
 
     const tokens = await this.issueTokens(user.id, user.email, user.role);

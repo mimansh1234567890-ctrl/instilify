@@ -7,6 +7,8 @@ import { AuthService } from './auth.service';
 import { EmailService } from './email.service';
 import { JwtStrategy } from './jwt.strategy';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { PendingAuthService } from './pending-auth.service';
+import { TwoFactorService } from './two-factor.service';
 
 @Module({
   imports: [
@@ -21,7 +23,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, EmailService, JwtStrategy, JwtAuthGuard],
-  exports: [AuthService, EmailService, JwtAuthGuard],
+  providers: [AuthService, EmailService, JwtStrategy, JwtAuthGuard, TwoFactorService, PendingAuthService],
+  exports: [AuthService, EmailService, JwtAuthGuard, TwoFactorService],
 })
 export class AuthModule {}

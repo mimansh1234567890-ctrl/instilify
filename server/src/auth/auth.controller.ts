@@ -1,8 +1,9 @@
-import { Body, Controller, Post, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, MinLength, Length } from 'class-validator';
+import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
+import { TwoFactorService } from './two-factor.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { REGISTERABLE_ROLES } from './registerable-roles';
 
@@ -37,6 +38,23 @@ class ChangePasswordDto {
   @IsString() @MinLength(8) newPassword: string;
 }
 
+/** A six-digit authenticator code. */
+class TwoFactorCodeDto {
+  @IsString() @Matches(/^\d{6}$/, { message: 'Enter the 6-digit code from your authenticator app' })
+  code: string;
+}
+
+/**
+ * Finishing a sign-in that is waiting on a second factor. Either an
+ * authenticator code or a recovery code; the service refuses when neither is
+ * present rather than defaulting to one.
+ */
+class CompleteTwoFactorDto {
+  @IsString() @IsNotEmpty() pendingToken: string;
+  @IsOptional() @IsString() code?: string;
+  @IsOptional() @IsString() recoveryCode?: string;
+}
+
 class RefreshDto {
   @IsString() @IsNotEmpty() refreshToken: string;
 }
@@ -59,7 +77,10 @@ class ResetPasswordDto {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private twoFactor: TwoFactorService,
+  ) {}
 
   @Post('register')
   @ApiOperation({ summary: 'Register with email/password' })
@@ -132,5 +153,57 @@ export class AuthController {
     await this.authService.changePassword(req.user.id, dto.currentPassword, dto.newPassword);
     // Every other session is signed out, so the caller needs fresh tokens.
     return { message: 'Password changed. You have been signed out everywhere else.' };
+  }
+
+  // ── Two-factor authentication ──────────────────────────────────────────
+  //
+  // Identity always comes from the verified JWT. None of these accept a userId
+  // from the caller, because that is the whole of the authorisation check.
+
+  @Post('2fa/enroll')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Begin authenticator setup — does not enable anything yet' })
+  async beginTwoFactor(@Req() req: any) {
+    // The one response that carries the secret. It is never returned again,
+    // and appears in no profile or status payload.
+    return this.twoFactor.beginEnrolment(req.user.id, req.user.email);
+  }
+
+  @Post('2fa/verify-enrollment')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Prove possession and turn two-factor on' })
+  async confirmTwoFactor(@Req() req: any, @Body() dto: TwoFactorCodeDto) {
+    // Returns the recovery codes once. Only hashes are stored, so nothing can
+    // produce them again — regeneration issues new ones.
+    return this.twoFactor.confirmEnrolment(req.user.id, dto.code);
+  }
+
+  @Get('2fa')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Whether two-factor is on, carrying no secret material' })
+  async twoFactorStatus(@Req() req: any) {
+    return this.twoFactor.status(req.user.id);
+  }
+
+  /**
+   * Completing a sign-in that is waiting on a second factor.
+   *
+   * Deliberately unauthenticated: the caller has no session yet — that is the
+   * point. The pending ticket is the credential, and it is bound to one user
+   * and spent on success.
+   */
+  @Post('2fa/complete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Finish signing in with an authenticator or recovery code' })
+  async completeTwoFactor(@Body() dto: CompleteTwoFactorDto) {
+    return this.authService.completeTwoFactor(dto.pendingToken, {
+      code: dto.code,
+      recoveryCode: dto.recoveryCode,
+    });
   }
 }
