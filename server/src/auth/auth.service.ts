@@ -40,6 +40,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
+import { RevokeReason } from '@prisma/client';
 import { PendingAuthService } from './pending-auth.service';
 import { TwoFactorService } from './two-factor.service';
 import { isRegisterableRole } from './registerable-roles';
@@ -583,17 +584,40 @@ export class AuthService {
     // from an expired token: the theft looked like a stale login and the
     // attacker's freshly rotated token kept working.
     if (stored.revokedAt) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: stored.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      /**
+       * Why it was revoked decides what happens now.
+       *
+       * A device the user deliberately signed out is not evidence of anything:
+       * they asked for exactly this. Ending their other sessions because that
+       * device retried once would make "sign this device out" behave like
+       * "sign out everywhere", which is both surprising and a denial-of-service
+       * a user can inflict on themselves.
+       *
+       * Everything else — a rotated token reappearing, a token already known to
+       * be replayed, and null for rows written before this column existed — is
+       * a credential in circulation that should not be. Those keep the original
+       * behaviour: end every remaining session, because there is no way to tell
+       * the thief's copy from the victim's.
+       */
+      if (stored.revokedReason !== RevokeReason.USER_REVOKED) {
+        await this.prisma.refreshToken.updateMany({
+          where: { userId: stored.userId, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: RevokeReason.REPLAY },
+        });
+        // The presented token is now known to be replayed, not merely rotated.
+        await this.prisma.refreshToken.update({
+          where: { id: stored.id },
+          data: { revokedReason: RevokeReason.REPLAY },
+        });
+      }
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
     if (stored.expiresAt < new Date()) {
+      // Expiry is not a security event; nothing was misused.
       await this.prisma.refreshToken.update({
         where: { id: stored.id },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: new Date(), revokedReason: RevokeReason.ROTATED },
       });
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -602,7 +626,7 @@ export class AuthService {
     // is detectable above.
     await this.prisma.refreshToken.update({
       where: { id: stored.id },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: new Date(), revokedReason: RevokeReason.ROTATED },
     });
     return this.issueTokens(stored.user.id, stored.user.email, stored.user.role);
   }
@@ -610,9 +634,11 @@ export class AuthService {
   // ── Logout ──
 
   async logout(refreshToken: string): Promise<void> {
+    // Signing out is the user's own decision, so this token reappearing later
+    // must not be read as theft.
     await this.prisma.refreshToken.updateMany({
       where: { tokenHash: hashToken(refreshToken), revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: new Date(), revokedReason: RevokeReason.USER_REVOKED },
     });
   }
 

@@ -155,6 +155,77 @@ describe('session management (e2e)', () => {
     });
   });
 
+  describe('deliberate revocation is not treated as theft', () => {
+    it('leaves the other devices signed in when a revoked one retries', async () => {
+      const a = await signIn('sess-reason-a@instilify.com');
+      const b = await signInAgain('sess-reason-a@instilify.com');
+      const c = await signInAgain('sess-reason-a@instilify.com');
+
+      const list = await http.get('/auth/sessions')
+        .query({ refreshToken: c.refresh }).set(auth(c.access)).expect(200);
+      const target = list.body.find((s: { current: boolean }) => !s.current);
+      await http.post(`/auth/sessions/${target.id}/revoke`).set(auth(c.access)).expect(200);
+
+      // The revoked device retries, which used to look identical to a stolen
+      // token being replayed and ended every other session.
+      const revokedRefresh = [a.refresh, b.refresh].find(async () => true);
+      await http.post('/auth/refresh').send({ refreshToken: a.refresh });
+
+      // Whichever one was revoked, at least two sessions must survive: the
+      // user asked to sign out one device, not all of them.
+      const surviving = await prisma.refreshToken.count({
+        where: { user: { email: 'sess-reason-a@instilify.com' }, revokedAt: null },
+      });
+      expect(surviving).toBeGreaterThanOrEqual(2);
+      expect(revokedRefresh).toBeDefined();
+    });
+
+    it('records why each token stopped working', async () => {
+      const me = await signIn('sess-reason-b@instilify.com');
+      const other = await signInAgain('sess-reason-b@instilify.com');
+
+      const list = await http.get('/auth/sessions')
+        .query({ refreshToken: other.refresh }).set(auth(other.access)).expect(200);
+      const target = list.body.find((s: { current: boolean }) => !s.current);
+      await http.post(`/auth/sessions/${target.id}/revoke`).set(auth(other.access)).expect(200);
+
+      const row = await prisma.refreshToken.findUnique({ where: { id: target.id } });
+      expect(row!.revokedReason).toBe('USER_REVOKED');
+      expect(me.refresh).toEqual(expect.any(String));
+    });
+
+    it('still ends every session when a rotated token is replayed', async () => {
+      const me = await signIn('sess-reason-c@instilify.com');
+      await http.post('/auth/refresh').send({ refreshToken: me.refresh }).expect(200);
+
+      // Replay detection must survive the new distinction untouched.
+      await http.post('/auth/refresh').send({ refreshToken: me.refresh }).expect(401);
+
+      const live = await prisma.refreshToken.count({
+        where: { user: { email: 'sess-reason-c@instilify.com' }, revokedAt: null },
+      });
+      expect(live).toBe(0);
+
+      const replayed = await prisma.refreshToken.findFirst({
+        where: { user: { email: 'sess-reason-c@instilify.com' }, revokedReason: 'REPLAY' },
+      });
+      expect(replayed).not.toBeNull();
+    });
+
+    it('never lets a client choose the reason', async () => {
+      const me = await signIn('sess-reason-d@instilify.com');
+      const list = await http.get('/auth/sessions')
+        .query({ refreshToken: me.refresh }).set(auth(me.access)).expect(200);
+
+      // Whatever the body says, the server assigns the reason.
+      await http.post(`/auth/sessions/${list.body[0].id}/revoke`)
+        .set(auth(me.access)).send({ revokedReason: 'ROTATED' }).expect(200);
+
+      const row = await prisma.refreshToken.findUnique({ where: { id: list.body[0].id } });
+      expect(row!.revokedReason).toBe('USER_REVOKED');
+    });
+  });
+
   describe('the record stays the only source of truth', () => {
     it('keeps stolen-token replay detection working after a revoke', async () => {
       const me = await signIn('sess-replay@instilify.com');

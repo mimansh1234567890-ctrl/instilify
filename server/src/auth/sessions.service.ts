@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
+import { RevokeReason } from '@prisma/client';
+
 import { PrismaService } from '../common/prisma.service';
 
 /**
@@ -69,7 +71,9 @@ export class SessionsService {
   async revoke(userId: string, sessionId: string): Promise<void> {
     const claimed = await this.prisma.refreshToken.updateMany({
       where: { id: sessionId, userId },
-      data: { revokedAt: new Date() },
+      // Recorded as the user's own decision, so this token reappearing later
+      // rejects that one request instead of ending every other session.
+      data: { revokedAt: new Date(), revokedReason: RevokeReason.USER_REVOKED },
     });
 
     if (claimed.count === 0) {
@@ -96,7 +100,7 @@ export class SessionsService {
         revokedAt: null,
         ...(currentRefreshTokenHash ? { tokenHash: { not: currentRefreshTokenHash } } : {}),
       },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: new Date(), revokedReason: RevokeReason.USER_REVOKED },
     });
     return { revoked: result.count };
   }

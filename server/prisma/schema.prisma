@@ -558,6 +558,18 @@ model RefreshToken {
   /// Rotated tokens are kept, not deleted, so presenting one again is
   /// detectable — that is a stolen token being replayed.
   revokedAt DateTime?
+
+  /// Why the token stopped working, because the answer changes what happens
+  /// when it is presented again. A rotated token reappearing is evidence of a
+  /// copy in circulation; a device the user deliberately signed out is not.
+  /// Treating those alike meant "sign this device out" ended every other
+  /// session the moment that device retried.
+  ///
+  /// Null on rows written before this column existed. Those were all created
+  /// under rotation semantics, where presenting one *was* replay evidence, so
+  /// null is read as REPLAY rather than downgraded — see refreshTokens().
+  /// Assigned only by server-side session logic; never accepted from a client.
+  revokedReason RevokeReason?
   createdAt DateTime  @default(now())
 
   /// Session metadata lives here rather than on a second table, because this
@@ -1703,6 +1715,17 @@ model SystemConfig {
 // a Float is a real bug, not a style preference: 0.1 + 0.2 !== 0.3, and the
 // error compounds across a ledger.
 // ─────────────────────────────────────────────────────────────────────────
+
+/// Why a refresh token was revoked. The distinction is a security boundary,
+/// not bookkeeping: only the first and last mean a credential may be loose.
+enum RevokeReason {
+  /// Legitimately consumed by a refresh. Reappearing means a copy exists.
+  ROTATED
+  /// The user signed this device out on purpose.
+  USER_REVOKED
+  /// Already identified as a replayed or stolen credential.
+  REPLAY
+}
 
 enum LedgerAccountType {
   USER_AVAILABLE // spendable by the user
