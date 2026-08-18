@@ -431,7 +431,6 @@ model User {
 
   // Relations
   orgMemberships OrgMember[]
-  sessions       Session[]
   passkeys       Passkey[]
   twoFactor      TwoFactor?
   creatorProfile CreatorProfile?
@@ -548,22 +547,6 @@ model OrgMember {
 // AUTHENTICATION
 // ═══════════════════════════════════════════
 
-model Session {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash   String
-  refreshHash String
-  device      String?
-  ipAddress   String?
-  userAgent   String?
-  expiresAt   DateTime
-  createdAt   DateTime @default(now())
-
-  @@index([userId])
-  @@index([tokenHash])
-}
-
 model RefreshToken {
   id        String    @id @default(uuid())
   /// SHA-256 of the token, never the token. Anyone who can read this table
@@ -576,6 +559,15 @@ model RefreshToken {
   /// detectable — that is a stolen token being replayed.
   revokedAt DateTime?
   createdAt DateTime  @default(now())
+
+  /// Session metadata lives here rather than on a second table, because this
+  /// row is already what revocation, rotation and replay detection act on.
+  /// A separate `Session` store would mean two places to revoke and one of
+  /// them eventually being forgotten.
+  device     String?
+  ipAddress  String?
+  userAgent  String?
+  lastUsedAt DateTime @default(now())
 
   @@index([userId])
   @@index([tokenHash])
@@ -595,13 +587,36 @@ model Passkey {
 }
 
 model TwoFactor {
-  id          String    @id @default(uuid())
-  userId      String    @unique
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  secret      String
-  backupCodes String[]  @default([])
-  enabled     Boolean   @default(false)
-  verifiedAt  DateTime?
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// AES-256-GCM ciphertext of the TOTP secret, never the secret. Format is
+  /// `v1:<iv>:<tag>:<ciphertext>`, all base64. The column was a plaintext
+  /// `secret`: anyone with read access to this table could mint valid codes
+  /// for every enrolled user, which makes the second factor worth nothing.
+  secretEnc String
+
+  /// SHA-256 of each recovery code, never the code. Codes are high-entropy and
+  /// single-use, so a fast hash is the right primitive -- there is nothing to
+  /// slow down a guess against.
+  backupCodeHashes String[] @default([])
+
+  enabled    Boolean   @default(false)
+  verifiedAt DateTime?
+
+  /// The last time step accepted for this user. A TOTP code stays valid for
+  /// its whole window, so without this a code shoulder-surfed or replayed
+  /// inside those 30 seconds works a second time.
+  consumedTotpStep BigInt @default(0)
+
+  /// Bounded guessing. Six digits is a million possibilities and a patient
+  /// attacker only needs the window.
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model MagicLink {
