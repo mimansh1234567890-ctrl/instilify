@@ -86,12 +86,18 @@ jobs:
             n=$(printf "%02d" "$i")
             start=$(date +%s)
             free -m | awk '/^Mem:/{print "ram_available_mb="$7}' > "$D/mem-before-$n.txt"
-            npm run test:e2e -- refund-lifecycle cancellation money-integrity > "$D/run-$n.log" 2>&1
+            # jest is invoked directly rather than through `npm run`, so the
+            # exit code is unambiguously jest's, and --json records jest's own
+            # verdict separately from it: a run has already reported
+            # "104 passed, 104 total" and still exited 1, and those two facts
+            # need to be distinguishable.
+            npx jest --config jest-e2e.config.js --runInBand \
+              --json --outputFile="$D/jest-$n.json" \
+              refund-lifecycle cancellation money-integrity > "$D/run-$n.log" 2>&1
             code=$?
-            # Printed for every run, pass or fail. Run 04 exited non-zero with
-            # all 104 tests reported passing, and the shell died before saying so.
-            echo "  jest exit code: $code"
-            tail -5 "$D/run-$n.log" | sed 's/^/  | /'
+            verdict=$(node -e "try{const r=require('$D/jest-$n.json');console.log('success='+r.success+' failed='+r.numFailedTests+' passed='+r.numPassedTests+' suitesFailed='+r.numFailedTestSuites+' runtimeErrors='+(r.testResults||[]).filter(t=>t.status==='failed'&&!t.assertionResults.some(a=>a.status==='failed')).length)}catch(e){console.log('no json report: '+e.message)}")
+            echo "  exit=$code | jest says: $verdict"
+            tail -25 "$D/run-$n.log" | sed 's/^/  | /'
             dur=$(( $(date +%s) - start ))
             echo "RUN $n: exit=$code ${dur}s | $(grep -E '^Tests:' "$D/run-$n.log" | tail -1) | $(cat "$D/mem-before-$n.txt")"
             if [ "$code" -ne 0 ]; then
