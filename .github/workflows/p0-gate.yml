@@ -71,6 +71,7 @@ jobs:
           } | tee "$RUNNER_TEMP/gate/environment.txt"
 
       - name: Gate
+        shell: bash    # not `bash -e`: the failure branch below must be reached
         run: |
           # No retries, no timeout changes, no skips. The raw output of every run
           # is on disk before anything parses it, so a failure cannot be reduced

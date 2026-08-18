@@ -59,6 +59,10 @@ coverage/
 
 # Locally stored uploads. User content, never source — and in production these
 # live in a bucket, not on disk.
+#
+# This was also a bare `uploads/`, which matches at any depth and so swallowed
+# `server/src/uploads/` — the module, not the content. files.controller.ts and
+# the module's tests were never committed, and the omission was invisible
+# locally because the files are on disk; CI could not resolve the import at all.
 server/uploads/
-uploads/
 server/backups/
