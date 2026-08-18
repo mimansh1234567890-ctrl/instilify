@@ -90,7 +90,14 @@ export async function timed<T>(label: string, fn: () => Promise<T>): Promise<T> 
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => `${k}=${v}`)
       .join(' ');
-    note('stall', `${label} still pending after ${Date.now() - at}ms | ${summary}`);
+    const rssMb = Math.round(process.memoryUsage().rss / 1048576);
+    const cpu = process.cpuUsage();
+    const cpuS = ((cpu.user + cpu.system) / 1e6).toFixed(0);
+    note(
+      'stall',
+      `${label} still pending after ${Date.now() - at}ms | ${summary} | ` +
+        `rss=${rssMb}MB cpu=${cpuS}s`,
+    );
   }, 8000);
   if (typeof watchdog.unref === 'function') watchdog.unref();
 

@@ -178,7 +178,21 @@ async function resetDbInner(app: NestExpressApplication): Promise<void> {
   const probe = tableNames
     .map((t) => `SELECT '${t}' AS t WHERE EXISTS (SELECT 1 FROM "${t}")`)
     .join(' UNION ALL ');
+
+  /**
+   * TEMPORARY — where the missing seconds go.
+   *
+   * The reset has been observed taking 11s while postgres sat idle with no
+   * blocking pids, so the client-side duration alone cannot say whether the
+   * time is spent in SQL, in the prisma engine, or waiting to be scheduled.
+   * Asking the server for `clock_timestamp()` on both sides of the work inside
+   * the same transaction gives the SQL figure directly; the difference against
+   * the monotonic client clock is everything else.
+   */
+  const probeAt = process.hrtime.bigint();
   const dirty = await prisma.$queryRawUnsafe<{ t: string }[]>(probe);
+  const probeMs = Number(process.hrtime.bigint() - probeAt) / 1e6;
+  if (probeMs > 250) note('reset', `probe ${probeMs.toFixed(0)}ms over ${tableNames.length} tables`);
   if (dirty.length === 0) return;
 
   /**
@@ -198,12 +212,33 @@ async function resetDbInner(app: NestExpressApplication): Promise<void> {
    *
    * `SET LOCAL` scopes it to this transaction, so nothing else inherits it.
    */
-  await prisma.$transaction([
+  const txAt = process.hrtime.bigint();
+  const results = (await prisma.$transaction([
+    prisma.$queryRawUnsafe<{ ts: Date }[]>(`SELECT clock_timestamp() AS ts`),
     prisma.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`),
     prisma.$executeRawUnsafe(
       `TRUNCATE TABLE ${dirty.map((r) => `"${r.t}"`).join(', ')} CASCADE`,
     ),
-  ]);
+    prisma.$queryRawUnsafe<{ ts: Date }[]>(`SELECT clock_timestamp() AS ts`),
+  ])) as unknown[];
+  const clientMs = Number(process.hrtime.bigint() - txAt) / 1e6;
+
+  const first = (results[0] as { ts: Date }[])?.[0]?.ts;
+  const last = (results[3] as { ts: Date }[])?.[0]?.ts;
+  const serverMs =
+    first && last ? new Date(last).getTime() - new Date(first).getTime() : NaN;
+
+  if (clientMs > 250) {
+    // `clock_timestamp()` advances during a transaction, unlike `now()`, so
+    // this is real elapsed time on the server rather than the transaction
+    // start repeated twice.
+    note(
+      'reset',
+      `truncate ${dirty.length} tables | client ${clientMs.toFixed(0)}ms | ` +
+        `server ${Number.isNaN(serverMs) ? '?' : serverMs}ms | ` +
+        `unaccounted ${Number.isNaN(serverMs) ? '?' : (clientMs - serverMs).toFixed(0)}ms`,
+    );
+  }
 }
 
 /**
