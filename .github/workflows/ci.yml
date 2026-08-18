@@ -99,7 +99,11 @@ jobs:
       - run: npm ci
       # tsconfig.json compiles only src, so this used to skip test/ entirely --
       # which is how a spec importing a non-existent export reached main.
-      - name: Type-check (src and test)
-        run: npm run typecheck
+      # The web project has no `typecheck` script; this is its own command.
+      # Named distinctly from the server's step on purpose -- a broad
+      # find-and-replace across this file previously rewrote both jobs at once
+      # and pointed this one at a script that does not exist.
+      - name: Type-check web
+        run: npx tsc -p tsconfig.json --noEmit
       - name: Build
         run: npm run build
