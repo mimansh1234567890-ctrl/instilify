@@ -1,5 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { fromMinor, splitByPercent } from '../common/money';
+import { ConfigService } from '@nestjs/config';
+import { DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS } from '../config/env.validation';
+import { fromMinor, splitByBps } from '../common/money';
 import { clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
@@ -12,10 +14,30 @@ import { ApplicationStatus, DisputeStatus, LedgerAccountType, LedgerDirection, N
 import { TransactionType, TransactionStatus, EscrowStatus, MilestoneStatus, OfferStatus } from '@prisma/client';
 
 /**
- * Instilify's cut. One constant, because the two places that charged it had
- * the rate written out separately and could drift apart.
+ * Instilify's cut, read from configuration rather than compiled in.
+ *
+ * It was a module constant, which made the rate a property of the build: no
+ * deployment could price differently, and no escrow could explain the number it
+ * had been charged. The rate is now configured once and **snapshotted onto the
+ * escrow at funding**, so changing it prices new deals and leaves running ones
+ * exactly as they were.
+ *
+ * The cancellation and refund maths deliberately keep reading `platformFee`,
+ * the amount, rather than this rate. That is what makes a rate change incapable
+ * of repricing a deal that is already in flight.
  */
-const PLATFORM_FEE_PERCENT = 5;
+function configuredFeeBps(config: ConfigService): number {
+  const raw = config.get<string>('PLATFORM_FEE_BPS');
+  if (raw === undefined || raw === '') return DEFAULT_PLATFORM_FEE_BPS;
+  const bps = Number(raw);
+  // Boot validation already rejected a malformed value; this is the guard for
+  // a code path that reaches here some other way, and it fails closed on the
+  // previous rate rather than on something arbitrary.
+  if (!Number.isInteger(bps) || bps < 0 || bps > MAX_PLATFORM_FEE_BPS) {
+    return DEFAULT_PLATFORM_FEE_BPS;
+  }
+  return bps;
+}
 
 @Injectable()
 export class WalletService {
@@ -30,6 +52,7 @@ export class WalletService {
     // Beneficiary registration is provider-specific account setup and is not
     // part of the PaymentProvider interface, so it stays on its own service.
     private payouts: CashfreePayoutsService,
+    private config: ConfigService,
   ) {}
 
   /** Get wallet balance for a user. */
@@ -273,7 +296,8 @@ export class WalletService {
       );
     }
 
-    const { fee: platformFee, net: creatorAmount } = splitByPercent(minor, PLATFORM_FEE_PERCENT);
+    const feeBps = configuredFeeBps(this.config);
+    const { fee: platformFee, net: creatorAmount } = splitByBps(minor, feeBps);
 
     /**
      * A funding attempt, not "the" funding attempt.
@@ -351,6 +375,8 @@ export class WalletService {
           creatorId: creatorUserId,
           amount: minor,
           platformFee,
+          // Snapshotted, so this escrow can always explain its own price.
+          feeBps,
           creatorAmount,
           fundingKey,
           status: EscrowStatus.PENDING_PAYMENT,

@@ -46,7 +46,55 @@ export class InvoicesService {
     if (invoice.fromUserId !== userId && invoice.toUserId !== userId) {
       throw new ForbiddenException('This invoice is not addressed to you');
     }
-    return invoice;
+
+    return { ...invoice, platformFee: await this.feeDisclosure(invoice.campaignId) };
+  }
+
+  /**
+   * What Instilify charged on the deal behind this invoice, shown alongside the
+   * invoice rather than inside it.
+   *
+   * ── Why it is not a line item ──────────────────────────────────────────
+   *
+   * Invoices here are authored by the party sending them: they carry their own
+   * line items, their own discount and their own tax rate, and the totals are
+   * derived from those. Adding the platform fee into `subtotal` would change
+   * what an already-issued invoice says it charges, and would recompute
+   * historical documents from today's configuration. Both are exactly the kind
+   * of retroactive edit an invoice exists to prevent.
+   *
+   * So this is a disclosure attached to the response, read from the escrow's
+   * own snapshot. It cannot drift when the configured rate changes, because the
+   * snapshot is what the deal was priced at.
+   *
+   * ── Tax ────────────────────────────────────────────────────────────────
+   *
+   * Deliberately absent. The fee is reported as a fee. Whether it attracts GST,
+   * who bears it, and how it should appear on a tax document are business and
+   * legal questions this codebase has never answered, and inventing a treatment
+   * here would put a wrong number on a financial record. `taxRate`, `taxAmount`
+   * and `taxInfo` are untouched.
+   */
+  private async feeDisclosure(campaignId: string | null) {
+    if (!campaignId) return null;
+
+    const escrow = await this.prisma.escrow.findFirst({
+      where: { campaignId },
+      select: { id: true, platformFee: true, feeBps: true, currency: true, amount: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!escrow || escrow.platformFee <= 0n) return null;
+
+    return {
+      // Minor units as a string, matching how every other amount crosses this
+      // boundary — a BigInt is not JSON-serialisable and a Number is not safe.
+      amount: escrow.platformFee.toString(),
+      currency: escrow.currency,
+      rateBps: escrow.feeBps,
+      label: 'Platform Fee',
+      appliesTo: escrow.amount.toString(),
+      taxTreatment: PLATFORM_FEE_TAX_TREATMENT,
+    };
   }
 
   /**
@@ -238,3 +286,9 @@ export class InvoicesService {
   }
 
 }
+
+/**
+ * Stated rather than assumed, so nobody reads the absence as a decision.
+ */
+export const PLATFORM_FEE_TAX_TREATMENT =
+  'Not determined — requires business and legal confirmation before this fee is presented on a tax document';

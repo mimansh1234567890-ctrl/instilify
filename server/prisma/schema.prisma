@@ -985,6 +985,13 @@ model Escrow {
   creator         User         @relation("escrowCreator", fields: [creatorId], references: [id])
   amount          BigInt
   platformFee     BigInt       @default(0)
+  /// The rate that produced `platformFee`, in basis points, snapshotted when
+  /// the deal was funded. The configured rate is what *new* escrows get; this
+  /// is what *this* escrow was priced at, and it never changes afterwards.
+  /// Cancellation maths works from `platformFee` rather than from this, so a
+  /// rate change cannot reprice a deal that is already running -- this column
+  /// exists so the number can be explained, audited and shown on an invoice.
+  feeBps          Int          @default(500)
   creatorAmount   BigInt
   /// How much of `creatorAmount` has actually been paid out so far.
   ///

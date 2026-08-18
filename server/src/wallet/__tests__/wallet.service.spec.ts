@@ -178,6 +178,10 @@ function makeService(overrides: {
   const payouts = { createBeneficiary: jest.fn().mockResolvedValue('creator_beneficiary') };
   const audit = { record: jest.fn().mockResolvedValue(undefined), recordIn: jest.fn().mockResolvedValue(undefined) };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined), counterpartyOf: jest.fn() };
+  // The fee rate is configuration now, so the service takes a ConfigService.
+  // Returning undefined exercises the documented fallback to the rate these
+  // tests were written against.
+  const config = { get: jest.fn().mockReturnValue(undefined) };
   const service = new WalletService(
     prisma as never,
     stripe as never,
@@ -185,6 +189,7 @@ function makeService(overrides: {
     audit as never,
     notifier as never,
     payouts as never,
+    config as never,
   );
   return { service, prisma, stripe, ledger, payouts, audit, notifier };
 }

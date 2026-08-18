@@ -20,6 +20,12 @@
 
 export type Env = Record<string, string | undefined>;
 
+/** Basis points, so the rate never passes through a float. */
+export const DEFAULT_PLATFORM_FEE_BPS = 500;
+
+/** Refuses a rate that is almost certainly a typo rather than a decision. */
+export const MAX_PLATFORM_FEE_BPS = 3_000;
+
 const DEV_PLACEHOLDERS = [
   'changeme',
   'change_me',
@@ -105,6 +111,32 @@ export function validateEnv(config: Env): Env {
       // A production build pointed at a developer's MinIO would appear to work
       // and then lose every file the moment that laptop closed.
       errors.push('S3_ENDPOINT points at localhost in production');
+    }
+  }
+
+  /**
+   * The platform's cut, in basis points, validated at boot rather than at the
+   * first funding.
+   *
+   * It is optional and falls back to the 500 that was hardcoded before, so an
+   * existing deployment keeps its economics without an operator touching
+   * anything. What it must never do is start with a malformed value: a typo
+   * here misprices every deal funded until somebody notices, and the escrows
+   * created in between keep the wrong rate forever because the rate is
+   * snapshotted onto the row.
+   */
+  if (config.PLATFORM_FEE_BPS !== undefined && config.PLATFORM_FEE_BPS !== '') {
+    const raw = config.PLATFORM_FEE_BPS;
+    if (!/^\d+$/.test(raw)) {
+      errors.push(`PLATFORM_FEE_BPS must be a whole number of basis points, got "${raw}"`);
+    } else if (Number(raw) > MAX_PLATFORM_FEE_BPS) {
+      // A cap, not a preference. Fat-fingering 5000 for 500 would take half of
+      // every deal, and the escrow rows would carry it permanently.
+      errors.push(
+        `PLATFORM_FEE_BPS is ${raw} (${Number(raw) / 100}%), above the ${
+          MAX_PLATFORM_FEE_BPS / 100
+        }% maximum`,
+      );
     }
   }
 

@@ -4,6 +4,7 @@ import { IsString, Length } from 'class-validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperationsService } from './operations.service';
+import { RevenueService } from './revenue.service';
 import { Staff, StaffGuard } from './staff.guard';
 
 /**
@@ -34,7 +35,37 @@ class ReasonDto {
 @UseGuards(JwtAuthGuard, StaffGuard)
 @Controller('ops')
 export class OperationsController {
-  constructor(private ops: OperationsService) {}
+  constructor(
+    private ops: OperationsService,
+    private revenue: RevenueService,
+  ) {}
+
+  /**
+   * What the platform has earned, for staff only.
+   *
+   * Behind the same `StaffGuard` as the rest of this controller: platform-wide
+   * revenue is not a creator's or a brand's business, and the guard's vague
+   * refusal keeps the endpoint's existence from being a signal either.
+   *
+   * READ rather than OPERATOR, because it moves nothing.
+   */
+  @Get('revenue')
+  @Staff('READ')
+  @ApiOperation({ summary: 'Platform fees, derived from ledger postings' })
+  revenueSummary(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('currency') currency?: string,
+  ) {
+    // An unparseable date becomes "no bound" rather than an Invalid Date that
+    // Prisma would turn into an opaque failure at query time.
+    const parse = (v?: string) => {
+      if (!v) return undefined;
+      const d = new Date(v);
+      return Number.isNaN(d.getTime()) ? undefined : d;
+    };
+    return this.revenue.summary({ from: parse(from), to: parse(to), currency });
+  }
 
   @Get('overview')
   @Staff('READ')

@@ -69,6 +69,25 @@ export function ratio(numerator: bigint, denominator: bigint): number {
  * both parts independently is what makes fee + net stop equalling the total.
  */
 export function splitByPercent(total: bigint, percent: number): { fee: bigint; net: bigint } {
-  const fee = (total * BigInt(Math.round(percent * 100))) / 10000n;
+  return splitByBps(total, Math.round(percent * 100));
+}
+
+/**
+ * The same split, expressed in the unit the rate is actually stored in.
+ *
+ * Basis points are integers, so the rate never passes through a float on its
+ * way to money. `splitByPercent` took a `number` and rounded it here, which is
+ * fine for the 5 it was always called with and not fine as a configurable
+ * value: 2.675 percent is not representable in binary, and the rounding that
+ * hides it belongs nowhere near an amount someone is owed.
+ *
+ * Division floors, so the fee rounds *down* and the remainder stays with the
+ * counterparty. That direction is deliberate and is relied upon by
+ * `splitOnCancellation`: the platform never rounds its own cut upward.
+ */
+export function splitByBps(total: bigint, bps: number): { fee: bigint; net: bigint } {
+  if (!Number.isInteger(bps)) throw new Error(`fee bps must be an integer, got ${bps}`);
+  if (bps < 0 || bps > 10_000) throw new Error(`fee bps out of range: ${bps}`);
+  const fee = (total * BigInt(bps)) / 10_000n;
   return { fee, net: total - fee };
 }
