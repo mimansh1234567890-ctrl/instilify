@@ -38,6 +38,7 @@ const prodBase = {
   TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
   REDIS_URL: 'redis://cache.internal:6379',
   PUBLIC_URL: 'https://api.instilify.com',
+  SENTRY_DSN: 'https://key@o1.ingest.sentry.io/1',
 };
 
 describe('development', () => {

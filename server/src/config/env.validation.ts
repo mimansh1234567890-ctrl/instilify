@@ -161,6 +161,21 @@ export function validateEnv(config: Env): Env {
       errors.push('PUBLIC_URL must be https in production');
     }
 
+    /**
+     * Somewhere for exceptions to go.
+     *
+     * The reporter falls back to the console when this is unset, which is fine
+     * on a laptop and useless on a server: container logs are rotated away and
+     * nobody is watching them, so a production error is reported into a place
+     * that cannot alert anyone. The failure is silent by construction — the
+     * server keeps serving, and the first sign of a problem is a user
+     * complaining.
+     */
+    require('SENTRY_DSN');
+    if (config.SENTRY_DSN && !/^https:\/\//.test(config.SENTRY_DSN)) {
+      errors.push('SENTRY_DSN must be an https DSN');
+    }
+
     require('S3_BUCKET');
     require('S3_ACCESS_KEY_ID');
     require('S3_SECRET_ACCESS_KEY');

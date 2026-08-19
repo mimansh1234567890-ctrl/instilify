@@ -57,6 +57,7 @@ describe('TWO_FACTOR_ENCRYPTION_KEY validation', () => {
     TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
     REDIS_URL: 'redis://cache.internal:6379',
     PUBLIC_URL: 'https://api.instilify.com',
+  SENTRY_DSN: 'https://key@o1.ingest.sentry.io/1',
     ...extra,
   });
 
@@ -113,6 +114,7 @@ describe('production infrastructure that must not fall back to localhost', () =>
       TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
       REDIS_URL: 'redis://cache.internal:6379',
       PUBLIC_URL: 'https://api.instilify.com',
+  SENTRY_DSN: 'https://key@o1.ingest.sentry.io/1',
       ...over,
     };
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
@@ -148,5 +150,61 @@ describe('production infrastructure that must not fall back to localhost', () =>
 
   it('accepts a fully configured production environment', () => {
     expect(() => validateEnv(prod())).not.toThrow();
+  });
+});
+
+/**
+ * Production must not run without somewhere for exceptions to go.
+ */
+describe('SENTRY_DSN in production', () => {
+  const prodEnv = (over: Record<string, string | undefined> = {}) => {
+    const env: Record<string, string | undefined> = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pw@db.internal:5432/instilify',
+      JWT_SECRET: 'a'.repeat(48),
+      CASHFREE_CLIENT_ID: 'cf_client_xxx',
+      CASHFREE_CLIENT_SECRET: 'cf_secret_xxx',
+      METRICS_TOKEN: 'metrics-token',
+      CORS_ORIGIN: 'https://app.instilify.com',
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_USER: 'user',
+      SMTP_PASS: 'pass',
+      S3_BUCKET: 'instilify-prod',
+      S3_ACCESS_KEY_ID: 'AKIAEXAMPLE',
+      S3_SECRET_ACCESS_KEY: 'secret',
+      TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
+      REDIS_URL: 'redis://cache.internal:6379',
+      PUBLIC_URL: 'https://api.instilify.com',
+      SENTRY_DSN: 'https://key@o1.ingest.sentry.io/1',
+      ...over,
+    };
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
+    return env;
+  };
+
+  it('refuses to start without it', () => {
+    // The reporter falls back to the console, which on a server is a place
+    // that cannot alert anyone — the failure would be silent by construction.
+    expect(() => validateEnv(prodEnv({ SENTRY_DSN: undefined }))).toThrow(/SENTRY_DSN is required/);
+  });
+
+  it('refuses a DSN that is not https', () => {
+    expect(() => validateEnv(prodEnv({ SENTRY_DSN: 'http://key@example.com/1' })))
+      .toThrow(/must be an https DSN/);
+  });
+
+  it('accepts a valid DSN', () => {
+    expect(() => validateEnv(prodEnv())).not.toThrow();
+  });
+
+  it('stays optional outside production', () => {
+    // A developer should not need a Sentry project to run the server.
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgresql://instilify:pw@localhost:5433/instilify',
+        JWT_SECRET: 'a'.repeat(48),
+      }),
+    ).not.toThrow();
   });
 });
