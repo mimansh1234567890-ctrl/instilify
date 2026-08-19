@@ -22,7 +22,7 @@ jest.mock('../storage', () => ({
 }));
 
 const responses: Record<string, unknown> = {};
-global.fetch = jest.fn(async (url: string) => {
+globalThis.fetch = jest.fn(async (url: string) => {
   const path = String(url).replace(/^.*\/\/[^/]+/, '');
   const key = Object.keys(responses).find((k) => path.endsWith(k));
   return {
