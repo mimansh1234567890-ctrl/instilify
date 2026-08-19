@@ -85,6 +85,14 @@ class DisableTwoFactorDto {
   @IsString() @IsNotEmpty() stepUpToken: string;
 }
 
+/**
+ * New recovery codes are a fresh set of standing bypass credentials, so
+ * minting them needs the same proof that removing the factor does.
+ */
+class RegenerateRecoveryCodesDto {
+  @IsString() @IsNotEmpty() stepUpToken: string;
+}
+
 class RevokeOthersDto {
   @IsOptional() @IsString() refreshToken?: string;
 }
@@ -313,5 +321,33 @@ export class AuthController {
     await this.stepUp.consume(dto.stepUpToken, req.user.id, StepUpAction.DISABLE_TWO_FACTOR);
     await this.twoFactor.disable(req.user.id);
     return { message: 'Two-factor authentication is off.' };
+  }
+
+  /**
+   * Issues a new set of recovery codes and voids the old ones.
+   *
+   * Guarded because recovery codes *are* a second factor: anyone who can mint a
+   * set can sign in without the authenticator forever after, so this is exactly
+   * as sensitive as turning the factor off.
+   *
+   * The codes come back once. Only hashes are stored, so there is no path that
+   * can produce them again -- calling this again issues a different set and
+   * voids this one.
+   */
+  @Post('2fa/recovery-codes/regenerate')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Replace your recovery codes — shown once, never retrievable' })
+  async regenerateRecoveryCodes(@Req() req: any, @Body() dto: RegenerateRecoveryCodesDto) {
+    // Consumed before anything is written: a replayed proof must not mint a
+    // second set, and a refused one must leave the existing codes working.
+    await this.stepUp.consume(
+      dto.stepUpToken,
+      req.user.id,
+      StepUpAction.REGENERATE_RECOVERY_CODES,
+    );
+    const { recoveryCodes } = await this.twoFactor.regenerateRecoveryCodes(req.user.id);
+    return { success: true, recoveryCodes };
   }
 }
