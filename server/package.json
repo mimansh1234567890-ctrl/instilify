@@ -1,7 +1,7 @@
 {
   "name": "instilify-server",
   "version": "1.0.0",
-  "description": "Instilify — Creator Commerce API",
+  "description": "Instilify \u2014 Creator Commerce API",
   "scripts": {
     "dev": "nest start --watch",
     "start": "node dist/main",
@@ -17,7 +17,8 @@
     "lint:ci": "eslint \"src/**/*.ts\" --max-warnings 20",
     "test:e2e": "jest --config jest-e2e.config.js --runInBand",
     "grant-admin": "ts-node scripts/grant-admin.ts",
-    "migrate:deploy": "prisma migrate deploy"
+    "migrate:deploy": "prisma migrate deploy",
+    "preflight": "ts-node scripts/preflight.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",

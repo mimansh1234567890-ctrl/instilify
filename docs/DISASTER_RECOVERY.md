@@ -65,6 +65,64 @@ psql "$RESTORE_TARGET_URL" -c \
 # Must be 0.
 ```
 
+## Verifying a restore
+
+Row counts and the ledger sum are still the check that matters, and step 3 above
+does them by hand. Two endpoints now do it for you, and one of them covers a
+failure the SQL cannot see. Both are staff-only and read-only.
+
+```
+GET /ops/restore-check    # is the restored database usable?
+GET /ops/integrity        # do the books balance?
+```
+
+`restore-check` exists because of something added after this document was first
+written. **Two-factor secrets are AES-256-GCM ciphertext under
+`TWO_FACTOR_ENCRYPTION_KEY`, which lives outside the database on purpose, and
+decryption fails closed.** Restore into an environment holding a different key
+and every enrolled user is locked out of their own account — the server starts,
+the ledger sums to zero, row counts match, and nothing says otherwise until
+people cannot sign in. Nothing in the ciphertext reveals it; the only test is to
+try, which is what the endpoint does.
+
+It also counts funded escrows with no ledger postings behind them — the torn
+restore signature, where the rows recording money survived and the entries
+explaining it did not.
+
+### Encryption key custody
+
+- Back the key up **separately** from the database, and record which key was in
+  force from which date. One dump should not yield both halves.
+- A restore is only usable with the key in force when the backup was taken.
+- **There is no rotation mechanism.** Nothing re-encrypts existing rows;
+  changing the value orphans every enrolment. If it must change, plan a
+  migration that re-encrypts — do not improvise one during an incident.
+- If the key is lost: set a new one, clear `TwoFactor` rows for affected users
+  so they can re-enrol, and tell them before they meet a login prompt. Money is
+  unaffected — no ledger data is encrypted with this key.
+
+## Running on Supabase
+
+Supabase has been selected as the production Postgres provider. No project
+exists yet. Two things about it are already handled in code:
+
+- **Two URLs.** Supavisor serves the pooled connection on **6543** in
+  transaction mode; migrations need the direct port **5432**, because a
+  transaction pooler cannot hold a session between statements. `DATABASE_URL`
+  is the pooled one, `DIRECT_DATABASE_URL` the direct one, and the latter is
+  **always required** — Prisma's `env()` has no fallback and fails schema
+  validation with P1012 when it is unset.
+- **Prepared statements off behind the pooler.** `PrismaService` detects port
+  6543 or an explicit `pgbouncer=true`, sets `pgbouncer=true`, and drops
+  `connection_limit` to 1 because the pooler is the pool. Getting this wrong
+  surfaces as intermittent "prepared statement already exists" under load, not
+  at startup.
+
+**Point-in-time recovery is a paid-plan feature on Supabase.** Lower tiers take
+daily backups only, which is the same RPO the logical dumps already give.
+Selecting Supabase does not by itself close the PITR gap below — confirm it is
+enabled on the project before it holds real money.
+
 ## Not yet done — the honest gaps
 
 - **Point-in-time recovery.** Logical dumps give an RPO of the backup interval.
