@@ -273,6 +273,98 @@ Layout, gestures, keyboard behaviour, dark mode, small screens: all unknown.
 
 ---
 
+## 3c. The stack, and why
+
+Nothing here is exotic, and that is the point: the operational surface should be
+the smallest thing that meets the requirements, because there is nobody on call.
+
+| | Choice | Why this one |
+|---|---|---|
+| API | **Fly.io** or **Render**, container | `server/Dockerfile` runs anywhere. Both do a release step, which is what migrations need. |
+| Postgres | **Supabase**, PITR plan | Already configured and CI-verified. PITR is the requirement; the plan that includes it is not optional. |
+| Redis | **Upstash** | Supabase has no Redis. Pending-auth, step-up and lockouts live here; it must be a real managed instance, not a container on the API host. |
+| Object storage | **Cloudflare R2** | S3-compatible, `S3_ENDPOINT` already supports it, and egress is free — deliverables are downloaded repeatedly. |
+| SMTP | **Resend** or **Postmark** | Transactional only. Deliverability matters because OTPs are on this path. |
+| Monitoring | **Sentry** + `/metrics` | Both already wired and required at boot. |
+| Backups | Supabase PITR **+** `backup.sh` to R2 | Two mechanisms on purpose — see below. |
+
+**Roughly $50–80/month early on**, dominated by the Supabase plan that carries
+PITR. That is the line item worth paying for; the rest is close to free at this
+volume.
+
+**Why two backup mechanisms.** PITR protects against losing the database. The
+logical dumps protect against losing *Supabase* — an account problem, a billing
+lapse, a provider incident. They fail independently, which is the only reason to
+have both.
+
+**Scaling path.** The API is stateless, so it scales horizontally: raise
+`DATABASE_CONNECTION_LIMIT` math against the pooler, not the instance count. The
+scheduler claims work with `FOR UPDATE SKIP LOCKED`, so extra replicas are
+already safe. The first thing to outgrow is Supabase's pooler, and the answer
+then is a dedicated worker with `SCHEDULER_ENABLED=false` on the web replicas.
+
+**The operational risks worth naming.** All of them are single-provider:
+Supabase going down takes the product with it, and the logical dumps are the
+only exit. Upstash losing data signs everyone out — recoverable, and worth
+knowing. R2 losing objects loses deliverables that were paid for, so versioning
+must be on from day one.
+
+---
+
+## 3d. Deployment runbook
+
+Run in this order. Steps 1–2 are yours; 3–7 are mechanical once they exist.
+
+**1 · Supabase project**
+Create it on a plan that includes point-in-time recovery, and confirm PITR is
+actually on in the dashboard — the plan alone does not enable it. Collect both
+connection strings: pooled (6543) and direct (5432).
+
+**2 · Environment**
+Set every variable listed in §3. `TWO_FACTOR_ENCRYPTION_KEY` must be generated
+fresh (`openssl rand -base64 48`), stored in a secrets manager, and **backed up
+separately from the database** — a restore without it locks out every enrolled
+user. Record the date it came into force.
+
+**3 · Preflight**
+```bash
+npm run preflight
+```
+Checks the shape of everything, including the two database URLs being the right
+way round. Connects to nothing. Exits non-zero rather than letting step 4 touch
+a misconfigured database.
+
+**4 · Migrations** — as their own release step, never on boot
+```bash
+docker run --rm --env-file .env <image> npm run migrate:deploy
+```
+
+**5 · Deploy the API container**
+Point the load balancer at `GET /api/health/ready`. The container healthcheck is
+`live` and is already in the image.
+
+**6 · Verify, with output kept**
+```
+GET /api/health/ready     Postgres and Redis reachable
+GET /api/health/live      process serving
+GET /metrics              behind METRICS_TOKEN
+GET /ops/integrity        books balance          (staff)
+GET /ops/restore-check    database usable        (staff)
+GET /ops/tasks/dead       scheduler is running and nothing is stuck  (staff)
+```
+Then send one real email and upload one real file. Both code paths have run
+against MinIO and Mailpit; neither has run against a production provider.
+
+**7 · Restore rehearsal — before the first real rupee**
+Restore into a *fresh* Supabase database, not the live one. Run
+`/ops/restore-check` and `/ops/integrity` against the restored copy and keep the
+output. `DISASTER_RECOVERY.md` has the procedure and the row-count method.
+
+This step is not optional. A backup nobody has restored is a belief, not a
+backup.
+
+---
+
 ## The order
 
 1. GitHub push — today
@@ -284,6 +376,8 @@ Layout, gestures, keyboard behaviour, dark mode, small screens: all unknown.
 7. One real sandbox deal end to end: order → checkout → webhook → FUNDED →
    release → payout
 8. Sentry, legal review, grievance officer
+9. Supabase + container host per §3c, then the runbook in §3d
+10. Production restore rehearsal — §3d step 7
 
 Step 7 is the honest definition of launch-ready. Everything before it is
 preparation, and everything after it is scale.
