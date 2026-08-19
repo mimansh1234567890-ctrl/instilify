@@ -2,8 +2,8 @@
 
 import { motion, type Variants } from "framer-motion";
 import {
-  Sparkles, Shield, BarChart3, Users, Rocket,
-  ArrowRight, Star, CheckCircle2, Download, Smartphone,
+  Sparkles, Shield, BarChart3, Users,
+  ArrowRight, CheckCircle2, Download, Smartphone,
   Lock, MessageSquare, Wallet, Target, Award, ChevronDown, Play, Apple,
 } from "lucide-react";
 import { useState } from "react";
@@ -62,38 +62,112 @@ const fadeUp: Variants = {
 const stagger: Variants = { visible: { transition: { staggerChildren: 0.08 } } };
 
 /* ─── Data ─── */
+const TRUST = [
+  {
+    icon: Lock,
+    title: "Money is held, not promised",
+    desc: "A brand funds escrow before work starts. The creator can see it is funded, and it is released against completed milestones — not on trust alone.",
+  },
+  {
+    icon: Award,
+    title: "Reputation from settled deals",
+    desc: "Scores are computed from completed collaborations, cancellation history and dispute history — transactions that actually settled, not follower counts.",
+  },
+  {
+    icon: Shield,
+    title: "Accounts you can lock down",
+    desc: "Two-factor authentication, recovery codes, a list of signed-in devices you can revoke, and a second confirmation before anything moves your payout details.",
+  },
+];
+
 const FEATURES = [
-  { icon: Sparkles, title: "AI-Powered Matching", desc: "50+ signal analysis to match perfect creators with your brand goals, audience, and budget.", color: "from-[#E0402F] to-[#0ea5e9]" },
-  { icon: Target, title: "Campaign Management", desc: "Create, track, and optimize campaigns with real-time dashboards, milestones, and workflows.", color: "from-[#E9A13B] to-[#B8452E]" },
-  { icon: Shield, title: "Secure Escrow", desc: "Bank-grade escrow. Funds released only after both parties approve deliverables.", color: "from-[#C9962F] to-[#059669]" },
-  { icon: MessageSquare, title: "Real-Time Chat", desc: "Built-in messaging with file sharing, voice notes, and AI caption suggestions.", color: "from-[#E0402F] to-[#C2331F]" },
-  { icon: Wallet, title: "Smart Payments", desc: "Automated invoicing, GST-ready tax docs, multi-currency payouts — UPI, bank, PayPal.", color: "from-[#B8452E] to-[#E9A13B]" },
-  { icon: BarChart3, title: "Deep Analytics", desc: "Cross-platform analytics across Instagram, YouTube, TikTok with ROI tracking.", color: "from-[#C77D3C] to-[#A85F2A]" },
-  { icon: Users, title: "CRM & Pipeline", desc: "Full CRM with contact stages, deal tracking, automated follow-ups for agencies.", color: "from-[#14b8a6] to-[#0d9488]" },
-  { icon: Award, title: "Media Kit Builder", desc: "Auto-generated shareable media kits with verified metrics and rate cards.", color: "from-[#ec4899] to-[#db2777]" },
-  { icon: Lock, title: "Smart Contracts", desc: "AI-generated contracts with milestone payments, content rights, dispute resolution.", color: "from-[#ef4444] to-[#dc2626]" },
-];
-
-const STATS = [
-  { value: "50K+", label: "Creators" },
-  { value: "2K+", label: "Brands" },
-  { value: "₹15Cr+", label: "Processed" },
-  { value: "99.9%", label: "Uptime" },
-];
-
-const TESTIMONIALS = [
-  { name: "Priya Sharma", role: "Creator · 1.2M followers", text: "Instilify completely changed how I work with brands. The escrow system gives me confidence, and the AI suggestions help me write better captions.", avatar: "P", rating: 5 },
-  { name: "Rohit Mehta", role: "Marketing Head · Nike India", text: "We reduced our campaign management time by 70%. The analytics dashboard alone is worth switching to Instilify.", avatar: "R", rating: 5 },
-  { name: "Aisha Khan", role: "Agency CEO · InfluencerHub", text: "Managing 200+ creators across 50 brands was chaos. Instilify's CRM and pipeline tools brought order to everything.", avatar: "A", rating: 5 },
+  {
+    icon: Shield,
+    title: "Secure Escrow",
+    desc: "Creator payments are protected through escrow and released as campaign milestones are approved.",
+    color: "from-[#C9962F] to-[#059669]",
+  },
+  {
+    icon: Target,
+    title: "Campaign Management",
+    desc: "Campaigns, milestones, deliverables and approvals, tracked in one place from brief to release.",
+    color: "from-[#E9A13B] to-[#B8452E]",
+  },
+  {
+    icon: Award,
+    title: "Creator Reputation",
+    desc: "Reputation built from completed collaborations, cancellation history and dispute history — not follower counts.",
+    color: "from-[#ec4899] to-[#db2777]",
+  },
+  {
+    icon: Wallet,
+    title: "Verified Earnings",
+    desc: "Shareable earnings proofs generated from settled platform activity, which a creator can revoke at any time.",
+    color: "from-[#B8452E] to-[#E9A13B]",
+  },
+  {
+    icon: Lock,
+    title: "Account Security",
+    desc: "Two-factor authentication, recovery codes, signed-in device management, and a second confirmation before sensitive changes.",
+    color: "from-[#ef4444] to-[#dc2626]",
+  },
+  {
+    icon: MessageSquare,
+    title: "Built-in Messaging",
+    desc: "Talk to the other side of a deal without leaving the campaign it belongs to.",
+    color: "from-[#E0402F] to-[#C2331F]",
+  },
+  {
+    icon: Users,
+    title: "Cancellations & Disputes",
+    desc: "Either side can propose ending a deal, with partial releases settled pro-rata and disputes reviewed by staff.",
+    color: "from-[#14b8a6] to-[#0d9488]",
+  },
+  {
+    icon: BarChart3,
+    title: "Invoices & Receipts",
+    desc: "Invoices between the two parties, and signed receipts for what escrow actually paid out.",
+    color: "from-[#C77D3C] to-[#A85F2A]",
+  },
+  {
+    icon: Sparkles,
+    title: "Creator Discovery",
+    desc: "Search and shortlist creators. Verified audience data from social platforms is on the roadmap, not shipped.",
+    color: "from-[#E0402F] to-[#0ea5e9]",
+  },
 ];
 
 const FAQS = [
-  { q: "What is Instilify?", a: "Instilify is the AI-powered operating system for the creator economy. It helps brands, agencies, and creators manage campaigns, payments, contracts, analytics, and communication from one app." },
-  { q: "Is Instilify free for creators?", a: "Yes! Creators can sign up and use Instilify for free. We charge a small platform fee only when a payment is processed through our escrow system." },
-  { q: "How is this different from influencer marketplaces?", a: "Marketplaces just connect brands with creators. Instilify is a complete business OS — campaign management, contracts, escrow payments, CRM, analytics, content library, and AI tools — all in one app." },
-  { q: "Is my payment secure?", a: "Absolutely. We use bank-grade encryption and RBI-compliant escrow accounts. Your money is held securely and only released when both parties approve." },
-  { q: "Which platforms are supported?", a: "Instagram, YouTube, TikTok, Twitter/X, and more. Our AI can pull analytics from all major platforms and provide unified insights." },
-  { q: "Is it available on iOS and Android?", a: "Yes! Instilify is available on both the Apple App Store and Google Play Store. Download it today and get started in minutes." },
+  {
+    q: "What is Instilify?",
+    a: "Instilify is where brands and creators run paid collaborations end to end — campaigns, deliverables, approvals and payment — with the money held in escrow until the work is approved.",
+  },
+  {
+    q: "Is Instilify free for creators?",
+    a: "Creating a profile and applying to campaigns is free. Instilify takes a platform fee on payments processed through escrow.",
+  },
+  {
+    q: "How is this different from an influencer marketplace?",
+    a: "A marketplace introduces the two sides and steps back. Instilify holds the money: escrow is funded before work starts, released against approved milestones, and reputation is computed from deals that actually settled.",
+  },
+  {
+    q: "How are payments protected?",
+    a: "Instilify uses secure escrow workflows to protect creator-brand payments. A brand funds escrow up front, the creator can see it is funded, and money is released as milestones are approved. Cancellations settle pro-rata and disputes are reviewed before anything moves.",
+  },
+  {
+    q: "How is my account secured?",
+    a: "Security features include two-factor authentication with recovery codes, a list of signed-in devices you can revoke, and step-up verification before sensitive changes such as moving your payout account.",
+  },
+  {
+    q: "Which social platforms are supported?",
+    a: "Social platform integrations are part of our roadmap. Audience figures on profiles today are self-reported and are shown as such.",
+  },
+  {
+    q: "Is it available on iOS and Android?",
+    a: PUBLISHED
+      ? "Yes — Instilify is available on the App Store and Google Play."
+      : "Mobile apps are coming soon. Join the early access list and we will let you know when they are live.",
+  },
 ];
 
 const PLANS = [
@@ -145,7 +219,7 @@ export default function Home() {
           {/* Badge */}
           <motion.div variants={fadeUp} custom={0} className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--paper)]/[0.06] bg-[var(--paper)]/[0.03] text-sm text-[var(--paper)]/50 mb-8">
             <span className="w-2 h-2 rounded-full bg-[#E0402F] animate-pulse" />
-            Now in Public Beta — Join 50K+ Creators
+            Now in public beta
           </motion.div>
 
           {/* Logo */}
@@ -174,15 +248,6 @@ export default function Home() {
             </a>
           </motion.div>
 
-          {/* Stats */}
-          <motion.div variants={fadeUp} custom={4} className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8 max-w-3xl mx-auto">
-            {STATS.map((stat, i) => (
-              <div key={i} className="text-center">
-                <div className="text-3xl md:text-4xl font-black bg-gradient-to-r from-[#E0402F] to-[#E9A13B] bg-clip-text text-transparent">{stat.value}</div>
-                <div className="text-xs text-[var(--paper)]/25 mt-1.5 uppercase tracking-widest font-medium">{stat.label}</div>
-              </div>
-            ))}
-          </motion.div>
         </motion.div>
       </section>
 
@@ -228,7 +293,7 @@ export default function Home() {
               { step: "03", title: "Discover & Match", desc: "Brands discover creators through AI matching. Creators receive personalized campaign invites.", gradient: "from-[#B8452E] to-[#E9A13B]" },
               { step: "04", title: "Campaign & Contract", desc: "Create campaigns, set milestones, and generate smart contracts. Terms are agreed before any work begins.", gradient: "from-[#C9962F] to-[#059669]" },
               { step: "05", title: "Create & Deliver", desc: "Upload content through the Content Library. Track milestones and get real-time feedback.", gradient: "from-[#E0402F] to-[#C2331F]" },
-              { step: "06", title: "Get Paid Securely", desc: "Payment released from escrow after approval. Instant payouts to UPI, bank, or PayPal. GST invoices auto-generated.", gradient: "from-[#C77D3C] to-[#A85F2A]" },
+              { step: "06", title: "Get Paid Securely", desc: "Payment is released from escrow once the work is approved, and paid out to your registered bank account or UPI id.", gradient: "from-[#C77D3C] to-[#A85F2A]" },
             ].map((item, i) => (
               <motion.div key={i} variants={fadeUp} custom={i} className="flex gap-5 items-start p-6 rounded-2xl bg-[var(--paper)]/[0.015] border border-[var(--paper)]/[0.04] hover:border-[var(--paper)]/[0.08] transition-all group">
                 <div className={`flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br ${item.gradient} flex items-center justify-center group-hover:scale-110 transition-transform`}>
@@ -284,32 +349,30 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══ TESTIMONIALS ═══ */}
-      <section id="testimonials" className="py-28 px-6 border-t border-[var(--paper)]/[0.04]">
+      {/* ═══ WHAT THE PLATFORM ACTUALLY DOES ═══ */}
+      {/*
+        This was three invented testimonials, one of them putting words in the
+        mouth of a real company. There are no customers to quote yet, and
+        inventing them on the page that asks for trust is the worst possible
+        place to do it. What replaces them describes only what the software
+        does, which is checkable.
+      */}
+      <section id="trust" className="py-28 px-6 border-t border-[var(--paper)]/[0.04]">
         <div className="mx-auto max-w-6xl">
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={stagger} className="text-center mb-20">
-            <motion.p variants={fadeUp} custom={0} className="text-xs font-bold text-[#E0402F] tracking-[0.2em] uppercase mb-4">Testimonials</motion.p>
-            <motion.h2 variants={fadeUp} custom={1} className="text-4xl md:text-5xl font-black tracking-tight">Loved by Creators & Brands</motion.h2>
+            <motion.p variants={fadeUp} custom={0} className="text-xs font-bold text-[#E0402F] tracking-[0.2em] uppercase mb-4">How trust is built</motion.p>
+            <motion.h2 variants={fadeUp} custom={1} className="text-4xl md:text-5xl font-black tracking-tight">Built on escrow, not promises</motion.h2>
+            <motion.p variants={fadeUp} custom={2} className="mt-5 text-[var(--paper)]/40 max-w-2xl mx-auto">
+              Every claim below is something the platform does today.
+            </motion.p>
           </motion.div>
 
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={stagger} className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {TESTIMONIALS.map((t, i) => (
+            {TRUST.map((t, i) => (
               <motion.div key={i} variants={fadeUp} custom={i} className="p-7 rounded-2xl bg-[var(--paper)]/[0.02] border border-[var(--paper)]/[0.04]">
-                <div className="flex gap-0.5 mb-5">
-                  {Array.from({ length: t.rating }).map((_, j) => (
-                    <Star key={j} className="w-4 h-4 fill-[#B8452E] text-[#B8452E]" />
-                  ))}
-                </div>
-                <p className="text-[var(--paper)]/50 text-sm leading-relaxed mb-6">&ldquo;{t.text}&rdquo;</p>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#E0402F]/15 to-[#E9A13B]/15 border border-[var(--paper)]/[0.06] flex items-center justify-center text-sm font-bold text-[#E0402F]">
-                    {t.avatar}
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold">{t.name}</div>
-                    <div className="text-xs text-[var(--paper)]/25">{t.role}</div>
-                  </div>
-                </div>
+                <t.icon className="w-5 h-5 text-[#E9A13B] mb-4" />
+                <div className="text-base font-semibold mb-2">{t.title}</div>
+                <p className="text-sm text-[var(--paper)]/40 leading-relaxed">{t.desc}</p>
               </motion.div>
             ))}
           </motion.div>
