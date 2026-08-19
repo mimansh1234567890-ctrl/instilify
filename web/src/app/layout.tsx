@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+import { siteUrl } from "@/lib/site";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -24,20 +26,23 @@ export const metadata: Metadata = {
     default: "Instilify — Creator Commerce OS",
     template: "%s | Instilify",
   },
+  metadataBase: new URL(siteUrl),
   description:
-    "The AI-Powered Creator Commerce Operating System. Manage discovery, campaigns, contracts, payments, and analytics — all in one platform.",
+    "Run creator campaigns with the money held in escrow until the work is approved. Milestones, approvals, protected payouts, and reputation built from deals that actually settled.",
   keywords: [
     "influencer marketing",
     "creator economy",
     "brand partnerships",
     "campaign management",
     "escrow payments",
-    "AI matching",
-    "creator CRM",
+    "creator payments",
+    "influencer campaign management",
   ],
   openGraph: {
     title: "Instilify — Creator Commerce OS",
-    description: "The AI-Powered Creator Commerce Operating System.",
+    description:
+      "Creator campaigns with payments held in escrow until the work is approved.",
+    url: siteUrl,
     type: "website",
     locale: "en_US",
     siteName: "Instilify",
@@ -45,7 +50,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Instilify — Creator Commerce OS",
-    description: "The AI-Powered Creator Commerce Operating System.",
+    description:
+      "Creator campaigns with payments held in escrow until the work is approved.",
   },
   robots: {
     index: true,

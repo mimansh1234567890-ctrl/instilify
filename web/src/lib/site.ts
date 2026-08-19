@@ -11,6 +11,14 @@
  */
 export const PUBLISHED = false;
 
+/**
+ * The canonical origin, used for OpenGraph URLs and the sitemap.
+ *
+ * Overridable so a preview deployment does not advertise production URLs as
+ * its own canonical.
+ */
+export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://instilify.com';
+
 /** From app.json — ios.bundleIdentifier and android.package. */
 const APP_ID = 'com.instilify.app';
 
