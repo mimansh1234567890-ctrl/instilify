@@ -59,9 +59,16 @@ whole sequence needs rehearsing on a copy before it is trusted.
    affected users must have their enrolment cleared so they can re-enrol.
 4. Run `npx prisma migrate deploy`. A restore from before the last deploy is
    behind on schema.
-5. Run the integrity check — `GET /ops/integrity` — before accepting traffic.
-   It derives balances from ledger postings rather than from convenience
-   columns, so it is the check that will actually notice a torn restore.
+5. Run both checks before accepting traffic, in this order:
+   - `GET /ops/restore-check` — confirms the database is *usable*: that every
+     stored two-factor secret decrypts under the key this server holds, and
+     that no funded escrow is missing the ledger postings that explain it. A
+     mismatched key is the failure that passes every other check and locks
+     every enrolled user out of their own account.
+   - `GET /ops/integrity` — confirms the money *adds up*, derived from ledger
+     postings rather than convenience columns.
+
+   Both are staff-only and read-only.
 6. Reconcile against the payment provider for the window between the restore
    point and the incident: any payment the provider settled in that gap exists
    for them and not for us.
@@ -83,6 +90,12 @@ Neither is met today, because no mechanism exists.
 - No off-region copy
 - No documented key-custody process for `TWO_FACTOR_ENCRYPTION_KEY`
 - No reconciliation tooling for the provider gap in step 6
+
+## What is implemented
+
+`GET /ops/restore-check` exists and is tested. It is the verification half of
+this runbook — it cannot take a backup, but it will tell an operator whether the
+thing they restored is usable before they put traffic on it.
 
 ## Related
 

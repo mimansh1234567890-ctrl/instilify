@@ -4,6 +4,7 @@ import { IsString, Length } from 'class-validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperationsService } from './operations.service';
+import { RestoreCheckService } from './restore-check.service';
 import { RevenueService } from './revenue.service';
 import { Staff, StaffGuard } from './staff.guard';
 
@@ -38,6 +39,7 @@ export class OperationsController {
   constructor(
     private ops: OperationsService,
     private revenue: RevenueService,
+    private restoreCheck: RestoreCheckService,
   ) {}
 
   /**
@@ -178,5 +180,22 @@ export class OperationsController {
   @Staff('READ')
   stuckPayouts(@Query('take') take?: number) {
     return this.ops.stuckPayouts(take ? Number(take) : undefined);
+  }
+
+  /**
+   * Whether a restored database is actually usable.
+   *
+   * Run after any restore, alongside /ops/integrity. Integrity answers whether
+   * the money adds up — which a restore can pass while still being unusable,
+   * because two-factor secrets are encrypted under a key held outside the
+   * database and decryption fails closed. A mismatched key locks every enrolled
+   * user out of their own account, and nothing about the server's behaviour
+   * says so until people cannot sign in.
+   */
+  @Get('restore-check')
+  @Staff('OPERATOR')
+  @ApiOperation({ summary: 'Verify a restored database is usable, not merely present' })
+  verifyRestore() {
+    return this.restoreCheck.run();
   }
 }
