@@ -59,6 +59,26 @@ describe('money integrity detector (e2e)', () => {
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const idOf = (t: string) => JSON.parse(Buffer.from(t.split('.')[1], 'base64').toString()).sub as string;
 
+  /**
+   * Connecting a payout destination now needs a fresh step-up proof, because
+   * the route decides where money lands and an access token alone is not
+   * enough. These creators have no second factor, so the password is the
+   * factor -- the same path a real creator without 2FA takes.
+   */
+  const connectPayoutFor = async (creatorToken: string) => {
+    const proof = await http.post('/auth/step-up').set(auth(creatorToken))
+      .send({ action: 'CHANGE_PAYOUT_ACCOUNT', password: 'password123' }).expect(200);
+    return http.post('/wallet/payout/account').set(auth(creatorToken))
+      .send({
+        phone: '9888888888',
+        name: 'A Creator',
+        vpa: 'creator@upi',
+        stepUpToken: proof.body.stepUpToken,
+      })
+      .expect(201);
+  };
+
+
   const register = async (email: string, role: 'BRAND' | 'CREATOR') => {
     const res = await http.post('/auth/register')
       .send({ name: email.split('@')[0], email, password: 'password123', role }).expect(201);
@@ -200,11 +220,6 @@ describe('money integrity detector (e2e)', () => {
       0n,
     );
   }
-
-  /** A creator with a payout account, so `requestPayout` will run. */
-  const connectPayout = (creator: string) =>
-    http.post('/wallet/payout/account').set(auth(creator))
-      .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' }).expect(201);
 
   /** Every CRITICAL, whatever the invariant. */
   const criticalsAll = async () =>
@@ -690,7 +705,7 @@ describe('money integrity detector (e2e)', () => {
     it('8. payout completed', async () => {
       const deal = await fundedDeal('t8');
       await releaseOne(deal);
-      await connectPayout(deal.creator);
+      await connectPayoutFor(deal.creator);
       await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
       await deliver(transferWebhook(transfer, 'success')).expect(201);
@@ -700,7 +715,7 @@ describe('money integrity detector (e2e)', () => {
     it('9. payout failed before settling', async () => {
       const deal = await fundedDeal('t9');
       await releaseOne(deal);
-      await connectPayout(deal.creator);
+      await connectPayoutFor(deal.creator);
       await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
       await deliver(transferWebhook(transfer, 'failed')).expect(201);
@@ -710,7 +725,7 @@ describe('money integrity detector (e2e)', () => {
     it('10. payout reversed after settling', async () => {
       const deal = await fundedDeal('t10');
       await releaseOne(deal);
-      await connectPayout(deal.creator);
+      await connectPayoutFor(deal.creator);
       await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
       await deliver(transferWebhook(transfer, 'success')).expect(201);
@@ -758,8 +773,7 @@ describe('money integrity detector (e2e)', () => {
        * 285,000; the payout must refuse anything above the ledger figure.
        */
       const deal = await driftedCreator('cache-payout', 900_000n);
-      await http.post('/wallet/payout/account').set(auth(deal.creator))
-        .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' }).expect(201);
+      await connectPayoutFor(deal.creator);
 
       const res = await http.post('/wallet/payout').set(auth(deal.creator))
         .send({ amount: 900_000 });

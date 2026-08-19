@@ -3,12 +3,16 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
+import { StepUpAction, StepUpService } from '../auth/step-up.service';
 import { UserRole } from '@prisma/client';
-import { IsEmail, IsInt, IsOptional, IsPositive, IsString, Length, Matches } from 'class-validator';
+import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Length, Matches } from 'class-validator';
 import { WalletService } from './wallet.service';
 
 /** Either a bank account with IFSC, or a UPI id. Validated before it leaves. */
 class PayoutAccountDto {
+  /** Proof of a fresh re-authentication, bound to this action and this user. */
+  @IsString() @IsNotEmpty() stepUpToken: string;
+
   @IsString() @Length(6, 20) phone: string;
   @IsOptional() @IsString() @Length(2, 100) name?: string;
   @IsOptional() @IsEmail() email?: string;
@@ -61,7 +65,10 @@ class PayoutDto {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('wallet')
 export class WalletController {
-  constructor(private walletService: WalletService) {}
+  constructor(
+    private walletService: WalletService,
+    private stepUp: StepUpService,
+  ) {}
 
   @Get('balance')
   async getBalance(@Req() req: any) {
@@ -160,9 +167,27 @@ export class WalletController {
    * A DTO, not `@Body() any`: these are bank details, and the pipe rejecting
    * anything unlisted is what keeps a stray field out of the provider call.
    */
+  /**
+   * Requires a fresh step-up proof, because this decides where money goes.
+   *
+   * The route overwrites `wallet.payoutAccountId`, so anyone holding a stolen
+   * access token could point every future payout at their own bank for the
+   * fifteen minutes that token stays valid — and access tokens cannot be
+   * revoked inside that window. A second factor closes it.
+   *
+   * The proof is consumed before the provider call: a replayed one must not
+   * reach Cashfree, and a failed consume must leave the existing destination
+   * exactly as it was. No money maths, no ledger posting and no payout
+   * calculation is touched here — only who is allowed to ask.
+   */
   @Roles(UserRole.CREATOR)
   @Post('payout/account')
   async registerPayoutAccount(@Req() req: any, @Body() body: PayoutAccountDto) {
+    await this.stepUp.consume(
+      body.stepUpToken,
+      req.user.id,
+      StepUpAction.CHANGE_PAYOUT_ACCOUNT,
+    );
     return this.walletService.registerPayoutAccount(req.user.id, body);
   }
 

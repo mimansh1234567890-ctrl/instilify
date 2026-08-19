@@ -277,6 +277,40 @@ export class AuthService {
   }
 
   /**
+   * Checks a factor for step-up, without minting a session.
+   *
+   * ── The policy, and why ────────────────────────────────────────────────
+   *
+   * With two-factor on, only TOTP or a recovery code will do. Accepting a
+   * password as well would mean the strongest thing protecting the account can
+   * be removed using the weakest thing the attacker most likely already has --
+   * which is precisely the account-takeover this feature exists to stop.
+   *
+   * Without two-factor, the password is the only factor the user has, and it is
+   * strictly more than the stolen access token alone. That is the fallback, and
+   * it is deliberately not offered to accounts that have a second factor.
+   *
+   * Verification reuses TwoFactorService, so the replay claim, the lockout and
+   * one-time recovery codes all apply here exactly as they do at login.
+   */
+  async verifyStepUpFactor(
+    userId: string,
+    proof: { code?: string; recoveryCode?: string; password?: string },
+  ): Promise<void> {
+    if (await this.twoFactor.isEnabled(userId)) {
+      if (proof.recoveryCode) return this.twoFactor.consumeRecoveryCode(userId, proof.recoveryCode);
+      if (proof.code) return this.twoFactor.consumeToken(userId, proof.code);
+      throw new UnauthorizedException('Enter a code from your authenticator app or a recovery code');
+    }
+
+    if (!proof.password) throw new UnauthorizedException('Enter your password to continue');
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.passwordHash || !(await bcryptVerify(proof.password, user.passwordHash))) {
+      throw new UnauthorizedException('Incorrect password');
+    }
+  }
+
+  /**
    * Turns a pending ticket plus a second factor into a real session.
    *
    * The ticket is spent only after the factor is accepted: a wrong code should

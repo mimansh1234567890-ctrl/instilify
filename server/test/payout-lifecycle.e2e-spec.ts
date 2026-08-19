@@ -127,10 +127,25 @@ describe('payout lifecycle (e2e)', () => {
       .expect(201);
 
     // Connect somewhere to be paid.
+    //
+    // This now needs a fresh step-up proof: the route decides where money
+    // lands, and a stolen access token alone must not be able to move it.
+    // These creators have no second factor, so the password is the factor.
+    const proof = await http
+      .post('/auth/step-up')
+      .set(auth(creator))
+      .send({ action: 'CHANGE_PAYOUT_ACCOUNT', password: 'password123' })
+      .expect(200);
+
     await http
       .post('/wallet/payout/account')
       .set(auth(creator))
-      .send({ phone: '9888888888', name: 'A Creator', vpa: 'creator@upi' })
+      .send({
+        phone: '9888888888',
+        name: 'A Creator',
+        vpa: 'creator@upi',
+        stepUpToken: proof.body.stepUpToken,
+      })
       .expect(201);
 
     return { brand, creator, creatorId, campaignId, escrowId, earned: BigInt(amount) };

@@ -4,6 +4,7 @@ import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLe
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { SessionsService } from './sessions.service';
+import { StepUpAction, StepUpService } from './step-up.service';
 import { TwoFactorService } from './two-factor.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { REGISTERABLE_ROLES } from './registerable-roles';
@@ -66,6 +67,24 @@ class CompleteTwoFactorDto {
  * every session is revoked, which is the safer default for "sign out
  * everywhere".
  */
+/**
+ * Re-authenticating for one specific action.
+ *
+ * The action is required and checked against the server-side enum: a proof is
+ * only ever good for the thing the user was actually asked about.
+ */
+class StepUpDto {
+  @IsEnum(StepUpAction) action: StepUpAction;
+  @IsOptional() @IsString() code?: string;
+  @IsOptional() @IsString() recoveryCode?: string;
+  @IsOptional() @IsString() password?: string;
+}
+
+/** Disabling the second factor requires a fresh proof, not just a session. */
+class DisableTwoFactorDto {
+  @IsString() @IsNotEmpty() stepUpToken: string;
+}
+
 class RevokeOthersDto {
   @IsOptional() @IsString() refreshToken?: string;
 }
@@ -96,6 +115,7 @@ export class AuthController {
     private authService: AuthService,
     private twoFactor: TwoFactorService,
     private sessions: SessionsService,
+    private stepUp: StepUpService,
   ) {}
 
   @Post('register')
@@ -260,5 +280,38 @@ export class AuthController {
       req.user.id,
       dto.refreshToken ? hashToken(dto.refreshToken) : undefined,
     );
+  }
+
+  /**
+   * Proves the person at the keyboard is still there, for one action.
+   *
+   * An access token lives fifteen minutes and cannot be revoked inside that
+   * window — fine for reading a campaign, not for moving where money lands.
+   */
+  @Post('step-up')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Re-authenticate for a specific sensitive action' })
+  async requestStepUp(@Req() req: any, @Body() dto: StepUpDto) {
+    await this.authService.verifyStepUpFactor(req.user.id, {
+      code: dto.code,
+      recoveryCode: dto.recoveryCode,
+      password: dto.password,
+    });
+    return this.stepUp.issue(req.user.id, dto.action);
+  }
+
+  @Post('2fa/disable')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Turn two-factor off — requires a fresh step-up proof' })
+  async disableTwoFactor(@Req() req: any, @Body() dto: DisableTwoFactorDto) {
+    // Consumed before the change, so a replayed proof cannot disable twice and
+    // a failed consume leaves the factor on.
+    await this.stepUp.consume(dto.stepUpToken, req.user.id, StepUpAction.DISABLE_TWO_FACTOR);
+    await this.twoFactor.disable(req.user.id);
+    return { message: 'Two-factor authentication is off.' };
   }
 }
