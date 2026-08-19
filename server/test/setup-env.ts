@@ -10,6 +10,10 @@
 process.env.DATABASE_URL =
   process.env.E2E_DATABASE_URL ??
   'postgresql://instilify:instilify_dev_2026@localhost:5433/instilify_e2e?schema=public';
+// `directUrl` in the schema fails validation when this is unset, and the test
+// database has no pooler in front of it.
+process.env.DIRECT_DATABASE_URL = process.env.DATABASE_URL;
+
 process.env.REDIS_URL = process.env.E2E_REDIS_URL ?? 'redis://localhost:6380';
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'e2e-test-secret-not-for-production';
 process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '15m';

@@ -37,8 +37,10 @@ next statement to a different backend. So:
 - `DIRECT_DATABASE_URL` → port **5432** (direct), what `prisma migrate deploy`
   uses via `directUrl`
 
-`directUrl` falls back to `DATABASE_URL`, so plain Postgres — the development
-container and CI — needs no second variable.
+`DIRECT_DATABASE_URL` is **always required**. Prisma's `env()` has no fallback:
+an unset variable fails schema validation with P1012 before anything connects.
+On plain Postgres — the development container and CI — set it to the same value
+as `DATABASE_URL`, which is already direct.
 
 **Prepared statements must be off.** Behind a transaction pooler, the backend
 that receives a statement may never have seen its prepare. `PrismaService`

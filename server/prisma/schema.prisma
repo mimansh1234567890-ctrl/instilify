@@ -16,8 +16,10 @@ datasource db {
   /// Supabase's Supavisor (port 6543) hands back a different backend each
   /// time. This points at the direct connection (port 5432).
   ///
-  /// Falls back to DATABASE_URL, so a plain Postgres deployment — including
-  /// the development container and CI — needs no second variable.
+  /// Prisma's `env()` does not fall back: an unset variable fails schema
+  /// validation outright with P1012, before anything connects. So this must
+  /// always be defined. On plain Postgres — the development container and CI —
+  /// set it to the same value as DATABASE_URL, which is already direct.
   directUrl  = env("DIRECT_DATABASE_URL")
   extensions = [uuidOssp(map: "uuid-ossp"), pgTrgm(map: "pg_trgm")]
 }
