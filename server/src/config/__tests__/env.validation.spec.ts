@@ -36,6 +36,8 @@ const prodBase = {
   // Distinct from JWT_SECRET on purpose: reusing the signing secret would mean
   // one leak compromises both the session layer and the second factor.
   TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
+  REDIS_URL: 'redis://cache.internal:6379',
+  PUBLIC_URL: 'https://api.instilify.com',
 };
 
 describe('development', () => {

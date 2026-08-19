@@ -55,6 +55,8 @@ describe('TWO_FACTOR_ENCRYPTION_KEY validation', () => {
     S3_ACCESS_KEY_ID: 'AKIAEXAMPLE',
     S3_SECRET_ACCESS_KEY: 'secret',
     TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
+    REDIS_URL: 'redis://cache.internal:6379',
+    PUBLIC_URL: 'https://api.instilify.com',
     ...extra,
   });
 
@@ -84,5 +86,67 @@ describe('TWO_FACTOR_ENCRYPTION_KEY validation', () => {
       DATABASE_URL: 'postgresql://instilify:pw@localhost:5433/instilify',
       JWT_SECRET: STRONG,
     })).not.toThrow();
+  });
+});
+
+/**
+ * Two variables that a production server would otherwise start without, and
+ * then fail on in ways nobody would attribute to configuration.
+ */
+describe('production infrastructure that must not fall back to localhost', () => {
+  const STRONG = 'a'.repeat(48);
+  const prod = (over: Record<string, string | undefined> = {}) => {
+    const env: Record<string, string | undefined> = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pw@db.internal:5432/instilify',
+      JWT_SECRET: STRONG,
+      CASHFREE_CLIENT_ID: 'cf_client_xxx',
+      CASHFREE_CLIENT_SECRET: 'cf_secret_xxx',
+      METRICS_TOKEN: 'metrics-token',
+      CORS_ORIGIN: 'https://app.instilify.com',
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_USER: 'user',
+      SMTP_PASS: 'pass',
+      S3_BUCKET: 'instilify-prod',
+      S3_ACCESS_KEY_ID: 'AKIAEXAMPLE',
+      S3_SECRET_ACCESS_KEY: 'secret',
+      TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
+      REDIS_URL: 'redis://cache.internal:6379',
+      PUBLIC_URL: 'https://api.instilify.com',
+      ...over,
+    };
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
+    return env;
+  };
+
+  it('refuses to start without Redis', () => {
+    // It holds pending-auth tickets, step-up proofs and the login lockout —
+    // the server would start and then fail second-factor sign-ins.
+    expect(() => validateEnv(prod({ REDIS_URL: undefined }))).toThrow(/REDIS_URL is required/);
+  });
+
+  it('refuses a Redis pointed at localhost', () => {
+    expect(() => validateEnv(prod({ REDIS_URL: 'redis://localhost:6380' })))
+      .toThrow(/REDIS_URL points at localhost/);
+  });
+
+  it('refuses to start without a public URL', () => {
+    // Signed receipt and earnings-proof links are built from it.
+    expect(() => validateEnv(prod({ PUBLIC_URL: undefined }))).toThrow(/PUBLIC_URL is required/);
+  });
+
+  it('refuses a public URL pointed at localhost', () => {
+    // The failure mode is confident, signed, permanently broken links.
+    expect(() => validateEnv(prod({ PUBLIC_URL: 'http://localhost:3001' })))
+      .toThrow(/PUBLIC_URL points at localhost/);
+  });
+
+  it('refuses a public URL that is not https', () => {
+    expect(() => validateEnv(prod({ PUBLIC_URL: 'http://api.instilify.com' })))
+      .toThrow(/must be https/);
+  });
+
+  it('accepts a fully configured production environment', () => {
+    expect(() => validateEnv(prod())).not.toThrow();
   });
 });

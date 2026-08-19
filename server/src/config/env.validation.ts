@@ -131,6 +131,36 @@ export function validateEnv(config: Env): Env {
       errors.push('TWO_FACTOR_ENCRYPTION_KEY must not be the same value as JWT_SECRET');
     }
 
+    /**
+     * Redis is not a cache here.
+     *
+     * It holds pending-auth tickets, step-up proofs, password-reset OTPs and
+     * the per-account login lockout. The fallback is a localhost address, so a
+     * production server without this starts cleanly and then fails in the worst
+     * way available: sign-ins that need a second factor cannot complete, and
+     * the lockout that caps credential stuffing silently stops counting.
+     */
+    require('REDIS_URL');
+    if (config.REDIS_URL && /localhost|127\.0\.0\.1/.test(config.REDIS_URL)) {
+      errors.push('REDIS_URL points at localhost in production');
+    }
+
+    /**
+     * The origin that signed receipt and earnings-proof links are built from.
+     *
+     * Defaults to localhost, and those links are the ones a creator hands to a
+     * landlord or a lender. Without this the feature does not fail — it
+     * produces confident, signed, permanently broken URLs.
+     */
+    require('PUBLIC_URL');
+    if (config.PUBLIC_URL && /localhost|127\.0\.0\.1/.test(config.PUBLIC_URL)) {
+      errors.push('PUBLIC_URL points at localhost in production');
+    }
+    if (config.PUBLIC_URL && !/^https:\/\//.test(config.PUBLIC_URL)) {
+      // These URLs carry a signature and are shared outside the product.
+      errors.push('PUBLIC_URL must be https in production');
+    }
+
     require('S3_BUCKET');
     require('S3_ACCESS_KEY_ID');
     require('S3_SECRET_ACCESS_KEY');
