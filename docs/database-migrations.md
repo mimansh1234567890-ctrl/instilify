@@ -1,0 +1,68 @@
+# Database migrations
+
+## How they are applied
+
+`npx prisma migrate deploy` runs in CI before the end-to-end suite, and is the
+same command a deploy runs. It applies pending migrations in order and never
+generates new ones, so a deploy cannot invent schema from a drifted local
+database.
+
+There are 29 migrations. Four contain destructive statements, classified below.
+
+## The rule for destructive migrations
+
+**Take a backup immediately before, and confirm it completed.** Not the nightly
+one — one taken for this deploy, with the migration name recorded against it.
+
+This is not a general caution. Prisma migrations run outside a single
+transaction when they contain multiple statements, so a migration that drops a
+column and then fails on the next statement leaves the database in neither the
+old shape nor the new one. Forward-only recovery from that state is guesswork;
+restoring is not.
+
+See `production-backup.md` — which currently reports that no backup mechanism
+exists, so **no destructive migration should run against production data until
+that is true**.
+
+## Existing destructive migrations
+
+| Migration | Statement | Classification |
+|---|---|---|
+| `20260810011500_hash_refresh_tokens` | `DROP COLUMN IF EXISTS "token"` | **Safe.** Replaced by `tokenHash`; the plaintext column was the thing being eliminated. Dropping it is the point of the migration. |
+| `20260811020000_remove_stripe_for_cashfree` | `DROP COLUMN IF EXISTS "razorpayAccountId"` | **Safe.** Dead column from a provider that was never live. |
+| `20260816090000_verified_work_record` | `DROP TABLE "PortfolioItem"` | **Safe at the time, unsafe to repeat.** It was empty and unreferenced when written. A migration that drops a table is only ever safe against the data that existed when it was authored. |
+| `20260818140000_auth_sessions_and_2fa_storage` | `DROP TABLE IF EXISTS "Session"`, `DROP COLUMN "secret"` | **Safe.** `Session` had no code writing to it, so it could only be empty. `TwoFactor.secret` held plaintext secrets and was replaced by `secretEnc` — the plaintext was deliberately not migrated, because hashing it would have required handling it again. |
+
+## Rollback
+
+**There is no down-migration.** Prisma does not generate them, and none has been
+written by hand. The rollback path is: restore from the backup taken
+immediately before the migration, then redeploy the previous application
+version.
+
+That ordering matters. Rolling the application back without rolling the
+database back leaves old code reading a new schema, which for this codebase
+means the money spine querying columns that moved. Roll both or neither.
+
+## Writing a migration that can be rolled forward
+
+Prefer these, in order:
+
+1. **Additive only.** New nullable column, backfill, then start writing to it.
+   Two deploys, no destructive step.
+2. **Expand and contract.** Add the new shape, write to both, migrate readers,
+   and drop the old shape in a *later* release — by which point a rollback no
+   longer needs it.
+3. **Destructive in one step.** Only when the data is provably absent, and only
+   with a fresh backup. State the proof in the migration file, as
+   `20260818140000` does for `Session`.
+
+## Checking a migration before it ships
+
+- Does it drop or rename anything? If so, is the proof of safety written down?
+- Would the previous application version still run against the new schema? If
+  not, the deploy cannot be rolled back independently.
+- Does it hold a long lock? `ALTER TABLE` on a large table blocks writes, and
+  the escrow tables are the ones that must not stall.
+- Does CI's `migrate deploy` pass on a clean database? That is what the pipeline
+  proves on every push, and it is the cheapest signal available.
