@@ -25,6 +25,42 @@ const REFRESH_KEY = 'instilify.refreshToken';
  * dead network (status 0). Treating those the same is what silently signed
  * users out whenever the app opened offline.
  */
+
+/**
+ * What signing in produced. A discriminated result rather than a token object
+ * with a flag, so a caller cannot read tokens that are not there.
+ */
+export type LoginResult =
+  | { twoFactorRequired: true; pendingToken: string; expiresIn: number }
+  | { twoFactorRequired: false };
+
+export type TwoFactorStatus = {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesRemaining: number;
+};
+
+/** Only what the server will disclose — never a token or a hash. */
+export type AuthSession = {
+  id: string;
+  device: string | null;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+  current: boolean;
+};
+
+/**
+ * The actions the server will mint a proof for. Mirrors the server-side enum;
+ * anything else is refused there, so this cannot widen what is possible.
+ */
+export type StepUpAction =
+  | 'DISABLE_TWO_FACTOR'
+  | 'REGENERATE_RECOVERY_CODES'
+  | 'CHANGE_PAYOUT_ACCOUNT';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -310,22 +346,129 @@ class ApiClient {
     return data;
   }
 
-  async login(email: string, password: string) {
+  /**
+   * A correct password is no longer the whole of signing in.
+   *
+   * When the account has two-factor on, the server returns a pending ticket and
+   * *no* tokens. This used to call `setTokens(data.accessToken, ...)`
+   * regardless, storing `undefined` under the access-token key — so turning on
+   * two-factor left the app believing it was signed in while holding nothing it
+   * could authenticate with.
+   *
+   * Tokens are stored only when the server actually issued them.
+   */
+  async login(email: string, password: string): Promise<LoginResult> {
     const data = await this.request('/auth/login', {
       method: 'POST',
       body: { email, password },
     });
+
+    if (data.twoFactorRequired) {
+      return { twoFactorRequired: true, pendingToken: data.pendingToken, expiresIn: data.expiresIn };
+    }
+
     await this.setTokens(data.accessToken, data.refreshToken);
-    return data;
+    return { twoFactorRequired: false };
   }
 
-  async googleAuth(idToken: string) {
+  /**
+   * Exchanges the pending ticket and a second factor for a real session.
+   *
+   * The ticket is passed through and never stored: it is not a credential the
+   * app can use for anything, and keeping it would only widen the window in
+   * which a captured one is useful.
+   */
+  async completeTwoFactor(
+    pendingToken: string,
+    proof: { code?: string; recoveryCode?: string },
+  ): Promise<void> {
+    const data = await this.request('/auth/2fa/complete', {
+      method: 'POST',
+      body: { pendingToken, ...proof },
+    });
+    await this.setTokens(data.accessToken, data.refreshToken);
+  }
+
+  // ── Account security ───────────────────────────────────────────────────
+
+  twoFactorStatus(): Promise<TwoFactorStatus> {
+    return this.request('/auth/2fa');
+  }
+
+  /** Returns the secret once. It is never retrievable again. */
+  beginTwoFactorEnrolment(): Promise<{ secret: string; uri: string }> {
+    return this.request('/auth/2fa/enroll', { method: 'POST' });
+  }
+
+  /** Turns the factor on, and returns the recovery codes once. */
+  confirmTwoFactorEnrolment(code: string): Promise<{ recoveryCodes: string[] }> {
+    return this.request('/auth/2fa/verify-enrollment', { method: 'POST', body: { code } });
+  }
+
+  /**
+   * Re-authenticates for one specific action.
+   *
+   * The action is part of the proof: one obtained to disable two-factor cannot
+   * move a payout account, because the person only agreed to the first.
+   */
+  stepUp(
+    action: StepUpAction,
+    proof: { code?: string; recoveryCode?: string; password?: string },
+  ): Promise<{ stepUpToken: string; expiresAt: string }> {
+    return this.request('/auth/step-up', { method: 'POST', body: { action, ...proof } });
+  }
+
+  disableTwoFactor(stepUpToken: string): Promise<{ message: string }> {
+    return this.request('/auth/2fa/disable', { method: 'POST', body: { stepUpToken } });
+  }
+
+  regenerateRecoveryCodes(stepUpToken: string): Promise<{ success: boolean; recoveryCodes: string[] }> {
+    return this.request('/auth/2fa/recovery-codes/regenerate', {
+      method: 'POST',
+      body: { stepUpToken },
+    });
+  }
+
+  sessions(refreshToken?: string): Promise<AuthSession[]> {
+    // The current device is identified by the token it holds, not by position.
+    const query = refreshToken ? `?refreshToken=${encodeURIComponent(refreshToken)}` : '';
+    return this.request(`/auth/sessions${query}`);
+  }
+
+  revokeSession(id: string): Promise<{ message: string }> {
+    return this.request(`/auth/sessions/${id}/revoke`, { method: 'POST' });
+  }
+
+  revokeOtherSessions(refreshToken?: string): Promise<{ revoked: number }> {
+    return this.request('/auth/sessions/revoke-others', {
+      method: 'POST',
+      body: refreshToken ? { refreshToken } : {},
+    });
+  }
+
+  /** The refresh token, so the current session can be identified server-side. */
+  currentRefreshToken(): string | null {
+    return this.refreshToken;
+  }
+
+  /** Google proves identity; it does not satisfy a configured second factor. */
+  async googleAuth(idToken: string): Promise<LoginResult & { isNew?: boolean }> {
     const data = await this.request('/auth/google', {
       method: 'POST',
       body: { idToken },
     });
+
+    if (data.twoFactorRequired) {
+      return {
+        twoFactorRequired: true,
+        pendingToken: data.pendingToken,
+        expiresIn: data.expiresIn,
+        isNew: data.isNew,
+      };
+    }
+
     await this.setTokens(data.accessToken, data.refreshToken);
-    return data;
+    return { twoFactorRequired: false, isNew: data.isNew };
   }
 
   // ── Password reset ──

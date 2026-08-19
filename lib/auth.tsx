@@ -3,6 +3,11 @@ import { ApiError, api } from './api';
 import { getItem, setItem, removeItem } from './storage';
 import { registerForPush, type PushRegistration } from './push';
 
+/** Signing in either produced a session or still owes a second factor. */
+export type SignInResult =
+  | { twoFactorRequired: true; pendingToken: string }
+  | { twoFactorRequired: false };
+
 export type Role = 'CREATOR' | 'BRAND';
 
 export const DEFAULT_BIO = 'Building something great on Instilify ✨';
@@ -46,9 +51,10 @@ type AuthState = {
    * Null until registration has been attempted.
    */
   pushState: PushRegistration | null;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<SignInResult>;
+  completeTwoFactor: (pendingToken: string, proof: { code?: string; recoveryCode?: string }) => Promise<void>;
   signUp: (name: string, email: string, password: string, role: Role) => Promise<void>;
-  googleAuth: (idToken: string) => Promise<{ isNew: boolean }>;
+  googleAuth: (idToken: string) => Promise<{ twoFactorRequired: boolean; pendingToken?: string; isNew: boolean }>;
   signOut: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
   completeProfileSetup: () => Promise<void>;
@@ -188,10 +194,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  /**
+   * Establishes a session, or reports that one is still owed a second factor.
+   *
+   * The pending case must return before `getMe`: there is no session yet, so
+   * that call would fail, and treating it as a signed-in user is exactly the
+   * bug that made enabling two-factor lock people out of the app.
+   */
+  const signIn = useCallback(async (email: string, password: string): Promise<SignInResult> => {
     setLoading(true);
     try {
-      await api.login(email, password);
+      const result = await api.login(email, password);
+      if (result.twoFactorRequired) {
+        return { twoFactorRequired: true, pendingToken: result.pendingToken };
+      }
       const me = await api.getMe();
       setUser(me);
       const complete = checkProfileComplete(me);
@@ -199,10 +215,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await setItem(USER_CACHE_KEY, JSON.stringify(me));
       if (complete) await setItem(PROFILE_KEY, 'true');
       attachPush();
+      return { twoFactorRequired: false };
     } finally {
       setLoading(false);
     }
   }, [attachPush]);
+
+  /**
+   * Finishes a sign-in that was waiting on a second factor.
+   *
+   * The ticket is handed straight to the API and never stored here; it is not
+   * a credential this app can use for anything else.
+   */
+  const completeTwoFactor = useCallback(
+    async (pendingToken: string, proof: { code?: string; recoveryCode?: string }) => {
+      setLoading(true);
+      try {
+        await api.completeTwoFactor(pendingToken, proof);
+        const me = await api.getMe();
+        setUser(me);
+        const complete = checkProfileComplete(me);
+        setHasProfile(complete);
+        await setItem(USER_CACHE_KEY, JSON.stringify(me));
+        if (complete) await setItem(PROFILE_KEY, 'true');
+        attachPush();
+      } finally {
+        setLoading(false);
+      }
+    },
+    [attachPush],
+  );
 
   const signUp = useCallback(async (name: string, email: string, password: string, role: Role) => {
     setLoading(true);
@@ -222,6 +264,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const result = await api.googleAuth(idToken);
+      if (result.twoFactorRequired) {
+        // Google proves identity; it does not satisfy a configured factor.
+        return { twoFactorRequired: true as const, pendingToken: result.pendingToken, isNew: false };
+      }
       const me = await api.getMe();
       setUser(me);
       const complete = checkProfileComplete(me);
@@ -229,7 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await setItem(USER_CACHE_KEY, JSON.stringify(me));
       if (!result.isNew && complete) await setItem(PROFILE_KEY, 'true');
       attachPush();
-      return { isNew: result.isNew };
+      return { twoFactorRequired: false as const, isNew: Boolean(result.isNew) };
     } finally {
       setLoading(false);
     }
@@ -294,8 +340,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, ready, hasOnboarded, hasProfile, loading, pushState, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser }),
-    [user, ready, hasOnboarded, hasProfile, loading, pushState, signIn, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser]
+    () => ({ user, ready, hasOnboarded, hasProfile, loading, pushState, signIn, completeTwoFactor, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser }),
+    [user, ready, hasOnboarded, hasProfile, loading, pushState, signIn, completeTwoFactor, signUp, googleAuth, signOut, completeOnboarding, completeProfileSetup, updateUser, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

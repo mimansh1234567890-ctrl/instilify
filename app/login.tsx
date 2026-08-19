@@ -82,7 +82,23 @@ export default function LoginScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await signIn(trimmed, password);
+      const result = await signIn(trimmed, password);
+
+      /**
+       * A correct password is not the whole sign-in when the account has a
+       * second factor. There is no session yet, so celebrating here would be a
+       * success animation for something that has not happened — and the router
+       * would push into an app the user cannot load.
+       */
+      if (result.twoFactorRequired) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        router.push({
+          pathname: '/two-factor-challenge',
+          params: { pendingToken: result.pendingToken },
+        });
+        return;
+      }
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('success', 'Welcome back!', 'Signed in successfully');
     } catch (err: any) {
