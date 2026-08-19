@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { api, type TwoFactorStatus } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { getBiometricType, isBiometricAvailable, setBiometricEnabled, isBiometricEnabled } from '@/lib/biometric';
 
@@ -32,9 +32,26 @@ export default function SecuritySettingsScreen() {
   const router = useRouter();
   const { signOut } = useAuth();
 
+  // `null` means "not answered yet", which is different from "off" and has to
+  // stay different: showing "off" while the request is in flight tells someone
+  // their account is unprotected when it may not be.
+  const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
+  const [twoFactorError, setTwoFactorError] = useState(false);
+
   const [biometric, setBiometric] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const loadTwoFactor = useCallback(async () => {
+    setTwoFactorError(false);
+    try {
+      setTwoFactor(await api.twoFactorStatus());
+    } catch {
+      // Left as an error rather than defaulting to a value: a wrong answer
+      // here is worse than no answer.
+      setTwoFactorError(true);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (!(await isBiometricAvailable())) return;
@@ -46,7 +63,8 @@ export default function SecuritySettingsScreen() {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadTwoFactor();
+  }, [load, loadTwoFactor]);
 
   const toggleBiometric = async (next: boolean) => {
     setBiometric(next);
@@ -126,17 +144,62 @@ export default function SecuritySettingsScreen() {
           </Text>
         </View>
 
-        {/* Two-factor, sessions and login history are deliberately absent.
-            The models exist and nothing writes to them, so anything shown here
-            would be invented — and inventing reassurance on a security screen
-            is the one place it does real harm. */}
-        <Text style={s.sectionTitle}>Not available yet</Text>
+        {/* Read from GET /auth/2fa. Until that call returns, this says it is
+            still loading rather than guessing at "off" — a security page that
+            briefly claims the account is unprotected is its own kind of lie. */}
+        <Text style={s.sectionTitle}>Two-factor authentication</Text>
         <View style={s.group}>
-          <Text style={s.empty}>
-            Two-factor authentication, signed-in device management and login history are not built.
-            They are left off this screen rather than shown with placeholder data, because a
-            security page that says more than it knows is worse than one that says less.
-          </Text>
+          {twoFactor === null ? (
+            <View style={s.rowBetween}>
+              <Text style={s.empty}>Checking…</Text>
+              <ActivityIndicator size="small" color={palette.textMuted} />
+            </View>
+          ) : twoFactorError ? (
+            <View>
+              <Text style={s.empty}>
+                Could not load your two-factor status. This does not change your account.
+              </Text>
+              <TouchableOpacity onPress={loadTwoFactor} accessibilityRole="button">
+                <Text style={s.link}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <View style={s.rowBetween}>
+                <View style={s.flexOne}>
+                  <Text style={s.rowTitle}>
+                    {twoFactor.enabled ? 'On' : 'Off'}
+                  </Text>
+                  <Text style={s.rowDesc}>
+                    {twoFactor.enabled
+                      ? 'Signing in asks for a code from your authenticator app.'
+                      : 'Add a code from your phone on top of your password.'}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={twoFactor.enabled ? 'shield-checkmark' : 'shield-outline'}
+                  size={22}
+                  color={twoFactor.enabled ? palette.mint : palette.textMuted}
+                />
+              </View>
+
+              {!twoFactor.enabled ? (
+                <TouchableOpacity
+                  style={s.action}
+                  onPress={() => router.push('/two-factor-setup')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Turn on two-factor authentication"
+                >
+                  <Text style={s.actionText}>Turn on two-factor</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={s.empty}>
+                  Turning it off and replacing your recovery codes are not built into this screen
+                  yet. Both work through the API and land here next.
+                </Text>
+              )}
+            </>
+          )}
         </View>
 
         <Text style={s.sectionTitle}>Danger zone</Text>
@@ -158,6 +221,17 @@ export default function SecuritySettingsScreen() {
 }
 
 const s = StyleSheet.create({
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  flexOne: { flex: 1 },
+  link: { color: palette.blue, fontSize: 14, fontWeight: '500', marginTop: spacing.sm },
+  action: {
+    marginTop: spacing.md,
+    backgroundColor: palette.blue,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  actionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   container: { flex: 1, backgroundColor: palette.bg },
   header: {
     flexDirection: 'row',
