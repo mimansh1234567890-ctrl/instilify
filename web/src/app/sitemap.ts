@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/site";
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const updated = new Date();
-  return ["", "/features", "/security", "/pricing", "/about"].map((path) => ({
+  return ["", "/features", "/security", "/pricing", "/about", "/privacy", "/terms", "/support"].map((path) => ({
     url: `${siteUrl}${path}`,
     lastModified: updated,
     changeFrequency: "monthly" as const,

@@ -63,6 +63,9 @@ export function PageShell({
             <Link href="/security" className="hover:text-[var(--paper)]/70 transition-colors">Security</Link>
             <Link href="/pricing" className="hover:text-[var(--paper)]/70 transition-colors">Pricing</Link>
             <Link href="/about" className="hover:text-[var(--paper)]/70 transition-colors">About</Link>
+            <Link href="/privacy" className="hover:text-[var(--paper)]/70 transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:text-[var(--paper)]/70 transition-colors">Terms</Link>
+            <Link href="/support" className="hover:text-[var(--paper)]/70 transition-colors">Support</Link>
           </div>
         </div>
       </footer>
