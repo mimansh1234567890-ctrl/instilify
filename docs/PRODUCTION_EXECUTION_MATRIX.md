@@ -1,6 +1,6 @@
 # Production execution matrix
 
-**HEAD:** `2c37aef` · 15 August 2026
+**HEAD:** `5ec9835` · 20 August 2026
 
 Status vocabulary, used strictly:
 
@@ -46,6 +46,48 @@ Status vocabulary, used strictly:
 | **Cashfree order/webhook/payout** | **UNVERIFIED** | script ready, refuses to fake | **credentials** | **P0** |
 | **Checkout sheet** | **NOT BUILT** | — | **credentials + SDK decision** | **P0** |
 | Post-checkout pending→funded | VERIFIED | 5 live | — | done |
+
+## Account security
+
+Added after this matrix was first written. Everything here is exercised by
+automated tests on every push, and three of the guards are mutation-tested —
+the enforcement was removed and the suite failed, which is what distinguishes a
+test that proves a protection from one that exercises a happy path.
+
+| Feature | State | Test | Blocker | Priority |
+|---|---|---|---|---|
+| TOTP enrolment, verification, replay protection | VERIFIED | 20 unit + 14 e2e | — | done |
+| Recovery codes, hashed and single-use | VERIFIED | e2e, concurrent double-spend | — | done |
+| Pending-auth (no session before second factor) | VERIFIED | e2e, replay rejected | — | done |
+| Google OAuth cannot bypass 2FA | VERIFIED | e2e + mutation-tested | — | done |
+| Sessions, listing and revocation | VERIFIED | 16 e2e | — | done |
+| Deliberate revocation ≠ stolen-token replay | VERIFIED | e2e, revokedReason | — | done |
+| Step-up, action-bound and single-use | VERIFIED | 17 e2e + mutation-tested | — | done |
+| Payout-account change requires step-up | VERIFIED | e2e + mutation-tested | — | done |
+| Recovery-code regeneration behind step-up | VERIFIED | 14 e2e + mutation-tested | — | done |
+| Two-factor secrets encrypted at rest | VERIFIED | 11 unit, fails closed | — | done |
+| Security UX (setup, disable, sessions, prompts) | VERIFIED | mobile suite | — | done |
+| **Passkeys** | **NOT BUILT** | — | **verified domain + AASA + assetlinks + signing** | deferred |
+
+## Infrastructure
+
+| Item | State | Evidence | Blocker | Priority |
+|---|---|---|---|---|
+| CI — API, mobile, web | VERIFIED | green on every push | — | done |
+| P0 gate | VERIFIED | 10/10 runs, 104/104 each | — | done |
+| Boot-time env validation | VERIFIED | 47 unit; refuses to start on a gap | — | done |
+| Deploy preflight (shape, pre-migration) | VERIFIED | 9 unit; connects to nothing | — | done |
+| Backup + restore tooling | VERIFIED | dev restore, row counts + ledger sum 0 | — | done |
+| Restore verification endpoints | VERIFIED | 6 e2e; catches mismatched key | — | done |
+| Supabase client configuration | VERIFIED | 13 unit, pooled and direct | — | done |
+| Container image | ENG-COMPLETE | `server/Dockerfile`, non-root, healthcheck | **no host chosen** | P0 |
+| **Supabase project** | **DEPLOY-BLOCKED** | none created | **account** | **P0** |
+| **Point-in-time recovery** | **DEPLOY-BLOCKED** | paid plan; not enabled | **Supabase plan** | **P0** |
+| **Production restore rehearsal** | **UNVERIFIED** | only the dev database has been restored | **Supabase project** | **P0** |
+| **Scheduled backups** | **DEPLOY-BLOCKED** | scripts ready, nothing runs them | **deployed environment** | **P0** |
+| **Off-machine dump storage** | **DEPLOY-BLOCKED** | dumps write locally | **deployed environment** | P1 |
+| **Mobile signing** | **DEPLOY-BLOCKED** | prebuild works; no credentials | **Apple + Google accounts** | **P0** |
+| Marketing website | VERIFIED | 13 routes build; claims audited | — | done |
 
 ## Platform
 

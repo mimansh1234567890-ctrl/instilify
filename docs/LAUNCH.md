@@ -113,18 +113,32 @@ docker run --rm --env-file .env <image> npm run migrate:deploy
 # only then roll out the new image
 ```
 
-Any container host works. Required environment — the server **refuses to boot**
-in production without them, which is deliberate:
+Any container host works. **No host has been chosen yet** — the image is ready,
+nothing runs it.
+
+Required environment — the server **refuses to boot** in production without
+them, which is deliberate:
 
 ```
-DATABASE_URL          (not localhost)
-JWT_SECRET            (≥32 chars, not a dev placeholder)
-CORS_ORIGIN           (explicit, no localhost)
+DATABASE_URL                 (pooled; not localhost)
+DIRECT_DATABASE_URL          (direct; migrations only — see §3a)
+JWT_SECRET                   (≥32 chars, not a dev placeholder)
+TWO_FACTOR_ENCRYPTION_KEY    (≥32 chars, and NOT the same as JWT_SECRET)
+REDIS_URL                    (not localhost)
+PUBLIC_URL                   (https; signed receipt and earnings-proof links)
+SENTRY_DSN                   (https)
+CORS_ORIGIN                  (explicit, no localhost)
 CASHFREE_CLIENT_ID / CASHFREE_CLIENT_SECRET
 METRICS_TOKEN
 SMTP_HOST / SMTP_USER / SMTP_PASS
 S3_BUCKET / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY   (S3_ENDPOINT not localhost)
 ```
+
+Run `npm run preflight` before `migrate:deploy`. It checks the shape of all of
+the above — including the two database URLs being the right way round — without
+connecting to anything, so it can run before credentials are mounted. It exits
+non-zero rather than letting the migration, which is the irreversible step,
+touch a misconfigured database.
 
 That list is enforced in `src/config/env.validation.ts`. It is worth knowing
 what it buys you: a production server with no SMTP credentials **will not
@@ -135,6 +149,76 @@ disk and vanish on the next deploy.
 `GET /api/health/ready` checks Postgres and Redis; point the load balancer at
 it. `GET /api/health/live` is the container healthcheck and does not touch
 either.
+
+---
+
+## 3a. Supabase — the two URLs, and the plan that matters
+
+Supabase is the chosen Postgres. **No project exists yet.** Creating one is
+about ten minutes; two things about it will bite silently if got wrong, and both
+are already handled in code.
+
+**Two connection strings, not one.** Supavisor serves the pooled connection on
+**6543** in transaction mode. Migrations cannot run through it — they need a
+session that survives between statements, and a transaction pooler hands the
+next one to a different backend.
+
+```
+DATABASE_URL          → port 6543   the application
+DIRECT_DATABASE_URL   → port 5432   prisma migrate deploy
+```
+
+`DIRECT_DATABASE_URL` is **always required**, even on a plain Postgres with no
+pooler — Prisma's `env()` has no fallback and fails schema validation with
+P1012 when it is unset. On plain Postgres, set it to the same value as
+`DATABASE_URL`.
+
+Prepared statements are turned off automatically behind the pooler:
+`PrismaService` detects port 6543 (or an explicit `pgbouncer=true`), sets
+`pgbouncer=true`, and drops `connection_limit` to 1 because the pooler *is* the
+pool. Getting this wrong does not fail at startup — it produces intermittent
+"prepared statement already exists" under load.
+
+**Point-in-time recovery is a paid-plan feature.** The lower tiers take daily
+backups only, which is the same recovery point the existing logical dumps
+already give. **Choosing Supabase does not by itself close the PITR gap.**
+Confirm PITR is enabled on the project before it holds real money — a daily
+backup means up to 24 hours of settled payments at risk, and there is no
+acceptable answer to a creator asking where a released payout went.
+
+---
+
+## 3b. Restore readiness — before the first real rupee
+
+The tooling exists and has been exercised. What has not happened is a rehearsal
+against anything production-like.
+
+- `server/scripts/backup.sh` — `pg_dump` in custom format, self-verified,
+  retention pruning.
+- `server/scripts/restore.sh` — refuses to run without an explicit
+  `RESTORE_TARGET_URL`, so it cannot overwrite the wrong database.
+- `GET /ops/restore-check` and `GET /ops/integrity` — run both, in that order,
+  before putting traffic on a restored database.
+
+Full procedure and the recorded dev-database rehearsal: `DISASTER_RECOVERY.md`.
+
+**What you have to do:**
+
+1. Rehearse a restore into a fresh Supabase database, not the development one.
+2. Run both endpoints against it and keep the output.
+3. Schedule `backup.sh` somewhere that runs — there is no deployed environment
+   for cron today, so nothing is running on a schedule.
+4. Ship dumps off-machine. They currently write locally, which is the same
+   single-disk failure the backup exists to survive.
+
+**`TWO_FACTOR_ENCRYPTION_KEY` custody.** Two-factor secrets are AES-256-GCM
+ciphertext under this key, it lives outside the database on purpose, and
+decryption fails closed. **A restore into an environment holding a different key
+locks every enrolled user out of their own account** — row counts will match,
+the ledger will still sum to zero, and nothing will say otherwise until people
+cannot sign in. Back the key up separately from the database, record which key
+was in force from when, and note that there is no rotation mechanism: changing
+it orphans every enrolment.
 
 ---
 
