@@ -36,5 +36,20 @@
       },
       "channel": "production"
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "_comment": "appleId, ascAppId and appleTeamId are filled in from a real Apple Developer account. Left empty deliberately: a placeholder here would fail at upload rather than at configuration, which is the more expensive place to find out.",
+        "appleId": "",
+        "ascAppId": "",
+        "appleTeamId": ""
+      },
+      "android": {
+        "_comment": "serviceAccountKeyPath points at a Google Play service-account JSON, which is a secret and must never be committed. Provide it locally or through EAS secrets.",
+        "serviceAccountKeyPath": "",
+        "track": "internal"
+      }
+    }
   }
 }

@@ -66,6 +66,13 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "legal": {
+        "privacy": "https://instilify.com/privacy",
+        "terms": "https://instilify.com/terms",
+        "support": "https://instilify.com/support"
+      }
     }
   }
 }
