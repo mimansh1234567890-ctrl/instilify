@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -11,6 +11,8 @@ import * as Haptics from 'expo-haptics';
 
 import { alpha, gradients, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { StepUpPrompt } from '@/components/StepUpPrompt';
+import { messageFor, withStepUp, type StepUpInput } from '@/lib/stepUp';
 import { showToast } from '@/components/Toast';
 
 /**
@@ -35,6 +37,19 @@ export default function PayoutAccountScreen() {
   const [ifsc, setIfsc] = useState('');
   const [vpa, setVpa] = useState('');
   const [saving, setSaving] = useState(false);
+  const [prompt, setPrompt] = useState(false);
+  const [promptError, setPromptError] = useState<string | null>(null);
+  /** Which factor to ask for comes from the account's real state. */
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+
+  useEffect(() => {
+    // Which factor is acceptable is the server's policy; the screen asks for
+    // the right one rather than offering an option that will be refused.
+    api
+      .twoFactorStatus()
+      .then((status) => setTwoFactorEnabled(status.enabled))
+      .catch(() => undefined);
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const phoneOk = /^\d{10}$/.test(phone.replace(/\D/g, ''));
@@ -42,24 +57,49 @@ export default function PayoutAccountScreen() {
   const upiOk = VPA_RE.test(vpa.trim());
   const valid = phoneOk && (method === 'bank' ? bankOk : upiOk);
 
-  const submit = async () => {
+  /**
+   * Details are validated first, then confirmed, then sent.
+   *
+   * The confirmation is not decoration: this is the one request that changes
+   * where a creator's money arrives, and an access token lives fifteen minutes
+   * and cannot be revoked inside that window. Asking before the request means a
+   * stolen session is not enough on its own.
+   */
+  const submit = () => {
     if (!valid || saving) return;
     setError(null);
+    setPromptError(null);
+    setPrompt(true);
+  };
+
+  const confirmAndSave = async (input: StepUpInput) => {
+    if (saving) return;
     setSaving(true);
+    setPromptError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      await api.registerPayoutAccount({
-        phone: phone.replace(/\D/g, ''),
-        ...(method === 'bank'
-          ? { bankAccount: bankAccount.trim(), ifsc: ifsc.trim().toUpperCase() }
-          : { vpa: vpa.trim() }),
-      });
+      // The proof is obtained and spent inside this call. Nothing keeps it: it
+      // is single-use server-side, so holding one could only widen the window
+      // in which a captured proof is worth something.
+      await withStepUp('CHANGE_PAYOUT_ACCOUNT', input, (stepUpToken) =>
+        api.registerPayoutAccount({
+          phone: phone.replace(/\D/g, ''),
+          ...(method === 'bank'
+            ? { bankAccount: bankAccount.trim(), ifsc: ifsc.trim().toUpperCase() }
+            : { vpa: vpa.trim() }),
+          stepUpToken,
+        }),
+      );
+      // Only now, after the server confirmed it.
+      setPrompt(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('success', 'Payout account saved', 'You can withdraw now.');
       router.back();
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setError(err instanceof Error ? err.message : 'Could not save that. Try again.');
+      // Stays open so the person can retry the factor without retyping their
+      // bank details, and the existing destination is untouched.
+      setPromptError(messageFor(err));
     } finally {
       setSaving(false);
     }
@@ -159,6 +199,24 @@ export default function PayoutAccountScreen() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {prompt ? (
+        <StepUpPrompt
+          visible
+          action="CHANGE_PAYOUT_ACCOUNT"
+          twoFactorEnabled={twoFactorEnabled}
+          submitting={saving}
+          error={promptError}
+          title="Confirm it’s you"
+          description="This changes where every future payout is sent. Confirm before we save it."
+          confirmLabel="Confirm and save"
+          onSubmit={confirmAndSave}
+          onCancel={() => {
+            setPrompt(false);
+            setPromptError(null);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

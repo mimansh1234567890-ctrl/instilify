@@ -696,6 +696,12 @@ class ApiClient {
     bankAccount?: string;
     ifsc?: string;
     vpa?: string;
+    /**
+     * Required. This route decides where every future payout lands, so a
+     * stolen access token alone must not be able to move it — the server
+     * refuses without a fresh proof bound to CHANGE_PAYOUT_ACCOUNT.
+     */
+    stepUpToken: string;
   }) {
     return this.request('/wallet/payout/account', { method: 'POST', body: details });
   }
