@@ -202,6 +202,23 @@ export default function SecuritySettingsScreen() {
           )}
         </View>
 
+        {/* Counted from the list the server returns, never remembered. */}
+        <Text style={s.sectionTitle}>Signed-in devices</Text>
+        <View style={s.group}>
+          <Text style={s.empty}>
+            See everything currently signed in to your account, and sign out anything you do not
+            recognise.
+          </Text>
+          <TouchableOpacity
+            style={s.action}
+            onPress={() => router.push('/sessions')}
+            accessibilityRole="button"
+            accessibilityLabel="Manage signed-in devices"
+          >
+            <Text style={s.actionText}>Manage devices</Text>
+          </TouchableOpacity>
+        </View>
+
         <Text style={s.sectionTitle}>Danger zone</Text>
         <TouchableOpacity
           onPress={confirmDelete}
