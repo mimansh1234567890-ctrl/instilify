@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
-import { api, type TwoFactorStatus } from '@/lib/api';
+import { api, type StepUpAction, type TwoFactorStatus } from '@/lib/api';
+import { StepUpPrompt } from '@/components/StepUpPrompt';
+import { messageFor, withStepUp, type StepUpInput } from '@/lib/stepUp';
 import { useAuth } from '@/lib/auth';
 import { getBiometricType, isBiometricAvailable, setBiometricEnabled, isBiometricEnabled } from '@/lib/biometric';
 
@@ -38,6 +41,13 @@ export default function SecuritySettingsScreen() {
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
   const [twoFactorError, setTwoFactorError] = useState(false);
 
+  /** Which sensitive action is awaiting confirmation, if any. */
+  const [prompt, setPrompt] = useState<StepUpAction | null>(null);
+  const [promptBusy, setPromptBusy] = useState(false);
+  const [promptError, setPromptError] = useState<string | null>(null);
+  /** Held only until the user says they have written them down. */
+  const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
+
   const [biometric, setBiometric] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -65,6 +75,43 @@ export default function SecuritySettingsScreen() {
     load();
     loadTwoFactor();
   }, [load, loadTwoFactor]);
+
+  /**
+   * Runs the confirmed action, and only then changes what the screen claims.
+   *
+   * Nothing is applied optimistically: disabling two-factor optimistically
+   * would tell someone their account is unprotected before the server agreed,
+   * and if the call then failed they would be looking at a lie in the direction
+   * that matters most.
+   */
+  const runPrompted = useCallback(
+    async (input: StepUpInput) => {
+      if (!prompt || promptBusy) return;
+      setPromptBusy(true);
+      setPromptError(null);
+      try {
+        if (prompt === 'DISABLE_TWO_FACTOR') {
+          await withStepUp(prompt, input, (token) => api.disableTwoFactor(token));
+          setPrompt(null);
+          // Refetched, never assumed.
+          await loadTwoFactor();
+          showToast('success', 'Two-factor is off', 'Signing in now needs only your password.');
+        } else if (prompt === 'REGENERATE_RECOVERY_CODES') {
+          const result = await withStepUp(prompt, input, (token) =>
+            api.regenerateRecoveryCodes(token),
+          );
+          setPrompt(null);
+          setFreshCodes(result.recoveryCodes);
+          await loadTwoFactor();
+        }
+      } catch (err) {
+        setPromptError(messageFor(err));
+      } finally {
+        setPromptBusy(false);
+      }
+    },
+    [loadTwoFactor, prompt, promptBusy],
+  );
 
   const toggleBiometric = async (next: boolean) => {
     setBiometric(next);
@@ -193,10 +240,24 @@ export default function SecuritySettingsScreen() {
                   <Text style={s.actionText}>Turn on two-factor</Text>
                 </TouchableOpacity>
               ) : (
-                <Text style={s.empty}>
-                  Turning it off and replacing your recovery codes are not built into this screen
-                  yet. Both work through the API and land here next.
-                </Text>
+                <>
+                  <TouchableOpacity
+                    style={s.actionQuiet}
+                    onPress={() => setPrompt('REGENERATE_RECOVERY_CODES')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Replace your recovery codes"
+                  >
+                    <Text style={s.actionQuietText}>Replace recovery codes</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={s.actionQuiet}
+                    onPress={() => setPrompt('DISABLE_TWO_FACTOR')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Turn off two-factor authentication"
+                  >
+                    <Text style={s.actionDanger}>Turn off two-factor</Text>
+                  </TouchableOpacity>
+                </>
               )}
             </>
           )}
@@ -233,6 +294,81 @@ export default function SecuritySettingsScreen() {
           settled — leaving with an unreleased payment would strand it.
         </Text>
       </ScrollView>
+
+      {prompt ? (
+        <StepUpPrompt
+          visible
+          action={prompt}
+          twoFactorEnabled={Boolean(twoFactor?.enabled)}
+          submitting={promptBusy}
+          error={promptError}
+          title={
+            prompt === 'DISABLE_TWO_FACTOR'
+              ? 'Turn off two-factor?'
+              : 'Replace your recovery codes?'
+          }
+          description={
+            prompt === 'DISABLE_TWO_FACTOR'
+              ? 'This removes an extra layer of protection. Anyone with your password will be able to sign in.'
+              : 'Your previous recovery codes will stop working immediately, and the new ones are shown only once.'
+          }
+          confirmLabel={prompt === 'DISABLE_TWO_FACTOR' ? 'Turn off two-factor' : 'Replace codes'}
+          onSubmit={runPrompted}
+          onCancel={() => {
+            setPrompt(null);
+            setPromptError(null);
+          }}
+        />
+      ) : null}
+
+      {/* Held in memory only, and gone the moment the person says they are
+          saved. Nothing writes them anywhere, so reopening cannot show them. */}
+      {freshCodes ? (
+        <Modal visible transparent animationType="fade">
+          <View style={s.codesBackdrop}>
+            <View style={s.codesSheet}>
+              <Text style={s.codesTitle} accessibilityRole="header">
+                Your new recovery codes
+              </Text>
+              <Text style={s.codesCopy}>
+                Save these now. We keep only a hash, so they cannot be shown again. Your previous
+                codes no longer work.
+              </Text>
+
+              <View style={s.codesBox}>
+                {freshCodes.map((c) => (
+                  <Text key={c} selectable style={s.code}>
+                    {c}
+                  </Text>
+                ))}
+              </View>
+              {/* Length of what the server returned, never a stored count. */}
+              <Text style={s.codesNote}>{freshCodes.length} codes. Each works once.</Text>
+
+              <TouchableOpacity
+                style={s.action}
+                onPress={async () => {
+                  await Clipboard.setStringAsync(freshCodes.join('\n'));
+                  showToast('success', 'Copied', 'Store them somewhere only you can reach.');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Copy all recovery codes"
+              >
+                <Text style={s.actionText}>Copy all codes</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={s.actionQuiet}
+                onPress={() => setFreshCodes(null)}
+                accessibilityRole="button"
+                accessibilityLabel="I have saved my recovery codes"
+              >
+                <Text style={s.actionQuietText}>I’ve saved them</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -249,6 +385,16 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   actionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  actionQuiet: { paddingVertical: 12, marginTop: spacing.xs },
+  actionQuietText: { color: palette.blue, fontSize: 14, fontWeight: '600' },
+  actionDanger: { color: palette.danger, fontSize: 14, fontWeight: '600' },
+  codesBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  codesSheet: { width: '100%', maxWidth: 360, backgroundColor: palette.surfaceHigh, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, padding: spacing.lg },
+  codesTitle: { fontSize: 17, fontWeight: '700', color: palette.text, textAlign: 'center' },
+  codesCopy: { fontSize: 13, lineHeight: 19, color: palette.textMuted, textAlign: 'center', marginTop: spacing.sm, marginBottom: spacing.md },
+  codesBox: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border, padding: spacing.md, gap: 5 },
+  code: { fontSize: 15, letterSpacing: 1, color: palette.text, textAlign: 'center', fontWeight: '500' },
+  codesNote: { fontSize: 12, color: palette.textMuted, textAlign: 'center', marginTop: spacing.sm },
   container: { flex: 1, backgroundColor: palette.bg },
   header: {
     flexDirection: 'row',
