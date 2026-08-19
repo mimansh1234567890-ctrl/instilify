@@ -62,3 +62,45 @@ describe('connection pool settings', () => {
     expect(withPoolSettings('not-a-url')).toBe('not-a-url');
   });
 });
+
+/**
+ * Supabase serves its pooled connection on 6543 in transaction mode, which
+ * changes what Prisma must do — and getting it wrong fails under load rather
+ * than at startup.
+ */
+describe('behind a transaction-mode pooler', () => {
+  const pooled = 'postgresql://user:pw@db.supabase.co:6543/postgres';
+
+  it('disables prepared statements', () => {
+    // The pooler can hand the next statement to a backend that never saw the
+    // prepare, which surfaces as intermittent errors under load.
+    const url = new URL(withPoolSettings(pooled));
+    expect(url.searchParams.get('pgbouncer')).toBe('true');
+  });
+
+  it('keeps Prisma’s own pool at one, because the pooler is the pool', () => {
+    const url = new URL(withPoolSettings(pooled));
+    expect(url.searchParams.get('connection_limit')).toBe('1');
+  });
+
+  it('recognises an explicitly declared pooler on any port', () => {
+    const declared = 'postgresql://user:pw@proxy.internal:5432/db?pgbouncer=true';
+    const url = new URL(withPoolSettings(declared));
+    expect(url.searchParams.get('connection_limit')).toBe('1');
+  });
+
+  it('still lets the operator override the limit', () => {
+    const url = new URL(withPoolSettings(pooled, { connectionLimit: '4' }));
+    expect(url.searchParams.get('connection_limit')).toBe('4');
+    expect(url.searchParams.get('pgbouncer')).toBe('true');
+  });
+
+  it('leaves a direct connection on the multi-connection default', () => {
+    const direct = 'postgresql://user:pw@db.supabase.co:5432/postgres';
+    const url = new URL(withPoolSettings(direct));
+    expect(url.searchParams.get('connection_limit')).toBe(
+      String(POOL_DEFAULTS.DEFAULT_CONNECTION_LIMIT),
+    );
+    expect(url.searchParams.has('pgbouncer')).toBe(false);
+  });
+});

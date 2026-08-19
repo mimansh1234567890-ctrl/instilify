@@ -28,12 +28,25 @@ const DEFAULT_CONNECTION_LIMIT = 10;
 const DEFAULT_POOL_TIMEOUT_SECONDS = 10;
 
 /**
+ * A connection that goes through a transaction-mode pooler.
+ *
+ * Supabase serves these on port 6543 (Supavisor); PgBouncer deployments
+ * usually declare themselves in the URL. Both need Prisma to stop using
+ * prepared statements, because the pooler may hand the next statement to a
+ * different backend that has never seen the prepare — which surfaces as
+ * intermittent "prepared statement already exists" under load rather than as a
+ * failure at startup.
+ */
+function isPooled(parsed: URL): boolean {
+  return parsed.port === '6543' || parsed.searchParams.get('pgbouncer') === 'true';
+}
+
+/**
  * Adds pool settings to the connection URL without overriding an explicit one.
  *
- * If an operator has already tuned `connection_limit` in `DATABASE_URL` — or is
- * running PgBouncer, where Prisma's own pooling should be small and the proxy
- * does the work — their value wins. This only fills the gap where nothing was
- * said, which is the case that silently inherits the per-CPU default.
+ * An operator who has already tuned `connection_limit` keeps their value. This
+ * only fills the gap where nothing was said, which is the case that silently
+ * inherits Prisma's per-CPU default.
  */
 export function withPoolSettings(
   url: string,
@@ -49,11 +62,19 @@ export function withPoolSettings(
     return url;
   }
 
+  const pooled = isPooled(parsed);
+  if (pooled) {
+    // The pooler already does the pooling. Prisma keeping its own pool on top
+    // multiplies connections against a proxy sized for the opposite.
+    parsed.searchParams.set('pgbouncer', 'true');
+  }
+
   if (!parsed.searchParams.has('connection_limit')) {
     const limit = Number(env.connectionLimit);
+    const fallback = pooled ? 1 : DEFAULT_CONNECTION_LIMIT;
     parsed.searchParams.set(
       'connection_limit',
-      String(Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_CONNECTION_LIMIT),
+      String(Number.isInteger(limit) && limit > 0 ? limit : fallback),
     );
   }
 

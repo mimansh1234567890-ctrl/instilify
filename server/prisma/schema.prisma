@@ -11,6 +11,14 @@ generator client {
 datasource db {
   provider   = "postgresql"
   url        = env("DATABASE_URL")
+  /// Migrations and introspection cannot run through a transaction-mode
+  /// pooler: they need a session that survives between statements, and
+  /// Supabase's Supavisor (port 6543) hands back a different backend each
+  /// time. This points at the direct connection (port 5432).
+  ///
+  /// Falls back to DATABASE_URL, so a plain Postgres deployment — including
+  /// the development container and CI — needs no second variable.
+  directUrl  = env("DIRECT_DATABASE_URL")
   extensions = [uuidOssp(map: "uuid-ossp"), pgTrgm(map: "pg_trgm")]
 }
 

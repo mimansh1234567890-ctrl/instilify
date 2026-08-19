@@ -1,8 +1,10 @@
 # Backup operations
 
-**Status: NOT DEPLOYED.** No hosting provider has been chosen, no managed
-database exists, and no backup has ever been taken. This document is a
-deployment checklist, not a description of a running system.
+**Status: PROVIDER SELECTED, NOT DEPLOYED.** Supabase PostgreSQL has been
+chosen. No Supabase project has been created from this repository, no backup has
+ever been taken, and no restore has ever been rehearsed. The application is
+now *configured* to run against Supabase correctly; that is a different claim
+from being backed up.
 
 What *is* implemented is the verification half: `GET /ops/restore-check`
 (staff-only) will tell an operator whether a restored database is usable before
@@ -13,13 +15,43 @@ traffic is put on it. See "Restore" below.
 | Component | Status | Evidence |
 |---|---|---|
 | Hosting provider | **Not chosen** | No Dockerfile, no `fly.toml`, `render.yaml`, `Procfile` or deploy workflow. `.github/workflows` contains only `ci.yml` and `p0-gate.yml`, both test-only. |
-| PostgreSQL provider | **Not chosen** | `docker-compose.yml` runs `postgres:16-alpine` for development only. |
+| PostgreSQL provider | **Supabase, code-ready** | `directUrl` is declared in the schema and the client detects a transaction-mode pooler. No project exists yet. |
 | Object storage | Provider-agnostic | `S3_ENDPOINT` is configurable for R2, Spaces or MinIO, empty for AWS. |
 | Redis | **Not chosen** | Development container only. `REDIS_URL` is required in production and rejects localhost. |
 
 Because no provider is chosen, this cannot document exact console steps. What it
 can do is state the requirements any candidate has to meet, so the choice is
 made against them rather than after them.
+
+## Supabase specifics
+
+Two things about Supabase break Prisma quietly, and both are now handled in
+code rather than left to a deployment note nobody reads.
+
+**Two URLs, not one.** Supavisor serves the pooled connection on port 6543 in
+transaction mode. Migrations and introspection cannot run through it — they need
+a session that survives between statements, and a transaction pooler hands the
+next statement to a different backend. So:
+
+- `DATABASE_URL` → port **6543** (pooled), what the application uses
+- `DIRECT_DATABASE_URL` → port **5432** (direct), what `prisma migrate deploy`
+  uses via `directUrl`
+
+`directUrl` falls back to `DATABASE_URL`, so plain Postgres — the development
+container and CI — needs no second variable.
+
+**Prepared statements must be off.** Behind a transaction pooler, the backend
+that receives a statement may never have seen its prepare. `PrismaService`
+detects port 6543 or an explicit `pgbouncer=true` and sets `pgbouncer=true`
+itself, and drops `connection_limit` to 1 because the pooler *is* the pool.
+Getting this wrong does not fail at startup; it produces intermittent "prepared
+statement already exists" under load.
+
+**Backups on Supabase.** Point-in-time recovery is a paid-plan feature. The free
+and Pro-without-PITR tiers take daily backups only, which does not meet the
+requirement below — a day of settled payments is not an acceptable loss window.
+Confirm PITR is actually enabled on the project before it holds real money;
+selecting Supabase does not by itself provide it.
 
 ## Requirements for the database provider
 
