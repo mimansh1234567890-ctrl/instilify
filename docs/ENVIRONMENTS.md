@@ -22,21 +22,43 @@ lists all seven problems together.
 
 | Variable | dev | staging | production | Notes |
 |---|:--:|:--:|:--:|---|
-| `DATABASE_URL` | ✅ | ✅ | ✅ | must not contain `localhost` in production |
+| `DATABASE_URL` | ✅ | ✅ | ✅ | must not contain `localhost` in production. Behind a pooler this is the **pooled** connection (Supabase: 6543) |
+| `DIRECT_DATABASE_URL` | ✅ | ✅ | ✅ | **always required** — Prisma's `env()` has no fallback and fails validation with P1012 when unset. Migrations only; the **direct** port (Supabase: 5432). On plain Postgres, same value as `DATABASE_URL` |
+| `DATABASE_CONNECTION_LIMIT` | ○ | ○ | ○ | per instance; defaults to 10, or 1 behind a pooler. Prisma otherwise sizes from CPU count, which exhausts `max_connections` across replicas |
 | `JWT_SECRET` | ✅ | ✅ | ✅ | ≥ 32 chars; rejected in production if it looks like a placeholder |
-| `REDIS_URL` | – | ✅ | ✅ | defaults to `redis://localhost:6380` |
-| `STRIPE_SECRET_KEY` | – | ✅ | ✅ | required in production |
-| `STRIPE_WEBHOOK_SECRET` | – | ✅ | ✅ | required in production |
+| `REDIS_URL` | – | ✅ | ✅ | **required in production**, localhost rejected. Holds pending-auth tickets, step-up proofs, OTPs and login lockouts — without it, second-factor sign-ins cannot complete and the lockout stops counting |
+| `CASHFREE_CLIENT_ID` / `CASHFREE_CLIENT_SECRET` | – | ✅ | ✅ | required in production. Stripe was removed in `20260811020000_remove_stripe_for_cashfree` — it cannot pay Indian creators out from an Indian platform |
+| `TWO_FACTOR_ENCRYPTION_KEY` | – | ✅ | ✅ | required in production; ≥32 chars and **must differ from `JWT_SECRET`**. Encrypts TOTP secrets at rest. **No rotation exists** — changing it makes every enrolment undecryptable, and decryption fails closed |
+| `PUBLIC_URL` | – | ✅ | ✅ | required in production, https, non-localhost. Signed receipt and earnings-proof links are built from it — the failure mode is confident, signed, permanently broken URLs |
 | `METRICS_TOKEN` | – | ✅ | ✅ | required in production; the endpoint fails closed without it |
 | `CORS_ORIGIN` | – | ✅ | ✅ | must be explicit and non-localhost in production |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | – | ✅ | ✅ | without these, password reset generates an OTP that is never delivered |
 | `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | – | ✅ | ✅ | without these, uploads go to container disk and vanish on the next deploy |
 | `S3_ENDPOINT` | MinIO | optional | optional | set for any non-AWS S3 (R2, Spaces, MinIO). **Rejected in production if it points at localhost.** |
 | `S3_PUBLIC_ENDPOINT` | `localhost:9000` | – | – | only needed when the app reaches storage at a different address than the client does. On AWS the two are the same and this stays unset. |
-| `SENTRY_DSN` | – | ○ | ○ | optional; errors go to the console without it |
+| `SENTRY_DSN` | – | ○ | ✅ | **required in production**, https. The reporter falls back to the console, which on a server is a place that cannot alert anyone — the failure is silent by construction |
 | `TERMS_VERSION` / `PRIVACY_VERSION` | ○ | ○ | ○ | default to `2026-08-01`; bump to require re-consent |
 
 ✅ required · ○ optional · – not required
+
+### Verifying each one
+
+Nothing below has been run against a production provider. These are the commands
+that will produce that evidence.
+
+| Service | Verification | Failure mode if wrong |
+|---|---|---|
+| Postgres | `npm run preflight`, then `GET /api/health/ready` | Preflight catches shape, including the pooled and direct URLs being swapped, without connecting |
+| Redis | `GET /api/health/ready` | Reports not-ready; second-factor sign-ins cannot complete |
+| Object storage | Upload one real file through the app | Falls back to container disk and vanishes on the next deploy |
+| SMTP | Trigger one password reset | An OTP is generated and never delivered |
+| Sentry | Throw once and look for it | Errors reach a console nobody reads |
+| Cashfree | `scripts/verify-cashfree.ts` | The script refuses to fake a result — see `LAUNCH.md` §2 |
+| Restore | `GET /ops/restore-check` + `GET /ops/integrity` | A restore under a different encryption key locks out every enrolled user while row counts and the ledger both still look correct |
+
+Storage and email have been exercised against MinIO and Mailpit via
+`scripts/verify-infra.ts`, which proves the code paths and nothing about a
+production endpoint.
 
 ## Separation
 
