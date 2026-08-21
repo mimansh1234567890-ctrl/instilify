@@ -132,6 +132,22 @@ export function validateEnv(config: Env): Env {
     }
 
     /**
+     * Social platform OAuth tokens — encrypted at rest under a separate key.
+     *
+     * A database leak must not also yield the keys to every creator's YouTube,
+     * Instagram, and TikTok accounts. A separate key from 2FA means a
+     * compromise of one secret class does not cascade to the other.
+     */
+    require('SOCIAL_ENCRYPTION_KEY');
+    const socialKey = config.SOCIAL_ENCRYPTION_KEY ?? '';
+    if (socialKey && socialKey.length < 32) {
+      errors.push('SOCIAL_ENCRYPTION_KEY must be at least 32 characters');
+    }
+    if (socialKey && (socialKey === jwtSecret || socialKey === twoFactorKey)) {
+      errors.push('SOCIAL_ENCRYPTION_KEY must not be the same value as JWT_SECRET or TWO_FACTOR_ENCRYPTION_KEY');
+    }
+
+    /**
      * Redis is not a cache here.
      *
      * It holds pending-auth tickets, step-up proofs, password-reset OTPs and

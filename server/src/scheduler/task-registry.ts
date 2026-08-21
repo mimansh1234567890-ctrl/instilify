@@ -26,6 +26,7 @@ export const TASK_KINDS = [
   'licence-expiry',
   'content-outcome-t7',
   'content-outcome-t30',
+  'audience-sync',
 ] as const;
 
 export type TaskKind = (typeof TASK_KINDS)[number];
@@ -71,6 +72,7 @@ export const key = {
    */
   outcomeT7: (publicationId: string) => `content-outcome:t7:${publicationId}`,
   outcomeT30: (publicationId: string) => `content-outcome:t30:${publicationId}`,
+  audienceSync: (socialAccountId: string) => `audience-sync:${socialAccountId}`,
 };
 
 /** Reminder thresholds, named rather than scattered as magic numbers. */

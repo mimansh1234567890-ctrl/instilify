@@ -1201,6 +1201,31 @@ class ApiClient {
   getFinancialOverview() {
     return this.request('/financial');
   }
+
+  // ── Social accounts (verified audience) ───────────────────────────
+
+  /** The creator's connected social platform accounts. */
+  getSocialAccounts() {
+    return this.request('/social-accounts');
+  }
+
+  /** Get the OAuth URL to connect a platform. */
+  connectSocial(platform: string, redirectUri: string) {
+    return this.request<{ url: string }>(
+      `/social-accounts/connect/${platform}?redirectUri=${encodeURIComponent(redirectUri)}`,
+      { method: 'POST' },
+    );
+  }
+
+  /** Disconnect a social account (clears tokens, keeps history). */
+  disconnectSocial(accountId: string) {
+    return this.request(`/social-accounts/${accountId}`, { method: 'DELETE' });
+  }
+
+  /** Manually trigger a re-sync of audience metrics. */
+  syncSocialAccount(accountId: string) {
+    return this.request(`/social-accounts/${accountId}/sync`, { method: 'POST' });
+  }
 }
 
 export const api = new ApiClient();

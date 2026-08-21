@@ -1,37 +1,142 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { api } from '@/lib/api';
 
-const { width } = Dimensions.get('window');
+const PLATFORM_META: Record<string, { name: string; icon: string; color: string; supported: boolean }> = {
+  YOUTUBE: { name: 'YouTube', icon: 'logo-youtube', color: '#FF0000', supported: true },
+  INSTAGRAM: { name: 'Instagram', icon: 'logo-instagram', color: '#E4405F', supported: false },
+  TIKTOK: { name: 'TikTok', icon: 'logo-tiktok', color: '#fff', supported: false },
+  TWITTER: { name: 'X (Twitter)', icon: 'logo-twitter', color: '#1DA1F2', supported: false },
+  LINKEDIN: { name: 'LinkedIn', icon: 'logo-linkedin', color: '#0A66C2', supported: false },
+  FACEBOOK: { name: 'Facebook', icon: 'logo-facebook', color: '#1877F2', supported: false },
+};
 
-type Platform = { key: string; name: string; icon: string; color: string; connected: boolean; handle?: string; followers?: string; };
+type SocialAccount = {
+  id: string;
+  platform: string;
+  username: string;
+  avatarUrl?: string;
+  status: 'CONNECTED' | 'TOKEN_EXPIRED' | 'DISCONNECTED' | 'REVOKED';
+  lastSyncedAt?: string;
+  lastSyncError?: string;
+  snapshots: Array<{
+    followers: number;
+    mediaCount: number;
+    totalViews: string;
+    fetchedAt: string;
+  }>;
+};
 
-function ConnectSocialsScreenContent() {
+function formatFollowers(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return n.toString();
+}
+
+function timeAgo(date: string): string {
+  const diff = Date.now() - new Date(date).getTime();
+  const days = Math.floor(diff / 86_400_000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days}d ago`;
+  return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function isStale(date?: string): boolean {
+  if (!date) return true;
+  return Date.now() - new Date(date).getTime() > 7 * 86_400_000;
+}
+
+export default function ConnectSocialsScreen() {
   const router = useRouter();
-  const [platforms, setPlatforms] = useState<Platform[]>([
-    { key: 'instagram', name: 'Instagram', icon: 'logo-instagram', color: '#E4405F', connected: true, handle: '@priyasharma', followers: '1.24M' },
-    { key: 'youtube', name: 'YouTube', icon: 'logo-youtube', color: '#FF0000', connected: true, handle: 'Priya Sharma', followers: '890K' },
-    { key: 'tiktok', name: 'TikTok', icon: 'logo-tiktok', color: '#fff', connected: false },
-    { key: 'twitter', name: 'X (Twitter)', icon: 'logo-twitter', color: '#1DA1F2', connected: false },
-    { key: 'linkedin', name: 'LinkedIn', icon: 'logo-linkedin', color: '#0A66C2', connected: false },
-    { key: 'pinterest', name: 'Pinterest', icon: 'logo-pinterest', color: '#E60023', connected: false },
-    { key: 'facebook', name: 'Facebook', icon: 'logo-facebook', color: '#1877F2', connected: false },
-    { key: 'twitch', name: 'Twitch', icon: 'game-controller', color: '#9146FF', connected: false },
-  ]);
+  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState<string | null>(null);
 
-  const connected = platforms.filter(p => p.connected);
-  const available = platforms.filter(p => !p.connected);
+  const fetchAccounts = useCallback(async () => {
+    try {
+      const data = await api.request('/social-accounts');
+      setAccounts(data);
+    } catch {
+      // silently fail — screen shows empty state
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAccounts();
+  }, [fetchAccounts]);
+
+  const handleConnect = async (platform: string) => {
+    const meta = PLATFORM_META[platform];
+    if (!meta?.supported) {
+      Alert.alert('Coming Soon', `${meta?.name || platform} integration is being built. YouTube is available now.`);
+      return;
+    }
+
+    setConnecting(platform);
+    try {
+      const redirectUri = `instilify://social-callback`;
+      const data = await api.request(`/social-accounts/connect/${platform}?redirectUri=${encodeURIComponent(redirectUri)}`, {
+        method: 'POST',
+      });
+      await Linking.openURL(data.url);
+    } catch {
+      Alert.alert('Error', 'Could not start connection. Please try again.');
+    } finally {
+      setConnecting(null);
+    }
+  };
+
+  const handleDisconnect = (account: SocialAccount) => {
+    const meta = PLATFORM_META[account.platform];
+    Alert.alert(
+      `Disconnect ${meta?.name || account.platform}?`,
+      'Your verified audience history will be kept. You can reconnect at any time.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api.request(`/social-accounts/${account.id}`, { method: 'DELETE' });
+              fetchAccounts();
+            } catch {
+              Alert.alert('Error', 'Could not disconnect. Please try again.');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleSync = async (accountId: string) => {
+    try {
+      await api.request(`/social-accounts/${accountId}/sync`, { method: 'POST' });
+      Alert.alert('Sync scheduled', 'Your audience data will update shortly.');
+      setTimeout(fetchAccounts, 3000);
+    } catch {
+      Alert.alert('Error', 'Could not schedule sync. Please try again.');
+    }
+  };
+
+  const connected = accounts.filter(a => a.status === 'CONNECTED' || a.status === 'TOKEN_EXPIRED');
+  const supportedPlatforms = Object.entries(PLATFORM_META);
+  const connectedPlatforms = new Set(accounts.map(a => a.platform));
+  const availablePlatforms = supportedPlatforms.filter(([key]) => !connectedPlatforms.has(key));
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </TouchableOpacity>
         <Text style={s.headerTitle}>Connect Socials</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -39,50 +144,120 @@ function ConnectSocialsScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={s.infoBanner}>
           <Ionicons name="shield-checkmark" size={16} color={palette.mint} />
-          <Text style={s.infoText}>We use read-only access. We never post on your behalf without permission.</Text>
+          <Text style={s.infoText}>We use read-only access. We never post on your behalf. Your verified audience data helps brands trust your profile.</Text>
         </View>
 
-        {/* Connected */}
-        <Text style={s.sectionTitle}>Connected ({connected.length})</Text>
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {connected.map(p => (
-            <View key={p.key} style={[s.platformCard, s.platformCardConnected]}>
-              <View style={[s.platformIcon, { backgroundColor: alpha(p.color, 0.12) }]}>
-                <Ionicons name={p.icon as any} size={20} color={p.color} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.platformName}>{p.name}</Text>
-                <Text style={s.platformHandle}>{p.handle} · {p.followers} followers</Text>
-              </View>
-              <View style={s.connectedBadge}><Ionicons name="checkmark-circle" size={14} color={palette.mint} /><Text style={s.connectedText}>Connected</Text></View>
-              <TouchableOpacity onPress={() => notReady('More options')} style={s.disconnectBtn}><Ionicons name="ellipsis-horizontal" size={16} color={palette.textDim} /></TouchableOpacity>
+        {loading ? (
+          <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
+        ) : (
+          <>
+            {/* Connected accounts */}
+            {connected.length > 0 && (
+              <>
+                <Text style={s.sectionTitle}>Connected ({connected.length})</Text>
+                <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+                  {connected.map(account => {
+                    const meta = PLATFORM_META[account.platform];
+                    const snapshot = account.snapshots?.[0];
+                    const stale = isStale(account.lastSyncedAt ?? undefined);
+                    const expired = account.status === 'TOKEN_EXPIRED';
+
+                    return (
+                      <View key={account.id} style={[s.platformCard, expired ? s.platformCardExpired : s.platformCardConnected]}>
+                        <View style={[s.platformIcon, { backgroundColor: alpha(meta?.color || '#888', 0.12) }]}>
+                          <Ionicons name={(meta?.icon || 'globe') as any} size={20} color={meta?.color || '#888'} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.platformName}>{meta?.name || account.platform}</Text>
+                          {snapshot ? (
+                            <Text style={s.platformHandle}>
+                              {formatFollowers(snapshot.followers)} subscribers
+                              {' · '}
+                              <Text style={{ color: stale ? palette.amber : palette.mint }}>
+                                verified {timeAgo(snapshot.fetchedAt)}
+                              </Text>
+                              {stale && ' ⚠'}
+                            </Text>
+                          ) : (
+                            <Text style={s.platformHandle}>{account.username || 'Syncing…'}</Text>
+                          )}
+                          {expired && (
+                            <Text style={[s.platformHandle, { color: palette.danger }]}>
+                              Token expired — tap to reconnect
+                            </Text>
+                          )}
+                        </View>
+
+                        {expired ? (
+                          <TouchableOpacity
+                            onPress={() => handleConnect(account.platform)}
+                            style={s.reconnectBtn}
+                          >
+                            <Ionicons name="refresh" size={14} color={palette.amber} />
+                            <Text style={[s.connectBtnText, { color: palette.amber }]}>Reconnect</Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <View style={s.connectedBadge}>
+                              <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
+                            </View>
+                            <TouchableOpacity onPress={() => handleSync(account.id)} style={s.syncBtn}>
+                              <Ionicons name="sync" size={12} color={palette.textDim} />
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => handleDisconnect(account)} style={s.disconnectBtn}>
+                              <Ionicons name="ellipsis-horizontal" size={16} color={palette.textDim} />
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            {/* Available platforms */}
+            <Text style={s.sectionTitle}>
+              {connected.length > 0 ? 'Add More Platforms' : 'Connect a Platform'}
+            </Text>
+            <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+              {availablePlatforms.map(([key, meta]) => (
+                <TouchableOpacity
+                  key={key}
+                  onPress={() => handleConnect(key)}
+                  style={s.platformCard}
+                  disabled={connecting === key}
+                >
+                  <View style={[s.platformIcon, { backgroundColor: alpha(meta.color, 0.12) }]}>
+                    <Ionicons name={meta.icon as any} size={20} color={meta.color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.platformName}>{meta.name}</Text>
+                    <Text style={s.platformHandle}>
+                      {meta.supported ? 'Tap to connect' : 'Coming soon'}
+                    </Text>
+                  </View>
+                  {connecting === key ? (
+                    <ActivityIndicator size="small" color={palette.primary} />
+                  ) : (
+                    <View style={[s.connectBtn, !meta.supported && { opacity: 0.4 }]}>
+                      <Ionicons name={meta.supported ? 'add' : 'time-outline'} size={16} color={palette.primary} />
+                      <Text style={s.connectBtnText}>{meta.supported ? 'Connect' : 'Soon'}</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
             </View>
-          ))}
-        </View>
-
-        {/* Available */}
-        <Text style={s.sectionTitle}>Available Platforms</Text>
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {available.map(p => (
-            <TouchableOpacity onPress={() => notReady('Tap to connect')} key={p.key} style={s.platformCard}>
-              <View style={[s.platformIcon, { backgroundColor: alpha(p.color, 0.12) }]}>
-                <Ionicons name={p.icon as any} size={20} color={p.color} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.platformName}>{p.name}</Text>
-                <Text style={s.platformHandle}>Tap to connect</Text>
-              </View>
-              <View style={s.connectBtn}>
-                <Ionicons name="add" size={16} color={palette.primary} />
-                <Text style={s.connectBtnText}>Connect</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
+          </>
+        )}
 
         <View style={s.helpCard}>
-          <Ionicons name="help-circle-outline" size={16} color={palette.textDim} />
-          <Text style={s.helpText}>Connecting your platforms enables automatic analytics sync, audience insights, and AI-powered content recommendations.</Text>
+          <Ionicons name="information-circle-outline" size={16} color={palette.textDim} />
+          <Text style={s.helpText}>
+            Connecting your platforms enables verified audience metrics on your profile.
+            Brands see both your own reported numbers and the verified data — nothing is
+            replaced or overwritten.
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -99,26 +274,16 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   platformCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   platformCardConnected: { borderColor: alpha(palette.mint, 0.15) },
+  platformCardExpired: { borderColor: alpha(palette.amber, 0.3) },
   platformIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   platformName: { fontSize: 14, fontWeight: '700', color: palette.text },
   platformHandle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   connectedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  connectedText: { fontSize: 10, color: palette.mint, fontWeight: '600' },
   disconnectBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  syncBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  reconnectBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: alpha(palette.amber, 0.08), borderWidth: 1, borderColor: alpha(palette.amber, 0.15) },
   connectBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: alpha(palette.primary, 0.08), borderWidth: 1, borderColor: alpha(palette.primary, 0.15) },
   connectBtnText: { fontSize: 11, fontWeight: '600', color: palette.primary },
   helpCard: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.xl, padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border },
   helpText: { flex: 1, fontSize: 11, color: palette.textDim, lineHeight: 16 },
 });
-
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-export default function ConnectSocialsScreen() {
-  return (
-    <FeatureGate feature="socialAnalytics">
-      <ConnectSocialsScreenContent />
-    </FeatureGate>
-  );
-}

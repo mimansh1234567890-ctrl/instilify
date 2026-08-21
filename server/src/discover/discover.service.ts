@@ -55,7 +55,24 @@ export class DiscoverService {
       this.prisma.creatorProfile.findMany({
         where,
         include: {
-          user: { select: { id: true, name: true, handle: true, avatarUrl: true, verified: true } },
+          user: {
+            select: {
+              id: true, name: true, handle: true, avatarUrl: true, verified: true,
+              socialAccounts: {
+                where: { status: 'CONNECTED' },
+                select: {
+                  platform: true,
+                  username: true,
+                  lastSyncedAt: true,
+                  snapshots: {
+                    orderBy: { fetchedAt: 'desc' },
+                    take: 1,
+                    select: { followers: true, mediaCount: true, totalViews: true, fetchedAt: true, source: true },
+                  },
+                },
+              },
+            },
+          },
         },
         orderBy: { totalFollowers: 'desc' },
         skip: (page - 1) * limit,

@@ -57,6 +57,25 @@ export class CreatorCardService {
             followersUpdatedAt: true,
           },
         },
+        socialAccounts: {
+          where: { status: 'CONNECTED' },
+          select: {
+            platform: true,
+            username: true,
+            lastSyncedAt: true,
+            snapshots: {
+              orderBy: { fetchedAt: 'desc' },
+              take: 1,
+              select: {
+                followers: true,
+                mediaCount: true,
+                totalViews: true,
+                fetchedAt: true,
+                source: true,
+              },
+            },
+          },
+        },
       },
     });
     if (!user) throw new NotFoundException('Creator not found');

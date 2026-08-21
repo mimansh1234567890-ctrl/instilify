@@ -14,6 +14,7 @@ import { PrismaService } from '../common/prisma.service';
 import { fromMinor } from '../common/money';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { OffersService } from '../offers/offers.service';
+import { SocialSyncService } from '../social/social-sync.service';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
 
 /**
@@ -48,6 +49,7 @@ export class TaskHandlersService {
     private audit: AuditService,
     private notifier: DealNotifier,
     private offers: OffersService,
+    private socialSync: SocialSyncService,
   ) {}
 
   async run(kind: TaskKind, payload: TaskPayload): Promise<Outcome> {
@@ -74,6 +76,8 @@ export class TaskHandlersService {
         return this.outcomeReminder(payload.id, OutcomeWindow.DAY_7);
       case 'content-outcome-t30':
         return this.outcomeReminder(payload.id, OutcomeWindow.DAY_30);
+      case 'audience-sync':
+        return this.audienceSync(payload.id);
     }
   }
 
@@ -512,5 +516,17 @@ export class TaskHandlersService {
   /** Approved or paid work is finished; a date passing means nothing to it. */
   private isFinished(status: MilestoneStatus): boolean {
     return status === MilestoneStatus.APPROVED || status === MilestoneStatus.PAID;
+  }
+
+  // ── 12 ──────────────────────────────────────────────────────────────
+  /**
+   * Sync a creator's connected social account.
+   *
+   * Like every other handler, this is orchestration only — the actual API
+   * call, token refresh, and snapshot write live in `SocialSyncService`.
+   */
+  private async audienceSync(socialAccountId: string): Promise<Outcome> {
+    await this.socialSync.syncAccount(socialAccountId);
+    return 'done';
   }
 }

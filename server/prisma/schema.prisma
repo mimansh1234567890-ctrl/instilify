@@ -138,6 +138,13 @@ enum ScheduledTaskStatus {
   DEAD
 }
 
+enum SocialAccountStatus {
+  CONNECTED
+  TOKEN_EXPIRED
+  DISCONNECTED
+  REVOKED
+}
+
 enum CancellationStatus {
   PROPOSED
   ACCEPTED
@@ -513,6 +520,9 @@ model User {
   cancellationsAgreed  DealCancellation[] @relation("cancellationAcceptor")
   representedBy        Representation[]   @relation("representationPrincipal")
   representing         Representation[]   @relation("representationAgent")
+
+  // Social accounts (verified audience data)
+  socialAccounts CreatorSocialAccount[] @relation("socialAccounts")
 
   // Files
   files File[]
@@ -2242,4 +2252,77 @@ model EarningsProof {
 
   @@unique([creatorId, periodStart, periodEnd])
   @@index([creatorId])
+}
+
+// ═══════════════════════════════════════════
+// VERIFIED AUDIENCE DATA
+// ═══════════════════════════════════════════
+
+/// A creator's connected social platform account.
+///
+/// OAuth tokens are AES-256-GCM encrypted at rest using SOCIAL_ENCRYPTION_KEY.
+/// They are never returned to the frontend and never appear in logs.
+///
+/// One account per platform per creator. The same external account (e.g.
+/// YouTube channel) cannot be claimed by two different users — the
+/// `@@unique([platform, externalId])` prevents it.
+model CreatorSocialAccount {
+  id       String          @id @default(uuid())
+  userId   String
+  user     User            @relation("socialAccounts", fields: [userId], references: [id], onDelete: Cascade)
+  platform ContentPlatform
+
+  /// The platform's own ID for this account (e.g. YouTube channel ID).
+  externalId String
+
+  /// Display name on that platform.
+  username String @default("")
+
+  /// Profile image URL from the provider.
+  avatarUrl String?
+
+  /// AES-256-GCM encrypted OAuth access token. Never returned to frontend.
+  accessTokenEnc String?
+  /// AES-256-GCM encrypted OAuth refresh token. Never returned to frontend.
+  refreshTokenEnc String?
+  /// When the access token expires, so the sync can refresh proactively.
+  tokenExpiresAt DateTime?
+
+  status SocialAccountStatus @default(CONNECTED)
+
+  connectedAt   DateTime @default(now())
+  lastSyncedAt  DateTime?
+  lastSyncError String?
+
+  snapshots AudienceSnapshot[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// One account per platform per creator.
+  @@unique([userId, platform])
+  /// Same external account cannot be claimed by two users.
+  @@unique([platform, externalId])
+  @@index([userId])
+}
+
+/// A point-in-time measurement of a creator's audience on a connected platform.
+///
+/// Append-only by design: overwriting a snapshot would destroy the growth
+/// trajectory, which is the main thing that makes verified data useful to a
+/// brand deciding whether to spend money.
+model AudienceSnapshot {
+  id              String               @id @default(uuid())
+  socialAccountId String
+  socialAccount   CreatorSocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  followers  Int    @default(0)
+  following  Int    @default(0)
+  mediaCount Int    @default(0)
+  totalViews BigInt @default(0)
+
+  source    ProvenanceSource @default(PLATFORM_API)
+  fetchedAt DateTime         @default(now())
+
+  @@index([socialAccountId, fetchedAt(sort: Desc)])
 }
