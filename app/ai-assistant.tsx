@@ -12,7 +12,6 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -332,8 +331,6 @@ const s = StyleSheet.create({
 
 export default function AIAssistantScreen() {
   return (
-    <FeatureGate feature="aiAssistant">
       <AIAssistantScreenContent />
-    </FeatureGate>
   );
 }

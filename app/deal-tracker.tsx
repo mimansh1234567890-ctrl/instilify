@@ -9,7 +9,6 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { StatusBadge } from '@/components/StatusBadge';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -176,8 +175,6 @@ const s = StyleSheet.create({
 
 export default function DealTrackerScreen() {
   return (
-    <FeatureGate feature="dealTracker">
       <DealTrackerScreenContent />
-    </FeatureGate>
   );
 }
