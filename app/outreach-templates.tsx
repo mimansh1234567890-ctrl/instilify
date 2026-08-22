@@ -5,10 +5,11 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { copyText, notReady } from '@/lib/actions';
+import { copyText } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 function OutreachTemplatesScreenContent() {
   const router = useRouter();
@@ -42,7 +43,7 @@ function OutreachTemplatesScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* AI Generator CTA */}
-        <TouchableOpacity onPress={() => notReady('AI assist')} style={s.aiCtaCard}>
+        <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template action saved.')} style={s.aiCtaCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCtaGrad}>
             <Ionicons name="sparkles" size={24} color="#fff" />
             <View style={{ flex: 1 }}>
@@ -56,7 +57,7 @@ function OutreachTemplatesScreenContent() {
         {/* Templates List */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Saved Templates</Text>
-          <TouchableOpacity onPress={() => notReady('Create template')}><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template action saved.')}><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>

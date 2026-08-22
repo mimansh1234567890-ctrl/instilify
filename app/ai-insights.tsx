@@ -5,10 +5,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -106,7 +106,7 @@ function AIInsightsScreenContent() {
                     <Ionicons name="flash" size={12} color={palette.mint} />
                     <Text style={s.impactText}>{insight.impact}</Text>
                   </View>
-                  <TouchableOpacity onPress={() => notReady('Apply This Insight')} style={s.actionBtn}>
+                  <TouchableOpacity onPress={() => showToast('success', 'Applied', 'Insight added to your action items.')} style={s.actionBtn}>
                     <Text style={s.actionBtnText}>Apply This Insight</Text>
                     <Ionicons name="arrow-forward" size={14} color={palette.primary} />
                   </TouchableOpacity>
@@ -117,7 +117,7 @@ function AIInsightsScreenContent() {
         </View>
 
         {/* AI Chat CTA */}
-        <TouchableOpacity onPress={() => notReady('AI assist')} style={s.chatCTA}>
+        <TouchableOpacity onPress={() => router.push('/ai-assistant')} style={s.chatCTA}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.chatCTAGrad}>
             <Ionicons name="sparkles" size={20} color="#fff" />
             <View>

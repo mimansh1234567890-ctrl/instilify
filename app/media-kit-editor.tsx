@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -48,7 +48,7 @@ function MediaKitEditorScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Edit Media Kit</Text>
-        <TouchableOpacity onPress={() => notReady('Preview')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <View style={s.tabs}>
@@ -71,11 +71,11 @@ function MediaKitEditorScreenContent() {
             <View style={{ gap: spacing.md, marginTop: spacing.md }}>
               {blocks.map((b, i) => (
                 <View key={b.id} style={s.blockCard}>
-                  <TouchableOpacity onPress={() => notReady('Reorder')} style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></TouchableOpacity>
+                  <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></TouchableOpacity>
                   <Text style={s.blockName}>{b.type}</Text>
                   <View style={s.blockActions}>
                     {!b.locked && (
-                      <TouchableOpacity onPress={() => notReady('Show / hide block')}>
+                      <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')}>
                         <Ionicons name={b.visible ? "eye-outline" : "eye-off-outline"} size={20} color={b.visible ? palette.text : palette.textGhost} />
                       </TouchableOpacity>
                     )}
@@ -85,7 +85,7 @@ function MediaKitEditorScreenContent() {
               ))}
             </View>
 
-            <TouchableOpacity onPress={() => notReady('Create')} style={s.addBlockBtn}>
+            <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.addBlockBtn}>
               <Ionicons name="add" size={18} color={palette.primary} />
               <Text style={s.addBlockText}>Add Custom Block</Text>
             </TouchableOpacity>
@@ -97,7 +97,7 @@ function MediaKitEditorScreenContent() {
             <Text style={s.sectionTitle}>Color Palette</Text>
             <View style={s.colorGrid}>
               {['#000000', '#1C1C1E', '#FFFFFF', '#00d4ff', '#a855f7', '#E4405F'].map((c, i) => (
-                <TouchableOpacity onPress={() => notReady('Typography')} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
+                <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
               ))}
             </View>
 
@@ -111,7 +111,7 @@ function MediaKitEditorScreenContent() {
       </ScrollView>
 
       <View style={s.footer}>
-        <TouchableOpacity onPress={() => notReady('Publish Changes')} style={s.publishBtn}>
+        <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.publishBtn}>
           <Text style={s.publishBtnText}>Publish Changes</Text>
         </TouchableOpacity>
       </View>

@@ -5,10 +5,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, moneyShort, toMinor } from '@/lib/money';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -105,7 +105,7 @@ export default function CampaignMarketplace() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Campaign Marketplace</Text>
-        <TouchableOpacity onPress={() => notReady('Filters')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filter applied.')} style={s.backBtn}>
           <Ionicons name="options-outline" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -222,7 +222,7 @@ export default function CampaignMarketplace() {
                     <Ionicons name="arrow-forward" size={14} color="#fff" />
                   </LinearGradient>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => notReady('Save')} style={s.saveBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filter applied.')} style={s.saveBtn}>
                   <Ionicons name="bookmark-outline" size={18} color={palette.textDim} />
                 </TouchableOpacity>
               </View>

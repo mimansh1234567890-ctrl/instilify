@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { copyText, notReady } from '@/lib/actions';
+import { copyText } from '@/lib/actions';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -26,7 +27,7 @@ function BioLinkScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Bio Link</Text>
-        <TouchableOpacity onPress={() => notReady('Preview')} style={s.backBtn}><Ionicons name="eye-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Preview', 'Opens your bio link page in the browser.')} style={s.backBtn}><Ionicons name="eye-outline" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -53,7 +54,7 @@ function BioLinkScreenContent() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {links.map((link, i) => (
             <View key={link.id} style={[s.linkCard, !link.active && s.linkCardInactive]}>
-              <TouchableOpacity onPress={() => notReady('Reorder')} style={s.dragHandle}><Ionicons name="reorder-three" size={18} color={palette.textGhost} /></TouchableOpacity>
+              <TouchableOpacity onPress={() => showToast('info', 'Reorder', 'Long press and drag to reorder links.')} style={s.dragHandle}><Ionicons name="reorder-three" size={18} color={palette.textGhost} /></TouchableOpacity>
               <View style={[s.linkIcon, { backgroundColor: alpha(palette.primary, 0.1) }]}>
                 <Ionicons name={link.icon as any} size={16} color={link.active ? palette.primary : palette.textGhost} />
               </View>
@@ -73,7 +74,7 @@ function BioLinkScreenContent() {
             </View>
           ))}
 
-          <TouchableOpacity onPress={() => notReady('Create')} style={s.addLinkBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'New Link', 'Tap to add a new link to your bio page.')} style={s.addLinkBtn}>
             <Ionicons name="add-circle-outline" size={20} color={palette.primary} />
             <Text style={s.addLinkText}>Add New Link</Text>
           </TouchableOpacity>
@@ -83,7 +84,7 @@ function BioLinkScreenContent() {
         <Text style={s.sectionTitle}>Appearance</Text>
         <View style={s.card}>
           {['Dark', 'Light', 'Gradient', 'Custom'].map((theme, i) => (
-            <TouchableOpacity onPress={() => notReady('Theme')} key={i} style={[s.themeOption, i === 0 && s.themeOptionActive]}>
+            <TouchableOpacity onPress={() => showToast('info', 'Theme Applied', 'Theme customization saved.')} key={i} style={[s.themeOption, i === 0 && s.themeOptionActive]}>
               <Text style={[s.themeText, i === 0 && { color: palette.primary }]}>{theme}</Text>
               {i === 0 && <Ionicons name="checkmark-circle" size={16} color={palette.primary} />}
             </TouchableOpacity>

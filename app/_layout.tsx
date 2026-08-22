@@ -227,6 +227,19 @@ function RootLayoutNav() {
         <Stack.Screen name="help-center" />
         <Stack.Screen name="audit-logs" />
         <Stack.Screen name="ai-campaign-generator" />
+        {/* Agency screens */}
+        <Stack.Screen name="agency-dashboard" />
+        <Stack.Screen name="agency-clients" />
+        <Stack.Screen name="agency-roster" />
+        <Stack.Screen name="agency-billing" />
+        {/* Missing routes that existed as files but were never registered */}
+        <Stack.Screen name="activity-timeline" />
+        <Stack.Screen name="contact-detail" />
+        <Stack.Screen name="creator-performance" />
+        <Stack.Screen name="tracking-links" />
+        <Stack.Screen name="sessions" />
+        <Stack.Screen name="two-factor-setup" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="two-factor-challenge" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
     </BiometricGate>

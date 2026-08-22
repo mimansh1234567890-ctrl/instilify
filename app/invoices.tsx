@@ -7,7 +7,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { fromMinor } from '@/lib/money';
 import { api } from '@/lib/api';
 import { money, moneyShort } from '../lib/money';
@@ -105,7 +104,7 @@ export default function InvoicesScreen() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Invoices</Text>
-        <TouchableOpacity onPress={() => notReady('Create')}>
+        <TouchableOpacity onPress={() => router.push('/invoice-create')}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="add" size={20} color="#fff" />
           </LinearGradient>

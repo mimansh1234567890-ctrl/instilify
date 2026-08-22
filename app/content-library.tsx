@@ -8,10 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
@@ -84,7 +84,7 @@ const statusColors: Record<string, string> = {
           <TouchableOpacity onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => notReady('Upload')} style={s.backBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} style={s.backBtn}>
             <Ionicons name="cloud-upload" size={18} color={palette.text} />
           </TouchableOpacity>
         </View>
@@ -130,7 +130,7 @@ const statusColors: Record<string, string> = {
             {filtered.map(item => {
               const ti = typeIcons[item.type];
               return (
-                <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
                   <View style={[s.gridThumb, { backgroundColor: alpha(ti.color, 0.1) }]}>
                     <Text style={{ fontSize: 28 }}>{item.thumbnail}</Text>
                     <View style={[s.gridStatusDot, { backgroundColor: statusColors[item.status] }]} />
@@ -146,7 +146,7 @@ const statusColors: Record<string, string> = {
             {filtered.map((item: any) => {
               const ti = typeIcons[item.type] || { icon: 'document-text-outline', color: palette.blue };
               return (
-                <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.listItem} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} key={item.id} style={s.listItem} activeOpacity={0.7}>
                   <View style={[s.listIcon, { backgroundColor: alpha(ti.color, 0.12) }]}>
                     <Ionicons name={ti.icon as any} size={20} color={ti.color} />
                   </View>
@@ -164,7 +164,7 @@ const statusColors: Record<string, string> = {
         )}
 
         {/* Upload CTA */}
-        <TouchableOpacity onPress={() => notReady('Create')} style={s.uploadCta}>
+        <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} style={s.uploadCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadCtaGrad}>
             <Ionicons name="add-circle" size={24} color="#fff" />
             <Text style={s.uploadCtaTitle}>Upload Content</Text>

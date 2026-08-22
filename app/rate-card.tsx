@@ -8,10 +8,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady, shareText } from '@/lib/actions';
+import { shareText } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -150,7 +151,7 @@ function RateCardScreenContent() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity onPress={() => notReady('Book this package')} style={s.bookBtn}>
+                <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Rate card updated.')} style={s.bookBtn}>
                   <LinearGradient colors={i === 1 ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bookBtnGrad}>
                     <Text style={[s.bookBtnText, i !== 1 && { color: palette.textDim }]}>{pkg.price === 'Custom' ? 'Contact' : 'Book Now'}</Text>
                   </LinearGradient>

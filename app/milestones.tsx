@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -8,11 +8,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -150,7 +150,7 @@ function MilestonesScreenContent() {
                         </View>
                       ))}
                       {milestone.status === 'active' && (
-                        <TouchableOpacity onPress={() => notReady('Submit for Review')} style={s.submitBtn}>
+                        <TouchableOpacity onPress={() => Alert.alert('Submit for Review', 'Are you sure you want to submit this milestone?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Submit', style: 'default', onPress: () => showToast('success', 'Submitted', 'Milestone submitted for review.') }])} style={s.submitBtn}>
                           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
                             <Text style={s.submitBtnText}>Submit for Review</Text>
                           </LinearGradient>

@@ -8,8 +8,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { money, moneyShort } from '../lib/money';
+import { showToast } from '@/components/Toast';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
@@ -122,7 +122,7 @@ function CRMScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>CRM</Text>
-        <TouchableOpacity onPress={() => notReady('Sales Pipeline')} style={s.addBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Sales Pipeline', 'Filter by deal stage to view your pipeline.')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="person-add" size={18} color="#fff" />
           </LinearGradient>
@@ -148,7 +148,7 @@ function CRMScreenContent() {
           placeholderTextColor={palette.textGhost}
           style={s.searchInput}
         />
-        <TouchableOpacity onPress={() => notReady('Filters')}>
+        <TouchableOpacity onPress={() => showToast('info', 'Filters', 'Tap on any tag or segment to filter contacts.')}>
           <Ionicons name="filter" size={18} color={palette.textDim} />
         </TouchableOpacity>
       </View>

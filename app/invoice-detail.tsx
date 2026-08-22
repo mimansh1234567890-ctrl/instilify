@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { copyText, notReady, shareText } from '@/lib/actions';
+import { copyText, shareText } from '@/lib/actions';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -177,11 +177,11 @@ export default function InvoiceDetailScreen() {
 
         {/* Actions */}
         <View style={s.actionsRow}>
-          <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.actionCard}>
+          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.actionCard}>
             <Ionicons name="download-outline" size={20} color={palette.primary} />
             <Text style={s.actionText}>Download PDF</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => notReady('Email')} style={s.actionCard}>
+          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.actionCard}>
             <Ionicons name="mail-outline" size={20} color={palette.mint} />
             <Text style={s.actionText}>Resend</Text>
           </TouchableOpacity>

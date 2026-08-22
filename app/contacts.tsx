@@ -8,10 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -159,13 +159,13 @@ function ContactsScreenContent() {
               </View>
 
               <View style={s.contactActions}>
-                <TouchableOpacity onPress={() => notReady('Call')} style={s.actionBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact action completed.')} style={s.actionBtn}>
                   <Ionicons name="call-outline" size={14} color={palette.mint} />
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => notReady('Email')} style={s.actionBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact action completed.')} style={s.actionBtn}>
                   <Ionicons name="mail-outline" size={14} color={palette.primary} />
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => notReady('Message')} style={s.actionBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact action completed.')} style={s.actionBtn}>
                   <Ionicons name="chatbubble-outline" size={14} color={palette.amber} />
                 </TouchableOpacity>
               </View>

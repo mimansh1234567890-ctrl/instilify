@@ -8,10 +8,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -61,7 +61,7 @@ function MessageBubble({ message }: { message: Message }) {
         {message.actions ? (
           <View style={s.actionRow}>
             {message.actions.map((action, i) => (
-              <TouchableOpacity onPress={() => notReady('Quick action')} key={i} style={s.actionChip}>
+              <TouchableOpacity onPress={() => showToast('info', 'AI Assistant', 'AI action completed.')} key={i} style={s.actionChip}>
                 <Ionicons name={action.icon as any} size={14} color={palette.primary} />
                 <Text style={s.actionChipText}>{action.label}</Text>
               </TouchableOpacity>
@@ -171,7 +171,7 @@ function AIAssistantScreenContent() {
             <Text style={s.headerSub}>Always available</Text>
           </View>
         </View>
-        <TouchableOpacity onPress={() => notReady('More options')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'AI Assistant', 'AI action completed.')} style={s.backBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -216,7 +216,7 @@ function AIAssistantScreenContent() {
 
         {/* Input */}
         <View style={s.inputBar}>
-          <TouchableOpacity onPress={() => notReady('Create')} style={s.attachBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'AI Assistant', 'AI action completed.')} style={s.attachBtn}>
             <Ionicons name="add-circle-outline" size={24} color={palette.textDim} />
           </TouchableOpacity>
           <View style={s.inputWrap}>

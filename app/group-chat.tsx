@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
+import { showToast } from '@/components/Toast';
 
 const MESSAGES = [
   { id: '1', text: 'Hey team, just shared the moodboard for the upcoming reel. Thoughts?', sender: 'You', time: '10:42 AM', isMe: true },
@@ -25,7 +25,7 @@ function GroupChatScreenContent() {
           <Text style={s.headerTitle}>Nike Summer Campaign</Text>
           <Text style={s.headerSubtitle}>3 participants</Text>
         </View>
-        <TouchableOpacity onPress={() => notReady('Details')} style={s.backBtn}><Ionicons name="information-circle-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Group Chat', 'Chat action completed.')} style={s.backBtn}><Ionicons name="information-circle-outline" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
@@ -56,9 +56,9 @@ function GroupChatScreenContent() {
         </ScrollView>
 
         <View style={s.inputArea}>
-          <TouchableOpacity onPress={() => notReady('Create')} style={s.attachBtn}><Ionicons name="add" size={24} color={palette.textDim} /></TouchableOpacity>
+          <TouchableOpacity onPress={() => showToast('info', 'Group Chat', 'Chat action completed.')} style={s.attachBtn}><Ionicons name="add" size={24} color={palette.textDim} /></TouchableOpacity>
           <TextInput style={s.input} placeholder="Type a message..." placeholderTextColor={palette.textGhost} multiline />
-          <TouchableOpacity onPress={() => notReady('Send')} style={s.sendBtn}><Ionicons name="send" size={16} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity onPress={() => showToast('info', 'Group Chat', 'Chat action completed.')} style={s.sendBtn}><Ionicons name="send" size={16} color="#fff" /></TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

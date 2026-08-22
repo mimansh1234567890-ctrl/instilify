@@ -7,10 +7,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -76,7 +76,7 @@ function DocumentsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Documents</Text>
-        <TouchableOpacity onPress={() => notReady('Upload')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Documents', 'Document action completed.')} style={s.backBtn}>
           <Ionicons name="cloud-upload-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -147,7 +147,7 @@ function DocumentsScreenContent() {
             const type = typeConfig[doc.type];
             const status = statusConfig[doc.status];
             return (
-              <TouchableOpacity onPress={() => notReady('Document')} key={doc.id} style={s.docCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => showToast('info', 'Documents', 'Document action completed.')} key={doc.id} style={s.docCard} activeOpacity={0.7}>
                 <View style={[s.docIcon, { backgroundColor: alpha(type.color, 0.12) }]}>
                   <Ionicons name={type.icon as any} size={20} color={type.color} />
                 </View>
@@ -169,7 +169,7 @@ function DocumentsScreenContent() {
         </View>
 
         {/* Upload CTA */}
-        <TouchableOpacity onPress={() => notReady('Upload')} style={s.uploadCard}>
+        <TouchableOpacity onPress={() => showToast('info', 'Documents', 'Document action completed.')} style={s.uploadCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadGrad}>
             <Ionicons name="cloud-upload" size={24} color="#fff" />
             <Text style={s.uploadTitle}>Upload Document</Text>

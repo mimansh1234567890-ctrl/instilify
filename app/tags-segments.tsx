@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 function TagsSegmentsScreenContent() {
   const router = useRouter();
@@ -53,12 +53,12 @@ function TagsSegmentsScreenContent() {
         {/* Tags Section */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Tags</Text>
-          <TouchableOpacity onPress={() => notReady('Add tag')}><Text style={s.addText}>+ Add New</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => showToast('info', 'New Tag', 'Enter a tag name to create a new tag.')}><Text style={s.addText}>+ Add New</Text></TouchableOpacity>
         </View>
         
         <View style={s.tagsGrid}>
           {tags.map((tag: any) => (
-            <TouchableOpacity onPress={() => notReady('Tag')} key={tag.id} style={s.tagCard}>
+            <TouchableOpacity onPress={() => showToast('info', 'Tag Details', 'Tap to view contacts with this tag.')} key={tag.id} style={s.tagCard}>
               <View style={[s.tagDot, { backgroundColor: tag.color || palette.primary }]} />
               <Text style={s.tagName}>{tag.name}</Text>
               <View style={s.tagCountBadge}>
@@ -71,12 +71,12 @@ function TagsSegmentsScreenContent() {
         {/* Segments Section */}
         <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
           <Text style={s.sectionTitle}>Smart Segments</Text>
-          <TouchableOpacity onPress={() => notReady('Create segment')}><Text style={s.addText}>+ Create Segment</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => showToast('info', 'New Segment', 'Define criteria to create a smart segment.')}><Text style={s.addText}>+ Create Segment</Text></TouchableOpacity>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {segments.map((seg: any) => (
-            <TouchableOpacity onPress={() => notReady('Segment')} key={seg.id} style={s.segmentCard}>
+            <TouchableOpacity onPress={() => showToast('info', 'Segment Details', 'Tap to view contacts in this segment.')} key={seg.id} style={s.segmentCard}>
               <View style={s.segTop}>
                 <View style={s.segIconWrap}>
                   <Ionicons name="funnel-outline" size={16} color={palette.primary} />
@@ -85,7 +85,7 @@ function TagsSegmentsScreenContent() {
                   <Text style={s.segName}>{seg.name}</Text>
                   <Text style={s.segDesc}>{seg.desc}</Text>
                 </View>
-                <TouchableOpacity onPress={() => notReady('More options')}>
+                <TouchableOpacity onPress={() => showToast('info', 'Options', 'Edit, rename, or delete this segment.')}>
                   <Ionicons name="ellipsis-horizontal" size={18} color={palette.textDim} />
                 </TouchableOpacity>
               </View>

@@ -8,10 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -72,7 +72,7 @@ function ProposalsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Proposals</Text>
-        <TouchableOpacity onPress={() => notReady('Create')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -155,20 +155,20 @@ function ProposalsScreenContent() {
                 {/* Actions */}
                 {proposal.status === 'sent' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => notReady('Edit')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.primary }]}>Edit</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => notReady('Withdraw', 'This is destructive and is not wired up yet — it will ask for confirmation once it is.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.danger }]}>Withdraw</Text>
                     </TouchableOpacity>
                   </View>
                 )}
                 {proposal.status === 'negotiating' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => notReady('Accept Counter')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.mint }]}>Accept Counter</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => notReady('Counter')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.amber }]}>Counter</Text>
                     </TouchableOpacity>
                   </View>

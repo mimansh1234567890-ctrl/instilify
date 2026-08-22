@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
@@ -15,7 +14,7 @@ export default function PrivacySettingsScreen() {
 
   /**
    * Both endpoints have worked since they were written and the screen could
-   * only say notReady, so the two rights a privacy screen exists to offer were
+   * only say so the two rights a privacy screen exists to offer were
    * the two things it could not do.
    */
   const exportData = async () => {

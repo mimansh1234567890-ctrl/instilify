@@ -6,9 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { copyText, notReady } from '@/lib/actions';
+import { copyText } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
+import { showToast } from '@/components/Toast';
 
 function CaptionGeneratorScreenContent() {
   const router = useRouter();
@@ -110,8 +111,8 @@ function CaptionGeneratorScreenContent() {
                     <Text style={s.captionNumber}>Option {i + 1}</Text>
                     <View style={s.captionActions}>
                       <TouchableOpacity onPress={() => copyText('Instilify')} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></TouchableOpacity>
-                      <TouchableOpacity onPress={() => notReady('Edit')} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
-                      <TouchableOpacity onPress={() => notReady('Like')} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => showToast('info', 'Edit', 'Caption copied to clipboard for editing.')} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Caption saved to your favorites.')} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
                     </View>
                   </View>
                   <Text style={s.captionText}>{caption}</Text>

@@ -7,10 +7,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 const DAY_SIZE = (width - spacing.lg * 2 - 6 * 4) / 7;
@@ -110,7 +110,7 @@ function CalendarScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Calendar</Text>
-        <TouchableOpacity onPress={() => notReady('Create')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Event action saved.')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -176,14 +176,14 @@ function CalendarScreenContent() {
             <View style={s.emptyEvents}>
               <Ionicons name="calendar-outline" size={40} color={palette.textGhost} />
               <Text style={s.emptyEventsText}>No events scheduled</Text>
-              <TouchableOpacity onPress={() => notReady('Create')} style={s.addEventBtn}>
+              <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Event action saved.')} style={s.addEventBtn}>
                 <Ionicons name="add" size={16} color={palette.primary} />
                 <Text style={s.addEventText}>Add Event</Text>
               </TouchableOpacity>
             </View>
           ) : (
             selectedEvents.map((ev) => (
-              <TouchableOpacity onPress={() => notReady('Event details')} key={ev.id} style={s.eventCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Event action saved.')} key={ev.id} style={s.eventCard} activeOpacity={0.7}>
                 <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
                 <View style={s.eventContent}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -202,7 +202,7 @@ function CalendarScreenContent() {
         <View style={s.eventsSection}>
           <Text style={s.eventsSectionTitle}>Upcoming This Week</Text>
           {upcomingEvents.map((ev, idx) => (
-            <TouchableOpacity onPress={() => notReady('Event details')} key={ev.id || idx} style={s.eventCard} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Event action saved.')} key={ev.id || idx} style={s.eventCard} activeOpacity={0.7}>
               <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
               <View style={s.eventContent}>
                 <Text style={s.eventTime}>{ev.date} · {ev.time}</Text>

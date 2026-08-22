@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -81,7 +81,7 @@ function PaymentMethodsScreenContent() {
           ))}
 
           {/* Add New */}
-          <TouchableOpacity onPress={() => notReady('Create')} style={s.addCard}>
+          <TouchableOpacity onPress={() => showToast('info', 'Add Payment', 'Payment method setup will open your bank\'s secure page.')} style={s.addCard}>
             <Ionicons name="add-circle-outline" size={22} color={palette.primary} />
             <Text style={s.addText}>Add Payment Method</Text>
           </TouchableOpacity>

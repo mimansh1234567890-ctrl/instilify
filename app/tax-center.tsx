@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 function TaxCenterScreenContent() {
   const router = useRouter();
@@ -99,7 +99,7 @@ function TaxCenterScreenContent() {
         <Text style={s.sectionTitle}>Documents & Certificates</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {documents.map((doc: any, i: number) => (
-            <TouchableOpacity onPress={() => notReady('Document')} key={i} style={s.docCard}>
+            <TouchableOpacity onPress={() => showToast('info', 'Document', 'Document download will be available shortly.')} key={i} style={s.docCard}>
               <View style={[s.docIcon, { backgroundColor: alpha(statusColors[doc.status] || palette.textDim, 0.1) }]}>
                 <Ionicons name={doc.icon as any} size={18} color={statusColors[doc.status] || palette.textDim} />
               </View>

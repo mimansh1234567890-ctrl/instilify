@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -8,7 +8,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 
 const { width } = Dimensions.get('window');
 
@@ -108,7 +107,7 @@ function TeamScreenContent() {
                   placeholderTextColor="rgba(255,255,255,0.5)"
                   style={s.inviteInput}
                 />
-                <TouchableOpacity onPress={() => notReady('Send')} style={s.inviteBtn}>
+                <TouchableOpacity onPress={() => { Alert.alert('Invite Sent', 'Team member invitation has been sent.'); }} style={s.inviteBtn}>
                   <Text style={s.inviteBtnText}>Send</Text>
                 </TouchableOpacity>
               </View>

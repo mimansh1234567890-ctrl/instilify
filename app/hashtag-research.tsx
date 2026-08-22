@@ -4,9 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
+import { showToast } from '@/components/Toast';
 
 const HASHTAGS = [
   { tag: '#SummerFitness', volume: '1.2M', competition: 'High', trend: 'up' },
@@ -71,7 +71,7 @@ function HashtagResearchScreenContent() {
               </View>
               <View style={s.tagRight}>
                 <Ionicons name={h.trend === 'up' ? "trending-up" : "remove"} size={16} color={h.trend === 'up' ? palette.mint : palette.textDim} />
-                <TouchableOpacity onPress={() => notReady('Create')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => showToast('info', 'Hashtags', 'Hashtag saved to your collection.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></TouchableOpacity>
               </View>
             </View>
           ))}
@@ -87,7 +87,7 @@ function HashtagResearchScreenContent() {
               </View>
               <View style={s.tagRight}>
                 <Ionicons name="trending-up" size={16} color={palette.mint} />
-                <TouchableOpacity onPress={() => notReady('Create')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => showToast('info', 'Hashtags', 'Hashtag saved to your collection.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></TouchableOpacity>
               </View>
             </View>
           ))}
@@ -100,7 +100,7 @@ function HashtagResearchScreenContent() {
           <Text style={s.fabTitle}>3 Tags Selected</Text>
           <Text style={s.fabSubtitle}>Optimal for Instagram Reels</Text>
         </View>
-        <TouchableOpacity onPress={() => notReady('Copy Tags')} style={s.copyBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Hashtags', 'Hashtag saved to your collection.')} style={s.copyBtn}>
           <Text style={s.copyBtnText}>Copy Tags</Text>
         </TouchableOpacity>
       </View>

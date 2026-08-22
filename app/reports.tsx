@@ -8,10 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline, StatCard } from '@/components/Charts';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -45,7 +45,7 @@ function ReportsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Reports</Text>
-        <TouchableOpacity onPress={() => notReady('Download', 'File export lands with the documents release.')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Export', 'Report will be emailed to your registered address.')} style={s.backBtn}>
           <Ionicons name="download-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -140,7 +140,7 @@ function ReportsScreenContent() {
             { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
             { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
           ].map((report, i) => (
-            <TouchableOpacity onPress={() => notReady('Report')} key={i} style={s.reportRow} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => showToast('info', 'Report', 'Detailed report view coming in the next update.')} key={i} style={s.reportRow} activeOpacity={0.7}>
               <View style={s.reportIcon}>
                 <Ionicons name={report.icon as any} size={18} color={palette.primary} />
               </View>

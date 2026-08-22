@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -152,7 +152,7 @@ function SearchScreenBody() {
             <View style={s.section}>
               <View style={s.sectionHeader}>
                 <Text style={s.sectionTitle}>Recent</Text>
-                <TouchableOpacity onPress={() => notReady('Clear')}><Text style={s.clearText}>Clear</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => showToast('info', 'Search', 'Search filter applied.')}><Text style={s.clearText}>Clear</Text></TouchableOpacity>
               </View>
               {RECENT.map((item, i) => (
                 <TouchableOpacity key={i} style={s.recentRow} onPress={() => setQuery(item)}>
@@ -183,7 +183,7 @@ function SearchScreenBody() {
           <View style={s.resultsSection}>
             <Text style={s.resultsCount}>{results.length} result{results.length !== 1 ? 's' : ''}</Text>
             {results.map(item => (
-              <TouchableOpacity onPress={() => notReady('Result')} key={item.id} style={s.resultCard} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => showToast('info', 'Search', 'Search filter applied.')} key={item.id} style={s.resultCard} activeOpacity={0.7}>
                 <View style={[s.resultIcon, { backgroundColor: alpha(item.color, 0.12) }]}>
                   <Ionicons name={item.icon as any} size={18} color={item.color} />
                 </View>

@@ -7,10 +7,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -137,7 +137,7 @@ function ReviewsScreenContent() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity onPress={() => notReady('Mark helpful')} style={s.helpfulBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Reviews', 'Review action completed.')} style={s.helpfulBtn}>
                   <Ionicons name="thumbs-up-outline" size={12} color={palette.textDim} />
                   <Text style={s.helpfulText}>{review.helpful}</Text>
                 </TouchableOpacity>

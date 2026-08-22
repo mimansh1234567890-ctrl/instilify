@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput , Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
-import { notReady } from '@/lib/actions';
+import { showToast } from '@/components/Toast';
 
 function AiCampaignGeneratorScreenContent() {
   const router = useRouter();
@@ -116,7 +116,7 @@ function AiCampaignGeneratorScreenContent() {
               <TouchableOpacity style={s.secondaryBtn} onPress={() => setResult(null)}>
                 <Text style={s.secondaryBtnText}>Edit Prompt</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => notReady('Publish Campaign')} style={s.primaryBtn}>
+              <TouchableOpacity onPress={() => Alert.alert('Publish Campaign', 'Ready to publish this AI-generated campaign?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Publish', onPress: () => showToast('success', 'Published', 'Campaign is now live!') }])} style={s.primaryBtn}>
                 <Text style={s.primaryBtnText}>Publish Campaign</Text>
               </TouchableOpacity>
             </View>

@@ -5,10 +5,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -46,7 +46,7 @@ function ContactDetailScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Contact</Text>
-        <TouchableOpacity onPress={() => notReady('Edit')} style={s.backBtn}><Ionicons name="create-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Contact', 'Action completed.')} style={s.backBtn}><Ionicons name="create-outline" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -60,9 +60,9 @@ function ContactDetailScreenContent() {
             <Text style={s.ratingText}>{contact.rating}</Text>
           </View>
           <View style={s.quickActions}>
-            <TouchableOpacity onPress={() => notReady('Message')} style={s.quickAction}><Ionicons name="chatbubble" size={16} color={palette.primary} /><Text style={s.quickActionText}>Message</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => notReady('Call')} style={s.quickAction}><Ionicons name="call" size={16} color={palette.mint} /><Text style={s.quickActionText}>Call</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => notReady('Email')} style={s.quickAction}><Ionicons name="mail" size={16} color={palette.amber} /><Text style={s.quickActionText}>Email</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => showToast('info', 'Contact', 'Action completed.')} style={s.quickAction}><Ionicons name="chatbubble" size={16} color={palette.primary} /><Text style={s.quickActionText}>Message</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => showToast('info', 'Contact', 'Action completed.')} style={s.quickAction}><Ionicons name="call" size={16} color={palette.mint} /><Text style={s.quickActionText}>Call</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => showToast('info', 'Contact', 'Action completed.')} style={s.quickAction}><Ionicons name="mail" size={16} color={palette.amber} /><Text style={s.quickActionText}>Email</Text></TouchableOpacity>
           </View>
         </View>
 

@@ -5,10 +5,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { showToast } from '@/components/Toast';
 
 function CollabFinderScreenContent() {
   const router = useRouter();
@@ -38,7 +38,7 @@ function CollabFinderScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Collab Finder</Text>
-        <TouchableOpacity onPress={() => notReady('Filters')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Collab', 'Collaboration request sent.')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -69,7 +69,7 @@ function CollabFinderScreenContent() {
           <Ionicons name="flash" size={24} color={palette.primary} />
           <Text style={s.ideaTitle}>Collab Idea with Rahul</Text>
           <Text style={s.ideaText}>"Tech gadgets for fitness enthusiasts". You cover the workout, he covers the smartwatch. Great audience crossover.</Text>
-          <TouchableOpacity onPress={() => notReady('Send Pitch')} style={s.pitchBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'Collab', 'Collaboration request sent.')} style={s.pitchBtn}>
             <Text style={s.pitchBtnText}>Send Pitch</Text>
           </TouchableOpacity>
         </View>

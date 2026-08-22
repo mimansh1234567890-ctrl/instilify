@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
+import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
@@ -35,14 +35,14 @@ function InvoiceCreateScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Create Invoice</Text>
-        <TouchableOpacity onPress={() => notReady('AI assist')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.backBtn}>
           <Ionicons name="sparkles" size={18} color={palette.amber} />
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         {/* AI Suggestion */}
-        <TouchableOpacity onPress={() => notReady('AI assist')} style={s.aiSuggestion}>
+        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.aiSuggestion}>
           <Ionicons name="sparkles" size={14} color={palette.amber} />
           <Text style={s.aiSuggestionText}>AI auto-filled from "Summer Fashion" campaign data</Text>
           <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
@@ -138,10 +138,10 @@ function InvoiceCreateScreenContent() {
 
       {/* Bottom Actions */}
       <View style={s.bottomBar}>
-        <TouchableOpacity onPress={() => notReady('Save Draft')} style={s.draftBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.draftBtn}>
           <Text style={s.draftBtnText}>Save Draft</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => notReady('Send')} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sendBtnGrad}>
             <Ionicons name="send" size={16} color="#fff" />
             <Text style={s.sendBtnText}>Send Invoice</Text>

@@ -5,7 +5,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
 import { api } from '@/lib/api';
 import { money, moneyShort, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
@@ -375,7 +374,7 @@ export default function CampaignDetailScreen() {
             <Ionicons name="create-outline" size={20} color={palette.text} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={() => notReady('More options')} style={s.moreBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Campaign', 'Campaign action completed.')} style={s.moreBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>

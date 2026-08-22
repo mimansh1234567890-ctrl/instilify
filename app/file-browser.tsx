@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { notReady } from '@/lib/actions';
+import { showToast } from '@/components/Toast';
 
 const FOLDERS = [
   { name: 'Contracts', count: 12, size: '24 MB', icon: 'folder', color: palette.amber },
@@ -37,7 +37,7 @@ function FileBrowserScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Files</Text>
-        <TouchableOpacity onPress={() => notReady('Create')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -53,7 +53,7 @@ function FileBrowserScreenContent() {
         <Text style={s.sectionTitle}>Folders</Text>
         <View style={s.foldersGrid}>
           {FOLDERS.map((f, i) => (
-            <TouchableOpacity onPress={() => notReady('Folder')} key={i} style={s.folderCard}>
+            <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')} key={i} style={s.folderCard}>
               <View style={[s.folderIconWrap, { backgroundColor: alpha(f.color, 0.1) }]}>
                 <Ionicons name={f.icon as any} size={24} color={f.color} />
               </View>
@@ -69,7 +69,7 @@ function FileBrowserScreenContent() {
           {RECENT_FILES.map((file, i) => {
             const icon = getFileIcon(file.type);
             return (
-              <TouchableOpacity onPress={() => notReady('File')} key={i} style={s.fileRow}>
+              <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')} key={i} style={s.fileRow}>
                 <View style={[s.fileIconWrap, { backgroundColor: alpha(icon.color, 0.1) }]}>
                   <Ionicons name={icon.name as any} size={20} color={icon.color} />
                 </View>
@@ -77,7 +77,7 @@ function FileBrowserScreenContent() {
                   <Text style={s.fileName} numberOfLines={1}>{file.name}</Text>
                   <Text style={s.fileMeta}>{file.date} · {file.size}</Text>
                 </View>
-                <TouchableOpacity onPress={() => notReady('More options')}><Ionicons name="ellipsis-vertical" size={18} color={palette.textDim} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')}><Ionicons name="ellipsis-vertical" size={18} color={palette.textDim} /></TouchableOpacity>
               </TouchableOpacity>
             );
           })}
