@@ -1,3 +1,4 @@
+import { FeatureGate } from '@/components/FeatureGate';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -137,6 +138,8 @@ const s = StyleSheet.create({
 
 export default function HashtagResearchScreen() {
   return (
+    <FeatureGate feature="hashtagResearch">
       <HashtagResearchScreenContent />
+    </FeatureGate>
   );
 }

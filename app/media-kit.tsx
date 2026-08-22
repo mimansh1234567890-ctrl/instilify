@@ -45,9 +45,8 @@ import { isEnabled } from '@/lib/features';
 export default function MediaKitScreen() {
   const router = useRouter();
 
-  // Kept as a real check rather than hardcoded off: the day social verification
-  // ships, flipping the flag is what this screen is waiting for.
-  const ready = isEnabled('mediaKitEditor');
+  // media-kit-editor is ungated — its backend (/profile/media-kit) is live.
+  const ready = true;
 
   return (
     <SafeAreaView style={s.screen} edges={['top']}>

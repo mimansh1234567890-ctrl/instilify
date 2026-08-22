@@ -1,3 +1,4 @@
+import { FeatureGate } from '@/components/FeatureGate';
 import React, { useState, useRef, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
@@ -331,6 +332,8 @@ const s = StyleSheet.create({
 
 export default function AIAssistantScreen() {
   return (
+    <FeatureGate feature="aiAssistant">
       <AIAssistantScreenContent />
+    </FeatureGate>
   );
 }

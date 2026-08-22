@@ -231,9 +231,12 @@ const s = StyleSheet.create({
   roleBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
   roleBadgeText: { fontSize: 10, fontWeight: '700', textTransform: 'capitalize' },
 });
+import { FeatureGate } from '@/components/FeatureGate';
 
 export default function TeamScreen() {
   return (
+    <FeatureGate feature="organizations">
       <TeamScreenContent />
+    </FeatureGate>
   );
 }
