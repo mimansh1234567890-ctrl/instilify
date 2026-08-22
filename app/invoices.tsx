@@ -10,6 +10,7 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
 import { api } from '@/lib/api';
 import { money, moneyShort } from '../lib/money';
+import { StatusBadge } from '@/components/StatusBadge';
 
 type Invoice = {
   id: string;
@@ -157,9 +158,15 @@ export default function InvoicesScreen() {
                   <Text style={s.invoiceNumber}>{inv.number}</Text>
                   <Text style={s.invoiceTo}>{inv.to}</Text>
                 </View>
-                <View style={[s.badge, { backgroundColor: alpha(config.color, 0.12) }]}>
-                  <Text style={[s.badgeText, { color: config.color }]}>{config.label}</Text>
-                </View>
+                <StatusBadge
+                  label={config.label}
+                  variant={
+                    inv.status === 'PAID' ? 'success' :
+                    inv.status === 'SENT' ? 'info' :
+                    inv.status === 'OVERDUE' ? 'danger' :
+                    'neutral'
+                  }
+                />
               </View>
 
               <View style={s.invoiceMeta}>

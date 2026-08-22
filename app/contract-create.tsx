@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FeatureGate } from '@/components/FeatureGate';
 
 function ContractCreateScreenContent() {
   const router = useRouter();
@@ -141,8 +142,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this wizard saved nothing. See `lib/features.ts`.
  */
+
 export default function ContractCreateScreen() {
   return (
-    <ContractCreateScreenContent />
+    <FeatureGate feature="contractCreate">
+      <ContractCreateScreenContent />
+    </FeatureGate>
   );
 }

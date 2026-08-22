@@ -12,6 +12,8 @@ import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
 import { money, moneyShort } from '../lib/money';
+import { EmptyState } from '@/components/EmptyState';
+import { StatusBadge } from '@/components/StatusBadge';
 
 const { width } = Dimensions.get('window');
 
@@ -68,9 +70,16 @@ function ContractCard({ contract }: { contract: Contract }) {
           <Text style={s.cardTitle}>{contract.title}</Text>
           <Text style={s.cardSub}>{contract.brandName} → {contract.creatorName}</Text>
         </View>
-        <View style={[s.badge, { backgroundColor: status.bg }]}>
-          <Text style={[s.badgeText, { color: status.color }]}>{status.label}</Text>
-        </View>
+        <StatusBadge
+          label={status.label}
+          variant={
+            contract.status === 'ACTIVE' ? 'success' :
+            contract.status === 'PENDING_SIGNATURE' ? 'warning' :
+            contract.status === 'COMPLETED' ? 'info' :
+            'neutral'
+          }
+          showDot={contract.status === 'ACTIVE'}
+        />
       </View>
 
       <View style={s.cardFooter}>
@@ -189,10 +198,13 @@ export default function ContractsScreen() {
           <ContractCard key={contract.id} contract={contract} />
         ))}
         {filtered.length === 0 && (
-          <View style={s.empty}>
-            <Ionicons name="document-text-outline" size={48} color={palette.textGhost} />
-            <Text style={s.emptyText}>No contracts found</Text>
-          </View>
+          <EmptyState
+            icon="document-text-outline"
+            title="No Contracts"
+            subtitle="Create a contract to formalize your brand-creator partnerships."
+            actionLabel="Create Contract"
+            onAction={() => router.push('/contract-create')}
+          />
         )}
       </ScrollView>
     </SafeAreaView>

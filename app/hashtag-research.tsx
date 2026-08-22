@@ -7,6 +7,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const HASHTAGS = [
   { tag: '#SummerFitness', volume: '1.2M', competition: 'High', trend: 'up' },
@@ -134,8 +135,11 @@ const s = StyleSheet.create({
  * Gated: this feature has no server behind it, so it is switched off rather
  * than rendering numbers that would not be real. See `lib/features.ts`.
  */
+
 export default function HashtagResearchScreen() {
   return (
-    <HashtagResearchScreenContent />
+    <FeatureGate feature="hashtagResearch">
+      <HashtagResearchScreenContent />
+    </FeatureGate>
   );
 }

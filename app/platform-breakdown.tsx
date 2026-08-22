@@ -7,6 +7,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -135,8 +136,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this screen renders invented figures. See `lib/features.ts`.
  */
+
 export default function PlatformBreakdownScreen() {
   return (
-    <PlatformBreakdownScreenContent />
+    <FeatureGate feature="socialAnalytics">
+      <PlatformBreakdownScreenContent />
+    </FeatureGate>
   );
 }

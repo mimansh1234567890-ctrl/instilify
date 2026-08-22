@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText } from '@/lib/actions';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -137,8 +138,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function BioLinkScreen() {
   return (
-    <BioLinkScreenContent />
+    <FeatureGate feature="bioLink">
+      <BioLinkScreenContent />
+    </FeatureGate>
   );
 }

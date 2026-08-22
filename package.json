@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@gorhom/bottom-sheet": "^5.2.14",
+    "axios": "^1.19.0",
     "expo": "~57.0.13",
     "expo-blur": "~57.0.2",
     "expo-clipboard": "~57.0.1",

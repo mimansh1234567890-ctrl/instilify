@@ -12,6 +12,8 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { EmptyState } from '@/components/EmptyState';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -171,6 +173,13 @@ function ContactsScreenContent() {
               </View>
             </TouchableOpacity>
           ))}
+          {sorted.length === 0 && (
+            <EmptyState
+              icon="people-outline"
+              title="No Contacts Yet"
+              subtitle="Your CRM contacts will appear here as you connect with creators and brands."
+            />
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -215,8 +224,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function ContactsScreen() {
   return (
-    <ContactsScreenContent />
+    <FeatureGate feature="crmContacts">
+      <ContactsScreenContent />
+    </FeatureGate>
   );
 }

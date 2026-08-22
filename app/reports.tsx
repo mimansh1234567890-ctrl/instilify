@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -233,8 +234,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function ReportsScreen() {
   return (
-    <ReportsScreenContent />
+    <FeatureGate feature="reporting">
+      <ReportsScreenContent />
+    </FeatureGate>
   );
 }

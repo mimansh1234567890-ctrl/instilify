@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 function FollowUpQueueScreenContent() {
   const router = useRouter();
@@ -130,8 +131,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function FollowUpQueueScreen() {
   return (
-    <FollowUpQueueScreenContent />
+    <FeatureGate feature="mockCrm">
+      <FollowUpQueueScreenContent />
+    </FeatureGate>
   );
 }

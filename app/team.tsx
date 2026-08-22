@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -244,8 +245,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function TeamScreen() {
   return (
-    <TeamScreenContent />
+    <FeatureGate feature="organizations">
+      <TeamScreenContent />
+    </FeatureGate>
   );
 }

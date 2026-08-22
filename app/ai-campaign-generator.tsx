@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 function AiCampaignGeneratorScreenContent() {
   const router = useRouter();
@@ -162,8 +163,11 @@ const s = StyleSheet.create({
  * Gated: this feature has no server behind it, so it is switched off rather
  * than rendering numbers that would not be real. See `lib/features.ts`.
  */
+
 export default function AiCampaignGeneratorScreen() {
   return (
-    <AiCampaignGeneratorScreenContent />
+    <FeatureGate feature="ai">
+      <AiCampaignGeneratorScreenContent />
+    </FeatureGate>
   );
 }

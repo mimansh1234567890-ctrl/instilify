@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "nest start --watch",
     "start": "node dist/main",
+    "prebuild": "rm -f tsconfig.build.tsbuildinfo tsconfig.tsbuildinfo && rm -rf dist",
     "build": "nest build",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",

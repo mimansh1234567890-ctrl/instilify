@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -169,8 +170,11 @@ const s = StyleSheet.create({
  * Gated: this feature has no server behind it, so it is switched off rather
  * than rendering numbers that would not be real. See `lib/features.ts`.
  */
+
 export default function AIInsightsScreen() {
   return (
-    <AIInsightsScreenContent />
+    <FeatureGate feature="ai">
+      <AIInsightsScreenContent />
+    </FeatureGate>
   );
 }

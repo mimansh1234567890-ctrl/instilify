@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -151,8 +152,11 @@ const s = StyleSheet.create({
  * Gated: this feature has no server behind it, so it is switched off rather
  * than rendering numbers that would not be real. See `lib/features.ts`.
  */
+
 export default function LeaderboardScreen() {
   return (
-    <LeaderboardScreenContent />
+    <FeatureGate feature="leaderboard">
+      <LeaderboardScreenContent />
+    </FeatureGate>
   );
 }

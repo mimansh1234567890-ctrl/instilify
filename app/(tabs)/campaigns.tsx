@@ -1,3 +1,5 @@
+import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyState } from '@/components/EmptyState';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -131,13 +133,11 @@ export default function CampaignsScreen() {
           </TouchableOpacity>
         }
         ListEmptyComponent={
-          <View style={s.empty}>
-            <Ionicons name="rocket-outline" size={40} color={palette.textDisabled} />
-            <Text style={s.emptyTitle}>No campaigns here</Text>
-            <Text style={s.emptySub}>
-              {query.trim() ? `Nothing matches “${query.trim()}”.` : `You have no ${active.toLowerCase()} campaigns yet.`}
-            </Text>
-          </View>
+          <EmptyState
+            icon="rocket-outline"
+            title="No Campaigns Here"
+            subtitle={query.trim() ? `Nothing matches “${query.trim()}”.` : `You have no ${active.toLowerCase()} campaigns yet.`}
+          />
         }
         renderItem={({ item }) => {
           const st = statusStyle[item.status] ?? statusStyle.Draft;
@@ -153,9 +153,11 @@ export default function CampaignsScreen() {
               }>
               {/* Top row */}
               <View style={s.cardTop}>
-                <View style={[s.statusBadge, { backgroundColor: st.bg }]}>
-                  <Text style={[s.statusText, { color: st.text }]}>{item.status}</Text>
-                </View>
+                <StatusBadge 
+                  label={item.status} 
+                  variant={item.status === 'Active' ? 'success' : item.status === 'Open' ? 'info' : item.status === 'Done' ? 'warning' : 'neutral'}
+                  showDot={item.status === 'Active'}
+                />
                 <Text style={s.budget}>{item.budget}</Text>
               </View>
 

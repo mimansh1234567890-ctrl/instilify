@@ -8,6 +8,8 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { StatusBadge } from '@/components/StatusBadge';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -107,9 +109,16 @@ function DealTrackerScreenContent() {
                 <Text style={s.dealAmount}>{deal.amount}</Text>
               </View>
               <View style={s.dealFooter}>
-                <View style={[s.stageBadge, { backgroundColor: alpha(stageColors[deal.stage as keyof typeof stageColors] || palette.textDim, 0.1) }]}>
-                  <Text style={[s.stageBadgeText, { color: stageColors[deal.stage as keyof typeof stageColors] || palette.textDim }]}>{stageLabels[deal.stage as keyof typeof stageLabels]?.toUpperCase() || deal.stage.toUpperCase()}</Text>
-                </View>
+                <StatusBadge
+                  label={stageLabels[deal.stage as keyof typeof stageLabels]?.toUpperCase() || deal.stage.toUpperCase()}
+                  variant={
+                    deal.stage === 'closed_won' ? 'success' :
+                    deal.stage === 'negotiating' ? 'warning' :
+                    deal.stage === 'closed_lost' ? 'danger' :
+                    deal.stage === 'proposal' ? 'info' :
+                    'neutral'
+                  }
+                />
                 <View style={s.probRow}>
                   <Ionicons name="analytics-outline" size={12} color={palette.textGhost} />
                   <Text style={s.probText}>{deal.probability}% Win Rate</Text>
@@ -164,8 +173,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this screen renders invented figures. See `lib/features.ts`.
  */
+
 export default function DealTrackerScreen() {
   return (
-    <DealTrackerScreenContent />
+    <FeatureGate feature="dealTracker">
+      <DealTrackerScreenContent />
+    </FeatureGate>
   );
 }

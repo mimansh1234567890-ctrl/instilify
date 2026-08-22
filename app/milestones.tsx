@@ -13,6 +13,8 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
+import { EmptyState } from '@/components/EmptyState';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -162,6 +164,13 @@ function MilestonesScreenContent() {
               </View>
             );
           })}
+          {milestones.length === 0 && (
+            <EmptyState
+              icon="flag-outline"
+              title="No Milestones"
+              subtitle="Milestones will appear here once campaigns are set up."
+            />
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -208,8 +217,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this screen renders invented figures. See `lib/features.ts`.
  */
+
 export default function MilestonesScreen() {
   return (
-    <MilestonesScreenContent />
+    <FeatureGate feature="mockMilestones">
+      <MilestonesScreenContent />
+    </FeatureGate>
   );
 }

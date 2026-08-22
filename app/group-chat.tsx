@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const MESSAGES = [
   { id: '1', text: 'Hey team, just shared the moodboard for the upcoming reel. Thoughts?', sender: 'You', time: '10:42 AM', isMe: true },
@@ -97,8 +98,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function GroupChatScreen() {
   return (
-    <GroupChatScreenContent />
+    <FeatureGate feature="organizations">
+      <GroupChatScreenContent />
+    </FeatureGate>
   );
 }

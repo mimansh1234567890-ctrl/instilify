@@ -12,6 +12,9 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { EmptyState } from '@/components/EmptyState';
+import { StatusBadge } from '@/components/StatusBadge';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -130,10 +133,15 @@ function ProposalsScreenContent() {
                     <Text style={s.proposalCampaign}>{proposal.campaign}</Text>
                     <Text style={s.proposalBrand}>{proposal.brand} → {proposal.creator}</Text>
                   </View>
-                  <View style={[s.statusBadge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
-                    <Ionicons name={cfg.icon as any} size={12} color={cfg.color} />
-                    <Text style={[s.statusText, { color: cfg.color }]}>{cfg.label}</Text>
-                  </View>
+                  <StatusBadge
+                    label={cfg.label}
+                    variant={
+                      proposal.status === 'accepted' ? 'success' :
+                      proposal.status === 'negotiating' ? 'warning' :
+                      proposal.status === 'declined' ? 'danger' :
+                      'neutral'
+                    }
+                  />
                 </View>
 
                 {/* Details */}
@@ -176,6 +184,15 @@ function ProposalsScreenContent() {
               </TouchableOpacity>
             );
           })}
+          {filtered.length === 0 && (
+            <EmptyState
+              icon="paper-plane-outline"
+              title="No Proposals Yet"
+              subtitle="Browse campaigns and submit proposals to start earning."
+              actionLabel="Browse Campaigns"
+              onAction={() => router.push('/campaign-marketplace')}
+            />
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -210,8 +227,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this screen renders invented figures. See `lib/features.ts`.
  */
+
 export default function ProposalsScreen() {
   return (
-    <ProposalsScreenContent />
+    <FeatureGate feature="mockProposals">
+      <ProposalsScreenContent />
+    </FeatureGate>
   );
 }

@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -199,8 +200,11 @@ const s = StyleSheet.create({
  * Gated: this feature has no server behind it, so it is switched off rather
  * than rendering numbers that would not be real. See `lib/features.ts`.
  */
+
 export default function IntegrationsScreen() {
   return (
-    <IntegrationsScreenContent />
+    <FeatureGate feature="integrations">
+      <IntegrationsScreenContent />
+    </FeatureGate>
   );
 }

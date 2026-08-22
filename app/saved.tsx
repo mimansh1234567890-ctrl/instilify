@@ -10,6 +10,8 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { EmptyState } from '@/components/EmptyState';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -89,10 +91,13 @@ function SavedScreenContent() {
         {/* Items */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filtered.length === 0 ? (
-            <View style={s.emptyState}>
-              <Ionicons name="bookmark-outline" size={48} color={palette.textGhost} />
-              <Text style={s.emptyText}>No saved items</Text>
-            </View>
+            <EmptyState
+              icon="bookmark-outline"
+              title="Nothing Saved"
+              subtitle="Save creators, campaigns, or content to find them here later."
+              actionLabel="Explore Creators"
+              onAction={() => router.push('/discover')}
+            />
           ) : (
             filtered.map(item => {
               const cfg = typeConfig[item.type];
@@ -154,8 +159,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this screen renders invented figures. See `lib/features.ts`.
  */
+
 export default function SavedScreen() {
   return (
-    <SavedScreenContent />
+    <FeatureGate feature="savedContent">
+      <SavedScreenContent />
+    </FeatureGate>
   );
 }

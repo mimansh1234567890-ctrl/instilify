@@ -14,6 +14,8 @@ import { useRole } from '@/lib/useRole';
 import { useServerData } from '@/lib/useServerData';
 import { api } from '@/lib/api';
 import { fromMinor, moneyShort } from '@/lib/money';
+import { SkeletonCard } from '@/components/Skeleton';
+import { GlassCard } from '@/components/GlassCard';
 
 const { width } = Dimensions.get('window');
 const CARD_W = (width - 52) / 2;
@@ -275,7 +277,7 @@ export default function HomeScreen() {
         {/* ═══ BALANCE HERO CARD ═══ */}
         <Animated.View style={[s.heroWrap, { opacity: heroOpacity, transform: [{ scale: heroScale }] }]}>
           <TouchableOpacity activeOpacity={0.85} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); router.navigate('/(tabs)/wallet'); }}>
-            <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.heroCard}>
+            <GlassCard style={s.heroCard}>
               <View style={s.heroGlow} />
               <View style={s.heroGlow2} />
               {/* These three figures were the string literals ₹1.25L, ₹45.8K
@@ -295,7 +297,7 @@ export default function HomeScreen() {
                   <Text style={s.heroStatText}>{moneyShort(inEscrow)} in escrow</Text>
                 </View>
               </View>
-            </LinearGradient>
+            </GlassCard>
           </TouchableOpacity>
         </Animated.View>
 

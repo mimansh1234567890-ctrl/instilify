@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 function CompetitorAnalysisScreenContent() {
   const router = useRouter();
@@ -104,8 +105,11 @@ const s = StyleSheet.create({
  * Gated: this feature has no server behind it, so it is switched off rather
  * than rendering numbers that would not be real. See `lib/features.ts`.
  */
+
 export default function CompetitorAnalysisScreen() {
   return (
-    <CompetitorAnalysisScreenContent />
+    <FeatureGate feature="competitorAnalysis">
+      <CompetitorAnalysisScreenContent />
+    </FeatureGate>
   );
 }

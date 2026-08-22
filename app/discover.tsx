@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { toMinor } from '@/lib/money';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
+import { SkeletonCard } from '@/components/Skeleton';
 
 const { width } = Dimensions.get('window');
 
@@ -365,6 +366,22 @@ export default function DiscoverScreen() {
       </TouchableOpacity>
 
       {/* Creator Grid */}
+      {source === 'loading' ? (
+        <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 10, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <SkeletonCard style={{ flex: 1, height: 220 }} />
+            <SkeletonCard style={{ flex: 1, height: 220 }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <SkeletonCard style={{ flex: 1, height: 220 }} />
+            <SkeletonCard style={{ flex: 1, height: 220 }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <SkeletonCard style={{ flex: 1, height: 220 }} />
+            <SkeletonCard style={{ flex: 1, height: 220 }} />
+          </View>
+        </ScrollView>
+      ) : (
       <FlatList
         data={results}
         numColumns={2}
@@ -428,6 +445,7 @@ export default function DiscoverScreen() {
           </TouchableOpacity>
         )}
       />
+      )}
     </View>
   );
 }

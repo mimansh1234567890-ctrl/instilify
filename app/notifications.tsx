@@ -9,6 +9,8 @@ import { notifFilters, type NotifType, type Notification } from '@/constants/moc
 import { alpha, palette } from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
 import { useNotifications } from '@/lib/notifications';
+import { EmptyState } from '@/components/EmptyState';
+import { SkeletonCard } from '@/components/Skeleton';
 
 const typeConfig: Record<NotifType, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
   payment: { icon: 'cash-outline', color: palette.mint },
@@ -115,11 +117,11 @@ export default function NotificationsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 30, flexGrow: 1 }}
         ListEmptyComponent={
-          <View style={s.empty}>
-            <Ionicons name="notifications-off-outline" size={40} color={palette.textDisabled} />
-            <Text style={s.emptyTitle}>Nothing here</Text>
-            <Text style={s.emptySub}>No {filter.toLowerCase()} notifications yet.</Text>
-          </View>
+          <EmptyState
+            icon="notifications-off-outline"
+            title="All Caught Up!"
+            subtitle={filter === 'All' ? "You're up to date — no new notifications." : `No ${filter.toLowerCase()} notifications yet.`}
+          />
         }
         renderItem={({ item }) => {
           const cfg = typeConfig[item.type];

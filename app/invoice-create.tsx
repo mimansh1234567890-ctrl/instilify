@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -45,6 +46,7 @@ function InvoiceCreateScreenContent() {
         <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.aiSuggestion}>
           <Ionicons name="sparkles" size={14} color={palette.amber} />
           <Text style={s.aiSuggestionText}>AI auto-filled from "Summer Fashion" campaign data</Text>
+
           <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
         </TouchableOpacity>
 
@@ -194,8 +196,11 @@ const s = StyleSheet.create({
 /**
  * Gated: this wizard saved nothing. See `lib/features.ts`.
  */
+
 export default function InvoiceCreateScreen() {
   return (
-    <InvoiceCreateScreenContent />
+    <FeatureGate feature="invoiceCreate">
+      <InvoiceCreateScreenContent />
+    </FeatureGate>
   );
 }

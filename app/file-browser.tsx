@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { FeatureGate } from '@/components/FeatureGate';
 
 const FOLDERS = [
   { name: 'Contracts', count: 12, size: '24 MB', icon: 'folder', color: palette.amber },
@@ -111,8 +112,11 @@ const s = StyleSheet.create({
  * Gated: this screen renders invented data and makes no API call at all.
  * See `lib/features.ts`.
  */
+
 export default function FileBrowserScreen() {
   return (
-    <FileBrowserScreenContent />
+    <FeatureGate feature="reporting">
+      <FileBrowserScreenContent />
+    </FeatureGate>
   );
 }
