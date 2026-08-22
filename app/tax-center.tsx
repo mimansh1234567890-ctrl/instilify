@@ -31,21 +31,14 @@ function TaxCenterScreenContent() {
     }, [])
   );
 
-  const taxSummary = data?.summary || { fy: '2026-27', totalIncome: '₹18,42,000', tdsDeducted: '₹1,84,200', gstCollected: '₹3,31,560', gstPaid: '₹98,400', netGstPayable: '₹2,33,160' };
+  const taxSummary = data?.summary || { fy: '2026-27', totalIncome: '₹0', tdsDeducted: '₹0', gstCollected: '₹0', gstPaid: '₹0', netGstPayable: '₹0' };
   const quarters = data?.quarters || [
-    { q: 'Q1 (Apr-Jun)', income: '₹4,20,000', tds: '₹42,000', gst: '₹75,600', status: 'filed' },
-    { q: 'Q2 (Jul-Sep)', income: '₹6,85,000', tds: '₹68,500', gst: '₹1,23,300', status: 'due' },
+    { q: 'Q1 (Apr-Jun)', income: '—', tds: '—', gst: '—', status: 'upcoming' },
+    { q: 'Q2 (Jul-Sep)', income: '—', tds: '—', gst: '—', status: 'upcoming' },
     { q: 'Q3 (Oct-Dec)', income: '—', tds: '—', gst: '—', status: 'upcoming' },
     { q: 'Q4 (Jan-Mar)', income: '—', tds: '—', gst: '—', status: 'upcoming' },
   ];
-  const documents = data?.documents || [
-    { name: 'Form 26AS', desc: 'TDS credit statement', icon: 'document-text', status: 'available' },
-    { name: 'TDS Certificate (Q1)', desc: 'From Nike India', icon: 'ribbon', status: 'available' },
-    { name: 'TDS Certificate (Q1)', desc: "From L'Oréal", icon: 'ribbon', status: 'available' },
-    { name: 'GST Returns (GSTR-1)', desc: 'Q1 FY 2026-27', icon: 'receipt', status: 'filed' },
-    { name: 'PAN Verification', desc: 'ABCPD1234E · Verified', icon: 'shield-checkmark', status: 'verified' },
-    { name: 'GSTIN Certificate', desc: '27AAACN0000A1Z5', icon: 'business', status: 'active' },
-  ];
+  const documents = data?.documents || [];
 
   const statusColors: Record<string, string> = { filed: palette.mint, due: palette.amber, upcoming: palette.textGhost, available: palette.primary, verified: palette.mint, active: palette.mint };
 

@@ -35,34 +35,17 @@ function RevenueAnalyticsScreenContent() {
     }, [period])
   );
 
-  const monthlyRevenue = data?.monthlyRevenue || [82, 95, 110, 125, 138, 155, 168, 184, 0, 0, 0, 0];
+  const monthlyRevenue = data?.monthlyRevenue || [];
   const monthLabels = data?.monthLabels || ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   const kpis = data?.kpis || [
-    { label: 'Total Revenue', value: '₹18.4L', change: '+42%', changeColor: palette.mint, icon: 'trending-up' },
-    { label: 'Avg Deal Size', value: '₹45K', change: '+18%', changeColor: palette.mint, icon: 'bar-chart' },
-    { label: 'Active Deals', value: '12', change: '+3', changeColor: palette.mint, icon: 'briefcase' },
-    { label: 'Conversion', value: '34%', change: '+5%', changeColor: palette.mint, icon: 'checkmark-circle' },
+    { label: 'Total Revenue', value: '₹0', change: '-', changeColor: palette.textDim, icon: 'trending-up' },
+    { label: 'Avg Deal Size', value: '₹0', change: '-', changeColor: palette.textDim, icon: 'bar-chart' },
+    { label: 'Active Deals', value: '0', change: '-', changeColor: palette.textDim, icon: 'briefcase' },
+    { label: 'Conversion', value: '0%', change: '-', changeColor: palette.textDim, icon: 'checkmark-circle' },
   ];
-  const platformBreakdown = data?.platformBreakdown || [
-    { platform: 'Instagram', icon: 'logo-instagram', color: '#E4405F', revenue: '₹8.2L', pct: 45 },
-    { platform: 'YouTube', icon: 'logo-youtube', color: '#FF0000', revenue: '₹6.1L', pct: 33 },
-    { platform: 'TikTok', icon: 'logo-tiktok', color: '#fff', revenue: '₹2.8L', pct: 15 },
-    { platform: 'Other', icon: 'apps', color: palette.textDim, revenue: '₹1.3L', pct: 7 },
-  ];
-  const topClients = data?.topClients || [
-    { name: "L'Oréal", deals: 4, revenue: '₹5.2L', pct: 28 },
-    { name: 'Nike India', deals: 3, revenue: '₹3.8L', pct: 21 },
-    { name: 'Samsung', deals: 2, revenue: '₹2.4L', pct: 13 },
-    { name: 'Swiggy', deals: 2, revenue: '₹1.8L', pct: 10 },
-    { name: 'Adidas', deals: 1, revenue: '₹1.5L', pct: 8 },
-  ];
-  const revenueStreams = data?.revenueStreams || [
-    { type: 'Sponsored Content', amount: '₹12.8L', pct: 70, color: palette.primary },
-    { type: 'Affiliate Commission', amount: '₹2.2L', pct: 12, color: palette.mint },
-    { type: 'Usage Rights', amount: '₹1.8L', pct: 10, color: palette.amber },
-    { type: 'Consulting', amount: '₹1.0L', pct: 5, color: palette.pink },
-    { type: 'Memberships', amount: '₹0.6L', pct: 3, color: palette.blue },
-  ];
+  const platformBreakdown = data?.platformBreakdown || [];
+  const topClients = data?.topClients || [];
+  const revenueStreams = data?.revenueStreams || [];
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
