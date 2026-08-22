@@ -194,7 +194,7 @@ export default function NewCampaignScreen() {
           <TextInput
             value={form.brand}
             onChangeText={set('brand')}
-            placeholder="Nike"
+            placeholder="e.g. Acme Corp"
             placeholderTextColor={palette.textGhost}
             style={s.input}
           />
