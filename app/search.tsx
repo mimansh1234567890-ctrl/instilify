@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
-  Animated, Dimensions, FlatList,
+  Animated, Dimensions, FlatList, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { api } from '@/lib/api';
 
 const { width } = Dimensions.get('window');
 
@@ -22,26 +23,14 @@ type SearchResult = {
   color: string;
 };
 
-const RECENT = ['Fashion creators', 'Nike campaign', 'Invoice #2026', 'Analytics report'];
+// Fake data removed — search now calls GET /search
+const RECENT = ['Fashion creators', 'Active campaigns', 'Pending invoices'];
 
 const TRENDING = [
   { label: 'Top fashion creators', icon: 'trending-up' },
   { label: 'Active campaigns', icon: 'rocket' },
   { label: 'Pending invoices', icon: 'receipt' },
   { label: 'New applications', icon: 'people' },
-];
-
-const ALL_ITEMS: SearchResult[] = [
-  { id: '1', type: 'creator', title: 'Priya Sharma', subtitle: '@priya_creates · 1.2M followers', icon: 'person', color: palette.pink },
-  { id: '2', type: 'creator', title: 'Rahul Tech', subtitle: '@tech_rahul · 890K followers', icon: 'person', color: palette.blue },
-  { id: '3', type: 'creator', title: 'Aisha Beauty', subtitle: '@beauty_aisha · 650K followers', icon: 'person', color: palette.mint },
-  { id: '4', type: 'campaign', title: 'Summer Fashion Campaign', subtitle: 'Nike India · Active · ₹15K', icon: 'rocket', color: palette.primary },
-  { id: '5', type: 'campaign', title: 'Tech Review Series', subtitle: 'Samsung · Draft · ₹25K', icon: 'rocket', color: palette.amber },
-  { id: '6', type: 'brand', title: 'Nike India', subtitle: 'Brand · 12 campaigns', icon: 'business', color: palette.mint },
-  { id: '7', type: 'contract', title: 'INV-2026-001', subtitle: 'Nike India · ₹15K· Paid', icon: 'document-text', color: palette.indigo },
-  { id: '8', type: 'message', title: 'Priya Sharma', subtitle: '"Sounds great! Let me check the brief..."', icon: 'chatbubble', color: palette.cyan },
-  { id: '9', type: 'creator', title: 'Neha Foodie', subtitle: '@foodie_neha · 420K followers', icon: 'person', color: palette.amber },
-  { id: '10', type: 'campaign', title: 'Gaming Launch', subtitle: 'Riot Games · Planning · ₹50K', icon: 'rocket', color: palette.danger },
 ];
 
 const typeLabels: Record<string, string> = {
@@ -69,14 +58,33 @@ function SearchScreenBody() {
   const inputRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const results = useMemo(() => {
-    if (!query.trim()) return [];
-    const q = query.toLowerCase();
-    return ALL_ITEMS.filter(item => {
-      if (filter !== 'all' && item.type !== filter) return false;
-      return item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q);
-    });
+  useEffect(() => {
+    if (!query.trim()) { setResults([]); return; }
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        setSearching(true);
+        const res = await api.searchGlobal(query, filter === 'all' ? undefined : filter);
+        const items = (Array.isArray(res) ? res : res?.results ?? []).map((r: any, i: number) => ({
+          id: r.id ?? String(i),
+          type: r.type ?? 'creator',
+          title: r.title ?? r.name ?? 'Unknown',
+          subtitle: r.subtitle ?? r.description ?? '',
+          icon: r.type === 'campaign' ? 'rocket' : r.type === 'brand' ? 'business' : 'person',
+          color: r.type === 'campaign' ? palette.primary : r.type === 'brand' ? palette.mint : palette.pink,
+        }));
+        setResults(items);
+      } catch (e: any) {
+        showToast('error', 'Search failed', e.message);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [query, filter]);
 
   const filters = ['all', 'creator', 'campaign', 'brand', 'contract', 'message'];
