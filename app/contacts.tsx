@@ -160,13 +160,13 @@ function ContactsScreenContent() {
               </View>
 
               <View style={s.contactActions}>
-                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact action completed.')} style={s.actionBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
                   <Ionicons name="call-outline" size={14} color={palette.mint} />
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact action completed.')} style={s.actionBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
                   <Ionicons name="mail-outline" size={14} color={palette.primary} />
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact action completed.')} style={s.actionBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
                   <Ionicons name="chatbubble-outline" size={14} color={palette.amber} />
                 </TouchableOpacity>
               </View>

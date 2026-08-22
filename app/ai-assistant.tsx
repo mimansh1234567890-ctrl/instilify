@@ -46,7 +46,9 @@ const INITIAL_MESSAGES: Message[] = [
   },
 ];
 
-function MessageBubble({ message }: { message: Message }) {
+type MessageBubbleProps = { message: Message; onAction?: (label: string) => void };
+
+function MessageBubble({ message, onAction }: MessageBubbleProps) {
   const isUser = message.role === 'user';
 
   return (
@@ -61,7 +63,7 @@ function MessageBubble({ message }: { message: Message }) {
         {message.actions ? (
           <View style={s.actionRow}>
             {message.actions.map((action, i) => (
-              <TouchableOpacity onPress={() => showToast('info', 'AI Assistant', 'AI action completed.')} key={i} style={s.actionChip}>
+              <TouchableOpacity onPress={() => onAction?.(action.label)} key={i} style={s.actionChip}>
                 <Ionicons name={action.icon as any} size={14} color={palette.primary} />
                 <Text style={s.actionChipText}>{action.label}</Text>
               </TouchableOpacity>
@@ -171,8 +173,8 @@ function AIAssistantScreenContent() {
             <Text style={s.headerSub}>Always available</Text>
           </View>
         </View>
-        <TouchableOpacity onPress={() => showToast('info', 'AI Assistant', 'AI action completed.')} style={s.backBtn}>
-          <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
+        <TouchableOpacity onPress={() => { setMessages(INITIAL_MESSAGES); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.backBtn}>
+          <Ionicons name="refresh-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
 
@@ -209,16 +211,13 @@ function AIAssistantScreenContent() {
           )}
 
           {messages.map(msg => (
-            <MessageBubble key={msg.id} message={msg} />
+            <MessageBubble key={msg.id} message={msg} onAction={(label) => sendMessage(label)} />
           ))}
           {typing && <TypingIndicator />}
         </ScrollView>
 
         {/* Input */}
         <View style={s.inputBar}>
-          <TouchableOpacity onPress={() => showToast('info', 'AI Assistant', 'AI action completed.')} style={s.attachBtn}>
-            <Ionicons name="add-circle-outline" size={24} color={palette.textDim} />
-          </TouchableOpacity>
           <View style={s.inputWrap}>
             <TextInput
               value={input}

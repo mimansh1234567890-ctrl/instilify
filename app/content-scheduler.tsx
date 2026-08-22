@@ -48,13 +48,13 @@ function ContentSchedulerScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Scheduler</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Scheduler', 'Schedule action saved.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
       </View>
 
       {/* Calendar Strip */}
       <View style={s.calendarStrip}>
         {days.map((d, i) => (
-          <TouchableOpacity onPress={() => showToast('info', 'Scheduler', 'Schedule action saved.')} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
+          <TouchableOpacity onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
             <Text style={[s.dayName, d.active && s.dayTextActive]}>{d.day}</Text>
             <Text style={[s.dayDate, d.active && s.dayTextActive]}>{d.date}</Text>
           </TouchableOpacity>

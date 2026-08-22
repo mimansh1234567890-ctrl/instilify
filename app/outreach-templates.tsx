@@ -43,7 +43,7 @@ function OutreachTemplatesScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* AI Generator CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template action saved.')} style={s.aiCtaCard}>
+        <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')} style={s.aiCtaCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCtaGrad}>
             <Ionicons name="sparkles" size={24} color="#fff" />
             <View style={{ flex: 1 }}>
@@ -57,7 +57,7 @@ function OutreachTemplatesScreenContent() {
         {/* Templates List */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Saved Templates</Text>
-          <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template action saved.')}><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')}><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>

@@ -45,7 +45,7 @@ function ReportsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Reports</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Export', 'Report will be emailed to your registered address.')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Export', 'Report export coming in the next update.')} style={s.backBtn}>
           <Ionicons name="download-outline" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -140,7 +140,7 @@ function ReportsScreenContent() {
             { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
             { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
           ].map((report, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Report', 'Detailed report view coming in the next update.')} key={i} style={s.reportRow} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => showToast('info', 'Reports', 'Detailed report view coming in the next update.')} key={i} style={s.reportRow} activeOpacity={0.7}>
               <View style={s.reportIcon}>
                 <Ionicons name={report.icon as any} size={18} color={palette.primary} />
               </View>

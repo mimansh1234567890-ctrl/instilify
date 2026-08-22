@@ -374,7 +374,7 @@ export default function CampaignDetailScreen() {
             <Ionicons name="create-outline" size={20} color={palette.text} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={() => showToast('info', 'Campaign', 'Campaign action completed.')} style={s.moreBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Campaign', 'Campaign details coming in the next update.')} style={s.moreBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </TouchableOpacity>
       </View>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput,
+  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -84,7 +84,7 @@ const statusColors: Record<string, string> = {
           <TouchableOpacity onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} style={s.backBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.backBtn}>
             <Ionicons name="cloud-upload" size={18} color={palette.text} />
           </TouchableOpacity>
         </View>
@@ -130,7 +130,7 @@ const statusColors: Record<string, string> = {
             {filtered.map(item => {
               const ti = typeIcons[item.type];
               return (
-                <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.gridItem} activeOpacity={0.7}>
                   <View style={[s.gridThumb, { backgroundColor: alpha(ti.color, 0.1) }]}>
                     <Text style={{ fontSize: 28 }}>{item.thumbnail}</Text>
                     <View style={[s.gridStatusDot, { backgroundColor: statusColors[item.status] }]} />
@@ -146,7 +146,7 @@ const statusColors: Record<string, string> = {
             {filtered.map((item: any) => {
               const ti = typeIcons[item.type] || { icon: 'document-text-outline', color: palette.blue };
               return (
-                <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} key={item.id} style={s.listItem} activeOpacity={0.7}>
+                <TouchableOpacity onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.listItem} activeOpacity={0.7}>
                   <View style={[s.listIcon, { backgroundColor: alpha(ti.color, 0.12) }]}>
                     <Ionicons name={ti.icon as any} size={20} color={ti.color} />
                   </View>
@@ -164,7 +164,7 @@ const statusColors: Record<string, string> = {
         )}
 
         {/* Upload CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Content', 'Content action completed.')} style={s.uploadCta}>
+        <TouchableOpacity onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.uploadCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadCtaGrad}>
             <Ionicons name="add-circle" size={24} color="#fff" />
             <Text style={s.uploadCtaTitle}>Upload Content</Text>

@@ -138,7 +138,7 @@ function ReviewsScreenContent() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity onPress={() => showToast('info', 'Reviews', 'Review action completed.')} style={s.helpfulBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Reviews', 'Review actions coming in the next update.')} style={s.helpfulBtn}>
                   <Ionicons name="thumbs-up-outline" size={12} color={palette.textDim} />
                   <Text style={s.helpfulText}>{review.helpful}</Text>
                 </TouchableOpacity>

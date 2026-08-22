@@ -51,7 +51,7 @@ function DealTrackerScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Deal Tracker</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Deals', 'Deal action completed.')} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={() => showToast('info', 'Deals', 'Deal creation coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

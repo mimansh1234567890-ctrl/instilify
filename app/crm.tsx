@@ -154,7 +154,7 @@ function CRMScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>CRM</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Sales Pipeline', 'Filter by deal stage to view your pipeline.')} style={s.addBtn}>
+        <TouchableOpacity onPress={() => router.push('/deal-tracker')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="person-add" size={18} color="#fff" />
           </LinearGradient>
@@ -180,7 +180,7 @@ function CRMScreenContent() {
           placeholderTextColor={palette.textGhost}
           style={s.searchInput}
         />
-        <TouchableOpacity onPress={() => showToast('info', 'Filters', 'Tap on any tag or segment to filter contacts.')}>
+        <TouchableOpacity onPress={() => router.push('/tags-segments')}>
           <Ionicons name="filter" size={18} color={palette.textDim} />
         </TouchableOpacity>
       </View>

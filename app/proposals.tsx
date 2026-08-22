@@ -74,7 +74,7 @@ function ProposalsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Proposals</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -162,20 +162,20 @@ function ProposalsScreenContent() {
                 {/* Actions */}
                 {proposal.status === 'sent' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.primary }]}>Edit</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.danger }]}>Withdraw</Text>
                     </TouchableOpacity>
                   </View>
                 )}
                 {proposal.status === 'negotiating' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.mint }]}>Accept Counter</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal action completed.')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
+                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.amber }]}>Counter</Text>
                     </TouchableOpacity>
                   </View>

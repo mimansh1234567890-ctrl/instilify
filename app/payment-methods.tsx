@@ -81,7 +81,7 @@ function PaymentMethodsScreenContent() {
           ))}
 
           {/* Add New */}
-          <TouchableOpacity onPress={() => showToast('info', 'Add Payment', 'Payment method setup will open your bank\'s secure page.')} style={s.addCard}>
+          <TouchableOpacity onPress={() => showToast('info', 'Payments', 'Payment method setup coming in the next update.')} style={s.addCard}>
             <Ionicons name="add-circle-outline" size={22} color={palette.primary} />
             <Text style={s.addText}>Add Payment Method</Text>
           </TouchableOpacity>

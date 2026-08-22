@@ -50,7 +50,7 @@ export default function SupportScreen() {
                 <Ionicons name="mail" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Email</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => showToast('info', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} style={s.contactBtn}>
+              <TouchableOpacity onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} style={s.contactBtn}>
                 <Ionicons name="chatbubble" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Live Chat</Text>
               </TouchableOpacity>
@@ -68,7 +68,7 @@ export default function SupportScreen() {
             { icon: 'shield-outline', label: 'Security', color: palette.blue },
             { icon: 'people-outline', label: 'Account', color: palette.pink },
           ].map((item, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} key={i} style={s.helpCard}>
+            <TouchableOpacity onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} key={i} style={s.helpCard}>
               <Ionicons name={item.icon as any} size={22} color={item.color} />
               <Text style={s.helpLabel}>{item.label}</Text>
             </TouchableOpacity>
@@ -113,7 +113,7 @@ export default function SupportScreen() {
             numberOfLines={4}
             textAlignVertical="top"
           />
-          <TouchableOpacity onPress={() => showToast('info', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} activeOpacity={0.8}>
+          <TouchableOpacity onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} activeOpacity={0.8}>
             <LinearGradient
               colors={message.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}

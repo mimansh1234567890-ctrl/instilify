@@ -110,9 +110,9 @@ function CaptionGeneratorScreenContent() {
                   <View style={s.captionHeader}>
                     <Text style={s.captionNumber}>Option {i + 1}</Text>
                     <View style={s.captionActions}>
-                      <TouchableOpacity onPress={() => copyText('Instilify')} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></TouchableOpacity>
-                      <TouchableOpacity onPress={() => showToast('info', 'Edit', 'Caption copied to clipboard for editing.')} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
-                      <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Caption saved to your favorites.')} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => copyText(caption)} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => { copyText(caption); showToast('success', 'Copied', 'Caption copied — paste and edit anywhere.'); }} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
+                      <TouchableOpacity onPress={() => { copyText(caption); showToast('success', 'Saved', 'Caption copied to clipboard.'); }} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
                     </View>
                   </View>
                   <Text style={s.captionText}>{caption}</Text>

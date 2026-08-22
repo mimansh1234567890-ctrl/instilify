@@ -105,7 +105,7 @@ export default function CampaignMarketplace() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Campaign Marketplace</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filter applied.')} style={s.backBtn}>
+        <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.backBtn}>
           <Ionicons name="options-outline" size={18} color={palette.text} />
         </TouchableOpacity>
       </View>
@@ -222,7 +222,7 @@ export default function CampaignMarketplace() {
                     <Ionicons name="arrow-forward" size={14} color="#fff" />
                   </LinearGradient>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filter applied.')} style={s.saveBtn}>
+                <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.saveBtn}>
                   <Ionicons name="bookmark-outline" size={18} color={palette.textDim} />
                 </TouchableOpacity>
               </View>

@@ -177,11 +177,11 @@ export default function InvoiceDetailScreen() {
 
         {/* Actions */}
         <View style={s.actionsRow}>
-          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.actionCard}>
+          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
             <Ionicons name="download-outline" size={20} color={palette.primary} />
             <Text style={s.actionText}>Download PDF</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.actionCard}>
+          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
             <Ionicons name="mail-outline" size={20} color={palette.mint} />
             <Text style={s.actionText}>Resend</Text>
           </TouchableOpacity>

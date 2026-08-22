@@ -45,7 +45,7 @@ export default function HelpCenterScreen() {
             <Text style={s.csTitle}>Need direct help?</Text>
             <Text style={s.csDesc}>Our creator success team usually responds in under 5 minutes.</Text>
           </View>
-          <TouchableOpacity onPress={() => showToast('info', 'Help', 'Opening help article...')} style={s.csBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} style={s.csBtn}>
             <Ionicons name="chatbubbles" size={16} color="#fff" />
             <Text style={s.csBtnText}>Chat Now</Text>
           </TouchableOpacity>
@@ -54,7 +54,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Topics</Text>
         <View style={s.grid}>
           {categories.map((c, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Help', 'Opening help article...')} key={i} style={s.gridItem}>
+            <TouchableOpacity onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.gridItem}>
               <Ionicons name={c.icon as any} size={24} color={palette.primary} />
               <Text style={s.gridItemText}>{c.title}</Text>
             </TouchableOpacity>
@@ -64,7 +64,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Frequently Asked</Text>
         <View style={s.faqList}>
           {faqs.map((faq, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Help', 'Opening help article...')} key={i} style={s.faqItem}>
+            <TouchableOpacity onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.faqItem}>
               <Text style={s.faqText}>{faq}</Text>
               <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
             </TouchableOpacity>

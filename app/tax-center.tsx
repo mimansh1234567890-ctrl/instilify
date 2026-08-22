@@ -92,7 +92,7 @@ function TaxCenterScreenContent() {
         <Text style={s.sectionTitle}>Documents & Certificates</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {documents.map((doc: any, i: number) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Document', 'Document download will be available shortly.')} key={i} style={s.docCard}>
+            <TouchableOpacity onPress={() => showToast('info', 'Document', 'Document download coming in the next update.')} key={i} style={s.docCard}>
               <View style={[s.docIcon, { backgroundColor: alpha(statusColors[doc.status] || palette.textDim, 0.1) }]}>
                 <Ionicons name={doc.icon as any} size={18} color={statusColors[doc.status] || palette.textDim} />
               </View>

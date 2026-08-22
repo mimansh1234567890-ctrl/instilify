@@ -79,7 +79,7 @@ function PortfolioScreenContent() {
           >
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio item action completed.')} style={s.backBtn}>
+          <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.backBtn}>
             <Ionicons name="add" size={20} color={palette.text} />
           </TouchableOpacity>
         </View>
@@ -119,7 +119,7 @@ function PortfolioScreenContent() {
         {view === 'grid' ? (
           <View style={s.grid}>
             {filtered.map(item => (
-              <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio item action completed.')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
                 {/* Placeholder thumbnail */}
                 <View style={[s.gridThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
                   <Ionicons name="play-circle" size={32} color={alpha(item.color, 0.6)} />
@@ -143,7 +143,7 @@ function PortfolioScreenContent() {
         ) : (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
             {filtered.map(item => (
-              <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio item action completed.')} key={item.id} style={s.listItem} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} key={item.id} style={s.listItem} activeOpacity={0.7}>
                 <View style={[s.listThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
                   <Ionicons name="play-circle" size={24} color={alpha(item.color, 0.6)} />
                 </View>
@@ -161,7 +161,7 @@ function PortfolioScreenContent() {
         )}
 
         {/* Add Content CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio item action completed.')} style={s.addCta}>
+        <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.addCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addCtaGrad}>
             <Ionicons name="cloud-upload" size={22} color="#fff" />
             <Text style={s.addCtaTitle}>Add to Portfolio</Text>
