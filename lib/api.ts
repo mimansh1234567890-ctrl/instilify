@@ -1340,11 +1340,15 @@ class ApiClient {
   getGrowthMetrics() { return this.request('/gamification/growth'); }
 
   // ── Calendar ──
-  getCalendarEvents(start: string, end: string) { return this.request(`/calendar/events?start=${start}&end=${end}`); }
-  createCalendarEvent(data: any) { return this.request('/calendar/events', { method: 'POST', body: data }); }
-  updateCalendarEvent(id: string, data: any) { return this.request(`/calendar/events/${id}`, { method: 'PUT', body: data }); }
-  deleteCalendarEvent(id: string) { return this.request(`/calendar/events/${id}`, { method: 'DELETE' }); }
-  getUpcomingEvents() { return this.request('/calendar/events/upcoming'); }
+  getCalendarEvents(start: string, end: string) {
+    // `/calendar`, not `/calendar/events`. The latter is not a route, and
+    // would have been matched as `/calendar/:id` with an id of "events".
+    return this.request(`/calendar?start=${start}&end=${end}`);
+  }
+  createCalendarEvent(data: any) { return this.request('/calendar', { method: 'POST', body: data }); }
+  updateCalendarEvent(id: string, data: any) { return this.request(`/calendar/${id}`, { method: 'PUT', body: data }); }
+  deleteCalendarEvent(id: string) { return this.request(`/calendar/${id}`, { method: 'DELETE' }); }
+  getUpcomingEvents() { return this.request('/calendar/upcoming'); }
 
   // ── Teams ──
   getTeamMembers() { return this.request('/teams/members'); }
