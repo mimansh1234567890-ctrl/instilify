@@ -1,33 +1,65 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
-import { FeatureGate } from '@/components/FeatureGate';
-
-const { width } = Dimensions.get('window');
+import { api } from '@/lib/api';
 
 function InvoiceCreateScreenContent() {
   const router = useRouter();
+  const { toUserId, campaignId } = useLocalSearchParams<{ toUserId?: string; campaignId?: string }>();
   const [items, setItems] = useState([
-    { desc: 'Instagram Reel (30-60s)', qty: 2, rate: 25000 },
-    { desc: 'Instagram Story (3 frames)', qty: 5, rate: 8000 },
+    { description: '', qty: 1, rate: 0 },
   ]);
-  const [clientName, setClientName] = useState('Nike India');
-  const [clientEmail, setClientEmail] = useState('marketing@nike.com');
-  const [dueDate, setDueDate] = useState('2026-09-15');
-  const [notes, setNotes] = useState('Payment terms: Net 15. Late fee: 2% per month.');
-  const [gst, setGst] = useState(true);
+  const [recipientId, setRecipientId] = useState(toUserId ?? '');
+  const [dueDate, setDueDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [gst, setGst] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const subtotal = items.reduce((s, i) => s + i.qty * i.rate, 0);
-  const gstAmount = gst ? subtotal * 0.18 : 0;
+  const taxRate = gst ? 18 : 0;
+  const gstAmount = subtotal * taxRate / 100;
   const total = subtotal + gstAmount;
 
-  const addItem = () => setItems([...items, { desc: '', qty: 1, rate: 0 }]);
+  const addItem = () => setItems([...items, { description: '', qty: 1, rate: 0 }]);
   const removeItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
+
+  const handleSend = async () => {
+    if (!recipientId.trim()) {
+      showToast('error', 'Missing', 'Recipient user ID is required');
+      return;
+    }
+    if (items.length === 0 || items.every(i => !i.description.trim())) {
+      showToast('error', 'Missing', 'Add at least one line item');
+      return;
+    }
+
+    setSending(true);
+    try {
+      await api.createInvoice({
+        toUserId: recipientId.trim(),
+        campaignId: campaignId || undefined,
+        lineItems: items.filter(i => i.description.trim()).map(i => ({
+          description: i.description,
+          qty: i.qty,
+          rate: i.rate,
+        })),
+        taxRate: taxRate || undefined,
+        dueDate: dueDate || undefined,
+        notes: notes || undefined,
+      });
+      showToast('success', 'Sent!', 'Invoice created successfully');
+      router.back();
+    } catch (err: any) {
+      showToast('error', 'Failed', err.message ?? 'Could not create invoice');
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -36,34 +68,27 @@ function InvoiceCreateScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Create Invoice</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.backBtn}>
-          <Ionicons name="sparkles" size={18} color={palette.amber} />
-        </TouchableOpacity>
+        <View style={s.backBtn} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
-        {/* AI Suggestion */}
-        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.aiSuggestion}>
-          <Ionicons name="sparkles" size={14} color={palette.amber} />
-          <Text style={s.aiSuggestionText}>AI auto-filled from "Summer Fashion" campaign data</Text>
-
-          <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
-        </TouchableOpacity>
-
-        {/* Client Info */}
-        <Text style={s.sectionTitle}>Client Information</Text>
+        {/* Recipient */}
+        <Text style={s.sectionTitle}>Recipient</Text>
         <View style={s.card}>
           <View style={s.inputGroup}>
-            <Text style={s.inputLabel}>Client Name</Text>
-            <TextInput style={s.input} value={clientName} onChangeText={setClientName} placeholderTextColor={palette.textGhost} />
+            <Text style={s.inputLabel}>User ID</Text>
+            <TextInput
+              style={s.input}
+              value={recipientId}
+              onChangeText={setRecipientId}
+              placeholder="Paste the user ID"
+              placeholderTextColor={palette.textGhost}
+              autoCapitalize="none"
+            />
           </View>
           <View style={s.inputGroup}>
-            <Text style={s.inputLabel}>Email</Text>
-            <TextInput style={s.input} value={clientEmail} onChangeText={setClientEmail} placeholderTextColor={palette.textGhost} keyboardType="email-address" />
-          </View>
-          <View style={s.inputGroup}>
-            <Text style={s.inputLabel}>Due Date</Text>
-            <TextInput style={s.input} value={dueDate} onChangeText={setDueDate} placeholderTextColor={palette.textGhost} />
+            <Text style={s.inputLabel}>Due Date (YYYY-MM-DD)</Text>
+            <TextInput style={s.input} value={dueDate} onChangeText={setDueDate} placeholder="e.g. 2026-09-15" placeholderTextColor={palette.textGhost} />
           </View>
         </View>
 
@@ -73,7 +98,7 @@ function InvoiceCreateScreenContent() {
           {items.map((item, i) => (
             <View key={i} style={[s.lineItem, i > 0 && { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.md, marginTop: spacing.md }]}>
               <View style={s.lineItemTop}>
-                <TextInput style={[s.input, { flex: 1 }]} value={item.desc} onChangeText={v => { const n = [...items]; n[i].desc = v; setItems(n); }} placeholder="Description" placeholderTextColor={palette.textGhost} />
+                <TextInput style={[s.input, { flex: 1 }]} value={item.description} onChangeText={v => { const n = [...items]; n[i].description = v; setItems(n); }} placeholder="Description" placeholderTextColor={palette.textGhost} />
                 <TouchableOpacity onPress={() => removeItem(i)} style={s.removeBtn}>
                   <Ionicons name="trash-outline" size={14} color={palette.danger} />
                 </TouchableOpacity>
@@ -105,7 +130,6 @@ function InvoiceCreateScreenContent() {
           <TouchableOpacity onPress={() => setGst(!gst)} style={s.gstToggle}>
             <View>
               <Text style={s.gstLabel}>Apply 18% GST</Text>
-              <Text style={s.gstHint}>GSTIN: 27AAACN0000A1Z5</Text>
             </View>
             <View style={[s.toggle, gst && s.toggleActive]}>
               <View style={[s.toggleDot, gst && s.toggleDotActive]} />
@@ -134,19 +158,19 @@ function InvoiceCreateScreenContent() {
         {/* Notes */}
         <Text style={s.sectionTitle}>Notes</Text>
         <View style={s.card}>
-          <TextInput style={[s.input, { minHeight: 60, textAlignVertical: 'top' }]} value={notes} onChangeText={setNotes} multiline placeholderTextColor={palette.textGhost} />
+          <TextInput style={[s.input, { minHeight: 60, textAlignVertical: 'top' }]} value={notes} onChangeText={setNotes} multiline placeholder="Payment terms, instructions…" placeholderTextColor={palette.textGhost} />
         </View>
       </ScrollView>
 
       {/* Bottom Actions */}
       <View style={s.bottomBar}>
-        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={s.draftBtn}>
-          <Text style={s.draftBtnText}>Save Draft</Text>
+        <TouchableOpacity onPress={() => router.back()} style={s.draftBtn}>
+          <Text style={s.draftBtnText}>Cancel</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice action completed.')} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+        <TouchableOpacity onPress={handleSend} disabled={sending} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden', opacity: sending ? 0.6 : 1 }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sendBtnGrad}>
             <Ionicons name="send" size={16} color="#fff" />
-            <Text style={s.sendBtnText}>Send Invoice</Text>
+            <Text style={s.sendBtnText}>{sending ? 'Sending…' : 'Send Invoice'}</Text>
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -159,8 +183,6 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
-  aiSuggestion: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.md, borderRadius: radius.lg, backgroundColor: alpha(palette.amber, 0.08), borderWidth: 1, borderColor: alpha(palette.amber, 0.15) },
-  aiSuggestionText: { flex: 1, fontSize: 11, color: palette.amber, fontWeight: '600' },
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   card: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   inputGroup: { marginBottom: spacing.md },
@@ -176,7 +198,6 @@ const s = StyleSheet.create({
   addItemText: { fontSize: 13, color: palette.primary, fontWeight: '600' },
   gstToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   gstLabel: { fontSize: 14, fontWeight: '600', color: palette.text },
-  gstHint: { fontSize: 10, color: palette.textDim, marginTop: 2 },
   toggle: { width: 44, height: 24, borderRadius: 12, backgroundColor: palette.surfaceHigh, justifyContent: 'center', paddingHorizontal: 2 },
   toggleActive: { backgroundColor: palette.primary },
   toggleDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: palette.textDim },
@@ -193,14 +214,6 @@ const s = StyleSheet.create({
   sendBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });
 
-/**
- * Gated: this wizard saved nothing. See `lib/features.ts`.
- */
-
 export default function InvoiceCreateScreen() {
-  return (
-    <FeatureGate feature="invoiceCreate">
-      <InvoiceCreateScreenContent />
-    </FeatureGate>
-  );
+  return <InvoiceCreateScreenContent />;
 }

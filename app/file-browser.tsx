@@ -1,89 +1,126 @@
-import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { showToast } from '@/components/Toast';
-import { FeatureGate } from '@/components/FeatureGate';
-
-const FOLDERS = [
-  { name: 'Contracts', count: 12, size: '24 MB', icon: 'folder', color: palette.amber },
-  { name: 'Invoices', count: 45, size: '18 MB', icon: 'folder', color: palette.mint },
-  { name: 'Media Assets', count: 108, size: '2.4 GB', icon: 'images', color: palette.primary },
-  { name: 'Brand Briefs', count: 8, size: '12 MB', icon: 'document-text', color: palette.pink },
-];
-
-const RECENT_FILES = [
-  { name: 'Nike_Signed_Contract.pdf', type: 'pdf', size: '2.4 MB', date: 'Today, 10:45 AM' },
-  { name: 'Diwali_Campaign_Brief.docx', type: 'doc', size: '1.1 MB', date: 'Yesterday' },
-  { name: 'Draft_Reel_V2.mp4', type: 'video', size: '145 MB', date: 'Aug 5' },
-  { name: 'Invoice_INV-0042.pdf', type: 'pdf', size: '0.8 MB', date: 'Aug 2' },
-];
+import { api, UploadedFile } from '@/lib/api';
+import { EmptyState } from '@/components/EmptyState';
 
 function FileBrowserScreenContent() {
   const router = useRouter();
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
 
-  const getFileIcon = (type: string) => {
-    switch (type) {
-      case 'pdf': return { name: 'document', color: '#E4405F' };
-      case 'doc': return { name: 'document-text', color: '#1877F2' };
-      case 'video': return { name: 'play-circle', color: palette.amber };
-      default: return { name: 'document', color: palette.textDim };
-    }
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      setLoading(true);
+      api.listFiles()
+        .then((data) => { if (!cancelled) setFiles(data); })
+        .catch((err: any) => { if (!cancelled) setError(err.message); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+      return () => { cancelled = true; };
+    }, []),
+  );
+
+  const getFileIcon = (mime: string) => {
+    if (mime.startsWith('image/')) return { name: 'image', color: palette.primary };
+    if (mime.startsWith('video/')) return { name: 'play-circle', color: palette.amber };
+    if (mime.includes('pdf')) return { name: 'document', color: '#E4405F' };
+    return { name: 'document-text', color: palette.textDim };
   };
+
+  const formatSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const filtered = files.filter(f =>
+    f.name.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  // Group by folder
+  const folders = new Map<string, UploadedFile[]>();
+  for (const f of filtered) {
+    const key = f.folder || 'Uncategorized';
+    if (!folders.has(key)) folders.set(key, []);
+    folders.get(key)!.push(f);
+  }
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Files</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+        <View style={s.backBtn} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Search */}
-        <View style={s.searchRow}>
-          <View style={s.searchBox}>
-            <Ionicons name="search" size={16} color={palette.textGhost} />
-            <TextInput style={s.searchInput} placeholder="Search files, folders..." placeholderTextColor={palette.textGhost} />
-          </View>
+      <View style={s.searchRow}>
+        <View style={s.searchBox}>
+          <Ionicons name="search" size={16} color={palette.textGhost} />
+          <TextInput
+            style={s.searchInput}
+            placeholder="Search files…"
+            placeholderTextColor={palette.textGhost}
+            value={search}
+            onChangeText={setSearch}
+          />
         </View>
+      </View>
 
-        {/* Folders Grid */}
-        <Text style={s.sectionTitle}>Folders</Text>
-        <View style={s.foldersGrid}>
-          {FOLDERS.map((f, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')} key={i} style={s.folderCard}>
-              <View style={[s.folderIconWrap, { backgroundColor: alpha(f.color, 0.1) }]}>
-                <Ionicons name={f.icon as any} size={24} color={f.color} />
+      {loading ? (
+        <ActivityIndicator size="large" color={palette.primary} style={{ marginTop: 60 }} />
+      ) : error ? (
+        <View style={{ alignItems: 'center', padding: 40 }}>
+          <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />
+          <Text style={{ color: palette.textDim, marginTop: 12 }}>{error}</Text>
+        </View>
+      ) : filtered.length === 0 ? (
+        <EmptyState icon="folder-open-outline" title="No files yet" subtitle="Uploaded files will appear here" />
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+          {/* Folder summary cards */}
+          {folders.size > 1 && (
+            <>
+              <Text style={s.sectionTitle}>Folders</Text>
+              <View style={s.foldersGrid}>
+                {[...folders.entries()].map(([folder, items]) => (
+                  <View key={folder} style={s.folderCard}>
+                    <View style={[s.folderIconWrap, { backgroundColor: alpha(palette.primary, 0.1) }]}>
+                      <Ionicons name="folder" size={22} color={palette.primary} />
+                    </View>
+                    <Text style={s.folderName}>{folder}</Text>
+                    <Text style={s.folderMeta}>{items.length} files · {formatSize(items.reduce((s, f) => s + f.size, 0))}</Text>
+                  </View>
+                ))}
               </View>
-              <Text style={s.folderName}>{f.name}</Text>
-              <Text style={s.folderMeta}>{f.count} items · {f.size}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+            </>
+          )}
 
-        {/* Recent Files */}
-        <Text style={s.sectionTitle}>Recent Files</Text>
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {RECENT_FILES.map((file, i) => {
-            const icon = getFileIcon(file.type);
-            return (
-              <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')} key={i} style={s.fileRow}>
-                <View style={[s.fileIconWrap, { backgroundColor: alpha(icon.color, 0.1) }]}>
-                  <Ionicons name={icon.name as any} size={20} color={icon.color} />
+          {/* All files */}
+          <Text style={s.sectionTitle}>All Files</Text>
+          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+            {filtered.map(f => {
+              const icon = getFileIcon(f.mimeType);
+              return (
+                <View key={f.id} style={s.fileRow}>
+                  <View style={[s.fileIconWrap, { backgroundColor: alpha(icon.color, 0.1) }]}>
+                    <Ionicons name={icon.name as any} size={20} color={icon.color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.fileName} numberOfLines={1}>{f.name}</Text>
+                    <Text style={s.fileMeta}>{formatSize(f.size)} · {new Date(f.createdAt).toLocaleDateString()}</Text>
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.fileName} numberOfLines={1}>{file.name}</Text>
-                  <Text style={s.fileMeta}>{file.date} · {file.size}</Text>
-                </View>
-                <TouchableOpacity onPress={() => showToast('info', 'Files', 'File action completed.')}><Ionicons name="ellipsis-vertical" size={18} color={palette.textDim} /></TouchableOpacity>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </ScrollView>
+              );
+            })}
+          </View>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
@@ -108,15 +145,6 @@ const s = StyleSheet.create({
   fileMeta: { fontSize: 11, color: palette.textDim },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function FileBrowserScreen() {
-  return (
-    <FeatureGate feature="reporting">
-      <FileBrowserScreenContent />
-    </FeatureGate>
-  );
+  return <FileBrowserScreenContent />;
 }

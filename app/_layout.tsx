@@ -182,7 +182,7 @@ function RootLayoutNav() {
         <Stack.Screen name="proof" />
         <Stack.Screen name="content-library" />
         <Stack.Screen name="proposals" />
-        <Stack.Screen name="integrations" />
+
         <Stack.Screen name="milestones" />
         <Stack.Screen name="reviews" />
         <Stack.Screen name="payouts" />
@@ -203,7 +203,7 @@ function RootLayoutNav() {
         <Stack.Screen name="content-review" />
         <Stack.Screen name="achievements" />
         <Stack.Screen name="security-settings" />
-        <Stack.Screen name="bio-link" />
+
         <Stack.Screen name="caption-generator" />
         <Stack.Screen name="leaderboard" />
         <Stack.Screen name="connect-socials" />
@@ -212,12 +212,12 @@ function RootLayoutNav() {
         <Stack.Screen name="outreach-templates" />
         <Stack.Screen name="follow-up-queue" />
         <Stack.Screen name="contract-create" />
-        <Stack.Screen name="group-chat" />
+
         <Stack.Screen name="file-browser" />
         <Stack.Screen name="content-performance" />
         <Stack.Screen name="platform-breakdown" />
         <Stack.Screen name="growth-tracker" />
-        <Stack.Screen name="competitor-analysis" />
+
         <Stack.Screen name="media-kit-editor" />
         <Stack.Screen name="content-scheduler" />
         <Stack.Screen name="hashtag-research" />
@@ -226,7 +226,7 @@ function RootLayoutNav() {
         <Stack.Screen name="subscription" />
         <Stack.Screen name="help-center" />
         <Stack.Screen name="audit-logs" />
-        <Stack.Screen name="ai-campaign-generator" />
+
         {/* Agency screens */}
         <Stack.Screen name="agency-dashboard" />
         <Stack.Screen name="agency-clients" />

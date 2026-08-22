@@ -1351,10 +1351,11 @@ class ApiClient {
   getUpcomingEvents() { return this.request('/calendar/upcoming'); }
 
   // ── Teams ──
-  getTeamMembers() { return this.request('/teams/members'); }
-  inviteTeamMember(data: any) { return this.request('/teams/members', { method: 'POST', body: data }); }
-  updateTeamRole(memberId: string, role: string) { return this.request(`/teams/members/${memberId}/role`, { method: 'PUT', body: { role } }); }
-  removeTeamMember(memberId: string) { return this.request(`/teams/members/${memberId}`, { method: 'DELETE' }); }
+  getTeamMembers() { return this.request('/teams'); }
+  getTeamMember(id: string) { return this.request(`/teams/${id}`); }
+  inviteTeamMember(data: { email: string; role: string }) { return this.request('/teams/invite', { method: 'POST', body: data }); }
+  updateTeamRole(memberId: string, role: string) { return this.request(`/teams/${memberId}/role`, { method: 'PUT', body: { role } }); }
+  removeTeamMember(memberId: string) { return this.request(`/teams/${memberId}`, { method: 'DELETE' }); }
 
   // ── Referrals ──
   getMyReferralCode() { return this.request('/referrals/code'); }

@@ -203,9 +203,12 @@ describe('claims the product cannot support', () => {
     expect(app('(tabs)/index.tsx')).not.toMatch(/label: 'AI Match'/);
   });
 
-  it('gates the fabricated audience demographics', () => {
-    // 62% female, 38% aged 18-24, Mumbai 22% — all written into the file, with
-    // no social ingestion anywhere in the product to source them from.
-    expect(app('audience.tsx')).toMatch(/FeatureGate feature="audienceDemographics"/);
+  it('audience screen calls real social-accounts API, not fabricated demographics', () => {
+    // The old screen had fabricated 62% female, 38% aged 18-24, Mumbai 22%
+    // with no social ingestion. The new screen calls GET /social-accounts.
+    const src = app('audience.tsx');
+    expect(src).toMatch(/getSocialAccounts/);
+    expect(src).not.toMatch(/62%/);
+    expect(src).not.toMatch(/FabricatedAudience/);
   });
 });

@@ -32,7 +32,7 @@ const SCREENS: Array<{ screen: string; path: string; role?: 'CREATOR' | 'BRAND' 
   { screen: 'content-performance', path: '/content/performance' },
   { screen: 'content-scheduler', path: '/content/schedule' },
   { screen: 'documents', path: '/content/documents' },
-  { screen: 'file-browser', path: '/content/files' },
+  { screen: 'file-browser', path: '/uploads' },
   { screen: 'growth-tracker', path: '/analytics/growth' },
   { screen: 'milestones', path: '/milestones' },
   { screen: 'payment-methods', path: '/wallet/payment-methods' },
@@ -42,6 +42,13 @@ const SCREENS: Array<{ screen: string; path: string; role?: 'CREATOR' | 'BRAND' 
   { screen: 'reviews', path: '/content/reviews' },
   { screen: 'saved', path: '/saved' },
   { screen: 'tax-center', path: '/tax/summary?year=2026' },
+  // ── 7 newly-wired screens ──────────────────────────────
+  { screen: 'leaderboard', path: '/discover/leaderboard?category=earnings' },
+  { screen: 'audience', path: '/social-accounts' },
+  { screen: 'team', path: '/teams', role: 'BRAND' },
+  { screen: 'campaign-analytics', path: '/analytics/campaigns/test-verify' },
+  { screen: 'invoice-create', path: '/invoices' },
+  { screen: 'contract-create', path: '/contracts' },
 ];
 
 type Result = {
@@ -75,10 +82,12 @@ function looksEmpty(body: unknown): boolean {
 }
 
 async function main() {
-  const token = await register('CREATOR');
+  const creatorToken = await register('CREATOR');
+  const brandToken = await register('BRAND');
   const results: Result[] = [];
 
-  for (const { screen, path } of SCREENS) {
+  for (const { screen, path, role } of SCREENS) {
+    const token = role === 'BRAND' ? brandToken : creatorToken;
     let status = 0;
     let body: unknown = null;
     try {

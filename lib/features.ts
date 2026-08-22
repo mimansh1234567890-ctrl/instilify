@@ -15,13 +15,12 @@
  */
 
 export type Feature =
-  | 'integrations'
   | 'taxCentre'
   | 'ai'
   | 'leaderboard'
   | 'achievements'
   | 'creatorWrapped'
-  | 'competitorAnalysis'
+
   | 'hashtagResearch'
   | 'growthTracker'
   | 'socialAnalytics'
@@ -44,7 +43,7 @@ export type Feature =
   | 'contractCreate'
   | 'invoiceCreate'
   | 'crmContacts'
-  | 'bioLink'
+
   | 'contentScheduler'
   | 'mediaKitEditor'
   | 'collabFinder'
@@ -66,13 +65,13 @@ export type Feature =
  * of these on today would render invented numbers.
  */
 const ENABLED: Record<Feature, boolean> = {
-  integrations: false,
+
   taxCentre: false,
   ai: false,
   leaderboard: false,
   achievements: false,
   creatorWrapped: false,
-  competitorAnalysis: false,
+
   hashtagResearch: false,
   growthTracker: false,
   socialAnalytics: false,
@@ -111,7 +110,7 @@ const ENABLED: Record<Feature, boolean> = {
   contractCreate: false,
   invoiceCreate: false,
   crmContacts: false,
-  bioLink: false,
+
   contentScheduler: false,
   mediaKitEditor: false,
   collabFinder: false,
@@ -128,13 +127,13 @@ const ENABLED: Record<Feature, boolean> = {
 
 /** Why each one is off, shown to the user rather than hidden in a comment. */
 export const FEATURE_REASONS: Record<Feature, string> = {
-  integrations: 'No integrations are connected yet, so there is nothing here to configure.',
+
   taxCentre: 'Tax handling needs an accountant and a tax engine before it can be trusted.',
   ai: 'No AI backend exists. Rather than generate plausible-looking output, this is off.',
   leaderboard: 'Rankings need enough completed campaigns to be meaningful.',
   achievements: 'Badges need real milestones behind them to mean anything.',
   creatorWrapped: 'This needs a full year of real activity to summarise.',
-  competitorAnalysis: 'This needs social data the platform does not collect.',
+
   hashtagResearch: 'This needs a social data source that is not connected.',
   growthTracker: 'This needs social analytics ingestion, which does not exist.',
   socialAnalytics: 'Social platform data is not ingested yet.',
@@ -166,8 +165,7 @@ export const FEATURE_REASONS: Record<Feature, string> = {
     'Invoicing is not built. An invoice marked PAID here would be bookkeeping only, with no money behind it, which is the wrong thing to show on a platform that actually moves money.',
   crmContacts:
     'Outreach templates need a contact system and a sending path, neither of which exists.',
-  bioLink:
-    'A link-in-bio page is a different product. Your public creator card is the shareable page that exists.',
+
   contentScheduler:
     'Scheduling posts needs a connection to Instagram or YouTube, which the platform does not have.',
   mediaKitEditor:

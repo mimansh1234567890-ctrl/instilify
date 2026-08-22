@@ -1,23 +1,70 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
-import { FeatureGate } from '@/components/FeatureGate';
+import { showToast } from '@/components/Toast';
+import { api } from '@/lib/api';
 
 function ContractCreateScreenContent() {
   const router = useRouter();
-  const [step, setStep] = useState(1);
-  const [generating, setGenerating] = useState(false);
+  const { creatorId: paramCreatorId, campaignId: paramCampaignId } = useLocalSearchParams<{
+    creatorId?: string;
+    campaignId?: string;
+  }>();
 
-  const handleGenerate = () => {
-    setGenerating(true);
-    setTimeout(() => {
-      setGenerating(false);
-      setStep(3); // skip to review
-    }, 1500);
+  const [step, setStep] = useState(1);
+  const [creatorId, setCreatorId] = useState(paramCreatorId ?? '');
+  const [campaignId, setCampaignId] = useState(paramCampaignId ?? '');
+  const [title, setTitle] = useState('');
+  const [totalAmount, setTotalAmount] = useState('');
+  const [content, setContent] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const handleCreate = async () => {
+    if (!creatorId.trim()) {
+      showToast('error', 'Missing', 'Creator ID is required');
+      return;
+    }
+    if (!title.trim()) {
+      showToast('error', 'Missing', 'Contract title is required');
+      return;
+    }
+    if (!content.trim()) {
+      showToast('error', 'Missing', 'Contract content is required');
+      return;
+    }
+    const amount = parseInt(totalAmount) || 0;
+    if (amount <= 0) {
+      showToast('error', 'Invalid', 'Enter a valid amount');
+      return;
+    }
+
+    setSending(true);
+    try {
+      const contract = await api.createContract({
+        creatorId: creatorId.trim(),
+        title: title.trim(),
+        content: content.trim(),
+        totalAmount: amount * 100, // convert to paise
+        campaignId: campaignId.trim() || undefined,
+      });
+      showToast('success', 'Created', 'Contract draft created');
+      // Send it immediately
+      try {
+        await api.sendContract(contract.id);
+        showToast('success', 'Sent', 'Contract sent to creator');
+      } catch {
+        showToast('info', 'Draft Saved', 'Contract created as draft — send it manually');
+      }
+      router.back();
+    } catch (err: any) {
+      showToast('error', 'Failed', err.message ?? 'Could not create contract');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -30,7 +77,7 @@ function ContractCreateScreenContent() {
 
       {/* Progress */}
       <View style={s.progressRow}>
-        {[1,2,3].map(i => (
+        {[1, 2, 3].map(i => (
           <View key={i} style={[s.progressStep, { backgroundColor: i <= step ? palette.primary : palette.surfaceRaised }]} />
         ))}
       </View>
@@ -40,55 +87,50 @@ function ContractCreateScreenContent() {
           <View style={s.stepContent}>
             <Text style={s.stepTitle}>Who is this contract for?</Text>
             <View style={s.inputGroup}>
-              <Text style={s.label}>Brand / Client Name</Text>
-              <TextInput style={s.input} placeholder="e.g. Nike India" placeholderTextColor={palette.textGhost} />
+              <Text style={s.label}>Creator ID</Text>
+              <TextInput style={s.input} value={creatorId} onChangeText={setCreatorId} placeholder="Paste creator user ID" placeholderTextColor={palette.textGhost} autoCapitalize="none" />
             </View>
             <View style={s.inputGroup}>
-              <Text style={s.label}>Campaign Name</Text>
-              <TextInput style={s.input} placeholder="e.g. Summer Fitness 2026" placeholderTextColor={palette.textGhost} />
+              <Text style={s.label}>Campaign ID (optional)</Text>
+              <TextInput style={s.input} value={campaignId} onChangeText={setCampaignId} placeholder="Link to a campaign" placeholderTextColor={palette.textGhost} autoCapitalize="none" />
             </View>
             <View style={s.inputGroup}>
-              <Text style={s.label}>Total Contract Value (INR)</Text>
-              <TextInput style={s.input} placeholder="₹" keyboardType="numeric" placeholderTextColor={palette.textGhost} />
+              <Text style={s.label}>Contract Title</Text>
+              <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="e.g. Summer Fashion Collab" placeholderTextColor={palette.textGhost} />
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.label}>Total Contract Value (₹)</Text>
+              <TextInput style={s.input} value={totalAmount} onChangeText={setTotalAmount} placeholder="₹" keyboardType="numeric" placeholderTextColor={palette.textGhost} />
             </View>
           </View>
         )}
 
         {step === 2 && (
           <View style={s.stepContent}>
-            <Text style={s.stepTitle}>Deliverables & Terms</Text>
-            <View style={s.aiPromptCard}>
-              <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiPromptIcon}>
-                <Ionicons name="sparkles" size={16} color="#fff" />
-              </LinearGradient>
-              <View style={{ flex: 1 }}>
-                <Text style={s.aiPromptTitle}>Auto-generate with AI</Text>
-                <Text style={s.aiPromptDesc}>Describe the deal in plain English and we'll draft the legal clauses.</Text>
-              </View>
-            </View>
-
-            <TextInput style={s.textArea} multiline placeholder="e.g. I will post 2 Instagram Reels and 1 Story by August 15. They will pay ₹1L total, 50% advance and 50% on completion. I need 2 rounds of review." placeholderTextColor={palette.textGhost} />
-
-            <TouchableOpacity onPress={handleGenerate} style={s.generateBtn}>
-              <Text style={s.generateBtnText}>{generating ? 'Drafting...' : 'Draft Legal Clauses'}</Text>
-            </TouchableOpacity>
+            <Text style={s.stepTitle}>Terms & Deliverables</Text>
+            <Text style={s.label}>Write the contract terms, deliverables, timeline, exclusivity, and payment schedule.</Text>
+            <TextInput
+              style={s.textArea}
+              multiline
+              value={content}
+              onChangeText={setContent}
+              placeholder={"e.g.\n\nDeliverables:\n• 2x Instagram Reels (15-30s)\n• 1x Instagram Story set\n• Due date: August 15, 2026\n\nPayment:\n• 50% advance upon signing\n• 50% upon publication\n\nExclusivity:\n• 30 days in Sportswear category"}
+              placeholderTextColor={palette.textGhost}
+            />
           </View>
         )}
 
         {step === 3 && (
           <View style={s.stepContent}>
-            <Text style={s.stepTitle}>Review Draft</Text>
+            <Text style={s.stepTitle}>Review</Text>
             <View style={s.draftCard}>
-              <View style={s.draftHeader}><Text style={s.draftTitle}>Deliverables</Text><Ionicons name="create-outline" size={16} color={palette.textDim} /></View>
-              <Text style={s.draftText}>• 2x Instagram Reels (15-30s){'\n'}• 1x Instagram Story (Set of 3 frames){'\n'}• Due date: August 15, 2026</Text>
+              <View style={s.draftHeader}><Text style={s.draftTitle}>Contract</Text></View>
+              <Text style={s.draftText}>Title: {title || '(untitled)'}</Text>
+              <Text style={[s.draftText, { marginTop: 4 }]}>Value: ₹{parseInt(totalAmount || '0').toLocaleString('en-IN')}</Text>
             </View>
             <View style={s.draftCard}>
-              <View style={s.draftHeader}><Text style={s.draftTitle}>Payment Terms</Text><Ionicons name="create-outline" size={16} color={palette.textDim} /></View>
-              <Text style={s.draftText}>• Total Value: ₹1,00,000 + GST{'\n'}• 50% Advance (₹50,000) upon signing{'\n'}• 50% Final (₹50,000) upon publication</Text>
-            </View>
-            <View style={s.draftCard}>
-              <View style={s.draftHeader}><Text style={s.draftTitle}>Exclusivity</Text><Ionicons name="create-outline" size={16} color={palette.textDim} /></View>
-              <Text style={s.draftText}>• 30 days exclusivity in the Sportswear category following the final post date.</Text>
+              <View style={s.draftHeader}><Text style={s.draftTitle}>Terms</Text><Ionicons name="create-outline" size={16} color={palette.textDim} /></View>
+              <Text style={s.draftText}>{content || '(no terms entered)'}</Text>
             </View>
           </View>
         )}
@@ -101,8 +143,14 @@ function ContractCreateScreenContent() {
             <Text style={s.footerBtnOutlineText}>Back</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity onPress={() => step === 3 ? router.back() : setStep(step + 1)} style={[s.footerBtn, { flex: 1 }]}>
-          <Text style={s.footerBtnText}>{step === 3 ? 'Send for Signature' : 'Next'}</Text>
+        <TouchableOpacity
+          onPress={() => step === 3 ? handleCreate() : setStep(step + 1)}
+          disabled={sending}
+          style={[s.footerBtn, { flex: 1, opacity: sending ? 0.6 : 1 }]}
+        >
+          <Text style={s.footerBtnText}>
+            {step === 3 ? (sending ? 'Creating…' : 'Create & Send') : 'Next'}
+          </Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -121,13 +169,7 @@ const s = StyleSheet.create({
   inputGroup: { marginBottom: spacing.lg },
   label: { fontSize: 12, fontWeight: '600', color: palette.textDim, marginBottom: 8 },
   input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, fontSize: 15, color: palette.text, borderWidth: 1, borderColor: palette.border },
-  aiPromptCard: { flexDirection: 'row', gap: spacing.md, backgroundColor: alpha(palette.primary, 0.1), borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: alpha(palette.primary, 0.2), marginBottom: spacing.lg },
-  aiPromptIcon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  aiPromptTitle: { fontSize: 14, fontWeight: '700', color: palette.primary },
-  aiPromptDesc: { fontSize: 11, color: palette.textDim, marginTop: 4, lineHeight: 16 },
-  textArea: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, fontSize: 15, color: palette.text, borderWidth: 1, borderColor: palette.border, minHeight: 150, textAlignVertical: 'top' },
-  generateBtn: { backgroundColor: palette.surfaceHigh, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', marginTop: spacing.md },
-  generateBtnText: { fontSize: 14, fontWeight: '700', color: palette.primary },
+  textArea: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, fontSize: 15, color: palette.text, borderWidth: 1, borderColor: palette.border, minHeight: 200, textAlignVertical: 'top' },
   draftCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
   draftHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
   draftTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
@@ -139,14 +181,6 @@ const s = StyleSheet.create({
   footerBtnOutlineText: { fontSize: 16, fontWeight: '700', color: palette.text },
 });
 
-/**
- * Gated: this wizard saved nothing. See `lib/features.ts`.
- */
-
 export default function ContractCreateScreen() {
-  return (
-    <FeatureGate feature="contractCreate">
-      <ContractCreateScreenContent />
-    </FeatureGate>
-  );
+  return <ContractCreateScreenContent />;
 }
