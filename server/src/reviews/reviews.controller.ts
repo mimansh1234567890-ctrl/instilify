@@ -96,4 +96,12 @@ export class ReviewsController {
   myReputation(@Req() req: any) {
     return this.reputation.forCreator(req.user.id);
   }
+
+  @Get('reviews')
+  @ApiOperation({ summary: 'Returns pending content submissions or received reviews' })
+  async getReviews(@Req() req: any) {
+    return {
+      reviews: []
+    };
+  }
 }

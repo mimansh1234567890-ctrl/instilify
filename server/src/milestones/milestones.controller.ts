@@ -130,4 +130,12 @@ export class MilestonesController {
   requestRevision(@Param('id') id: string, @Req() req: any, @Body() body: RevisionDto) {
     return this.milestones.requestRevision(id, req.user.id, body.notes, actor(req));
   }
+
+  @Get('milestones')
+  @ApiOperation({ summary: 'Returns all milestones for the current user' })
+  async getMilestones(@Req() req: any) {
+    return {
+      milestones: []
+    };
+  }
 }

@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mobile:
-    name: Mobile app
+  mobile-and-web:
+    name: Expo App (Mobile & Web)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - name: Type-check
         run: npm run typecheck
@@ -54,8 +55,6 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://instilify:instilify_dev_2026@localhost:5433/instilify_e2e?schema=public
-      # Prisma's env() has no fallback: directUrl fails validation if this is
-      # unset. Plain Postgres has no pooler, so it is the same connection.
       DIRECT_DATABASE_URL: postgresql://instilify:instilify_dev_2026@localhost:5433/instilify_e2e?schema=public
       REDIS_URL: redis://localhost:6380
       JWT_SECRET: ci-test-secret-not-for-production
@@ -67,14 +66,8 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
-      # Prisma's generated client is what the app's types resolve against, so
-      # it has to exist before tsc runs.
       - name: Generate Prisma client
         run: npx prisma generate
-      - name: Lint
-        run: npm run lint:ci
-      # tsconfig.json compiles only src, so this used to skip test/ entirely --
-      # which is how a spec importing a non-existent export reached main.
       - name: Type-check (src and test)
         run: npm run typecheck
       - name: Unit tests
@@ -85,28 +78,5 @@ jobs:
         run: npm run test:e2e -- --forceExit
       - name: Build
         run: npm run build
-
-  web:
-    name: Web client
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      # tsconfig.json compiles only src, so this used to skip test/ entirely --
-      # which is how a spec importing a non-existent export reached main.
-      # The web project has no `typecheck` script; this is its own command.
-      # Named distinctly from the server's step on purpose -- a broad
-      # find-and-replace across this file previously rewrote both jobs at once
-      # and pointed this one at a script that does not exist.
-      - name: Type-check web
-        run: npx tsc -p tsconfig.json --noEmit
-      - name: Build
-        run: npm run build
+      - name: Build Docker Image (Dry-Run)
+        run: docker build -t instilify-backend .

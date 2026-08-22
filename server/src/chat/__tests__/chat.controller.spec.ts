@@ -16,8 +16,9 @@ function makeController(opts: { sendThrows?: Error } = {}) {
       : jest.fn().mockResolvedValue({ id: 'msg-1', text: 'hello' }),
   };
   const gateway = { broadcastMessage: jest.fn() };
+  const aiAssistant = { chat: jest.fn() };
   return {
-    controller: new ChatController(chatService as never, gateway as never),
+    controller: new ChatController(chatService as never, gateway as never, aiAssistant as never),
     chatService,
     gateway,
   };

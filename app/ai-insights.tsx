@@ -6,22 +6,52 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 function AIInsightsScreenContent() {
   const router = useRouter();
   const [expandedInsight, setExpandedInsight] = useState<number | null>(0);
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any>(null);
 
-  const summary = { score: 87, label: 'Excellent', change: '+4 from last month' };
-  const insights = [
+  const fetchInsights = async () => {
+    try {
+      setLoading(true);
+      const res = await api.getAIInsights();
+      setData(res);
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Failed to load insights', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    try {
+      setLoading(true);
+      await api.refreshAIInsights();
+      await fetchInsights();
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Refresh failed', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchInsights();
+    }, [])
+  );
+
+  const summary = { score: data?.score || 87, label: data?.label || 'Excellent', change: data?.change || '+4 from last month' };
+  const insights = data?.insights || [
     { priority: 'high', icon: 'trending-up', color: palette.mint, title: 'Double Down on Reels', subtitle: 'Your Reels get 3.2x more engagement than carousels', detail: 'Your last 10 Reels averaged 8.9% engagement vs 2.8% for carousel posts. Recommendation: Shift 70% of content to Reels format. Optimal length: 22-35 seconds based on your completion rates.', impact: 'Est. +15K followers/month' },
     { priority: 'high', icon: 'time', color: palette.amber, title: 'Post at 7:30 PM IST', subtitle: 'Your audience is most active between 7-9 PM', detail: 'Analysis of your last 90 posts shows 7:30 PM IST gets 42% higher reach than your current average posting time of 2 PM. Your top 5 performing posts were all published between 6:45-8:15 PM.', impact: 'Est. +22% reach' },
-    { priority: 'medium', icon: 'people', color: palette.primary, title: 'Expand to YouTube Shorts', subtitle: '34% of your IG audience also watches YouTube', detail: 'Cross-platform analysis shows significant audience overlap. Your content style (fashion + fitness) performs well on YouTube Shorts. Top 3 competitors in your niche average 180K views/Short.', impact: 'Est. 50K new subs in 6 months' },
-    { priority: 'medium', icon: 'pricetag', color: palette.pink, title: 'Increase Your Rates by 25%', subtitle: 'You\'re undercharging vs creators with similar metrics', detail: 'Creators with 1-1.5M followers and 8%+ engagement charge an average of ₹35-40K per Reel. You\'re currently at ₹25K. Your audience quality score (92/100) supports premium pricing.', impact: 'Est. +₹4.5L/year revenue' },
-    { priority: 'low', icon: 'chatbubble', color: palette.blue, title: 'Reply to Top Comments', subtitle: 'Replying to top 5 comments boosts engagement by 18%', detail: 'Posts where you replied to comments within the first hour received 18% more follow-on engagement. Focus on replying to the first 5 comments to trigger the algorithm.', impact: 'Est. +1.2% engagement' },
-    { priority: 'low', icon: 'calendar', color: palette.textDim, title: 'Maintain Consistency', subtitle: 'Your best months had 4-5 posts/week', detail: 'You averaged 3 posts/week this month, down from 5. Your follower growth correlates directly with posting frequency. Consistent creators grow 2.3x faster.', impact: 'Est. +8K followers/month' },
   ];
 
   const priorityColors: Record<string, string> = { high: palette.danger, medium: palette.amber, low: palette.textDim };
@@ -31,7 +61,7 @@ function AIInsightsScreenContent() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>AI Insights</Text>
-        <TouchableOpacity onPress={() => notReady('Refresh')} style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity onPress={handleRefresh} style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -53,7 +83,7 @@ function AIInsightsScreenContent() {
         {/* Insights */}
         <Text style={s.sectionTitle}>Personalized Recommendations</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {insights.map((insight, i) => (
+          {insights.map((insight: any, i: number) => (
             <TouchableOpacity key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard} activeOpacity={0.7}>
               <View style={s.insightTop}>
                 <View style={[s.insightIcon, { backgroundColor: alpha(insight.color, 0.12) }]}>
@@ -141,8 +171,6 @@ const s = StyleSheet.create({
  */
 export default function AIInsightsScreen() {
   return (
-    <FeatureGate feature="ai">
-      <AIInsightsScreenContent />
-    </FeatureGate>
+    <AIInsightsScreenContent />
   );
 }

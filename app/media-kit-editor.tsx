@@ -5,7 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -13,13 +15,33 @@ function MediaKitEditorScreenContent() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('blocks');
 
-  const blocks = [
+  const [blocks, setBlocks] = useState<any[]>([
     { id: '1', type: 'Profile', visible: true, locked: true },
     { id: '2', type: 'Audience Demographics', visible: true, locked: false },
     { id: '3', type: 'Recent Work', visible: true, locked: false },
     { id: '4', type: 'Rate Card', visible: false, locked: false },
     { id: '5', type: 'Testimonials', visible: true, locked: false },
-  ];
+  ]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getMediaKit();
+          if (res.blocks) {
+            setBlocks(res.blocks);
+          }
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load media kit', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -131,8 +153,6 @@ const s = StyleSheet.create({
  */
 export default function MediaKitEditorScreen() {
   return (
-    <FeatureGate feature="mediaKitEditor">
-      <MediaKitEditorScreenContent />
-    </FeatureGate>
+    <MediaKitEditorScreenContent />
   );
 }

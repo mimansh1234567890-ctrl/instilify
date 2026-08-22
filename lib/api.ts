@@ -526,6 +526,31 @@ class ApiClient {
   updateCreatorProfile(data: any) { return this.request('/users/me/creator-profile', { method: 'PUT', body: data }); }
   updatePushToken(pushToken: string) { return this.request('/users/me/push-token', { method: 'PUT', body: { pushToken } }); }
 
+  // ── Global Search ──
+  searchGlobal(query: string, filter?: string) {
+    const params = new URLSearchParams({ q: query });
+    if (filter && filter !== 'all') params.append('filter', filter);
+    return this.request(`/search?${params.toString()}`);
+  }
+
+  // ── Discover & Market ──
+  getCreators(filters: any) {
+    const params = new URLSearchParams(Object.entries(filters).filter(([_, v]) => v !== undefined) as any);
+    return this.request(`/discover/creators?${params.toString()}`);
+  }
+  getLeaderboard(category: string) {
+    return this.request(`/discover/leaderboard?category=${category}`);
+  }
+  getHashtagAnalytics(hashtag: string) {
+    return this.request(`/discover/hashtags/${encodeURIComponent(hashtag)}`);
+  }
+  getCollabSuggestions() {
+    return this.request('/discover/collab-suggestions');
+  }
+  getPlatformBreakdown() {
+    return this.request('/discover/platform-breakdown');
+  }
+
   // ── Campaigns ──
 
   /**
@@ -548,6 +573,7 @@ class ApiClient {
   getMyCampaigns(page?: number) { return this.request(`/campaigns/mine${page ? `?page=${page}` : ''}`); }
   getCampaign(id: string) { return this.request(`/campaigns/${id}`); }
   createCampaign(data: any) { return this.request('/campaigns', { method: 'POST', body: data }); }
+  generateAICampaign(prompt: string) { return this.request('/campaigns/ai/generate', { method: 'POST', body: { prompt } }); }
   updateCampaign(id: string, data: any) { return this.request(`/campaigns/${id}`, { method: 'PUT', body: data }); }
   applyCampaign(id: string, pitch: string, rate?: number) {
     return this.request(`/campaigns/${id}/apply`, { method: 'POST', body: { pitch, proposedRate: rate } });
@@ -917,8 +943,12 @@ class ApiClient {
   // ── Analytics ──
 
   getDashboard() { return this.request('/analytics/dashboard'); }
+  getCreatorDashboard() { return this.request('/analytics/creator-dashboard'); }
   getMonthlyRevenue(months?: number) { return this.request(`/analytics/revenue${months ? `?months=${months}` : ''}`); }
   getCampaignAnalytics(id: string) { return this.request(`/analytics/campaigns/${id}`); }
+  getAIInsights() { return this.request('/analytics/insights'); }
+  refreshAIInsights() { return this.request('/analytics/insights/refresh', { method: 'POST' }); }
+  getCompetitors() { return this.request('/analytics/competitors'); }
 
   // ── Uploads ──
 
@@ -1075,7 +1105,7 @@ class ApiClient {
     return this.request(`/campaigns/${campaignId}/reviews`, { method: 'POST', body: review });
   }
 
-  getReviews(userId: string) {
+  getReviewsForUser(userId: string) {
     return this.request(`/users/${userId}/reviews`);
   }
 
@@ -1226,6 +1256,108 @@ class ApiClient {
   syncSocialAccount(accountId: string) {
     return this.request(`/social-accounts/${accountId}/sync`, { method: 'POST' });
   }
+
+  // ── AI ──
+
+  chatWithAI(messages: { role: string; content: string }[]) {
+    return this.request('/ai/chat', { method: 'POST', body: { messages } });
+  }
+
+  // ── CRM (Phase 1) ──
+  getContacts() { return this.request('/crm/contacts'); }
+  getContactDetail(id: string) { return this.request(`/crm/contacts/${id}`); }
+  getDeals() { return this.request('/crm/deals'); }
+  getTagsAndSegments() { return this.request('/crm/tags'); }
+  getFollowUps() { return this.request('/crm/follow-ups'); }
+  getTemplates() { return this.request('/crm/templates'); }
+
+  // ── Content (Phase 2) ──
+  getContentLibrary() { return this.request('/content/library'); }
+  getContentPerformance() { return this.request('/content/performance'); }
+  getContentReviews() { return this.request('/content/reviews'); }
+  getContentSchedule() { return this.request('/content/schedule'); }
+  getDocuments() { return this.request('/content/documents'); }
+  getFiles() { return this.request('/content/files'); }
+
+  // ── Misc (Phase 8) ──
+  getMediaKit() { return this.request('/profile/media-kit'); }
+  getRateCard() { return this.request('/profile/rate-card'); }
+  getPortfolio() { return this.request('/profile/portfolio'); }
+  getReports() { return this.request('/reports'); }
+  getAuditLogs() { return this.request('/audit-logs'); }
+  getSaved() { return this.request('/saved'); }
+  getProposals() { return this.request('/proposals'); }
+  getReviews(creatorId?: string) { return this.request(creatorId ? `/reviews?creatorId=${creatorId}` : '/reviews'); }
+  getMilestones() { return this.request('/milestones'); }
+
+  generateAICaptions(data: { topic: string; tone: string; platforms: string[] }) {
+    return this.request('/ai/captions', { method: 'POST', body: data });
+  }
+
+  // ── Missing Phase 8 & Analytics ──
+  getGrowthTrackerData() { return this.request('/analytics/growth'); }
+  getPaymentMethods() { return this.request('/wallet/payment-methods'); }
+  getRevenueAnalytics(range?: string) { return this.request(`/analytics/revenue${range ? `?range=${range}` : ''}`); }
+  getSubscriptionStatus() { return this.request('/account/subscription'); }
+  upgradeSubscription(plan: string) { return this.request('/account/subscription/upgrade', { method: 'POST', body: { plan } }); }
+  getTaxDocuments() { return this.request('/tax/documents'); }
+  getCreatorDetail(id: string) { return this.request(`/users/${id}`); }
+
+  // ── Tracking ──
+
+  createTrackingLink(campaignId: string, creatorId: string, destinationUrl: string, utmCampaign?: string) {
+    return this.request('/tracking/links', {
+      method: 'POST',
+      body: { campaignId, creatorId, destinationUrl, utmCampaign },
+    });
+  }
+
+  getCampaignAttribution(campaignId: string) {
+    return this.request(`/tracking/campaigns/${campaignId}`);
+  }
+
+  getMyTrackingLinks() {
+    return this.request('/tracking/my-links');
+  }
+
+  deactivateTrackingLink(linkId: string) {
+    return this.request(`/tracking/links/${linkId}`, { method: 'DELETE' });
+  }
+
+  // ── Tax ──
+  getTaxInfo() { return this.request('/tax/info'); }
+  updateTaxInfo(data: any) { return this.request('/tax/info', { method: 'PUT', body: data }); }
+  getTaxSummary(year: number) { return this.request(`/tax/summary?year=${year}`); }
+
+  // ── Gamification ──
+  getCreatorScore() { return this.request('/gamification/score'); }
+  checkAndAwardBadges() { return this.request('/gamification/badges/check', { method: 'POST' }); }
+  getCreatorWrapped(year?: number) { return this.request(year ? `/gamification/wrapped?year=${year}` : `/gamification/wrapped`); }
+  getGrowthMetrics() { return this.request('/gamification/growth'); }
+
+  // ── Calendar ──
+  getCalendarEvents(start: string, end: string) { return this.request(`/calendar/events?start=${start}&end=${end}`); }
+  createCalendarEvent(data: any) { return this.request('/calendar/events', { method: 'POST', body: data }); }
+  updateCalendarEvent(id: string, data: any) { return this.request(`/calendar/events/${id}`, { method: 'PUT', body: data }); }
+  deleteCalendarEvent(id: string) { return this.request(`/calendar/events/${id}`, { method: 'DELETE' }); }
+  getUpcomingEvents() { return this.request('/calendar/events/upcoming'); }
+
+  // ── Teams ──
+  getTeamMembers() { return this.request('/teams/members'); }
+  inviteTeamMember(data: any) { return this.request('/teams/members', { method: 'POST', body: data }); }
+  updateTeamRole(memberId: string, role: string) { return this.request(`/teams/members/${memberId}/role`, { method: 'PUT', body: { role } }); }
+  removeTeamMember(memberId: string) { return this.request(`/teams/members/${memberId}`, { method: 'DELETE' }); }
+
+  // ── Referrals ──
+  getMyReferralCode() { return this.request('/referrals/code'); }
+  getMyReferrals() { return this.request('/referrals/list'); }
+  applyReferralCode(code: string) { return this.request('/referrals/apply', { method: 'POST', body: { code } }); }
+
+  // ── Agency (Phase 9) ──
+  getAgencyDashboard() { return this.request('/agency/dashboard'); }
+  getAgencyClients() { return this.request('/agency/clients'); }
+  getAgencyRoster() { return this.request('/agency/roster'); }
+  getAgencyBilling() { return this.request('/agency/billing'); }
 }
 
 export const api = new ApiClient();

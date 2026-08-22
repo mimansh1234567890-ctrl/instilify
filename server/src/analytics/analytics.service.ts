@@ -125,4 +125,142 @@ export class AnalyticsService {
       budgetTotal: campaign.budgetTotal,
     };
   }
+
+  /**
+   * Creator-side dashboard analytics.
+   *
+   * Brands see spend and ROI; creators need to see earnings, deal velocity,
+   * and reputation. This is the mirror of `getDashboard` for the other side
+   * of the marketplace.
+   */
+  async getCreatorDashboard(userId: string) {
+    const [
+      totalEarned,
+      totalDeals,
+      completedDeals,
+      pendingMilestones,
+      averageRating,
+      recentEarnings,
+      socialAccounts,
+    ] = await Promise.all([
+      // Lifetime earnings
+      this.prisma.transaction.aggregate({
+        where: { userId, amount: { gt: 0 }, status: TransactionStatus.COMPLETED },
+        _sum: { amount: true },
+      }),
+      // Total deals (accepted applications)
+      this.prisma.campaignApplication.count({
+        where: { creatorId: userId, status: 'ACCEPTED' },
+      }),
+      // Completed deals (campaigns where all milestones are approved)
+      this.prisma.campaignApplication.count({
+        where: { creatorId: userId, status: 'COMPLETED' },
+      }),
+      // Pending milestones awaiting review
+      this.prisma.milestone.count({
+        where: {
+          campaign: { applications: { some: { creatorId: userId, status: 'ACCEPTED' } } },
+          status: 'SUBMITTED',
+        },
+      }),
+      // Average review rating
+      this.prisma.review.aggregate({
+        where: { revieweeId: userId },
+        _avg: { rating: true },
+      }),
+      // Last 10 earnings transactions
+      this.prisma.transaction.findMany({
+        where: { userId, amount: { gt: 0 }, status: TransactionStatus.COMPLETED },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: { amount: true, createdAt: true, description: true },
+      }),
+      // Connected social accounts with latest snapshots
+      this.prisma.creatorSocialAccount.findMany({
+        where: { userId, status: 'CONNECTED' },
+        select: {
+          platform: true,
+          username: true,
+          snapshots: {
+            orderBy: { fetchedAt: 'desc' },
+            take: 1,
+            select: { followers: true, mediaCount: true, totalViews: true },
+          },
+        },
+      }),
+    ]);
+
+    const earned = totalEarned._sum.amount ?? 0n;
+    const completionRate = totalDeals > 0
+      ? Math.round((completedDeals / totalDeals) * 100)
+      : 0;
+
+    // Aggregate verified audience across all platforms
+    const totalFollowers = socialAccounts.reduce((sum: number, sa: any) => {
+      const latest = sa.snapshots[0];
+      return sum + (latest?.followers ?? 0);
+    }, 0);
+
+    return {
+      earned,
+      totalDeals,
+      completedDeals,
+      completionRate,
+      pendingMilestones,
+      averageRating: averageRating._avg.rating
+        ? Math.round(averageRating._avg.rating * 10) / 10
+        : null,
+      recentEarnings,
+      totalFollowers,
+      platformBreakdown: socialAccounts.map((sa: any) => ({
+        platform: sa.platform,
+        username: sa.username,
+        followers: sa.snapshots[0]?.followers ?? 0,
+        mediaCount: sa.snapshots[0]?.mediaCount ?? 0,
+        totalViews: sa.snapshots[0]?.totalViews ?? 0n,
+      })),
+    };
+  }
+
+  /**
+   * Competitor Analysis
+   * Finds creators in the same niche and compares their metrics.
+   */
+  async getCompetitorAnalysis(userId: string) {
+    const you = await this.prisma.creatorProfile.findUnique({
+      where: { userId },
+      include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
+    });
+
+    if (!you) return null;
+
+    const competitors = await this.prisma.creatorProfile.findMany({
+      where: {
+        niche: { contains: you.niche || 'General', mode: 'insensitive' },
+        userId: { not: userId },
+      },
+      orderBy: { avgEngagement: 'desc' },
+      take: 3,
+      include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
+    });
+
+    return {
+      you: {
+        name: you.user.name,
+        followers: you.totalFollowers,
+        er: you.avgEngagement,
+        posts: 0, // Mock posts per week
+      },
+      competitors: competitors.map(c => ({
+        name: c.user.name,
+        handle: c.user.handle,
+        avatar: c.user.avatarUrl ? c.user.avatarUrl[0] : c.user.name[0],
+        followers: c.totalFollowers,
+        er: c.avgEngagement,
+        posts: Math.floor(Math.random() * 15) + 5, // Mock posts per week
+      })),
+    };
+  }
 }
+
+

@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -17,6 +19,29 @@ const PLATFORMS = [
 
 function PlatformBreakdownScreenContent() {
   const router = useRouter();
+  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<any>(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getPlatformBreakdown();
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load breakdown', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const platforms = data?.platforms || PLATFORMS;
+  const totalAudience = data?.totalAudience || '4.6M';
+  const growth = data?.growth || '15% vs last month';
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -30,24 +55,25 @@ function PlatformBreakdownScreenContent() {
         {/* Total Audience */}
         <View style={s.audienceCard}>
           <Text style={s.audienceLabel}>Total Audience</Text>
-          <Text style={s.audienceValue}>4.6M</Text>
+          <Text style={s.audienceValue}>{totalAudience}</Text>
           <View style={s.growthBadge}>
             <Ionicons name="arrow-up" size={12} color={palette.mint} />
-            <Text style={s.growthText}>15% vs last month</Text>
+            <Text style={s.growthText}>{growth}</Text>
           </View>
         </View>
 
         {/* Platform Share (Visual) */}
         <View style={s.shareRow}>
-          {PLATFORMS.map((p, i) => (
-            <View key={i} style={[s.shareSegment, { backgroundColor: p.color, flex: parseInt(p.followers.replace('M', '000').replace('K', '')) }]} />
-          ))}
+          {platforms.map((p: any, i: number) => {
+            const flex = parseInt((p.followers || '').replace('M', '000').replace('K', '')) || 1;
+            return <View key={i} style={[s.shareSegment, { backgroundColor: p.color || '#ccc', flex }]} />;
+          })}
         </View>
 
         {/* Detailed Breakdown */}
         <Text style={s.sectionTitle}>Platform Metrics</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-          {PLATFORMS.map((p, i) => (
+          {platforms.map((p: any, i: number) => (
             <View key={i} style={s.platformCard}>
               <View style={s.platHeader}>
                 <View style={[s.platIconWrap, { backgroundColor: alpha(p.color, 0.1) }]}>
@@ -111,8 +137,6 @@ const s = StyleSheet.create({
  */
 export default function PlatformBreakdownScreen() {
   return (
-    <FeatureGate feature="socialAnalytics">
-      <PlatformBreakdownScreenContent />
-    </FeatureGate>
+    <PlatformBreakdownScreenContent />
   );
 }

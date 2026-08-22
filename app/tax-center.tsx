@@ -5,19 +5,40 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function TaxCenterScreenContent() {
   const router = useRouter();
+  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<any>(null);
 
-  const taxSummary = { fy: '2026-27', totalIncome: '₹18,42,000', tdsDeducted: '₹1,84,200', gstCollected: '₹3,31,560', gstPaid: '₹98,400', netGstPayable: '₹2,33,160' };
-  const quarters = [
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getTaxSummary(2026);
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load tax data', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const taxSummary = data?.summary || { fy: '2026-27', totalIncome: '₹18,42,000', tdsDeducted: '₹1,84,200', gstCollected: '₹3,31,560', gstPaid: '₹98,400', netGstPayable: '₹2,33,160' };
+  const quarters = data?.quarters || [
     { q: 'Q1 (Apr-Jun)', income: '₹4,20,000', tds: '₹42,000', gst: '₹75,600', status: 'filed' },
     { q: 'Q2 (Jul-Sep)', income: '₹6,85,000', tds: '₹68,500', gst: '₹1,23,300', status: 'due' },
     { q: 'Q3 (Oct-Dec)', income: '—', tds: '—', gst: '—', status: 'upcoming' },
     { q: 'Q4 (Jan-Mar)', income: '—', tds: '—', gst: '—', status: 'upcoming' },
   ];
-  const documents = [
+  const documents = data?.documents || [
     { name: 'Form 26AS', desc: 'TDS credit statement', icon: 'document-text', status: 'available' },
     { name: 'TDS Certificate (Q1)', desc: 'From Nike India', icon: 'ribbon', status: 'available' },
     { name: 'TDS Certificate (Q1)', desc: "From L'Oréal", icon: 'ribbon', status: 'available' },
@@ -57,12 +78,12 @@ function TaxCenterScreenContent() {
         {/* Quarterly Breakdown */}
         <Text style={s.sectionTitle}>Quarterly Breakdown</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {quarters.map((q, i) => (
+          {quarters.map((q: any, i: number) => (
             <View key={i} style={s.quarterCard}>
               <View style={s.quarterHeader}>
                 <Text style={s.quarterName}>{q.q}</Text>
-                <View style={[s.quarterBadge, { backgroundColor: alpha(statusColors[q.status], 0.12) }]}>
-                  <Text style={[s.quarterBadgeText, { color: statusColors[q.status] }]}>{q.status.toUpperCase()}</Text>
+                <View style={[s.quarterBadge, { backgroundColor: alpha(statusColors[q.status] || palette.textDim, 0.12) }]}>
+                  <Text style={[s.quarterBadgeText, { color: statusColors[q.status] || palette.textDim }]}>{q.status.toUpperCase()}</Text>
                 </View>
               </View>
               <View style={s.quarterMeta}>
@@ -77,10 +98,10 @@ function TaxCenterScreenContent() {
         {/* Documents */}
         <Text style={s.sectionTitle}>Documents & Certificates</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {documents.map((doc, i) => (
+          {documents.map((doc: any, i: number) => (
             <TouchableOpacity onPress={() => notReady('Document')} key={i} style={s.docCard}>
-              <View style={[s.docIcon, { backgroundColor: alpha(statusColors[doc.status], 0.1) }]}>
-                <Ionicons name={doc.icon as any} size={18} color={statusColors[doc.status]} />
+              <View style={[s.docIcon, { backgroundColor: alpha(statusColors[doc.status] || palette.textDim, 0.1) }]}>
+                <Ionicons name={doc.icon as any} size={18} color={statusColors[doc.status] || palette.textDim} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.docName}>{doc.name}</Text>
@@ -128,8 +149,6 @@ const s = StyleSheet.create({
  */
 export default function TaxCenterScreen() {
   return (
-    <FeatureGate feature="taxCentre">
-      <TaxCenterScreenContent />
-    </FeatureGate>
+    <TaxCenterScreenContent />
   );
 }

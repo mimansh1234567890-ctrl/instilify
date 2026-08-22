@@ -8,9 +8,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 
 const { width } = Dimensions.get('window');
 
@@ -130,19 +131,29 @@ function AIAssistantScreenContent() {
 
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
 
-    // Simulate AI response
-    setTimeout(() => {
-      const aiMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: getAIResponse(text),
-        timestamp: new Date(),
-      };
-      setMessages(prev => [...prev, aiMsg]);
-      setTyping(false);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
-    }, 1500 + Math.random() * 1000);
-  }, []);
+    const callApi = async () => {
+      try {
+        // Send conversation history + the new message to the backend
+        const conversation = messages.map(m => ({ role: m.role, content: m.content }));
+        conversation.push({ role: 'user', content: text.trim() });
+        const res = await api.chatWithAI(conversation);
+        
+        const aiMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: res.message || res.reply || res.text || 'Sorry, I failed to process that request.',
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, aiMsg]);
+      } catch (err: any) {
+        Toast.show({ type: 'error', text1: 'AI failed to respond', text2: err.message });
+      } finally {
+        setTyping(false);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+      }
+    };
+    callApi();
+  }, [messages]);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -240,22 +251,7 @@ function AIAssistantScreenContent() {
   );
 }
 
-function getAIResponse(input: string): string {
-  const lower = input.toLowerCase();
-  if (lower.includes('campaign') || lower.includes('create'))
-    return "Great choice! I'll help you build a campaign. Here's what I recommend:\n\n📋 **Campaign Setup**\n• Platform: Instagram Reels + Stories\n• Duration: 4-6 weeks\n• Budget: ₹2-5L for 5-10 creators\n• Target: 18-34 age group\n\n🎯 **Next Steps**\n1. Define your campaign objective\n2. Set your budget range\n3. I'll match you with ideal creators\n\nWant me to start building this campaign?";
-  if (lower.includes('creator') || lower.includes('find') || lower.includes('influencer'))
-    return "I found 12 creators matching your criteria! Here are the top 3:\n\n⭐ **@priya_creates** — 1.2M followers, 4.8% engagement\n💰 Rate: ₹50K/post · Fashion & Lifestyle\n\n⭐ **@stylebyrahul** — 890K followers, 5.2% engagement\n💰 Rate: ₹35K/post · Fashion & Tech\n\n⭐ **@desiglam_** — 650K followers, 6.1% engagement\n💰 Rate: ₹25K/post · Beauty & Fashion\n\nWant me to send proposals to any of them?";
-  if (lower.includes('analytic') || lower.includes('performance') || lower.includes('report'))
-    return "📊 **This Month's Performance**\n\n• Total Reach: 2.4M (+18% vs last month)\n• Engagement Rate: 5.2% (Industry avg: 3.1%)\n• Campaigns Active: 4\n• ROI: 340% average\n• Best Performer: @priya_creates (12K saves on summer reel)\n\n💡 **AI Insight**: Your fashion campaigns outperform beauty by 23%. Consider allocating more budget to fashion creators.\n\nWant me to generate a detailed PDF report?";
-  if (lower.includes('price') || lower.includes('budget') || lower.includes('cost'))
-    return "💰 **Pricing Guide (India Market 2026)**\n\n**Nano (1K-10K)**\n• Instagram Post: ₹2K-5K\n• Reel: ₹3K-8K\n\n**Micro (10K-100K)**\n• Instagram Post: ₹5K-25K\n• Reel: ₹10K-50K\n\n**Macro (100K-1M)**\n• Instagram Post: ₹25K-1L\n• Reel: ₹50K-2L\n\n**Mega (1M+)**\n• Instagram Post: ₹1L-5L\n• Reel: ₹2L-10L\n\n💡 **AI Tip**: Micro-influencers (10K-100K) typically deliver the best ROI with 3-5x higher engagement rates.";
-  if (lower.includes('contract') || lower.includes('agreement'))
-    return "📝 I'll draft a contract for you. Here's the template:\n\n**INFLUENCER COLLABORATION AGREEMENT**\n\n1. **Scope of Work**: 3 Instagram Reels + 2 Stories\n2. **Timeline**: 30 days from signing\n3. **Compensation**: ₹50,000 total\n4. **Payment**: 50% upfront via escrow, 50% on approval\n5. **Content Rights**: Brand usage for 6 months\n6. **Exclusivity**: 30 days, same category\n7. **Revisions**: Up to 2 rounds included\n\nWant me to customize this and send it for e-signature?";
-  if (lower.includes('caption') || lower.includes('write'))
-    return "✍️ Here are 5 captions for your summer collection:\n\n1. \"Summer called, and we answered 🌊☀️ New drops that hit different. Link in bio 🛍️\"\n\n2. \"POV: You found your entire summer wardrobe in one place ✨ #SummerVibes\"\n\n3. \"Hot girl summer starts with [Brand]. New collection out now → link in bio 🔥\"\n\n4. \"Obsessed with these summer tones 🧡 Which one are you? Drop a 1, 2, or 3!\"\n\n5. \"That summer feeling in every thread 🌅 Shop the collection — link in bio\"\n\nWant me to adjust the tone or create more variations?";
-  return "I understand! Let me help you with that.\n\nHere's what I can do:\n\n🚀 **Campaign Management** — Build, launch, and optimize\n👥 **Creator Discovery** — AI-powered matching\n📊 **Analytics** — Real-time insights and reports\n💰 **Pricing** — Market rate intelligence\n📝 **Contracts** — Auto-generated agreements\n✍️ **Content** — Caption writing and brief creation\n\nJust tell me what you need, and I'll handle the rest!";
-}
+
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
@@ -334,8 +330,6 @@ const s = StyleSheet.create({
  */
 export default function AIAssistantScreen() {
   return (
-    <FeatureGate feature="aiAssistant">
-      <AIAssistantScreenContent />
-    </FeatureGate>
+    <AIAssistantScreenContent />
   );
 }

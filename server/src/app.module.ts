@@ -16,6 +16,12 @@ import { HealthModule } from './health/health.module';
 import { PaymentsModule } from './payments/payments.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { InvoicesModule } from './invoices/invoices.module';
+import { CalendarModule } from './calendar/calendar.module';
+import { GamificationModule } from './gamification/gamification.module';
+import { TaxModule } from './tax/tax.module';
+import { AiModule } from './ai/ai.module';
+import { ReferralsModule } from './referrals/referrals.module';
+import { TeamsModule } from './teams/teams.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PrismaModule } from './common/prisma.module';
 import { RedisModule } from './common/redis.module';
@@ -40,6 +46,13 @@ import { TimelineModule } from './timeline/timeline.module';
 import { FinancialModule } from './financial/financial.module';
 import { ReceiptsModule } from './receipts/receipts.module';
 import { SocialModule } from './social/social.module';
+import { TrackingModule } from './tracking/tracking.module';
+import { SearchModule } from './search/search.module';
+import { ProfileModule } from './profile/profile.module';
+import { ReportsModule } from './reports/reports.module';
+import { ProposalsModule } from './proposals/proposals.module';
+import { SavedModule } from './saved/saved.module';
+import { AgencyModule } from './agency/agency.module';
 import { validateEnv } from './config/env.validation';
 
 @Module({
@@ -59,11 +72,9 @@ import { validateEnv } from './config/env.validation';
     UsersModule,
     CampaignsModule,
     ChatModule,
-    WalletModule,
     NotificationsModule,
     DiscoverModule,
     AnalyticsModule,
-    UploadsModule,
     InvoicesModule,
     ContractsModule,
     DisputesModule,
@@ -84,9 +95,24 @@ import { validateEnv } from './config/env.validation';
     FinancialModule,
     ReceiptsModule,
     SocialModule,
+    TrackingModule,
     LedgerModule,
+    UploadsModule,
+    WalletModule,
+    CalendarModule,
+    GamificationModule,
+    TaxModule,
+    ReferralsModule,
+    TeamsModule,
+    AiModule,
     PaymentsModule,
     HealthModule,
+    SearchModule,
+    ProfileModule,
+    ReportsModule,
+    ProposalsModule,
+    SavedModule,
+    AgencyModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

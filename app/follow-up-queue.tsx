@@ -5,18 +5,32 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
-
-const FOLLOW_UPS = [
-  { id: '1', brand: 'Samsung India', contact: 'Rohan Gupta', context: 'Sent media kit 3 days ago. No response.', priority: 'high', due: 'Today, 2:00 PM', avatar: 'S' },
-  { id: '2', brand: 'Myntra', contact: 'Sneha Rao', context: 'Waiting for draft approval on Diwali Reel.', priority: 'high', due: 'Today, 4:30 PM', avatar: 'M' },
-  { id: '3', brand: 'Boat Lifestyle', contact: 'Aman Patel', context: 'Follow up on Q4 campaign budget discussion.', priority: 'medium', due: 'Tomorrow', avatar: 'B' },
-  { id: '4', brand: 'Nykaa', contact: 'Kritika Singh', context: 'Check if they received the signed contract.', priority: 'low', due: 'Aug 12', avatar: 'N' },
-];
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function FollowUpQueueScreenContent() {
   const router = useRouter();
   const [completed, setCompleted] = useState<string[]>([]);
+  const [followUps, setFollowUps] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getFollowUps();
+          setFollowUps(res.followUps || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load follow ups', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   const handleComplete = (id: string) => {
     if (completed.includes(id)) {
@@ -39,14 +53,14 @@ function FollowUpQueueScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Header Stats */}
         <View style={s.statsHeader}>
-          <Text style={s.statsText}>You have <Text style={{ color: palette.primary, fontWeight: '800' }}>{FOLLOW_UPS.length - completed.length}</Text> pending follow-ups</Text>
+          <Text style={s.statsText}>You have <Text style={{ color: palette.primary, fontWeight: '800' }}>{followUps.length - completed.length}</Text> pending follow-ups</Text>
           <View style={s.progressBarBg}>
-            <View style={[s.progressBarFill, { width: `${(completed.length / FOLLOW_UPS.length) * 100}%` }]} />
+            <View style={[s.progressBarFill, { width: `${(completed.length / Math.max(1, followUps.length)) * 100}%` }]} />
           </View>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {FOLLOW_UPS.map(task => {
+          {followUps.map(task => {
             const isDone = completed.includes(task.id);
             return (
               <View key={task.id} style={[s.taskCard, isDone && s.taskCardDone]}>
@@ -56,8 +70,8 @@ function FollowUpQueueScreenContent() {
                 <View style={{ flex: 1, opacity: isDone ? 0.5 : 1 }}>
                   <View style={s.taskHeader}>
                     <Text style={s.brandName}>{task.brand} <Text style={s.contactName}>({task.contact})</Text></Text>
-                    <View style={[s.priorityBadge, { backgroundColor: alpha(priorityColors[task.priority as keyof typeof priorityColors], 0.1) }]}>
-                      <Text style={[s.priorityText, { color: priorityColors[task.priority as keyof typeof priorityColors] }]}>{task.due}</Text>
+                    <View style={[s.priorityBadge, { backgroundColor: alpha(priorityColors[task.priority as keyof typeof priorityColors] || palette.textDim, 0.1) }]}>
+                      <Text style={[s.priorityText, { color: priorityColors[task.priority as keyof typeof priorityColors] || palette.textDim }]}>{task.due}</Text>
                     </View>
                   </View>
                   <Text style={s.contextText}>{task.context}</Text>
@@ -118,8 +132,6 @@ const s = StyleSheet.create({
  */
 export default function FollowUpQueueScreen() {
   return (
-    <FeatureGate feature="crmContacts">
-      <FollowUpQueueScreenContent />
-    </FeatureGate>
+    <FollowUpQueueScreenContent />
   );
 }

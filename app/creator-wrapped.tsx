@@ -6,15 +6,36 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width, height: screenHeight } = Dimensions.get('window');
 
 function CreatorWrappedScreenContent() {
   const router = useRouter();
   const [slide, setSlide] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any>(null);
 
-  const slides = [
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getCreatorWrapped();
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load Wrapped', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const slides = data?.slides || [
     {
       bg: ['#0f0f23', '#1a0a2e'] as [string, string],
       title: 'Your 2026',
@@ -78,6 +99,8 @@ function CreatorWrappedScreenContent() {
     },
   ];
 
+  if (!slides || slides.length === 0) return null;
+
   const current = slides[slide];
 
   return (
@@ -89,7 +112,7 @@ function CreatorWrappedScreenContent() {
           <Ionicons name="close" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={s.progressBar}>
-          {slides.map((_, i) => (
+          {slides.map((_: any, i: number) => (
             <View key={i} style={[s.progressDot, i === slide && s.progressDotActive, i < slide && s.progressDotDone]} />
           ))}
         </View>
@@ -153,8 +176,6 @@ const s = StyleSheet.create({
  */
 export default function CreatorWrappedScreen() {
   return (
-    <FeatureGate feature="creatorWrapped">
-      <CreatorWrappedScreenContent />
-    </FeatureGate>
+    <CreatorWrappedScreenContent />
   );
 }

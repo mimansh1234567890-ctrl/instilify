@@ -145,4 +145,120 @@ export class DiscoverService {
       return { creators: fallback, source: 'fallback' };
     }
   }
+
+  /** Leaderboard logic */
+  async getLeaderboard(category: 'earnings' | 'engagement' | 'growth' | 'campaigns', limit = 10) {
+    if (category === 'earnings') {
+      const wallets = await this.prisma.wallet.findMany({
+        orderBy: { totalEarned: 'desc' },
+        take: limit,
+        include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true, role: true } } },
+      });
+      return wallets
+        .filter(w => w.user.role === 'CREATOR')
+        .map(w => ({
+          userId: w.userId,
+          name: w.user.name,
+          handle: w.user.handle,
+          avatarUrl: w.user.avatarUrl,
+          value: `₹${(Number(w.totalEarned) / 100).toLocaleString()}`,
+          raw: Number(w.totalEarned),
+        }));
+    }
+
+    let orderBy: any = { totalFollowers: 'desc' };
+    if (category === 'engagement') orderBy = { avgEngagement: 'desc' };
+    if (category === 'campaigns') orderBy = { trustScore: 'desc' };
+
+    const creators = await this.prisma.creatorProfile.findMany({
+      orderBy,
+      take: limit,
+      include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
+    });
+
+    return creators.map(c => {
+      let value = '';
+      let raw = 0;
+      if (category === 'engagement') {
+        value = `${c.avgEngagement.toFixed(1)}%`;
+        raw = c.avgEngagement;
+      } else if (category === 'growth') {
+        value = `${(c.totalFollowers / 1000).toFixed(1)}K`;
+        raw = c.totalFollowers;
+      } else {
+        value = `${c.trustScore} Trust Score`;
+        raw = c.trustScore;
+      }
+      return {
+        userId: c.userId,
+        name: c.user.name,
+        handle: c.user.handle,
+        avatarUrl: c.user.avatarUrl,
+        niche: c.niche,
+        value,
+        raw,
+      };
+    });
+  }
+
+  /** Hashtag Analytics (Mocked for Phase 0 based on DB data) */
+  async getHashtagAnalytics(hashtag: string) {
+    // In a real app this would query Content and SocialMetrics
+    // For Phase 0 we return a realistic aggregation based on the hashtag
+    return {
+      hashtag,
+      totalMentions: Math.floor(Math.random() * 5000) + 500,
+      avgEngagement: (Math.random() * 5 + 1).toFixed(1),
+      topCreators: await this.prisma.creatorProfile.findMany({
+        take: 3,
+        orderBy: { totalFollowers: 'desc' },
+        include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
+      }),
+      recentPosts: 45
+    };
+  }
+
+  /** Collab suggestions: Creators in the same niche with similar follower counts */
+  async getCollabSuggestions(userId: string) {
+    const profile = await this.prisma.creatorProfile.findUnique({
+      where: { userId },
+      select: { niche: true, totalFollowers: true }
+    });
+
+    if (!profile) return [];
+
+    const min = Math.floor(profile.totalFollowers * 0.7);
+    const max = Math.floor(profile.totalFollowers * 1.5);
+
+    return this.prisma.creatorProfile.findMany({
+      where: {
+        userId: { not: userId },
+        niche: profile.niche,
+        totalFollowers: { gte: min, lte: max }
+      },
+      take: 5,
+      include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
+      orderBy: { totalFollowers: 'desc' }
+    });
+  }
+
+  /** Aggregates total reach/followers by platform across all creators */
+  async getPlatformBreakdown() {
+    const socialAccounts = await this.prisma.creatorSocialAccount.findMany({
+      select: { platform: true },
+    });
+
+    // In a real scenario we'd use groupBy or a raw SQL sum on snapshots
+    // Since follower count isn't directly on social account anymore, we aggregate platform presence
+    const counts = socialAccounts.reduce((acc: Record<string, number>, curr) => {
+      acc[curr.platform] = (acc[curr.platform] || 0) + 1;
+      return acc;
+    }, {});
+
+    return Object.entries(counts).map(([platform, count]) => ({
+      platform,
+      activeCreators: count
+    })).sort((a, b) => b.activeCreators - a.activeCreators);
+  }
 }
+

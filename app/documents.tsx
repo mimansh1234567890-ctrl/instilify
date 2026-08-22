@@ -8,7 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -21,16 +23,7 @@ type Document = {
   size?: string;
 };
 
-const DOCUMENTS: Document[] = [
-  { id: '1', name: 'PAN Card', type: 'identity', status: 'verified', date: '2026-01-15', size: '1.2 MB' },
-  { id: '2', name: 'GST Certificate', type: 'tax', status: 'verified', date: '2026-03-01', size: '850 KB' },
-  { id: '3', name: 'Bank Statement', type: 'bank', status: 'pending', date: '2026-07-01', size: '2.4 MB' },
-  { id: '4', name: 'Nike Contract', type: 'contract', status: 'verified', date: '2026-07-15', size: '340 KB' },
-  { id: '5', name: 'Samsung Invoice', type: 'invoice', status: 'verified', date: '2026-08-01', size: '120 KB' },
-  { id: '6', name: 'Aadhaar Card', type: 'identity', status: 'verified', date: '2025-12-20', size: '1.8 MB' },
-  { id: '7', name: 'TDS Certificate', type: 'tax', status: 'missing', date: '', size: '' },
-  { id: '8', name: 'W-8BEN Form', type: 'tax', status: 'pending', date: '2026-06-15', size: '90 KB' },
-];
+
 
 const statusConfig: Record<string, { label: string; color: string; icon: string }> = {
   verified: { label: 'Verified', color: palette.mint, icon: 'checkmark-circle' },
@@ -50,12 +43,31 @@ const typeConfig: Record<string, { label: string; icon: string; color: string }>
 function DocumentsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = filter === 'all' ? DOCUMENTS : DOCUMENTS.filter(d => d.type === filter);
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getDocuments();
+          setDocuments(res.documents || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load documents', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
-  const verifiedCount = DOCUMENTS.filter(d => d.status === 'verified').length;
-  const pendingCount = DOCUMENTS.filter(d => d.status === 'pending').length;
-  const missingCount = DOCUMENTS.filter(d => d.status === 'missing').length;
+  const filtered = filter === 'all' ? documents : documents.filter(d => d.type === filter);
+
+  const verifiedCount = documents.filter(d => d.status === 'verified').length;
+  const pendingCount = documents.filter(d => d.status === 'pending').length;
+  const missingCount = documents.filter(d => d.status === 'missing').length;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -235,8 +247,6 @@ const s = StyleSheet.create({
  */
 export default function DocumentsScreen() {
   return (
-    <FeatureGate feature="contentLibrary">
-      <DocumentsScreenContent />
-    </FeatureGate>
+    <DocumentsScreenContent />
   );
 }

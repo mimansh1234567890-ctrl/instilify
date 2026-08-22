@@ -5,7 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 export default function AuditLogsScreen() {
   /**
@@ -22,22 +24,32 @@ export default function AuditLogsScreen() {
    * by wiring it up.
    */
   return (
-    <FeatureGate feature="securityLog">
-      <AuditLogsScreenBody />
-    </FeatureGate>
+    <AuditLogsScreenBody />
   );
 }
 
 function AuditLogsScreenBody() {
   const router = useRouter();
 
-  const logs = [
-    { action: 'Contract signed (CTR-2026-0042)', ip: '103.14.22.8', device: 'iPhone 15 Pro', location: 'Mumbai, IN', time: 'Aug 8, 2026, 14:32' },
-    { action: 'Payment method updated (HDFC ending in 4523)', ip: '103.14.22.8', device: 'iPhone 15 Pro', location: 'Mumbai, IN', time: 'Aug 7, 2026, 11:15' },
-    { action: 'Successful login', ip: '45.22.11.9', device: 'MacBook Pro (Chrome)', location: 'Pune, IN', time: 'Aug 6, 2026, 09:00' },
-    { action: 'Password changed', ip: '45.22.11.9', device: 'MacBook Pro (Chrome)', location: 'Pune, IN', time: 'Aug 5, 2026, 18:45' },
-    { action: 'API Key generated (Analytics Read)', ip: '103.14.22.8', device: 'iPhone 15 Pro', location: 'Mumbai, IN', time: 'Aug 1, 2026, 10:20' },
-  ];
+  const [logs, setLogs] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getAuditLogs();
+          setLogs(res.logs || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load audit logs', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -55,7 +67,7 @@ function AuditLogsScreenBody() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg }}>
-          {logs.map((log, i) => (
+          {logs.map((log: any, i: number) => (
             <View key={i} style={s.logCard}>
               <Text style={s.logAction}>{log.action}</Text>
               

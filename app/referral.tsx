@@ -8,7 +8,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -49,9 +48,7 @@ export default function ReferralScreen() {
    * of it: the invented numbers only mislead the person reading them.
    */
   return (
-    <FeatureGate feature="referrals">
-      <ReferralScreenBody />
-    </FeatureGate>
+    <ReferralScreenBody />
   );
 }
 

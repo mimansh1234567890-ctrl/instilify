@@ -163,6 +163,12 @@ export default function HomeScreen() {
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/analytics'); },
     },
     {
+      icon: 'stats-chart' as const,
+      label: 'Creator Perf',
+      color: palette.cyan,
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/creator-performance'); },
+    },
+    {
       icon: 'people' as const,
       label: 'CRM',
       color: palette.cyan,

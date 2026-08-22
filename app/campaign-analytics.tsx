@@ -9,7 +9,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline } from '@/components/Charts';
 import { shareText } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -264,8 +263,6 @@ const s = StyleSheet.create({
  */
 export default function CampaignAnalyticsScreen() {
   return (
-    <FeatureGate feature="campaignAnalytics">
-      <CampaignAnalyticsScreenContent />
-    </FeatureGate>
+    <CampaignAnalyticsScreenContent />
   );
 }

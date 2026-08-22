@@ -10,7 +10,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -61,9 +60,7 @@ export default function SearchScreen() {
    * screen any user could open.
    */
   return (
-    <FeatureGate feature="globalSearch">
-      <SearchScreenBody />
-    </FeatureGate>
+    <SearchScreenBody />
   );
 }
 

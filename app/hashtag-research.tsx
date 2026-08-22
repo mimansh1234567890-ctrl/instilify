@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
 
 const HASHTAGS = [
   { tag: '#SummerFitness', volume: '1.2M', competition: 'High', trend: 'up' },
@@ -18,6 +19,22 @@ const HASHTAGS = [
 
 function HashtagResearchScreenContent() {
   const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<any>(null);
+
+  const handleSearch = async () => {
+    if (!search.trim()) return;
+    try {
+      setLoading(true);
+      const res = await api.getHashtagAnalytics(search.trim());
+      setResults(res);
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Search failed', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -32,17 +49,25 @@ function HashtagResearchScreenContent() {
         <View style={s.searchContainer}>
           <View style={s.searchBox}>
             <Ionicons name="search" size={16} color={palette.textGhost} />
-            <TextInput style={s.searchInput} placeholder="Search a keyword (e.g. fitness)" placeholderTextColor={palette.textGhost} />
+            <TextInput 
+              style={s.searchInput} 
+              placeholder="Search a keyword (e.g. fitness)" 
+              placeholderTextColor={palette.textGhost} 
+              value={search}
+              onChangeText={setSearch}
+              onSubmitEditing={handleSearch}
+              returnKeyType="search"
+            />
           </View>
         </View>
 
         <Text style={s.sectionTitle}>Trending Broad Tags</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.xl }}>
-          {HASHTAGS.filter(h => !h.type).map((h: any, i) => (
+          {(results?.relatedTags || HASHTAGS.filter(h => !h.type)).map((h: any, i: number) => (
             <View key={i} style={s.tagCard}>
               <View style={s.tagInfo}>
                 <Text style={s.tagText}>{h.tag}</Text>
-                <Text style={s.tagMetrics}>{h.volume} posts · {h.competition} Competition</Text>
+                <Text style={s.tagMetrics}>{h.volume || '1.2M'} posts · {h.competition || 'High'} Competition</Text>
               </View>
               <View style={s.tagRight}>
                 <Ionicons name={h.trend === 'up' ? "trending-up" : "remove"} size={16} color={h.trend === 'up' ? palette.mint : palette.textDim} />
@@ -54,11 +79,11 @@ function HashtagResearchScreenContent() {
 
         <Text style={s.sectionTitle}>Recommended Niche Tags (Higher ER)</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {HASHTAGS.find(h => h.type === 'niche')?.items?.map((h: any, i) => (
+          {(results?.nicheTags || HASHTAGS.find(h => h.type === 'niche')?.items)?.map((h: any, i: number) => (
             <View key={i} style={s.tagCard}>
               <View style={s.tagInfo}>
                 <Text style={s.tagText}>{h.tag}</Text>
-                <Text style={s.tagMetrics}>{h.volume} posts · {h.competition} Competition</Text>
+                <Text style={s.tagMetrics}>{h.volume || '120K'} posts · {h.competition || 'Low'} Competition</Text>
               </View>
               <View style={s.tagRight}>
                 <Ionicons name="trending-up" size={16} color={palette.mint} />
@@ -111,8 +136,6 @@ const s = StyleSheet.create({
  */
 export default function HashtagResearchScreen() {
   return (
-    <FeatureGate feature="hashtagResearch">
-      <HashtagResearchScreenContent />
-    </FeatureGate>
+    <HashtagResearchScreenContent />
   );
 }

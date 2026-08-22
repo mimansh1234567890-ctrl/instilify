@@ -9,7 +9,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -25,14 +27,7 @@ type Proposal = {
   deadline: string;
 };
 
-const PROPOSALS: Proposal[] = [
-  { id: '1', campaign: 'Summer Fashion', brand: 'Nike', creator: 'Priya Sharma', amount: '₹50,000', status: 'accepted', date: '2026-08-05', deliverables: '3 Reels + 2 Stories', deadline: '2026-08-20' },
-  { id: '2', campaign: 'Tech Review', brand: 'Samsung', creator: 'Rahul Tech', amount: '₹35,000', status: 'negotiating', date: '2026-08-04', deliverables: '1 YouTube Video', deadline: '2026-08-25' },
-  { id: '3', campaign: 'Beauty Series', brand: "L'Oréal", creator: 'Aisha Beauty', amount: '₹25,000', status: 'sent', date: '2026-08-03', deliverables: '2 Reels + 1 Post', deadline: '2026-08-18' },
-  { id: '4', campaign: 'Gaming Launch', brand: 'Riot Games', creator: 'Arjun Gamer', amount: '₹1,00,000', status: 'declined', date: '2026-07-28', deliverables: '2 YouTube Videos + 5 Shorts', deadline: '2026-08-30' },
-  { id: '5', campaign: 'Food Campaign', brand: 'Swiggy', creator: 'Neha Foodie', amount: '₹20,000', status: 'expired', date: '2026-07-20', deliverables: '4 Reels', deadline: '2026-08-01' },
-  { id: '6', campaign: 'Fitness Collab', brand: 'Adidas', creator: 'Vikram Fit', amount: '₹45,000', status: 'sent', date: '2026-08-06', deliverables: '2 Reels + 1 YouTube Short', deadline: '2026-08-22' },
-];
+
 
 const statusConfig: Record<string, { label: string; color: string; icon: string }> = {
   sent: { label: 'Sent', color: palette.blue, icon: 'paper-plane' },
@@ -45,11 +40,30 @@ const statusConfig: Record<string, { label: string; color: string; icon: string 
 function ProposalsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = filter === 'all' ? PROPOSALS : PROPOSALS.filter(p => p.status === filter);
-  const sent = PROPOSALS.filter(p => p.status === 'sent').length;
-  const accepted = PROPOSALS.filter(p => p.status === 'accepted').length;
-  const negotiating = PROPOSALS.filter(p => p.status === 'negotiating').length;
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getProposals();
+          setProposals(res.proposals || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load proposals', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const filtered = filter === 'all' ? proposals : proposals.filter(p => p.status === filter);
+  const sent = proposals.filter(p => p.status === 'sent').length;
+  const accepted = proposals.filter(p => p.status === 'accepted').length;
+  const negotiating = proposals.filter(p => p.status === 'negotiating').length;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -198,8 +212,6 @@ const s = StyleSheet.create({
  */
 export default function ProposalsScreen() {
   return (
-    <FeatureGate feature="mockProposals">
-      <ProposalsScreenContent />
-    </FeatureGate>
+    <ProposalsScreenContent />
   );
 }

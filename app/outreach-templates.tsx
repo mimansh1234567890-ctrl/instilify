@@ -6,17 +6,31 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
-
-const TEMPLATES = [
-  { id: '1', name: 'Cold Pitch - Fashion', subject: 'Collab Inquiry: [MyName] x [BrandName]', usage: 45, successRate: '28%' },
-  { id: '2', name: 'Rate Card Response', subject: 'Re: Campaign Details - Rates Inside', usage: 112, successRate: '65%' },
-  { id: '3', name: 'Follow-up (After 1 week)', subject: 'Checking in: [Campaign Name]', usage: 89, successRate: '15%' },
-  { id: '4', name: 'Content Delivery', subject: 'Draft Content for Approval: [Campaign]', usage: 204, successRate: '98%' },
-];
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function OutreachTemplatesScreenContent() {
   const router = useRouter();
+  const [templates, setTemplates] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getTemplates();
+          setTemplates(res.templates || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load templates', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -46,7 +60,7 @@ function OutreachTemplatesScreenContent() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-          {TEMPLATES.map(t => (
+          {templates.map((t: any) => (
             <View key={t.id} style={s.templateCard}>
               <View style={s.tempHeader}>
                 <View style={s.tempIcon}><Ionicons name="mail" size={16} color={palette.primary} /></View>
@@ -105,8 +119,6 @@ const s = StyleSheet.create({
  */
 export default function OutreachTemplatesScreen() {
   return (
-    <FeatureGate feature="crmContacts">
-      <OutreachTemplatesScreenContent />
-    </FeatureGate>
+    <OutreachTemplatesScreenContent />
   );
 }

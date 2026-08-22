@@ -5,7 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -18,6 +20,32 @@ const MILESTONES = [
 
 function GrowthTrackerScreenContent() {
   const router = useRouter();
+  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<any>(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getGrowthTrackerData();
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load growth data', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const milestones = data?.milestones || MILESTONES;
+  const netNew = data?.netNewFollowers || '+420K';
+  const targetLabel = data?.nextMilestone?.targetLabel || '1.25M Followers';
+  const targetValue = data?.nextMilestone?.targetValue || '1.24M / 1.25M';
+  const targetProgress = data?.nextMilestone?.progressPct || '95%';
+  const targetSubtext = data?.nextMilestone?.subtext || '~10,000 away. Estimated to hit by next week!';
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -41,7 +69,7 @@ function GrowthTrackerScreenContent() {
             <View style={s.chartPoint} />
           </View>
           <View style={s.chartFooter}>
-            <Text style={s.chartStat}>+420K</Text>
+            <Text style={s.chartStat}>{netNew}</Text>
             <Text style={s.chartStatLabel}>Net New Followers (12 mo)</Text>
           </View>
         </View>
@@ -49,21 +77,21 @@ function GrowthTrackerScreenContent() {
         {/* Next Milestone */}
         <Text style={s.sectionTitle}>Milestones</Text>
         <View style={s.milestoneCard}>
-          <Text style={s.msLabel}>Target: 1.25M Followers</Text>
-          <Text style={s.msValue}>1.24M / 1.25M</Text>
+          <Text style={s.msLabel}>Target: {targetLabel}</Text>
+          <Text style={s.msValue}>{targetValue}</Text>
           <View style={s.msBarBg}>
-            <View style={[s.msBarFill, { width: '95%' }]} />
+            <View style={[s.msBarFill, { width: targetProgress }]} />
           </View>
-          <Text style={s.msSubText}>~10,000 away. Estimated to hit by next week!</Text>
+          <Text style={s.msSubText}>{targetSubtext}</Text>
         </View>
 
         {/* Milestone Path */}
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
-          {MILESTONES.map((m, i) => (
+          {milestones.map((m: any, i: number) => (
             <View key={i} style={s.pathRow}>
               <View style={s.pathTimeline}>
                 <View style={[s.pathDot, m.achieved ? s.pathDotAchieved : (m.current ? s.pathDotCurrent : {})]} />
-                {i < MILESTONES.length - 1 && <View style={[s.pathLine, m.achieved ? s.pathLineAchieved : {}]} />}
+                {i < milestones.length - 1 && <View style={[s.pathLine, m.achieved ? s.pathLineAchieved : {}]} />}
               </View>
               <View style={[s.pathContent, !m.achieved && !m.current && { opacity: 0.5 }]}>
                 <Text style={s.pathValue}>{m.value} Followers</Text>
@@ -119,8 +147,6 @@ const s = StyleSheet.create({
  */
 export default function GrowthTrackerScreen() {
   return (
-    <FeatureGate feature="growthTracker">
-      <GrowthTrackerScreenContent />
-    </FeatureGate>
+    <GrowthTrackerScreenContent />
   );
 }

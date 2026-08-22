@@ -6,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -139,8 +138,6 @@ const s = StyleSheet.create({
  */
 export default function BioLinkScreen() {
   return (
-    <FeatureGate feature="bioLink">
-      <BioLinkScreenContent />
-    </FeatureGate>
+    <BioLinkScreenContent />
   );
 }

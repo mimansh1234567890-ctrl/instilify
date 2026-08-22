@@ -166,6 +166,13 @@ enum RepresentationStatus {
   EXPIRED
 }
 
+enum ConversionType {
+  SALE
+  SIGNUP
+  DOWNLOAD
+  CUSTOM
+}
+
 /// A refund the platform asked the provider to make.
 ///
 /// This exists because a refund is the one money movement that leaves the
@@ -524,6 +531,9 @@ model User {
   // Social accounts (verified audience data)
   socialAccounts CreatorSocialAccount[] @relation("socialAccounts")
 
+  // Attribution tracking links
+  trackingLinks TrackingLink[] @relation("trackingLinkCreator")
+
   // Files
   files File[]
 
@@ -590,7 +600,7 @@ model RefreshToken {
   /// null is read as REPLAY rather than downgraded — see refreshTokens().
   /// Assigned only by server-side session logic; never accepted from a client.
   revokedReason RevokeReason?
-  createdAt DateTime  @default(now())
+  createdAt     DateTime      @default(now())
 
   /// Session metadata lives here rather than on a second table, because this
   /// row is already what revocation, rotation and replay detection act on.
@@ -826,6 +836,7 @@ model Campaign {
   invoices       Invoice[]
   disputes       Dispute[]
   calendarEvents CalendarEvent[]
+  trackingLinks  TrackingLink[]
 
   @@index([brandId])
   @@index([status])
@@ -1557,6 +1568,113 @@ model Referral {
 }
 
 // ═══════════════════════════════════════════
+// ATTRIBUTION & AFFILIATE TRACKING
+// ═══════════════════════════════════════════
+
+/// A trackable link for a creator on a specific campaign.
+///
+/// When a creator shares this link, every click is recorded and attributed to
+/// them. The brand's conversion postback ties purchases/signups back to the
+/// creator whose link was clicked.
+///
+/// One link per creator per campaign. The short code is random, URL-safe, and
+/// cannot be guessed from user data.
+model TrackingLink {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("trackingLinkCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  /// 8-char URL-safe code, e.g. "aB3x9Yz1". Random, not derived from user data.
+  shortCode String @unique
+
+  /// Where the visitor ends up after the click is recorded.
+  destinationUrl String
+
+  /// Auto-appended UTM parameters for the brand's own analytics.
+  utmSource   String @default("instilify")
+  utmMedium   String @default("creator")
+  utmCampaign String @default("")
+
+  /// Counters for fast reads. Updated atomically on each click/conversion.
+  totalClicks  BigInt @default(0)
+  uniqueClicks BigInt @default(0)
+  conversions  Int    @default(0)
+
+  /// API key the brand uses to call the conversion postback.
+  /// Generated once when the link is created. Never returned after creation.
+  conversionApiKey String?
+
+  active    Boolean   @default(true)
+  expiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clicks         LinkClick[]
+  conversionRows Conversion[]
+
+  /// One link per creator per campaign.
+  @@unique([campaignId, creatorId])
+  @@index([campaignId])
+  @@index([creatorId])
+  @@index([shortCode])
+}
+
+/// A single click on a tracking link.
+///
+/// Append-only. IPs are SHA-256 hashed before storage — the raw IP is never
+/// persisted, so a database leak does not become a privacy incident.
+model LinkClick {
+  id             String       @id @default(uuid())
+  trackingLinkId String
+  trackingLink   TrackingLink @relation(fields: [trackingLinkId], references: [id], onDelete: Cascade)
+
+  /// SHA-256(IP + daily salt). Used for unique-click deduplication, never
+  /// reversible to the original IP.
+  ipHash    String
+  userAgent String @default("")
+  referer   String @default("")
+  country   String @default("")
+
+  /// Whether this was counted as a unique click (first from this ipHash today).
+  isUnique  Boolean  @default(true)
+  clickedAt DateTime @default(now())
+
+  @@index([trackingLinkId, clickedAt(sort: Desc)])
+  @@index([trackingLinkId, ipHash])
+}
+
+/// A conversion attributed to a creator's tracking link.
+///
+/// `@@unique([trackingLinkId, externalId])` is the deduplication guarantee:
+/// a brand's webhook calling twice with the same order ID creates one
+/// conversion, not two. This is the same idempotency pattern as
+/// `LedgerPosting`.
+model Conversion {
+  id             String       @id @default(uuid())
+  trackingLinkId String
+  trackingLink   TrackingLink @relation(fields: [trackingLinkId], references: [id], onDelete: Cascade)
+
+  /// The brand's own identifier for this event (order ID, signup ID, etc.).
+  /// Required for deduplication.
+  externalId String
+
+  type         ConversionType @default(CUSTOM)
+  /// Paise. Optional — signups have no revenue, sales do.
+  revenuePaise BigInt?
+  metadata     Json           @default("{}")
+
+  attributedAt DateTime @default(now())
+
+  /// One conversion per external event per link.
+  @@unique([trackingLinkId, externalId])
+  @@index([trackingLinkId])
+  @@index([attributedAt])
+}
+
+// ═══════════════════════════════════════════
 // CALENDAR
 // ═══════════════════════════════════════════
 
@@ -2282,15 +2400,15 @@ model CreatorSocialAccount {
   avatarUrl String?
 
   /// AES-256-GCM encrypted OAuth access token. Never returned to frontend.
-  accessTokenEnc String?
+  accessTokenEnc  String?
   /// AES-256-GCM encrypted OAuth refresh token. Never returned to frontend.
   refreshTokenEnc String?
   /// When the access token expires, so the sync can refresh proactively.
-  tokenExpiresAt DateTime?
+  tokenExpiresAt  DateTime?
 
   status SocialAccountStatus @default(CONNECTED)
 
-  connectedAt   DateTime @default(now())
+  connectedAt   DateTime  @default(now())
   lastSyncedAt  DateTime?
   lastSyncError String?
 

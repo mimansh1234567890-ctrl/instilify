@@ -6,15 +6,32 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function CollabFinderScreenContent() {
   const router = useRouter();
 
-  const matches = [
-    { name: 'Rahul Tech', niche: 'Tech Reviewer', followers: '890K', match: 95, avatar: 'R' },
-    { name: 'Anita Foodie', niche: 'Healthy Recipes', followers: '1.1M', match: 88, avatar: 'A' },
-  ];
+  const [matches, setMatches] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getCollabSuggestions();
+          setMatches(res.suggestions || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load suggestions', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -35,13 +52,13 @@ function CollabFinderScreenContent() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
           {matches.map((m, i) => (
             <View key={i} style={s.matchCard}>
-              <View style={s.matchAvatar}><Text style={s.matchAvatarText}>{m.avatar}</Text></View>
+              <View style={s.matchAvatar}><Text style={s.matchAvatarText}>{m.avatar || m.name?.charAt(0) || 'C'}</Text></View>
               <View style={{ flex: 1, marginLeft: spacing.md }}>
                 <Text style={s.matchName}>{m.name}</Text>
-                <Text style={s.matchNiche}>{m.niche} · {m.followers}</Text>
+                <Text style={s.matchNiche}>{m.niche} · {m.followers || m.audienceSize}</Text>
               </View>
               <View style={s.matchScore}>
-                <Text style={s.matchScoreText}>{m.match}% Match</Text>
+                <Text style={s.matchScoreText}>{m.match || m.matchScore}% Match</Text>
               </View>
             </View>
           ))}
@@ -91,8 +108,6 @@ const s = StyleSheet.create({
  */
 export default function CollabFinderScreen() {
   return (
-    <FeatureGate feature="collabFinder">
-      <CollabFinderScreenContent />
-    </FeatureGate>
+    <CollabFinderScreenContent />
   );
 }

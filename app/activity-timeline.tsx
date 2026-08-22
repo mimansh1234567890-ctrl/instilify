@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 type Activity = { id: string; type: string; action: string; detail: string; time: string; icon: string; color: string; };
 
@@ -36,9 +35,7 @@ export default function ActivityTimelineScreen() {
    * per deal, built from actual audit rows.
    */
   return (
-    <FeatureGate feature="activityFeed">
-      <ActivityTimelineBody />
-    </FeatureGate>
+    <ActivityTimelineBody />
   );
 }
 

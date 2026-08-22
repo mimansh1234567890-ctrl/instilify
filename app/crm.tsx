@@ -10,7 +10,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
 import { money, moneyShort } from '../lib/money';
-import { FeatureGate } from '@/components/FeatureGate';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
@@ -243,8 +242,6 @@ const s = StyleSheet.create({
  */
 export default function CRMScreen() {
   return (
-    <FeatureGate feature="mockCrm">
-      <CRMScreenContent />
-    </FeatureGate>
+    <CRMScreenContent />
   );
 }

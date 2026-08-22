@@ -10,7 +10,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 const GRID_SIZE = (width - spacing.lg * 2 - spacing.sm) / 2;
@@ -26,14 +28,7 @@ type PortfolioItem = {
   icon: string;
 };
 
-const PORTFOLIO: PortfolioItem[] = [
-  { id: '1', title: 'Summer Fashion Reel', brand: 'Nike', platform: 'Instagram', type: 'reel', metrics: { views: '2.1M', likes: '185K', engagement: '8.8%' }, color: '#E4405F', icon: 'logo-instagram' },
-  { id: '2', title: 'Tech Unboxing', brand: 'Samsung', platform: 'YouTube', type: 'video', metrics: { views: '890K', likes: '45K', engagement: '5.1%' }, color: '#FF0000', icon: 'logo-youtube' },
-  { id: '3', title: 'Beauty Tutorial', brand: "L'Oréal", platform: 'TikTok', type: 'reel', metrics: { views: '1.5M', likes: '120K', engagement: '7.9%' }, color: '#000', icon: 'logo-tiktok' },
-  { id: '4', title: 'Product Showcase', brand: 'Sephora', platform: 'Instagram', type: 'post', metrics: { views: '450K', likes: '32K', engagement: '7.1%' }, color: '#E4405F', icon: 'logo-instagram' },
-  { id: '5', title: 'Day in My Life', brand: 'Zara', platform: 'YouTube', type: 'video', metrics: { views: '1.2M', likes: '78K', engagement: '6.5%' }, color: '#FF0000', icon: 'logo-youtube' },
-  { id: '6', title: 'Quick GRWM', brand: 'H&M', platform: 'TikTok', type: 'reel', metrics: { views: '3.4M', likes: '290K', engagement: '8.5%' }, color: '#000', icon: 'logo-tiktok' },
-];
+
 
 const typeColors: Record<string, string> = {
   reel: palette.pink, post: palette.blue, video: palette.danger, story: palette.amber,
@@ -44,7 +39,27 @@ function PortfolioScreenContent() {
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filter, setFilter] = useState('all');
 
-  const filtered = filter === 'all' ? PORTFOLIO : PORTFOLIO.filter(p => p.platform.toLowerCase() === filter);
+  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getPortfolio();
+          setPortfolio(res.portfolio || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load portfolio', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const filtered = filter === 'all' ? portfolio : portfolio.filter(p => p.platform.toLowerCase() === filter);
 
   const totalViews = '9.55M';
   const totalLikes = '750K';
@@ -199,8 +214,6 @@ const s = StyleSheet.create({
  */
 export default function PortfolioScreen() {
   return (
-    <FeatureGate feature="portfolioFeature">
-      <PortfolioScreenContent />
-    </FeatureGate>
+    <PortfolioScreenContent />
   );
 }

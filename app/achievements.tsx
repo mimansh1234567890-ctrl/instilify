@@ -5,14 +5,36 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 function AchievementsScreenContent() {
   const router = useRouter();
 
-  const stats = { level: 14, title: 'Rising Star', xp: 7420, xpNext: 10000 };
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any>(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getCreatorScore();
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load achievements', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const stats = data?.stats || { level: 14, title: 'Rising Star', xp: 7420, xpNext: 10000 };
 
   const badges = [
     { icon: '🔥', name: 'First Campaign', desc: 'Completed your first campaign', earned: true, date: 'Jan 2026' },
@@ -34,6 +56,9 @@ function AchievementsScreenContent() {
     { name: 'Weekly Post', current: 8, best: 12, icon: 'calendar' },
     { name: 'Campaign Win', current: 3, best: 5, icon: 'trophy' },
   ];
+
+  const badgesToRender = data?.badges || badges;
+  const streaksToRender = data?.streaks || streaks;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -64,7 +89,7 @@ function AchievementsScreenContent() {
         {/* Streaks */}
         <Text style={s.sectionTitle}>Active Streaks</Text>
         <View style={s.streakRow}>
-          {streaks.map((streak, i) => (
+          {streaksToRender.map((streak: any, i: number) => (
             <View key={i} style={s.streakCard}>
               <Ionicons name={streak.icon as any} size={20} color={palette.amber} />
               <Text style={s.streakValue}>{streak.current}</Text>
@@ -75,9 +100,9 @@ function AchievementsScreenContent() {
         </View>
 
         {/* Earned Badges */}
-        <Text style={s.sectionTitle}>Earned ({badges.filter(b => b.earned).length})</Text>
+        <Text style={s.sectionTitle}>Earned ({badgesToRender.filter((b: any) => b.earned).length})</Text>
         <View style={s.badgeGrid}>
-          {badges.filter(b => b.earned).map((badge, i) => (
+          {badgesToRender.filter((b: any) => b.earned).map((badge: any, i: number) => (
             <View key={i} style={s.badgeCard}>
               <Text style={s.badgeIcon}>{badge.icon}</Text>
               <Text style={s.badgeName}>{badge.name}</Text>
@@ -88,9 +113,9 @@ function AchievementsScreenContent() {
         </View>
 
         {/* Locked Badges */}
-        <Text style={s.sectionTitle}>In Progress ({badges.filter(b => !b.earned).length})</Text>
+        <Text style={s.sectionTitle}>In Progress ({badgesToRender.filter((b: any) => !b.earned).length})</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {badges.filter(b => !b.earned).map((badge, i) => (
+          {badgesToRender.filter((b: any) => !b.earned).map((badge: any, i: number) => (
             <View key={i} style={s.lockedCard}>
               <Text style={s.lockedIcon}>{badge.icon}</Text>
               <View style={{ flex: 1 }}>
@@ -149,8 +174,6 @@ const s = StyleSheet.create({
  */
 export default function AchievementsScreen() {
   return (
-    <FeatureGate feature="achievements">
-      <AchievementsScreenContent />
-    </FeatureGate>
+    <AchievementsScreenContent />
   );
 }

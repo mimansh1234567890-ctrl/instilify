@@ -11,6 +11,7 @@ import {
   Length, Max, Min, ValidateNested,
 } from 'class-validator';
 import { CampaignsService } from './campaigns.service';
+import { AICampaignGeneratorService } from './ai-campaign-generator.service';
 import { CampaignStatus, ApplicationStatus, ContentPlatform } from '@prisma/client';
 
 /**
@@ -99,18 +100,32 @@ class MilestoneDto {
   @IsOptional() @IsDateString() dueDate?: string;
 }
 
+class AICampaignPromptDto {
+  @IsString() @Length(10, 1000) prompt: string;
+}
+
+
 @ApiTags('campaigns')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('campaigns')
 export class CampaignsController {
-  constructor(private campaignsService: CampaignsService) {}
+  constructor(
+    private campaignsService: CampaignsService,
+    private aiGenerator: AICampaignGeneratorService,
+  ) {}
 
   // Only brands run campaigns.
   @Roles(UserRole.BRAND)
   @Post()
   async create(@Req() req: any, @Body() body: CreateCampaignDto) {
     return this.campaignsService.create(req.user.id, body);
+  }
+
+  @Roles(UserRole.BRAND)
+  @Post('ai/generate')
+  async generateAiCampaign(@Body() body: AICampaignPromptDto) {
+    return this.aiGenerator.generateCampaign(body.prompt);
   }
 
   @Get()

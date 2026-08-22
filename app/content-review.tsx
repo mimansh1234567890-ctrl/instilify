@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -16,27 +18,9 @@ type ContentItem = {
   submittedAt: string; platform: string; campaign: string;
 };
 
-const CONTENT: ContentItem[] = [
-  { id: '1', type: 'reel', creator: 'Priya Sharma', caption: 'Get ready with me for the ultimate summer workout! 💪 #NikeSummer #FitnessChallenge', status: 'pending', submittedAt: '2h ago', platform: 'Instagram', campaign: 'Summer Fitness Challenge' },
-  { id: '2', type: 'story', creator: 'Priya Sharma', caption: 'Story frame 1/3: Behind the scenes of today\'s shoot...', status: 'pending', submittedAt: '2h ago', platform: 'Instagram', campaign: 'Summer Fitness Challenge' },
-  { id: '3', type: 'reel', creator: 'Rahul Tech', caption: 'Galaxy S26 Unboxing — You won\'t believe what\'s inside! 🤯', status: 'approved', submittedAt: '1d ago', platform: 'YouTube', campaign: 'Galaxy S26 Launch' },
-  { id: '4', type: 'post', creator: 'Meera Styles', caption: 'Street style lookbook featuring the latest Adidas collection 🔥', status: 'revision', submittedAt: '3d ago', platform: 'Instagram', campaign: 'Street Style Lookbook' },
-];
-
 export default function ContentReviewScreen() {
-  /**
-   * Gated, because every result below is invented.
-   *
-   * This shipped live with no network request behind it, listing campaigns and
-   * companies that do not exist alongside rupee amounts that were never paid.
-   * Real brand names attached to fabricated commercial activity is the most
-   * damaging thing a trust platform can display, and it was doing it on a
-   * screen any user could open.
-   */
   return (
-    <FeatureGate feature="contentReviewQueue">
-      <ContentReviewScreenBody />
-    </FeatureGate>
+    <ContentReviewScreenBody />
   );
 }
 
@@ -44,8 +28,28 @@ function ContentReviewScreenBody() {
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'revision'>('all');
   const [comment, setComment] = useState('');
+  const [content, setContent] = useState<ContentItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = filter === 'all' ? CONTENT : CONTENT.filter(c => c.status === filter);
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContentReviews();
+          setContent(res.reviews || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load reviews', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+
+  const filtered = filter === 'all' ? content : content.filter(c => c.status === filter);
   const statusConfig = {
     pending: { color: palette.amber, icon: 'time', label: 'Pending Review' },
     approved: { color: palette.mint, icon: 'checkmark-circle', label: 'Approved' },
@@ -62,7 +66,7 @@ function ContentReviewScreenBody() {
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
         <Text style={s.headerTitle}>Content Review</Text>
-        <View style={s.pendingBadge}><Text style={s.pendingText}>{CONTENT.filter(c => c.status === 'pending').length}</Text></View>
+        <View style={s.pendingBadge}><Text style={s.pendingText}>{content.filter(c => c.status === 'pending').length}</Text></View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

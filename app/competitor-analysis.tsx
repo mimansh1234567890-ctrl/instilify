@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 function CompetitorAnalysisScreenContent() {
   const router = useRouter();
@@ -107,8 +106,6 @@ const s = StyleSheet.create({
  */
 export default function CompetitorAnalysisScreen() {
   return (
-    <FeatureGate feature="competitorAnalysis">
-      <CompetitorAnalysisScreenContent />
-    </FeatureGate>
+    <CompetitorAnalysisScreenContent />
   );
 }

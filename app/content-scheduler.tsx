@@ -5,12 +5,14 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function ContentSchedulerScreenContent() {
   const router = useRouter();
-
-  const days = [
+  const [schedule, setSchedule] = React.useState<any[]>([]);
+  const [days, setDays] = React.useState<any[]>([
     { date: '10', day: 'Mon', active: false },
     { date: '11', day: 'Tue', active: false },
     { date: '12', day: 'Wed', active: true },
@@ -18,13 +20,28 @@ function ContentSchedulerScreenContent() {
     { date: '14', day: 'Fri', active: false },
     { date: '15', day: 'Sat', active: false },
     { date: '16', day: 'Sun', active: false },
-  ];
+  ]);
+  const [loading, setLoading] = React.useState(true);
 
-  const schedule = [
-    { time: '10:00 AM', type: 'reel', platform: 'instagram', title: 'Summer Workout VLOG', status: 'scheduled', brand: 'Nike India' },
-    { time: '02:30 PM', type: 'story', platform: 'instagram', title: 'Promo Code Drop', status: 'draft', brand: 'Nike India' },
-    { time: '06:00 PM', type: 'video', platform: 'youtube', title: 'Full Body Routine', status: 'scheduled' },
-  ];
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContentSchedule();
+          setSchedule(res.schedule || []);
+          if (res.days) {
+            setDays(res.days);
+          }
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load schedule', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -48,7 +65,7 @@ function ContentSchedulerScreenContent() {
         <Text style={s.dateHeading}>Wednesday, August 12</Text>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-          {schedule.map((item, i) => (
+          {schedule.map((item: any, i: number) => (
             <View key={i} style={s.scheduleCard}>
               <View style={s.timeCol}>
                 <Text style={s.timeText}>{item.time.split(' ')[0]}</Text>
@@ -113,8 +130,6 @@ const s = StyleSheet.create({
  */
 export default function ContentSchedulerScreen() {
   return (
-    <FeatureGate feature="contentScheduler">
-      <ContentSchedulerScreenContent />
-    </FeatureGate>
+    <ContentSchedulerScreenContent />
   );
 }

@@ -5,20 +5,36 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 function PaymentMethodsScreenContent() {
   const router = useRouter();
   const [defaultMethod, setDefaultMethod] = useState('upi_1');
+  const [methods, setMethods] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const methods = [
-    { id: 'upi_1', type: 'upi', label: 'UPI - PhonePe', detail: 'priya@phonepe', icon: 'phone-portrait', verified: true },
-    { id: 'bank_1', type: 'bank', label: 'HDFC Bank', detail: '****4523 · Savings', icon: 'business', verified: true },
-    { id: 'bank_2', type: 'bank', label: 'ICICI Bank', detail: '****7891 · Current', icon: 'business', verified: true },
-    { id: 'paypal_1', type: 'paypal', label: 'PayPal', detail: 'priya.sharma@gmail.com', icon: 'logo-paypal', verified: false },
-  ];
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getPaymentMethods();
+          setMethods(res.methods || []);
+          const def = res.methods?.find((m: any) => m.isDefault);
+          if (def) setDefaultMethod(def.id);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load methods', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   const typeColors: Record<string, string> = { upi: '#5F259F', bank: palette.blue, paypal: '#003087', card: palette.amber };
 
@@ -40,7 +56,7 @@ function PaymentMethodsScreenContent() {
         {/* Methods */}
         <Text style={s.sectionTitle}>Payout Methods</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {methods.map(m => (
+          {methods.map((m: any) => (
             <TouchableOpacity key={m.id} onPress={() => setDefaultMethod(m.id)} style={[s.methodCard, defaultMethod === m.id && s.methodCardDefault]}>
               <View style={[s.methodIcon, { backgroundColor: alpha(typeColors[m.type], 0.12) }]}>
                 <Ionicons name={m.icon as any} size={18} color={typeColors[m.type]} />
@@ -134,8 +150,6 @@ const s = StyleSheet.create({
  */
 export default function PaymentMethodsScreen() {
   return (
-    <FeatureGate feature="paymentMethods">
-      <PaymentMethodsScreenContent />
-    </FeatureGate>
+    <PaymentMethodsScreenContent />
   );
 }

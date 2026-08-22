@@ -6,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -197,8 +196,6 @@ const s = StyleSheet.create({
  */
 export default function InvoiceCreateScreen() {
   return (
-    <FeatureGate feature="invoiceCreate">
-      <InvoiceCreateScreenContent />
-    </FeatureGate>
+    <InvoiceCreateScreenContent />
   );
 }

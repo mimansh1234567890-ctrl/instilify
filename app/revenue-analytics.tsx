@@ -6,36 +6,57 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart } from '@/components/Charts';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 function RevenueAnalyticsScreenContent() {
   const router = useRouter();
   const [period, setPeriod] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
+  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<any>(null);
 
-  const monthlyRevenue = [82, 95, 110, 125, 138, 155, 168, 184, 0, 0, 0, 0];
-  const monthLabels = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-  const kpis = [
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getRevenueAnalytics(period);
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load analytics', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [period])
+  );
+
+  const monthlyRevenue = data?.monthlyRevenue || [82, 95, 110, 125, 138, 155, 168, 184, 0, 0, 0, 0];
+  const monthLabels = data?.monthLabels || ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const kpis = data?.kpis || [
     { label: 'Total Revenue', value: '₹18.4L', change: '+42%', changeColor: palette.mint, icon: 'trending-up' },
     { label: 'Avg Deal Size', value: '₹45K', change: '+18%', changeColor: palette.mint, icon: 'bar-chart' },
     { label: 'Active Deals', value: '12', change: '+3', changeColor: palette.mint, icon: 'briefcase' },
     { label: 'Conversion', value: '34%', change: '+5%', changeColor: palette.mint, icon: 'checkmark-circle' },
   ];
-  const platformBreakdown = [
+  const platformBreakdown = data?.platformBreakdown || [
     { platform: 'Instagram', icon: 'logo-instagram', color: '#E4405F', revenue: '₹8.2L', pct: 45 },
     { platform: 'YouTube', icon: 'logo-youtube', color: '#FF0000', revenue: '₹6.1L', pct: 33 },
     { platform: 'TikTok', icon: 'logo-tiktok', color: '#fff', revenue: '₹2.8L', pct: 15 },
     { platform: 'Other', icon: 'apps', color: palette.textDim, revenue: '₹1.3L', pct: 7 },
   ];
-  const topClients = [
+  const topClients = data?.topClients || [
     { name: "L'Oréal", deals: 4, revenue: '₹5.2L', pct: 28 },
     { name: 'Nike India', deals: 3, revenue: '₹3.8L', pct: 21 },
     { name: 'Samsung', deals: 2, revenue: '₹2.4L', pct: 13 },
     { name: 'Swiggy', deals: 2, revenue: '₹1.8L', pct: 10 },
     { name: 'Adidas', deals: 1, revenue: '₹1.5L', pct: 8 },
   ];
-  const revenueStreams = [
+  const revenueStreams = data?.revenueStreams || [
     { type: 'Sponsored Content', amount: '₹12.8L', pct: 70, color: palette.primary },
     { type: 'Affiliate Commission', amount: '₹2.2L', pct: 12, color: palette.mint },
     { type: 'Usage Rights', amount: '₹1.8L', pct: 10, color: palette.amber },
@@ -63,14 +84,14 @@ function RevenueAnalyticsScreenContent() {
 
         {/* KPIs */}
         <View style={s.kpiGrid}>
-          {kpis.map((kpi, i) => (
+          {kpis.map((kpi: any, i: number) => (
             <View key={i} style={s.kpiCard}>
               <View style={[s.kpiIcon, { backgroundColor: alpha(palette.primary, 0.1) }]}>
                 <Ionicons name={kpi.icon as any} size={14} color={palette.primary} />
               </View>
               <Text style={s.kpiLabel}>{kpi.label}</Text>
               <Text style={s.kpiValue}>{kpi.value}</Text>
-              <Text style={[s.kpiChange, { color: kpi.changeColor }]}>{kpi.change} YoY</Text>
+              <Text style={[s.kpiChange, { color: kpi.changeColor || palette.mint }]}>{kpi.change} YoY</Text>
             </View>
           ))}
         </View>
@@ -84,15 +105,15 @@ function RevenueAnalyticsScreenContent() {
         {/* Platform Breakdown */}
         <Text style={s.sectionTitle}>Revenue by Platform</Text>
         <View style={s.card}>
-          {platformBreakdown.map((p, i) => (
+          {platformBreakdown.map((p: any, i: number) => (
             <View key={i} style={[s.platformRow, i > 0 && { marginTop: spacing.md }]}>
-              <View style={[s.platformIcon, { backgroundColor: alpha(p.color, 0.12) }]}>
-                <Ionicons name={p.icon as any} size={16} color={p.color} />
+              <View style={[s.platformIcon, { backgroundColor: alpha(p.color || palette.textDim, 0.12) }]}>
+                <Ionicons name={p.icon as any} size={16} color={p.color || palette.textDim} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.platformName}>{p.platform}</Text>
                 <View style={s.platformBar}>
-                  <View style={[s.platformBarFill, { width: `${p.pct}%`, backgroundColor: p.color }]} />
+                  <View style={[s.platformBarFill, { width: `${p.pct}%`, backgroundColor: p.color || palette.textDim }]} />
                 </View>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
@@ -106,7 +127,7 @@ function RevenueAnalyticsScreenContent() {
         {/* Top Clients */}
         <Text style={s.sectionTitle}>Top Clients</Text>
         <View style={s.card}>
-          {topClients.map((c, i) => (
+          {topClients.map((c: any, i: number) => (
             <View key={i} style={[s.clientRow, i > 0 && { marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border }]}>
               <Text style={s.clientRank}>#{i + 1}</Text>
               <View style={{ flex: 1 }}>
@@ -122,13 +143,13 @@ function RevenueAnalyticsScreenContent() {
         <Text style={s.sectionTitle}>Revenue Streams</Text>
         <View style={s.card}>
           <View style={s.streamBar}>
-            {revenueStreams.map((r, i) => (
-              <View key={i} style={[s.streamSegment, { width: `${r.pct}%`, backgroundColor: r.color }]} />
+            {revenueStreams.map((r: any, i: number) => (
+              <View key={i} style={[s.streamSegment, { width: `${r.pct}%`, backgroundColor: r.color || palette.primary }]} />
             ))}
           </View>
-          {revenueStreams.map((r, i) => (
+          {revenueStreams.map((r: any, i: number) => (
             <View key={i} style={[s.streamRow, i > 0 && { marginTop: spacing.sm }]}>
-              <View style={[s.streamDot, { backgroundColor: r.color }]} />
+              <View style={[s.streamDot, { backgroundColor: r.color || palette.primary }]} />
               <Text style={s.streamType}>{r.type}</Text>
               <Text style={s.streamAmount}>{r.amount}</Text>
               <Text style={s.streamPct}>{r.pct}%</Text>
@@ -185,8 +206,6 @@ const s = StyleSheet.create({
  */
 export default function RevenueAnalyticsScreen() {
   return (
-    <FeatureGate feature="revenueAnalytics">
-      <RevenueAnalyticsScreenContent />
-    </FeatureGate>
+    <RevenueAnalyticsScreenContent />
   );
 }

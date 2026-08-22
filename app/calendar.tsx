@@ -8,7 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 const DAY_SIZE = (width - spacing.lg * 2 - 6 * 4) / 7;
@@ -21,27 +23,7 @@ type CalendarEvent = {
   color: string;
 };
 
-const EVENTS: Record<string, CalendarEvent[]> = {
-  '2026-08-08': [
-    { id: '1', title: 'Nike Campaign Review', time: '10:00 AM', type: 'meeting', color: palette.blue },
-    { id: '2', title: 'Content Draft Due', time: '2:00 PM', type: 'deadline', color: palette.danger },
-    { id: '3', title: 'Priya - Content Shoot', time: '4:00 PM', type: 'content', color: palette.mint },
-  ],
-  '2026-08-10': [
-    { id: '4', title: 'Samsung Proposal Meeting', time: '11:00 AM', type: 'meeting', color: palette.blue },
-  ],
-  '2026-08-12': [
-    { id: '5', title: 'Escrow Release - Nike', time: '12:00 PM', type: 'payment', color: palette.mint },
-    { id: '6', title: 'Final Delivery Deadline', time: '6:00 PM', type: 'deadline', color: palette.danger },
-  ],
-  '2026-08-15': [
-    { id: '7', title: 'Campaign Launch', time: '9:00 AM', type: 'content', color: palette.primary },
-  ],
-  '2026-08-20': [
-    { id: '8', title: 'Monthly Analytics Review', time: '3:00 PM', type: 'meeting', color: palette.blue },
-    { id: '9', title: 'Invoice Payment Due', time: '11:59 PM', type: 'payment', color: palette.amber },
-  ],
-};
+// Hardcoded events removed, fetched dynamically
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -80,7 +62,30 @@ function CalendarScreenContent() {
     return days;
   }, [currentMonth, currentYear]);
 
-  const selectedEvents = EVENTS[selectedDate] || [];
+  const [eventsMap, setEventsMap] = useState<Record<string, CalendarEvent[]>>({});
+  const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          const firstDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
+          const lastDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${daysInMonth}`;
+          const [eventsRes, upcomingRes] = await Promise.all([
+            api.getCalendarEvents(firstDateStr, lastDateStr),
+            api.getUpcomingEvents()
+          ]);
+          setEventsMap(eventsRes.events || {});
+          setUpcomingEvents(upcomingRes.upcoming || []);
+        } catch (err: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load calendar', text2: err.message });
+        }
+      };
+      load();
+    }, [currentMonth, currentYear])
+  );
+
+  const selectedEvents = eventsMap[selectedDate] || [];
 
   const goMonth = (dir: number) => {
     let m = currentMonth + dir;
@@ -136,7 +141,7 @@ function CalendarScreenContent() {
           {calendarDays.map((day, i) => {
             if (day === null) return <View key={`e-${i}`} style={s.dayCell} />;
             const dateKey = getDateKey(day);
-            const hasEvents = Boolean(EVENTS[dateKey]);
+            const hasEvents = Boolean(eventsMap[dateKey]);
             const isSelected = dateKey === selectedDate;
             const isTodayDate = isToday(day);
             return (
@@ -151,7 +156,7 @@ function CalendarScreenContent() {
                 </Text>
                 {hasEvents && (
                   <View style={s.dotRow}>
-                    {EVENTS[dateKey]!.slice(0, 3).map((ev, j) => (
+                    {eventsMap[dateKey]!.slice(0, 3).map((ev, j) => (
                       <View key={j} style={[s.eventDot, { backgroundColor: isSelected ? '#fff' : ev.color }]} />
                     ))}
                   </View>
@@ -196,20 +201,18 @@ function CalendarScreenContent() {
         {/* Upcoming */}
         <View style={s.eventsSection}>
           <Text style={s.eventsSectionTitle}>Upcoming This Week</Text>
-          {Object.entries(EVENTS).slice(0, 3).map(([date, evts]) => (
-            <View key={date}>
-              <Text style={s.upcomingDate}>{date.split('-').reverse().join('/')}</Text>
-              {evts.map(ev => (
-                <TouchableOpacity onPress={() => notReady('Event details')} key={ev.id} style={s.eventCard} activeOpacity={0.7}>
-                  <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
-                  <View style={s.eventContent}>
-                    <Text style={s.eventTime}>{ev.time}</Text>
-                    <Text style={s.eventTitle}>{ev.title}</Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
+          {upcomingEvents.map((ev, idx) => (
+            <TouchableOpacity onPress={() => notReady('Event details')} key={ev.id || idx} style={s.eventCard} activeOpacity={0.7}>
+              <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
+              <View style={s.eventContent}>
+                <Text style={s.eventTime}>{ev.date} · {ev.time}</Text>
+                <Text style={s.eventTitle}>{ev.title}</Text>
+              </View>
+            </TouchableOpacity>
           ))}
+          {upcomingEvents.length === 0 && (
+            <Text style={s.emptyEventsText}>No upcoming events</Text>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -284,8 +287,6 @@ const s = StyleSheet.create({
  */
 export default function CalendarScreen() {
   return (
-    <FeatureGate feature="calendarFeature">
-      <CalendarScreenContent />
-    </FeatureGate>
+    <CalendarScreenContent />
   );
 }

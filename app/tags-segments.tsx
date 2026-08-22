@@ -5,24 +5,33 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
-
-const TAGS = [
-  { id: '1', name: 'VIP Brands', count: 12, color: palette.amber },
-  { id: '2', name: 'Fashion Niche', count: 45, color: palette.pink },
-  { id: '3', name: 'Tech/Gadgets', count: 8, color: palette.blue },
-  { id: '4', name: 'Fast Payers', count: 24, color: palette.mint },
-  { id: '5', name: 'Needs Follow-up', count: 7, color: palette.danger },
-];
-
-const SEGMENTS = [
-  { id: '1', name: 'High Value Targets', desc: 'Brands with budget > ₹1L', contactCount: 18, lastUsed: '2 days ago' },
-  { id: '2', name: 'Q4 Holiday Campaign', desc: 'Fashion + Beauty brands', contactCount: 32, lastUsed: '1 week ago' },
-  { id: '3', name: 'Cold Outreach', desc: 'Never responded', contactCount: 56, lastUsed: '3 weeks ago' },
-];
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function TagsSegmentsScreenContent() {
   const router = useRouter();
+  const [tags, setTags] = React.useState<any[]>([]);
+  const [segments, setSegments] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getTagsAndSegments();
+          setTags(res.tags || []);
+          setSegments(res.segments || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load tags', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -48,9 +57,9 @@ function TagsSegmentsScreenContent() {
         </View>
         
         <View style={s.tagsGrid}>
-          {TAGS.map(tag => (
+          {tags.map((tag: any) => (
             <TouchableOpacity onPress={() => notReady('Tag')} key={tag.id} style={s.tagCard}>
-              <View style={[s.tagDot, { backgroundColor: tag.color }]} />
+              <View style={[s.tagDot, { backgroundColor: tag.color || palette.primary }]} />
               <Text style={s.tagName}>{tag.name}</Text>
               <View style={s.tagCountBadge}>
                 <Text style={s.tagCountText}>{tag.count}</Text>
@@ -66,7 +75,7 @@ function TagsSegmentsScreenContent() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {SEGMENTS.map(seg => (
+          {segments.map((seg: any) => (
             <TouchableOpacity onPress={() => notReady('Segment')} key={seg.id} style={s.segmentCard}>
               <View style={s.segTop}>
                 <View style={s.segIconWrap}>
@@ -125,8 +134,6 @@ const s = StyleSheet.create({
  */
 export default function TagsSegmentsScreen() {
   return (
-    <FeatureGate feature="crmContacts">
-      <TagsSegmentsScreenContent />
-    </FeatureGate>
+    <TagsSegmentsScreenContent />
   );
 }

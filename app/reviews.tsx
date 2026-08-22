@@ -8,7 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -24,22 +26,34 @@ type Review = {
   tags: string[];
 };
 
-const REVIEWS: Review[] = [
-  { id: '1', reviewer: 'Nike India', role: 'brand', campaign: 'Summer Fashion', rating: 5, comment: 'Exceptional content quality and creativity. Delivered ahead of schedule with outstanding engagement metrics. Would definitely collaborate again!', date: '2026-08-05', helpful: 24, tags: ['On Time', 'Creative', 'Professional'] },
-  { id: '2', reviewer: 'Samsung', role: 'brand', campaign: 'Tech Review', rating: 4, comment: 'Great technical knowledge and authentic review style. Minor delays on revision but final output was excellent.', date: '2026-08-01', helpful: 18, tags: ['Technical', 'Authentic'] },
-  { id: '3', reviewer: "L'Oréal", role: 'brand', campaign: 'Beauty Series', rating: 5, comment: 'Perfect understanding of our brand voice. The content performed 3x above benchmark. Highly recommend!', date: '2026-07-28', helpful: 31, tags: ['Brand Aligned', 'High Performance', 'Creative'] },
-  { id: '4', reviewer: 'Priya Sharma', role: 'creator', campaign: 'Adidas Fitness', rating: 4, comment: 'Clear brief and responsive team. Payment was processed quickly. Brief could have been more detailed initially.', date: '2026-07-20', helpful: 12, tags: ['Clear Brief', 'Fast Payment'] },
-  { id: '5', reviewer: 'Rahul Tech', role: 'creator', campaign: 'Riot Gaming', rating: 3, comment: 'Multiple revision rounds were challenging. Product was great but the review process needs improvement.', date: '2026-07-15', helpful: 8, tags: ['Many Revisions'] },
-  { id: '6', reviewer: 'Swiggy', role: 'brand', campaign: 'Food Campaign', rating: 5, comment: 'The food content was mouth-watering! Amazing visual storytelling and engagement was through the roof.', date: '2026-07-10', helpful: 22, tags: ['Visual', 'Engaging', 'On Time'] },
-];
+
 
 function ReviewsScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState<'all' | 'brand' | 'creator'>('all');
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = filter === 'all' ? REVIEWS : REVIEWS.filter(r => r.role === filter);
-  const avgRating = (REVIEWS.reduce((sum, r) => sum + r.rating, 0) / REVIEWS.length).toFixed(1);
-  const fiveStars = REVIEWS.filter(r => r.rating === 5).length;
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getReviews();
+          setReviews(res.reviews || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load reviews', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const filtered = filter === 'all' ? reviews : reviews.filter(r => r.role === filter);
+  const avgRating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : '0.0';
+  const fiveStars = reviews.filter(r => r.rating === 5).length;
 
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -63,11 +77,11 @@ function ReviewsScreenContent() {
           <LinearGradient colors={['#1a1a3e', '#2d1b69']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ratingGrad}>
             <Text style={s.ratingBig}>{avgRating}</Text>
             <View style={s.starsRow}>{renderStars(Math.round(parseFloat(avgRating)))}</View>
-            <Text style={s.ratingCount}>{REVIEWS.length} reviews</Text>
+            <Text style={s.ratingCount}>{reviews.length} reviews</Text>
             <View style={s.ratingBreakdown}>
               {[5, 4, 3, 2, 1].map(star => {
-                const count = REVIEWS.filter(r => r.rating === star).length;
-                const pct = (count / REVIEWS.length) * 100;
+                const count = reviews.filter(r => r.rating === star).length;
+                const pct = reviews.length ? (count / reviews.length) * 100 : 0;
                 return (
                   <View key={star} style={s.breakdownRow}>
                     <Text style={s.breakdownLabel}>{star}★</Text>
@@ -178,8 +192,6 @@ const s = StyleSheet.create({
  */
 export default function ReviewsScreen() {
   return (
-    <FeatureGate feature="mockReviews">
-      <ReviewsScreenContent />
-    </FeatureGate>
+    <ReviewsScreenContent />
   );
 }

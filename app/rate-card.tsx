@@ -9,7 +9,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady, shareText } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -24,27 +26,32 @@ type RateItem = {
   popular: boolean;
 };
 
-const RATES: RateItem[] = [
-  { id: '1', platform: 'Instagram', platformIcon: 'logo-instagram', platformColor: '#E4405F', type: 'Reel (30-60s)', rate: '₹25,000', deliveryTime: '3-5 days', popular: true },
-  { id: '2', platform: 'Instagram', platformIcon: 'logo-instagram', platformColor: '#E4405F', type: 'Story (3 frames)', rate: '₹8,000', deliveryTime: '1-2 days', popular: false },
-  { id: '3', platform: 'Instagram', platformIcon: 'logo-instagram', platformColor: '#E4405F', type: 'Carousel Post', rate: '₹15,000', deliveryTime: '2-3 days', popular: false },
-  { id: '4', platform: 'Instagram', platformIcon: 'logo-instagram', platformColor: '#E4405F', type: 'Static Post', rate: '₹12,000', deliveryTime: '1-2 days', popular: false },
-  { id: '5', platform: 'YouTube', platformIcon: 'logo-youtube', platformColor: '#FF0000', type: 'Dedicated Video (8-15min)', rate: '₹80,000', deliveryTime: '7-10 days', popular: true },
-  { id: '6', platform: 'YouTube', platformIcon: 'logo-youtube', platformColor: '#FF0000', type: 'Integration (60-90s)', rate: '₹40,000', deliveryTime: '5-7 days', popular: false },
-  { id: '7', platform: 'YouTube', platformIcon: 'logo-youtube', platformColor: '#FF0000', type: 'Short (30-60s)', rate: '₹20,000', deliveryTime: '3-5 days', popular: false },
-  { id: '8', platform: 'TikTok', platformIcon: 'logo-tiktok', platformColor: '#fff', type: 'TikTok Video', rate: '₹15,000', deliveryTime: '2-3 days', popular: false },
-  { id: '9', platform: 'TikTok', platformIcon: 'logo-tiktok', platformColor: '#fff', type: 'Duet / Stitch', rate: '₹10,000', deliveryTime: '1-2 days', popular: false },
-];
 
-const PACKAGES = [
-  { name: 'Starter', desc: '1 Reel + 3 Stories', price: '₹30,000', save: '10%', items: ['1x Instagram Reel', '3x Instagram Stories', '1 revision round'] },
-  { name: 'Growth', desc: 'Multi-platform package', price: '₹1,00,000', save: '20%', items: ['2x Instagram Reels', '1x YouTube Integration', '5x Stories', '1x TikTok', '2 revision rounds', 'Usage rights (6 months)'] },
-  { name: 'Enterprise', desc: 'Full campaign package', price: 'Custom', save: '', items: ['Unlimited content', 'Dedicated account manager', 'Monthly reporting', 'Exclusive partnerships', 'Perpetual usage rights'] },
-];
 
 function RateCardScreenContent() {
   const router = useRouter();
   const [view, setView] = useState<'individual' | 'packages'>('individual');
+  const [rates, setRates] = useState<RateItem[]>([]);
+  const [packages, setPackages] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getRateCard();
+          setRates(res.rates || []);
+          setPackages(res.packages || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load rate card', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -73,7 +80,8 @@ function RateCardScreenContent() {
           <>
             {/* Group by Platform */}
             {['Instagram', 'YouTube', 'TikTok'].map(platform => {
-              const items = RATES.filter(r => r.platform === platform);
+              const items = rates.filter(r => r.platform === platform);
+              if (items.length === 0) return null;
               const first = items[0];
               return (
                 <View key={platform}>
@@ -122,7 +130,7 @@ function RateCardScreenContent() {
           </>
         ) : (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-            {PACKAGES.map((pkg, i) => (
+            {packages.map((pkg, i) => (
               <View key={i} style={[s.packageCard, i === 1 && s.packageCardPopular]}>
                 <View style={s.packageHeader}>
                   <Text style={s.packageName}>{pkg.name}</Text>
@@ -135,7 +143,7 @@ function RateCardScreenContent() {
                 <Text style={s.packageDesc}>{pkg.desc}</Text>
                 <Text style={s.packagePrice}>{pkg.price}</Text>
                 <View style={s.packageItems}>
-                  {pkg.items.map((item, j) => (
+                  {pkg.items.map((item: any, j: number) => (
                     <View key={j} style={s.packageItem}>
                       <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
                       <Text style={s.packageItemText}>{item}</Text>
@@ -210,8 +218,6 @@ const s = StyleSheet.create({
  */
 export default function RateCardScreen() {
   return (
-    <FeatureGate feature="rateCard">
-      <RateCardScreenContent />
-    </FeatureGate>
+    <RateCardScreenContent />
   );
 }

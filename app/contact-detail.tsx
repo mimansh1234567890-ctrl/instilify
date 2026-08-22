@@ -6,36 +6,40 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 function ContactDetailScreenContent() {
   const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const [tab, setTab] = useState<'overview' | 'deals' | 'history'>('overview');
+  const [contact, setContact] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-  const contact = {
-    name: 'Ananya Reddy', role: 'Brand Manager', company: 'Nike India', email: 'ananya.reddy@nike.com',
-    phone: '+91 98765 43210', avatar: 'A', rating: 4.8, totalDeals: 5, totalRevenue: '₹6.2L',
-    tags: ['Premium', 'Fashion', 'Repeat Client', 'Fast Payer'],
-    notes: 'Prefers short Reels (under 30s). Always provides detailed briefs. Quick response on WhatsApp. Payment within 3 days of invoice.',
-    deals: [
-      { name: 'Summer Fitness Challenge', value: '₹1.18L', status: 'active', date: 'Aug 2026' },
-      { name: 'Spring Collection Launch', value: '₹85K', status: 'completed', date: 'May 2026' },
-      { name: 'Nike Air Max Day', value: '₹60K', status: 'completed', date: 'Mar 2026' },
-      { name: 'New Year Fitness', value: '₹45K', status: 'completed', date: 'Jan 2026' },
-      { name: 'Diwali Sport Drop', value: '₹92K', status: 'completed', date: 'Nov 2025' },
-    ],
-    history: [
-      { action: 'Contract signed', detail: 'Summer Fitness Challenge', time: '3d ago', icon: 'document-text', color: palette.mint },
-      { action: 'Invoice paid', detail: 'INV-2026-0042 · ₹85,000', time: '2w ago', icon: 'cash', color: palette.mint },
-      { action: 'Content approved', detail: 'Spring Collection Reel #2', time: '3w ago', icon: 'checkmark-circle', color: palette.primary },
-      { action: 'Meeting scheduled', detail: 'Q3 Campaign Planning', time: '1m ago', icon: 'calendar', color: palette.amber },
-      { action: 'First contact', detail: 'Via Instilify Campaign Marketplace', time: '9m ago', icon: 'person-add', color: palette.blue },
-    ],
-  };
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!id) return;
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContactDetail(id);
+          setContact(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load contact', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [id])
+  );
 
   const statusColors: Record<string, string> = { active: palette.mint, completed: palette.textDim, pending: palette.amber };
+
+  if (!contact) return null;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -71,7 +75,7 @@ function ContactDetailScreenContent() {
 
         {/* Tags */}
         <View style={s.tagsRow}>
-          {contact.tags.map((tag, i) => (<View key={i} style={s.tag}><Text style={s.tagText}>{tag}</Text></View>))}
+          {contact.tags?.map((tag: string, i: number) => (<View key={i} style={s.tag}><Text style={s.tagText}>{tag}</Text></View>))}
         </View>
 
         {/* Tab Switcher */}
@@ -98,9 +102,9 @@ function ContactDetailScreenContent() {
 
         {tab === 'deals' && (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {contact.deals.map((deal, i) => (
+            {contact.deals?.map((deal: any, i: number) => (
               <View key={i} style={s.dealCard}>
-                <View style={[s.dealDot, { backgroundColor: statusColors[deal.status] }]} />
+                <View style={[s.dealDot, { backgroundColor: statusColors[deal.status] || palette.primary }]} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.dealName}>{deal.name}</Text>
                   <Text style={s.dealDate}>{deal.date}</Text>
@@ -113,11 +117,11 @@ function ContactDetailScreenContent() {
 
         {tab === 'history' && (
           <View style={{ paddingHorizontal: spacing.lg }}>
-            {contact.history.map((h, i) => (
+            {contact.history?.map((h: any, i: number) => (
               <View key={i} style={s.historyRow}>
                 <View style={s.histTimeline}>
-                  <View style={[s.histDot, { backgroundColor: h.color }]} />
-                  {i < contact.history.length - 1 && <View style={s.histLine} />}
+                  <View style={[s.histDot, { backgroundColor: h.color || palette.primary }]} />
+                  {i < (contact.history?.length || 0) - 1 && <View style={s.histLine} />}
                 </View>
                 <View style={s.histContent}>
                   <Text style={s.histAction}>{h.action}</Text>
@@ -188,8 +192,6 @@ const s = StyleSheet.create({
  */
 export default function ContactDetailScreen() {
   return (
-    <FeatureGate feature="crmContacts">
-      <ContactDetailScreenContent />
-    </FeatureGate>
+    <ContactDetailScreenContent />
   );
 }

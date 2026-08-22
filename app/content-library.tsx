@@ -9,7 +9,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
@@ -25,17 +27,30 @@ type ContentItem = {
   thumbnail: string;
 };
 
-const CONTENT: ContentItem[] = [
-  { id: '1', title: 'Summer_Reel_v2.mp4', type: 'video', campaign: 'Summer Fashion', status: 'approved', size: '45.2 MB', date: '2026-08-06', thumbnail: '🎬' },
-  { id: '2', title: 'Product_Shot_01.jpg', type: 'image', campaign: 'Summer Fashion', status: 'approved', size: '3.8 MB', date: '2026-08-05', thumbnail: '📸' },
-  { id: '3', title: 'Behind_Scenes.mp4', type: 'video', campaign: 'Tech Review', status: 'pending', size: '120 MB', date: '2026-08-04', thumbnail: '🎥' },
-  { id: '4', title: 'Caption_Brief.pdf', type: 'document', campaign: 'Summer Fashion', status: 'approved', size: '890 KB', date: '2026-08-03', thumbnail: '📄' },
-  { id: '5', title: 'Voiceover_v1.mp3', type: 'audio', campaign: 'Tech Review', status: 'revision', size: '8.2 MB', date: '2026-08-02', thumbnail: '🎵' },
-  { id: '6', title: 'GRWM_Final.mp4', type: 'reel', campaign: 'Beauty Series', status: 'approved', size: '32 MB', date: '2026-08-01', thumbnail: '🎬' },
-  { id: '7', title: 'Flat_Lay_02.jpg', type: 'image', campaign: 'Summer Fashion', status: 'draft', size: '5.1 MB', date: '2026-07-31', thumbnail: '📸' },
-  { id: '8', title: 'Unboxing_Raw.mp4', type: 'video', campaign: 'Tech Review', status: 'pending', size: '250 MB', date: '2026-07-30', thumbnail: '🎥' },
-  { id: '9', title: 'Story_Template.psd', type: 'document', campaign: 'Beauty Series', status: 'approved', size: '12 MB', date: '2026-07-29', thumbnail: '📄' },
-];
+function ContentLibraryScreenContent() {
+  const router = useRouter();
+  const [view, setView] = useState<'grid' | 'list'>('list');
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [contentItems, setContentItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContentLibrary();
+          setContentItems(res.content || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load content', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
 const typeIcons: Record<string, { icon: string; color: string }> = {
   image: { icon: 'image-outline', color: palette.pink },
@@ -49,20 +64,14 @@ const statusColors: Record<string, string> = {
   approved: palette.mint, pending: palette.amber, revision: palette.danger, draft: palette.textDim,
 };
 
-function ContentLibraryScreenContent() {
-  const router = useRouter();
-  const [view, setView] = useState<'grid' | 'list'>('list');
-  const [filter, setFilter] = useState('all');
-  const [search, setSearch] = useState('');
-
-  const filtered = CONTENT.filter(c => {
+  const filtered = contentItems.filter((c: any) => {
     if (filter !== 'all' && c.type !== filter) return false;
     if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
   const totalSize = '477 MB';
-  const totalFiles = CONTENT.length;
+  const totalFiles = contentItems.length;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -134,8 +143,8 @@ function ContentLibraryScreenContent() {
           </View>
         ) : (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {filtered.map(item => {
-              const ti = typeIcons[item.type];
+            {filtered.map((item: any) => {
+              const ti = typeIcons[item.type] || { icon: 'document-text-outline', color: palette.blue };
               return (
                 <TouchableOpacity onPress={() => notReady('Asset preview')} key={item.id} style={s.listItem} activeOpacity={0.7}>
                   <View style={[s.listIcon, { backgroundColor: alpha(ti.color, 0.12) }]}>
@@ -145,8 +154,8 @@ function ContentLibraryScreenContent() {
                     <Text style={s.listName} numberOfLines={1}>{item.title}</Text>
                     <Text style={s.listMeta}>{item.campaign} · {item.size} · {item.date}</Text>
                   </View>
-                  <View style={[s.listStatus, { backgroundColor: alpha(statusColors[item.status], 0.12) }]}>
-                    <Text style={[s.listStatusText, { color: statusColors[item.status] }]}>{item.status}</Text>
+                  <View style={[s.listStatus, { backgroundColor: alpha(statusColors[item.status] || palette.primary, 0.12) }]}>
+                    <Text style={[s.listStatusText, { color: statusColors[item.status] || palette.primary }]}>{item.status}</Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -211,8 +220,6 @@ const s = StyleSheet.create({
  */
 export default function ContentLibraryScreen() {
   return (
-    <FeatureGate feature="contentLibrary">
-      <ContentLibraryScreenContent />
-    </FeatureGate>
+    <ContentLibraryScreenContent />
   );
 }

@@ -5,20 +5,13 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 type Deal = { id: string; brand: string; amount: string; stage: 'lead' | 'negotiation' | 'contract' | 'active' | 'closed'; probability: number; expectedDate: string; };
-
-const DEALS: Deal[] = [
-  { id: '1', brand: 'Nike India', amount: '₹1.18L', stage: 'active', probability: 100, expectedDate: 'Aug 15' },
-  { id: '2', brand: 'Samsung', amount: '₹85K', stage: 'contract', probability: 90, expectedDate: 'Aug 10' },
-  { id: '3', brand: 'Puma', amount: '₹45K', stage: 'negotiation', probability: 60, expectedDate: 'Aug 25' },
-  { id: '4', brand: 'Swiggy Instamart', amount: '₹30K', stage: 'lead', probability: 20, expectedDate: 'Sep 5' },
-  { id: '5', brand: 'Boat Lifestyle', amount: '₹60K', stage: 'lead', probability: 30, expectedDate: 'Sep 10' },
-  { id: '6', brand: 'L\'Oréal', amount: '₹95K', stage: 'closed', probability: 100, expectedDate: 'Jul 28' },
-];
 
 function DealTrackerScreenContent() {
   const router = useRouter();
@@ -27,11 +20,30 @@ function DealTrackerScreenContent() {
   const stageColors = { lead: palette.blue, negotiation: palette.amber, contract: palette.pink, active: palette.mint, closed: palette.textDim };
 
   const [activeStage, setActiveStage] = useState<string>('all');
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredDeals = activeStage === 'all' ? DEALS : DEALS.filter(d => d.stage === activeStage);
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getDeals();
+          setDeals(res.deals || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load deals', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
-  const totalPipeline = DEALS.filter(d => d.stage !== 'closed').reduce((acc, curr) => acc + parseInt(curr.amount.replace(/\D/g, '')), 0);
-  const weightedPipeline = DEALS.filter(d => d.stage !== 'closed').reduce((acc, curr) => acc + (parseInt(curr.amount.replace(/\D/g, '')) * curr.probability / 100), 0);
+  const filteredDeals = activeStage === 'all' ? deals : deals.filter((d: any) => d.stage === activeStage);
+
+  const totalPipeline = deals.filter((d: any) => d.stage !== 'closed').reduce((acc: number, curr: any) => acc + parseInt(curr.amount.replace(/\D/g, '')), 0);
+  const weightedPipeline = deals.filter((d: any) => d.stage !== 'closed').reduce((acc: number, curr: any) => acc + (parseInt(curr.amount.replace(/\D/g, '')) * curr.probability / 100), 0);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -72,7 +84,7 @@ function DealTrackerScreenContent() {
 
         {/* Deals List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {filteredDeals.map((deal) => (
+          {filteredDeals.map((deal: any) => (
             <TouchableOpacity
               key={deal.id}
               style={s.dealCard}
@@ -95,8 +107,8 @@ function DealTrackerScreenContent() {
                 <Text style={s.dealAmount}>{deal.amount}</Text>
               </View>
               <View style={s.dealFooter}>
-                <View style={[s.stageBadge, { backgroundColor: alpha(stageColors[deal.stage], 0.1) }]}>
-                  <Text style={[s.stageBadgeText, { color: stageColors[deal.stage] }]}>{stageLabels[deal.stage].toUpperCase()}</Text>
+                <View style={[s.stageBadge, { backgroundColor: alpha(stageColors[deal.stage as keyof typeof stageColors] || palette.textDim, 0.1) }]}>
+                  <Text style={[s.stageBadgeText, { color: stageColors[deal.stage as keyof typeof stageColors] || palette.textDim }]}>{stageLabels[deal.stage as keyof typeof stageLabels]?.toUpperCase() || deal.stage.toUpperCase()}</Text>
                 </View>
                 <View style={s.probRow}>
                   <Ionicons name="analytics-outline" size={12} color={palette.textGhost} />
@@ -154,8 +166,6 @@ const s = StyleSheet.create({
  */
 export default function DealTrackerScreen() {
   return (
-    <FeatureGate feature="dealTracker">
-      <DealTrackerScreenContent />
-    </FeatureGate>
+    <DealTrackerScreenContent />
   );
 }

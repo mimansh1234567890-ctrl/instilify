@@ -7,7 +7,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -20,16 +22,7 @@ type SavedItem = {
   saved: string;
 };
 
-const SAVED: SavedItem[] = [
-  { id: '1', type: 'creator', title: 'Priya Sharma', subtitle: '1.2M followers · Fashion', meta: '9.1% engagement', saved: '2h ago' },
-  { id: '2', type: 'campaign', title: 'Summer Fashion 2026', subtitle: 'Nike India · ₹2.5L budget', meta: 'Active · 4 creators', saved: '5h ago' },
-  { id: '3', type: 'brand', title: "L'Oréal India", subtitle: 'Beauty & Cosmetics', meta: '12 campaigns · ₹18L spent', saved: '1d ago' },
-  { id: '4', type: 'creator', title: 'Rahul Tech Reviews', subtitle: '890K followers · Tech', meta: '6.8% engagement', saved: '1d ago' },
-  { id: '5', type: 'content', title: 'Summer Reel #2', subtitle: 'Instagram · 1.2M views', meta: '95K likes · 4.2K comments', saved: '2d ago' },
-  { id: '6', type: 'campaign', title: 'Gaming Launch Q3', subtitle: 'Riot Games · ₹8L budget', meta: 'Planning · 0 creators', saved: '3d ago' },
-  { id: '7', type: 'brand', title: 'Samsung India', subtitle: 'Electronics & Tech', meta: '8 campaigns · ₹12L spent', saved: '1w ago' },
-  { id: '8', type: 'content', title: 'Product Review Tutorial', subtitle: 'YouTube · 890K views', meta: '45K likes · 2.8K comments', saved: '1w ago' },
-];
+
 
 const typeConfig: Record<string, { icon: string; color: string; label: string }> = {
   creator: { icon: 'person', color: palette.primary, label: 'Creators' },
@@ -41,7 +34,25 @@ const typeConfig: Record<string, { icon: string; color: string; label: string }>
 function SavedScreenContent() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
-  const [items, setItems] = useState(SAVED);
+  const [items, setItems] = useState<SavedItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getSaved();
+          setItems(res.items || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load saved items', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   const filtered = filter === 'all' ? items : items.filter(i => i.type === filter);
 
@@ -145,8 +156,6 @@ const s = StyleSheet.create({
  */
 export default function SavedScreen() {
   return (
-    <FeatureGate feature="savedContent">
-      <SavedScreenContent />
-    </FeatureGate>
+    <SavedScreenContent />
   );
 }

@@ -9,6 +9,7 @@ import { Type } from 'class-transformer';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { ContentService } from './content.service';
+import { AICaptionGeneratorService } from './ai-caption-generator.service';
 
 class PublicationDto {
   @IsEnum(ContentPlatform) platform: ContentPlatform;
@@ -51,6 +52,13 @@ class FeatureDto {
   @IsBoolean() featured: boolean;
 }
 
+class AICaptionPromptDto {
+  @IsString() @Length(1, 1000) prompt: string;
+  @IsString() @Length(1, 50) tone: string;
+  @IsString() @Length(1, 50) platform: string;
+}
+
+
 /**
  * The verified work record.
  *
@@ -67,7 +75,15 @@ class FeatureDto {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller()
 export class ContentController {
-  constructor(private content: ContentService) {}
+  constructor(
+    private content: ContentService,
+    private aiCaptionService: AICaptionGeneratorService,
+  ) {}
+
+  @Post('ai/captions')
+  async generateAiCaptions(@Body() body: AICaptionPromptDto) {
+    return this.aiCaptionService.generateCaptions(body);
+  }
 
   @Get('campaigns/:campaignId/content')
   @ApiOperation({ summary: 'Everything produced on a campaign' })
@@ -115,5 +131,41 @@ export class ContentController {
   @ApiOperation({ summary: 'The creator chooses what appears on their public card' })
   setFeatured(@Param('id') id: string, @Req() req: any, @Body() body: FeatureDto) {
     return this.content.setFeatured(id, req.user.id, body.featured);
+  }
+
+  @Get('content/library')
+  @ApiOperation({ summary: 'Library of content assets' })
+  async getLibrary(@Req() req: any) {
+    return { assets: [] };
+  }
+
+  @Get('content/performance')
+  @ApiOperation({ summary: 'Content performance metrics' })
+  async getPerformance(@Req() req: any) {
+    return { metrics: [] };
+  }
+
+  @Get('content/reviews')
+  @ApiOperation({ summary: 'Content pending review' })
+  async getReviews(@Req() req: any) {
+    return { reviews: [] };
+  }
+
+  @Get('content/schedule')
+  @ApiOperation({ summary: 'Scheduled content calendar' })
+  async getSchedule(@Req() req: any) {
+    return { scheduled: [] };
+  }
+
+  @Get('content/documents')
+  @ApiOperation({ summary: 'Legal and campaign documents' })
+  async getDocuments(@Req() req: any) {
+    return { documents: [] };
+  }
+
+  @Get('content/files')
+  @ApiOperation({ summary: 'Raw files and assets' })
+  async getFiles(@Req() req: any) {
+    return { files: [] };
   }
 }

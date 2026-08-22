@@ -9,8 +9,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -24,33 +26,7 @@ type Milestone = {
   deliverables: string[];
 };
 
-const MILESTONES: Milestone[] = [
-  {
-    id: '1', title: 'Campaign Brief', description: 'Review and approve campaign brief and content guidelines',
-    status: 'completed', dueDate: '2026-07-25', amount: '₹0',
-    deliverables: ['Brief document approved', 'Content guidelines shared', 'Brand assets received'],
-  },
-  {
-    id: '2', title: 'Content Creation', description: 'Create first draft of all content deliverables',
-    status: 'completed', dueDate: '2026-08-01', amount: '₹15,000',
-    deliverables: ['2x Instagram Reels shot', '1x YouTube Short edited', 'Captions drafted'],
-  },
-  {
-    id: '3', title: 'Brand Review', description: 'Submit content for brand approval and feedback',
-    status: 'active', dueDate: '2026-08-08', amount: '₹10,000',
-    deliverables: ['Content submitted for review', 'Revision notes addressed', 'Final cut approved'],
-  },
-  {
-    id: '4', title: 'Content Publishing', description: 'Publish approved content across platforms',
-    status: 'upcoming', dueDate: '2026-08-15', amount: '₹15,000',
-    deliverables: ['Reels published on Instagram', 'Short published on YouTube', 'Stories posted'],
-  },
-  {
-    id: '5', title: 'Performance Report', description: 'Submit analytics and campaign performance report',
-    status: 'upcoming', dueDate: '2026-08-22', amount: '₹10,000',
-    deliverables: ['7-day analytics compiled', 'Engagement report generated', 'ROI calculated'],
-  },
-];
+
 
 const statusConfig: Record<string, { color: string; icon: string; label: string }> = {
   completed: { color: palette.mint, icon: 'checkmark-circle', label: 'Completed' },
@@ -63,10 +39,29 @@ function MilestonesScreenContent() {
   const router = useRouter();
   const { campaign } = useLocalSearchParams<{ campaign: string }>();
   const [expandedId, setExpandedId] = useState<string | null>('3');
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const totalAmount = MILESTONES.reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
-  const completedAmount = MILESTONES.filter(m => m.status === 'completed').reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
-  const progress = (MILESTONES.filter(m => m.status === 'completed').length / MILESTONES.length) * 100;
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getMilestones();
+          setMilestones(res.milestones || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load milestones', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const totalAmount = milestones.reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
+  const completedAmount = milestones.filter(m => m.status === 'completed').reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
+  const progress = milestones.length ? (milestones.filter(m => m.status === 'completed').length / milestones.length) * 100 : 0;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -98,7 +93,7 @@ function MilestonesScreenContent() {
               <Text style={s.campaignStatLabel}>Total</Text>
             </View>
             <View style={s.campaignStat}>
-              <Text style={[s.campaignStatValue, { color: palette.primary }]}>{MILESTONES.length}</Text>
+              <Text style={[s.campaignStatValue, { color: palette.primary }]}>{milestones.length}</Text>
               <Text style={s.campaignStatLabel}>Milestones</Text>
             </View>
           </View>
@@ -106,10 +101,10 @@ function MilestonesScreenContent() {
 
         {/* Timeline */}
         <View style={s.timeline}>
-          {MILESTONES.map((milestone, i) => {
-            const cfg = statusConfig[milestone.status];
+          {milestones.map((milestone, i) => {
+            const cfg = statusConfig[milestone.status] || { color: palette.text, icon: 'ellipse', label: 'Unknown' };
             const isExpanded = expandedId === milestone.id;
-            const isLast = i === MILESTONES.length - 1;
+            const isLast = i === milestones.length - 1;
 
             return (
               <View key={milestone.id} style={s.timelineItem}>
@@ -215,8 +210,6 @@ const s = StyleSheet.create({
  */
 export default function MilestonesScreen() {
   return (
-    <FeatureGate feature="mockMilestones">
-      <MilestonesScreenContent />
-    </FeatureGate>
+    <MilestonesScreenContent />
   );
 }

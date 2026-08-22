@@ -7,7 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
 
 function CaptionGeneratorScreenContent() {
   const router = useRouter();
@@ -32,17 +33,26 @@ function CaptionGeneratorScreenContent() {
     { key: 'linkedin', label: 'LinkedIn', icon: 'logo-linkedin' },
   ];
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
+    if (!prompt.trim()) {
+      Toast.show({ type: 'error', text1: 'Prompt required' });
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setGenerating(true);
-    setTimeout(() => {
-      setCaptions([
-        '✨ Summer vibes hit different when your workout gear is on point 💪\n\nNothing beats the feeling of crushing a morning workout in the fresh summer air. This @nike set keeps me cool, comfortable, and looking fly 😎\n\n#SummerFitness #NikeIndia #WorkoutMotivation #FitnessJourney',
-        'POV: You actually enjoy Monday mornings 🌅\n\nSecret? Start with a workout that makes you feel unstoppable.\nGear that performs as hard as you do = game changer ⚡\n\nTap the link in bio for my full summer workout routine!\n\n#MondayMotivation #FitLife #Nike',
-        'The glow up isn\'t just physical — it\'s a whole mindset shift ✨\n\nThis summer, I challenged myself to show up every single day. 60 days in and I\'ve never felt stronger.\n\nWhat\'s your fitness goal this summer? Drop it below 👇\n\n#GlowUp #SummerGoals #FitnessInspo',
-      ]);
+    try {
+      const res = await api.generateAICaptions({
+        topic: prompt,
+        tone,
+        platforms: [platform],
+      });
+      // Just showing one for now, backend generates one
+      setCaptions([res.caption]);
+    } catch (err: any) {
+      Toast.show({ type: 'error', text1: 'Failed to generate captions', text2: err.message });
+    } finally {
       setGenerating(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -150,8 +160,6 @@ const s = StyleSheet.create({
  */
 export default function CaptionGeneratorScreen() {
   return (
-    <FeatureGate feature="ai">
-      <CaptionGeneratorScreenContent />
-    </FeatureGate>
+    <CaptionGeneratorScreenContent />
   );
 }

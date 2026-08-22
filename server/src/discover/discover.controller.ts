@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, UseGuards, Param, Request } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { DiscoverService } from './discover.service';
@@ -44,4 +44,27 @@ export class DiscoverController {
   async aiMatch(@Body() body: { brief: string; niche?: string; maxResults?: number }) {
     return this.discoverService.aiMatch(body.brief, body.niche, body.maxResults);
   }
+
+  @Get('leaderboard')
+  async getLeaderboard(@Query('category') category: 'earnings' | 'engagement' | 'growth' | 'campaigns') {
+    const valid = ['earnings', 'engagement', 'growth', 'campaigns'];
+    const cat = valid.includes(category) ? category : 'earnings';
+    return this.discoverService.getLeaderboard(cat as any);
+  }
+
+  @Get('hashtags/:hashtag')
+  async getHashtagAnalytics(@Param('hashtag') hashtag: string) {
+    return this.discoverService.getHashtagAnalytics(hashtag);
+  }
+
+  @Get('collab-suggestions')
+  async getCollabSuggestions(@Request() req: any) {
+    return this.discoverService.getCollabSuggestions(req.user.id);
+  }
+
+  @Get('platform-breakdown')
+  async getPlatformBreakdown() {
+    return this.discoverService.getPlatformBreakdown();
+  }
 }
+

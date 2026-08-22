@@ -5,11 +5,27 @@ import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
 
 import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
+import { AIAssistantService, ChatMessage } from './ai-assistant.service';
+import { Type } from 'class-transformer';
+import { ValidateNested, IsArray, IsIn } from 'class-validator';
 
 class SendMessageDto {
   @IsString() @Length(1, 4000) text: string;
   @IsOptional() @IsUrl({ require_tld: false }) attachmentUrl?: string;
 }
+
+class AIChatMessageDto {
+  @IsIn(['user', 'assistant', 'system']) role: 'user' | 'assistant' | 'system';
+  @IsString() @Length(1, 4000) content: string;
+}
+
+class AIChatPromptDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AIChatMessageDto)
+  messages: AIChatMessageDto[];
+}
+
 
 @ApiTags('chat')
 @ApiBearerAuth()
@@ -19,7 +35,15 @@ export class ChatController {
   constructor(
     private chatService: ChatService,
     private gateway: ChatGateway,
+    private aiAssistant: AIAssistantService,
   ) {}
+
+  @Post('ai')
+  async chatWithAi(@Body() body: AIChatPromptDto) {
+    const reply = await this.aiAssistant.chat(body);
+    return { content: reply };
+  }
+
 
   @Get('conversations')
   async getConversations(@Req() req: any) {

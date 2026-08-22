@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const FOLDERS = [
   { name: 'Contracts', count: 12, size: '24 MB', icon: 'folder', color: palette.amber },
@@ -114,8 +113,6 @@ const s = StyleSheet.create({
  */
 export default function FileBrowserScreen() {
   return (
-    <FeatureGate feature="contentLibrary">
-      <FileBrowserScreenContent />
-    </FeatureGate>
+    <FileBrowserScreenContent />
   );
 }

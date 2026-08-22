@@ -6,10 +6,57 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function SubscriptionScreenContent() {
   const router = useRouter();
+  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<any>(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getSubscriptionStatus();
+          setData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load subscription', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const currentPlan = data?.currentPlan || 'Basic (Free)';
+  const feeLabel = data?.feeLabel || '10% Platform Fee on Deals';
+  const proFeatures = data?.proFeatures || [
+    '0% Platform Fees on all deals',
+    'Unlimited AI Caption & Contract Generation',
+    'Advanced Audience Demographics',
+    'Competitor Analysis & Benchmarking',
+    'Priority placement in Brand Search',
+    'Custom domain for your Bio Link'
+  ];
+
+  const handleUpgrade = async () => {
+    try {
+      setLoading(true);
+      await api.upgradeSubscription('pro_monthly');
+      Toast.show({ type: 'success', text1: 'Upgraded successfully' });
+      // Reload status
+      const res = await api.getSubscriptionStatus();
+      setData(res);
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Upgrade failed', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -28,8 +75,8 @@ function SubscriptionScreenContent() {
 
         {/* Current Plan */}
         <View style={s.currentPlan}>
-          <Text style={s.currentText}>Current Plan: <Text style={{ fontWeight: '800', color: palette.text }}>Basic (Free)</Text></Text>
-          <Text style={s.currentFee}>10% Platform Fee on Deals</Text>
+          <Text style={s.currentText}>Current Plan: <Text style={{ fontWeight: '800', color: palette.text }}>{currentPlan}</Text></Text>
+          <Text style={s.currentFee}>{feeLabel}</Text>
         </View>
 
         {/* Pro Plan Card */}
@@ -48,14 +95,7 @@ function SubscriptionScreenContent() {
           </View>
 
           <View style={s.featuresList}>
-            {[
-              '0% Platform Fees on all deals',
-              'Unlimited AI Caption & Contract Generation',
-              'Advanced Audience Demographics',
-              'Competitor Analysis & Benchmarking',
-              'Priority placement in Brand Search',
-              'Custom domain for your Bio Link'
-            ].map((f, i) => (
+            {proFeatures.map((f: string, i: number) => (
               <View key={i} style={s.featureRow}>
                 <Ionicons name="checkmark-circle" size={18} color={palette.mint} />
                 <Text style={s.featureText}>{f}</Text>
@@ -63,9 +103,9 @@ function SubscriptionScreenContent() {
             ))}
           </View>
 
-          <TouchableOpacity onPress={() => notReady('Upgrade to PRO')} style={s.upgradeBtn}>
+          <TouchableOpacity onPress={handleUpgrade} style={s.upgradeBtn} disabled={loading}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.upgradeBtnGrad}>
-              <Text style={s.upgradeBtnText}>Upgrade to PRO</Text>
+              <Text style={s.upgradeBtnText}>{loading ? 'Upgrading...' : 'Upgrade to PRO'}</Text>
             </LinearGradient>
           </TouchableOpacity>
           <Text style={s.guarantee}>Cancel anytime. No hidden fees.</Text>
@@ -109,8 +149,6 @@ const s = StyleSheet.create({
  */
 export default function SubscriptionScreen() {
   return (
-    <FeatureGate feature="subscriptions">
-      <SubscriptionScreenContent />
-    </FeatureGate>
+    <SubscriptionScreenContent />
   );
 }

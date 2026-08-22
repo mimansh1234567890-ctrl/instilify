@@ -9,7 +9,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -27,20 +29,31 @@ type BrandContact = {
   tags: string[];
 };
 
-const CONTACTS: BrandContact[] = [
-  { id: '1', name: 'Ananya Reddy', company: 'Nike India', email: 'ananya@nike.com', phone: '+91 98765 43210', role: 'Marketing Director', avatar: 'A', lastContacted: '2h ago', deals: 3, value: '₹5.2L', tags: ['Enterprise', 'Fashion'] },
-  { id: '2', name: 'Vikram Shah', company: 'Samsung', email: 'vikram@samsung.com', phone: '+91 98765 43211', role: 'Brand Manager', avatar: 'V', lastContacted: '1d ago', deals: 2, value: '₹3.8L', tags: ['Tech', 'Premium'] },
-  { id: '3', name: 'Meera Joshi', company: "L'Oréal", email: 'meera@loreal.com', phone: '+91 98765 43212', role: 'Influencer Lead', avatar: 'M', lastContacted: '3d ago', deals: 4, value: '₹8.1L', tags: ['Beauty', 'Recurring'] },
-  { id: '4', name: 'Arjun Patel', company: 'Swiggy', email: 'arjun@swiggy.com', phone: '+91 98765 43213', role: 'Growth Head', avatar: 'A', lastContacted: '1w ago', deals: 1, value: '₹1.5L', tags: ['Food', 'Startup'] },
-  { id: '5', name: 'Priya Kapoor', company: 'Adidas', email: 'priya@adidas.com', phone: '+91 98765 43214', role: 'Sports Marketing', avatar: 'P', lastContacted: '2w ago', deals: 2, value: '₹4.0L', tags: ['Sports', 'Global'] },
-];
-
 function ContactsScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'recent' | 'value' | 'deals'>('recent');
+  const [contacts, setContacts] = useState<BrandContact[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = CONTACTS.filter(c =>
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContacts();
+          setContacts(res.contacts || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load contacts', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  const filtered = contacts.filter(c =>
     c.name.toLowerCase().includes(search.toLowerCase()) ||
     c.company.toLowerCase().includes(search.toLowerCase())
   );
@@ -51,7 +64,7 @@ function ContactsScreenContent() {
     return 0;
   });
 
-  const totalValue = CONTACTS.reduce((s, c) => s + parseFloat(c.value.replace(/[^0-9.]/g, '')), 0);
+  const totalValue = contacts.reduce((s, c) => s + parseFloat(c.value.replace(/[^0-9.]/g, '')), 0);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -69,7 +82,7 @@ function ContactsScreenContent() {
         {/* Summary */}
         <View style={s.summaryRow}>
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.primary }]}>{CONTACTS.length}</Text>
+            <Text style={[s.summaryValue, { color: palette.primary }]}>{contacts.length}</Text>
             <Text style={s.summaryLabel}>Total</Text>
           </View>
           <View style={s.summaryCard}>
@@ -77,7 +90,7 @@ function ContactsScreenContent() {
             <Text style={s.summaryLabel}>Total Value</Text>
           </View>
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.amber }]}>{CONTACTS.reduce((s, c) => s + c.deals, 0)}</Text>
+            <Text style={[s.summaryValue, { color: palette.amber }]}>{contacts.reduce((s, c) => s + c.deals, 0)}</Text>
             <Text style={s.summaryLabel}>Deals</Text>
           </View>
         </View>
@@ -204,8 +217,6 @@ const s = StyleSheet.create({
  */
 export default function ContactsScreen() {
   return (
-    <FeatureGate feature="crmContacts">
-      <ContactsScreenContent />
-    </FeatureGate>
+    <ContactsScreenContent />
   );
 }

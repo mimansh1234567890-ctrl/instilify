@@ -6,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 function AiCampaignGeneratorScreenContent() {
   const router = useRouter();
@@ -165,8 +164,6 @@ const s = StyleSheet.create({
  */
 export default function AiCampaignGeneratorScreen() {
   return (
-    <FeatureGate feature="ai">
-      <AiCampaignGeneratorScreenContent />
-    </FeatureGate>
+    <AiCampaignGeneratorScreenContent />
   );
 }

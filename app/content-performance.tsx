@@ -6,17 +6,31 @@ import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
-
-const POSTS = [
-  { id: '1', type: 'reel', title: 'Summer Morning Routine', platform: 'instagram', views: '2.4M', likes: '145K', comments: '3.2K', shares: '12K', engagement: '6.8%', rating: 'exceptional' },
-  { id: '2', type: 'post', title: 'Nike Gear Unboxing', platform: 'instagram', views: '890K', likes: '65K', comments: '1.1K', shares: '2K', engagement: '7.6%', rating: 'good' },
-  { id: '3', type: 'video', title: 'My Fitness Journey 2026', platform: 'youtube', views: '1.2M', likes: '88K', comments: '4.5K', shares: '8K', engagement: '8.4%', rating: 'great' },
-  { id: '4', type: 'reel', title: 'Gym Fails Part 3', platform: 'instagram', views: '4.5M', likes: '320K', comments: '12K', shares: '45K', engagement: '8.3%', rating: 'exceptional' },
-];
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 function ContentPerformanceScreenContent() {
   const router = useRouter();
+  const [posts, setPosts] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContentPerformance();
+          setPosts(res.posts || []);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load performance data', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   const getRatingColor = (rating: string) => {
     switch (rating) {
@@ -61,7 +75,7 @@ function ContentPerformanceScreenContent() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-          {POSTS.map(post => (
+          {posts.map((post: any) => (
             <View key={post.id} style={s.postCard}>
               <View style={s.postTop}>
                 <Ionicons name={`logo-${post.platform}` as any} size={20} color={palette.text} />
@@ -128,8 +142,6 @@ const s = StyleSheet.create({
  */
 export default function ContentPerformanceScreen() {
   return (
-    <FeatureGate feature="contentPerformance">
-      <ContentPerformanceScreenContent />
-    </FeatureGate>
+    <ContentPerformanceScreenContent />
   );
 }

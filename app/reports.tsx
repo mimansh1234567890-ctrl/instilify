@@ -9,13 +9,34 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline, StatCard } from '@/components/Charts';
 import { notReady } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
 function ReportsScreenContent() {
   const router = useRouter();
   const [period, setPeriod] = useState('month');
+  const [reportData, setReportData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getReports();
+          setReportData(res);
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load reports', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -46,21 +67,25 @@ function ReportsScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* KPI Cards */}
-        <View style={s.kpiRow}>
-          <StatCard label="Revenue" value="₹1.25L" change="+12.5%" changePositive sparkData={[20, 35, 28, 45, 38, 52, 48]} color={palette.mint} />
-          <StatCard label="Campaigns" value="23" change="+3" changePositive sparkData={[5, 8, 6, 12, 10, 15, 18]} color={palette.primary} />
-        </View>
-        <View style={s.kpiRow}>
-          <StatCard label="ROI" value="340%" change="+52%" changePositive sparkData={[120, 180, 200, 280, 310, 340]} color={palette.amber} />
-          <StatCard label="Creators" value="1,284" change="+89" changePositive sparkData={[800, 900, 950, 1100, 1200, 1284]} color={palette.pink} />
-        </View>
+        {reportData && (
+          <>
+            <View style={s.kpiRow}>
+              <StatCard label="Revenue" value={reportData.revenue?.value || "₹0"} change={reportData.revenue?.change || "0%"} changePositive sparkData={reportData.revenue?.sparkData || []} color={palette.mint} />
+              <StatCard label="Campaigns" value={reportData.campaigns?.value || "0"} change={reportData.campaigns?.change || "0"} changePositive sparkData={reportData.campaigns?.sparkData || []} color={palette.primary} />
+            </View>
+            <View style={s.kpiRow}>
+              <StatCard label="ROI" value={reportData.roi?.value || "0%"} change={reportData.roi?.change || "0%"} changePositive sparkData={reportData.roi?.sparkData || []} color={palette.amber} />
+              <StatCard label="Creators" value={reportData.creators?.value || "0"} change={reportData.creators?.change || "0"} changePositive sparkData={reportData.creators?.sparkData || []} color={palette.pink} />
+            </View>
+          </>
+        )}
 
         {/* Revenue Chart */}
         <Text style={s.sectionTitle}>Revenue Breakdown</Text>
         <View style={s.chartCard}>
           <BarChart
-            data={[18, 24, 32, 28, 42, 38, 52]}
-            labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}
+            data={reportData?.revenueChart?.data || []}
+            labels={reportData?.revenueChart?.labels || []}
             color={palette.mint}
             height={120}
             showValues
@@ -70,12 +95,7 @@ function ReportsScreenContent() {
         {/* Campaign Performance */}
         <Text style={s.sectionTitle}>Campaign Performance</Text>
         <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
-          {[
-            { name: 'Summer Fashion', brand: 'Nike', roi: '420%', reach: '2.1M', spend: '₹15K', color: palette.mint },
-            { name: 'Tech Review', brand: 'Samsung', roi: '310%', reach: '1.8M', spend: '₹25K', color: palette.blue },
-            { name: 'Beauty Series', brand: "L'Oréal", roi: '280%', reach: '950K', spend: '₹12K', color: palette.pink },
-            { name: 'Gaming Launch', brand: 'Riot', roi: '180%', reach: '3.2M', spend: '₹50K', color: palette.amber },
-          ].map((camp, i) => (
+          {(reportData?.campaignPerformance || []).map((camp: any, i: number) => (
             <View key={i} style={s.campRow}>
               <View style={[s.campRank, { backgroundColor: alpha(camp.color, 0.12) }]}>
                 <Text style={[s.campRankText, { color: camp.color }]}>#{i + 1}</Text>
@@ -95,12 +115,7 @@ function ReportsScreenContent() {
         {/* Top Creators */}
         <Text style={s.sectionTitle}>Top Performing Creators</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {[
-            { name: 'Priya S.', handle: '@priya_creates', engagement: '4.8%', earned: '₹8.5K', color: palette.pink },
-            { name: 'Rahul T.', handle: '@tech_rahul', engagement: '5.2%', earned: '₹6.2K', color: palette.blue },
-            { name: 'Aisha B.', handle: '@beauty_aisha', engagement: '6.1%', earned: '₹4.8K', color: palette.mint },
-            { name: 'Arjun G.', handle: '@gamer_arjun', engagement: '3.9%', earned: '₹12K', color: palette.amber },
-          ].map((creator, i) => (
+          {(reportData?.topCreators || []).map((creator: any, i: number) => (
             <View key={i} style={s.creatorCard}>
               <View style={[s.creatorAvatar, { borderColor: alpha(creator.color, 0.4) }]}>
                 <Text style={[s.creatorAvatarText, { color: creator.color }]}>{creator.name[0]}</Text>
@@ -220,8 +235,6 @@ const s = StyleSheet.create({
  */
 export default function ReportsScreen() {
   return (
-    <FeatureGate feature="reporting">
-      <ReportsScreenContent />
-    </FeatureGate>
+    <ReportsScreenContent />
   );
 }

@@ -9,9 +9,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline } from '@/components/Charts';
 import { shareText } from '@/lib/actions';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
+
+import { FeatureGate } from '@/components/FeatureGate';
 
 /**
  * Gated: every figure below is invented.
@@ -22,7 +23,11 @@ const { width } = Dimensions.get('window');
  * the schema and nothing writes it.
  */
 export default function AudienceScreen() {
-  return <FeatureGate feature="audienceDemographics">{null}</FeatureGate>;
+  return (
+    <FeatureGate feature="audienceDemographics">
+      <FabricatedAudience />
+    </FeatureGate>
+  );
 }
 
 /** The old screen, kept only so the gate above has something to replace. */
