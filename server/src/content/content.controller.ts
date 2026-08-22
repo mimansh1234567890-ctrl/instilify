@@ -91,10 +91,6 @@ export class ContentController {
     return this.content.forCampaign(campaignId, req.user.id);
   }
 
-  @Get('content/:id')
-  findById(@Param('id') id: string, @Req() req: any) {
-    return this.content.findById(id, req.user.id);
-  }
 
   @Post('content/:id/publications')
   @ApiOperation({
@@ -168,4 +164,20 @@ export class ContentController {
   async getFiles(@Req() req: any) {
     return { files: [] };
   }
+
+  /**
+   * Declared last on purpose.
+   *
+   * Nest matches routes in declaration order, so a parameterised path shadows
+   * every literal one below it. With this above `content/library`,
+   * `content/reviews` and `content/documents`, those words were being read as
+   * an id — the request reached this handler, found no content with the id
+   * "documents", and returned a 404 that looked like a missing route rather
+   * than a shadowed one.
+   */
+  @Get('content/:id')
+  findById(@Param('id') id: string, @Req() req: any) {
+    return this.content.findById(id, req.user.id);
+  }
+
 }

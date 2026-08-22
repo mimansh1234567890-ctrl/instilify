@@ -1287,7 +1287,11 @@ class ApiClient {
   getAuditLogs() { return this.request('/audit-logs'); }
   getSaved() { return this.request('/saved'); }
   getProposals() { return this.request('/proposals'); }
-  getReviews(creatorId?: string) { return this.request(creatorId ? `/reviews?creatorId=${creatorId}` : '/reviews'); }
+  getReviews(creatorId?: string) {
+    // `/content/reviews`, not `/reviews` — the latter is not a route and
+    // returned a 404 that read as a missing feature.
+    return this.request(creatorId ? `/content/reviews?creatorId=${creatorId}` : '/content/reviews');
+  }
   getMilestones() { return this.request('/milestones'); }
 
   generateAICaptions(data: { topic: string; tone: string; platforms: string[] }) {
