@@ -34,6 +34,19 @@ export class AnalyticsController {
     return this.analyticsService.getCampaignAnalytics(id, req.user.id);
   }
 
+  /**
+   * Audience movement over a window, from recorded snapshots.
+   *
+   * Days is clamped rather than trusted: an unbounded window would scan every
+   * snapshot a creator has ever had, and the screen only ever asks for a few.
+   */
+  @Get('growth')
+  async growth(@Req() req: any, @Query('days') days?: string) {
+    const parsed = Number(days);
+    const window = Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 365) : 30;
+    return this.analyticsService.growth(req.user.id, window);
+  }
+
   @Get('insights')
   async getInsights(@Req() req: any) {
     return this.aiInsights.getInsights(req.user.id);

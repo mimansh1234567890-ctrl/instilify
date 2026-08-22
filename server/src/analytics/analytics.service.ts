@@ -261,6 +261,102 @@ export class AnalyticsService {
       })),
     };
   }
+
+  /**
+   * How a creator's audience has actually moved, from recorded snapshots.
+   *
+   * ── Why this reads snapshots and not the account row ───────────────────
+   *
+   * The account row holds the latest figure, which can only ever answer "how
+   * many now". Growth is a difference over time, and the only place that
+   * exists is `AudienceSnapshot` — written by the social sync each time it
+   * talks to the platform, with the source recorded on every row.
+   *
+   * ── What it refuses to do ──────────────────────────────────────────────
+   *
+   * Invent a trend from one data point. With a single snapshot there is no
+   * growth to report, and returning zero would read as "flat" rather than
+   * "not known yet" — on a screen whose entire subject is movement, those are
+   * opposite claims. It says which one it means.
+   */
+  async growth(userId: string, days = 30) {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const accounts = await this.prisma.creatorSocialAccount.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        platform: true,
+        username: true,
+        lastSyncedAt: true,
+        snapshots: {
+          where: { fetchedAt: { gte: since } },
+          orderBy: { fetchedAt: 'asc' },
+          select: { followers: true, totalViews: true, fetchedAt: true, source: true },
+        },
+      },
+    });
+
+    if (accounts.length === 0) {
+      return {
+        windowDays: days,
+        platforms: [],
+        // Named rather than implied, so the screen can say what to do next.
+        state: 'no_connected_accounts' as const,
+      };
+    }
+
+    const platforms = accounts.map((account) => {
+      const points = account.snapshots;
+
+      if (points.length < 2) {
+        return {
+          platform: account.platform,
+          username: account.username,
+          lastSyncedAt: account.lastSyncedAt,
+          // Not zero. Zero would read as "no growth"; this is "not enough
+          // history to say", which is a different sentence entirely.
+          state: 'insufficient_history' as const,
+          snapshots: points.length,
+          series: points.map((p) => ({
+            at: p.fetchedAt,
+            followers: p.followers,
+            totalViews: p.totalViews.toString(),
+            source: p.source,
+          })),
+        };
+      }
+
+      const first = points[0];
+      const last = points[points.length - 1];
+      const gained = last.followers - first.followers;
+
+      return {
+        platform: account.platform,
+        username: account.username,
+        lastSyncedAt: account.lastSyncedAt,
+        state: 'ok' as const,
+        snapshots: points.length,
+        followersNow: last.followers,
+        followersGained: gained,
+        // Percentages are undefined from zero, and a creator starting from
+        // nothing is exactly when that happens.
+        percentChange: first.followers > 0 ? (gained / first.followers) * 100 : null,
+        viewsGained: (last.totalViews - first.totalViews).toString(),
+        from: first.fetchedAt,
+        to: last.fetchedAt,
+        series: points.map((p) => ({
+          at: p.fetchedAt,
+          followers: p.followers,
+          totalViews: p.totalViews.toString(),
+          source: p.source,
+        })),
+      };
+    });
+
+    return { windowDays: days, platforms, state: 'ok' as const };
+  }
+
 }
 
 
