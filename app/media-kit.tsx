@@ -5,7 +5,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { palette, radius, spacing } from '@/constants/theme';
-import { isEnabled } from '@/lib/features';
 
 /**
  * The media kit, and why it is not here yet.

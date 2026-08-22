@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
-  Dimensions, FlatList,
+  Dimensions, FlatList, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
+import { api } from '@/lib/api';
+import Toast from 'react-native-toast-message';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
@@ -24,14 +26,7 @@ type Contact = {
   tags: string[];
 };
 
-const MOCK_CONTACTS: Contact[] = [
-  { id: '1', name: 'Priya Sharma', handle: '@priya_creates', company: 'Independent', stage: 'CONTRACTED', value: 15000, lastContact: '2h ago', tags: ['Fashion', 'Lifestyle'] },
-  { id: '2', name: 'Rahul Tech', handle: '@tech_rahul', company: 'TechBytes', stage: 'NEGOTIATION', value: 25000, lastContact: '1d ago', tags: ['Tech', 'Gaming'] },
-  { id: '3', name: 'Aisha Beauty', handle: '@beauty_aisha', company: 'GlamCo', stage: 'LEAD', value: 12000, lastContact: '3d ago', tags: ['Beauty', 'Skincare'] },
-  { id: '4', name: 'Arjun Gaming', handle: '@gamer_arjun', company: 'Independent', stage: 'CONTACTED', value: 50000, lastContact: '5h ago', tags: ['Gaming', 'Esports'] },
-  { id: '5', name: 'Neha Foodie', handle: '@foodie_neha', company: 'FoodVlog Inc', stage: 'COMPLETED', value: 8000, lastContact: '1w ago', tags: ['Food', 'Travel'] },
-  { id: '6', name: 'Vikram Fitness', handle: '@fit_vikram', company: 'FitLife', stage: 'LOST', value: 20000, lastContact: '2w ago', tags: ['Fitness', 'Health'] },
-];
+// MOCK_CONTACTS removed — now fetched from GET /crm/contacts
 
 const stageConfig: Record<Stage, { label: string; color: string; icon: string }> = {
   LEAD: { label: 'Lead', color: palette.textDim, icon: 'person-add-outline' },
@@ -42,14 +37,14 @@ const stageConfig: Record<Stage, { label: string; color: string; icon: string }>
   LOST: { label: 'Lost', color: palette.danger, icon: 'close-circle-outline' },
 };
 
-function Pipeline() {
+function Pipeline({ contacts }: { contacts: Contact[] }) {
   const stages: Stage[] = ['LEAD', 'CONTACTED', 'NEGOTIATION', 'CONTRACTED', 'COMPLETED'];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
       {stages.map(stage => {
         const config = stageConfig[stage];
-        const count = MOCK_CONTACTS.filter(c => c.stage === stage).length;
-        const value = MOCK_CONTACTS.filter(c => c.stage === stage).reduce((s, c) => s + c.value, 0);
+        const count = contacts.filter(c => c.stage === stage).length;
+        const value = contacts.filter(c => c.stage === stage).reduce((sum, c) => sum + c.value, 0);
         return (
           <View key={stage} style={s.pipeCard}>
             <View style={[s.pipeIndicator, { backgroundColor: config.color }]} />
@@ -106,12 +101,49 @@ function ContactRow({ contact }: { contact: Contact }) {
 function CRMScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = MOCK_CONTACTS.filter(c =>
+  useFocusEffect(
+    React.useCallback(() => {
+      const load = async () => {
+        try {
+          setLoading(true);
+          const res = await api.getContacts();
+          const list = res?.contacts ?? (Array.isArray(res) ? res : []);
+          setContacts(list.map((c: any) => ({
+            id: c.id ?? c._id ?? String(Math.random()),
+            name: c.name ?? c.fullName ?? 'Unknown',
+            handle: c.handle ?? c.username ?? '',
+            company: c.company ?? c.organization ?? '',
+            stage: c.stage ?? 'LEAD',
+            value: c.value ?? c.dealValue ?? 0,
+            lastContact: c.lastContact ?? c.updatedAt ?? '',
+            tags: c.tags ?? [],
+          })));
+        } catch (e: any) {
+          Toast.show({ type: 'error', text1: 'Failed to load contacts', text2: e.message });
+        } finally {
+          setLoading(false);
+        }
+      };
+      load();
+    }, [])
+  );
+
+  if (loading) {
+    return (
+      <SafeAreaView style={s.container} edges={['top']}>
+        <ActivityIndicator size="large" color={palette.primary} style={{ flex: 1 }} />
+      </SafeAreaView>
+    );
+  }
+
+  const filtered = contacts.filter(c =>
     !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.handle.toLowerCase().includes(search.toLowerCase())
   );
 
-  const totalPipeline = MOCK_CONTACTS.filter(c => !['COMPLETED', 'LOST'].includes(c.stage))
+  const totalPipeline = contacts.filter(c => !['COMPLETED', 'LOST'].includes(c.stage))
     .reduce((sum, c) => sum + c.value, 0);
 
   return (
@@ -136,7 +168,7 @@ function CRMScreenContent() {
       </View>
 
       {/* Pipeline View */}
-      <Pipeline />
+      <Pipeline contacts={contacts} />
 
       {/* Search */}
       <View style={s.searchWrap}>
