@@ -9,7 +9,6 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
-import { FeatureGate } from '@/components/FeatureGate';
 
 function CollabFinderScreenContent() {
   const router = useRouter();
@@ -110,8 +109,6 @@ const s = StyleSheet.create({
 
 export default function CollabFinderScreen() {
   return (
-    <FeatureGate feature="collabFinder">
-      <CollabFinderScreenContent />
-    </FeatureGate>
+          <CollabFinderScreenContent />
   );
 }

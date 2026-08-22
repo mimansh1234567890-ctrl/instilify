@@ -14,7 +14,6 @@ import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
 import { StatusBadge } from '@/components/StatusBadge';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -230,8 +229,6 @@ const s = StyleSheet.create({
 
 export default function ProposalsScreen() {
   return (
-    <FeatureGate feature="mockProposals">
-      <ProposalsScreenContent />
-    </FeatureGate>
+          <ProposalsScreenContent />
   );
 }

@@ -49,6 +49,15 @@ const SCREENS: Array<{ screen: string; path: string; role?: 'CREATOR' | 'BRAND' 
   { screen: 'campaign-analytics', path: '/analytics/campaigns/test-verify' },
   { screen: 'invoice-create', path: '/invoices' },
   { screen: 'contract-create', path: '/contracts' },
+  // ── 8 more screens with live backends ──────────────────
+  { screen: 'collab-finder', path: '/discover/collab-suggestions' },
+  { screen: 'follow-up-queue', path: '/crm/follow-ups' },
+  { screen: 'media-kit-editor', path: '/profile/media-kit' },
+  { screen: 'outreach-templates', path: '/crm/templates' },
+  { screen: 'proposals', path: '/proposals' },
+  { screen: 'rate-card', path: '/profile/rate-card' },
+  { screen: 'tags-segments', path: '/crm/tags' },
+  { screen: 'contracts-list', path: '/contracts' },
 ];
 
 type Result = {
