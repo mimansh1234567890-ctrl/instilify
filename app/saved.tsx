@@ -11,7 +11,6 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { EmptyState } from '@/components/EmptyState';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -162,8 +161,6 @@ const s = StyleSheet.create({
 
 export default function SavedScreen() {
   return (
-    <FeatureGate feature="savedContent">
-      <SavedScreenContent />
-    </FeatureGate>
+          <SavedScreenContent />
   );
 }

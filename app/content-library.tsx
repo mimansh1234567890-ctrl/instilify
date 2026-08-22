@@ -12,7 +12,6 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
@@ -222,8 +221,6 @@ const s = StyleSheet.create({
 
 export default function ContentLibraryScreen() {
   return (
-    <FeatureGate feature="contentLibrary">
-      <ContentLibraryScreenContent />
-    </FeatureGate>
+          <ContentLibraryScreenContent />
   );
 }

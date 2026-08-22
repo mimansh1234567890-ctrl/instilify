@@ -14,7 +14,6 @@ import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -220,8 +219,6 @@ const s = StyleSheet.create({
 
 export default function MilestonesScreen() {
   return (
-    <FeatureGate feature="mockMilestones">
-      <MilestonesScreenContent />
-    </FeatureGate>
+          <MilestonesScreenContent />
   );
 }

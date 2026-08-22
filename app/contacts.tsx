@@ -13,7 +13,6 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
-import { FeatureGate } from '@/components/FeatureGate';
 
 const { width } = Dimensions.get('window');
 
@@ -227,8 +226,6 @@ const s = StyleSheet.create({
 
 export default function ContactsScreen() {
   return (
-    <FeatureGate feature="crmContacts">
-      <ContactsScreenContent />
-    </FeatureGate>
+          <ContactsScreenContent />
   );
 }
