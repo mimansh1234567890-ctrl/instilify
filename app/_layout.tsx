@@ -233,7 +233,6 @@ function RootLayoutNav() {
         <Stack.Screen name="agency-roster" />
         <Stack.Screen name="agency-billing" />
         {/* Missing routes that existed as files but were never registered */}
-        <Stack.Screen name="activity-timeline" />
         <Stack.Screen name="contact-detail" />
         <Stack.Screen name="creator-performance" />
         <Stack.Screen name="tracking-links" />
