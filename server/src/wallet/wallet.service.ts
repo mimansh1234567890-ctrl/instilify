@@ -1152,6 +1152,52 @@ export class WalletService {
     };
   }
 
+  /**
+   * Where this creator's money is set to go.
+   *
+   * Deliberately thin, because the wallet is deliberately thin: registering a
+   * payout destination sends the bank or UPI details straight to the payment
+   * provider and keeps only the beneficiary id they hand back. We cannot show
+   * "HDFC ****1234" because we never stored it, and inventing a masked string
+   * would be a lie on the one screen where a creator checks that their money
+   * is going to the right place.
+   *
+   * So this answers the question that can be answered honestly: is a
+   * destination connected, when was it set, and can a payout actually run.
+   */
+  async paymentMethods(userId: string) {
+    const wallet = await this.prisma.wallet.findUnique({
+      where: { userId },
+      select: { payoutAccountId: true, payoutOnboarded: true, updatedAt: true },
+    });
+
+    if (!wallet?.payoutAccountId) {
+      return {
+        connected: false,
+        methods: [],
+        // Names what the screen should offer rather than leaving it to guess.
+        canReceivePayouts: false,
+        note: 'No payout destination is connected yet.',
+      };
+    }
+
+    return {
+      connected: true,
+      canReceivePayouts: wallet.payoutOnboarded,
+      methods: [
+        {
+          // The provider's handle, which is all we hold. Never bank details.
+          reference: wallet.payoutAccountId,
+          verifiedWithProvider: wallet.payoutOnboarded,
+          connectedAt: wallet.updatedAt,
+        },
+      ],
+      note:
+        'Instilify does not store your bank or UPI details — they are held by our payment provider. ' +
+        'Change them from Payout account.',
+    };
+  }
+
   /** Creator requests payout to their bank. */
   async requestPayout(userId: string, amount: number) {
     if (!Number.isFinite(amount) || amount <= 0) {

@@ -180,6 +180,18 @@ export class WalletController {
    * exactly as it was. No money maths, no ledger posting and no payout
    * calculation is touched here — only who is allowed to ask.
    */
+  /**
+   * Where payouts are set to go, for the screen that asks that question.
+   *
+   * Creator-only, like the rest of the payout surface: a brand has no payout
+   * destination, so the route would have nothing to say to one.
+   */
+  @Roles(UserRole.CREATOR)
+  @Get('payment-methods')
+  async paymentMethods(@Req() req: any) {
+    return this.walletService.paymentMethods(req.user.id);
+  }
+
   @Roles(UserRole.CREATOR)
   @Post('payout/account')
   async registerPayoutAccount(@Req() req: any, @Body() body: PayoutAccountDto) {

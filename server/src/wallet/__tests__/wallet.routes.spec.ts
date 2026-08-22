@@ -42,6 +42,10 @@ describe('wallet routes', () => {
       // cannot disagree.
       'GET escrow/ready',
       'GET escrows',
+      // Where payouts are set to go. Thin on purpose — the bank details live
+      // with the payment provider, so there is nothing else we could honestly
+      // return.
+      'GET payment-methods',
       'GET payout/status',
       'GET transactions',
       'POST escrow/fund',
