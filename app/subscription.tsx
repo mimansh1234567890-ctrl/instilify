@@ -8,7 +8,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
-import { FeatureGate } from '@/components/FeatureGate';
 
 function SubscriptionScreenContent() {
   const router = useRouter();
@@ -150,8 +149,7 @@ const s = StyleSheet.create({
 
 export default function SubscriptionScreen() {
   return (
-    <FeatureGate feature="subscriptions">
-      <SubscriptionScreenContent />
-    </FeatureGate>
+          <SubscriptionScreenContent />
+
   );
 }

@@ -1,4 +1,3 @@
-import { FeatureGate } from '@/components/FeatureGate';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -176,8 +175,7 @@ const s = StyleSheet.create({
 
 export default function DealTrackerScreen() {
   return (
-    <FeatureGate feature="dealTracker">
-      <DealTrackerScreenContent />
-    </FeatureGate>
+          <DealTrackerScreenContent />
+
   );
 }

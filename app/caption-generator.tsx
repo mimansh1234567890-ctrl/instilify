@@ -1,4 +1,3 @@
-import { FeatureGate } from '@/components/FeatureGate';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -163,8 +162,7 @@ const s = StyleSheet.create({
 
 export default function CaptionGeneratorScreen() {
   return (
-    <FeatureGate feature="ai">
-      <CaptionGeneratorScreenContent />
-    </FeatureGate>
+          <CaptionGeneratorScreenContent />
+
   );
 }

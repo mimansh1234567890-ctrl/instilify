@@ -1,4 +1,3 @@
-import { FeatureGate } from '@/components/FeatureGate';
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -64,11 +63,11 @@ function HashtagResearchScreenContent() {
 
         <Text style={s.sectionTitle}>Trending Broad Tags</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.xl }}>
-          {(results?.relatedTags || HASHTAGS.filter(h => !h.type)).map((h: any, i: number) => (
+          {(results?.relatedTags || []).map((h: any, i: number) => (
             <View key={i} style={s.tagCard}>
               <View style={s.tagInfo}>
                 <Text style={s.tagText}>{h.tag}</Text>
-                <Text style={s.tagMetrics}>{h.volume || '1.2M'} posts · {h.competition || 'High'} Competition</Text>
+                <Text style={s.tagMetrics}>{h.volume || '0'} posts · {h.competition || 'N/A'} Competition</Text>
               </View>
               <View style={s.tagRight}>
                 <Ionicons name={h.trend === 'up' ? "trending-up" : "remove"} size={16} color={h.trend === 'up' ? palette.mint : palette.textDim} />
@@ -80,11 +79,11 @@ function HashtagResearchScreenContent() {
 
         <Text style={s.sectionTitle}>Recommended Niche Tags (Higher ER)</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {(results?.nicheTags || HASHTAGS.find(h => h.type === 'niche')?.items)?.map((h: any, i: number) => (
+          {(results?.nicheTags || [])?.map((h: any, i: number) => (
             <View key={i} style={s.tagCard}>
               <View style={s.tagInfo}>
                 <Text style={s.tagText}>{h.tag}</Text>
-                <Text style={s.tagMetrics}>{h.volume || '120K'} posts · {h.competition || 'Low'} Competition</Text>
+                <Text style={s.tagMetrics}>{h.volume || '0'} posts · {h.competition || 'N/A'} Competition</Text>
               </View>
               <View style={s.tagRight}>
                 <Ionicons name="trending-up" size={16} color={palette.mint} />
@@ -138,8 +137,7 @@ const s = StyleSheet.create({
 
 export default function HashtagResearchScreen() {
   return (
-    <FeatureGate feature="hashtagResearch">
-      <HashtagResearchScreenContent />
-    </FeatureGate>
+          <HashtagResearchScreenContent />
+
   );
 }
