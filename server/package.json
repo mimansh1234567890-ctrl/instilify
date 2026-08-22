@@ -19,7 +19,8 @@
     "test:e2e": "jest --config jest-e2e.config.js --runInBand",
     "grant-admin": "ts-node scripts/grant-admin.ts",
     "migrate:deploy": "prisma migrate deploy",
-    "preflight": "ts-node scripts/preflight.ts"
+    "preflight": "ts-node scripts/preflight.ts",
+    "verify:screens": "ts-node scripts/verify-screens.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",
