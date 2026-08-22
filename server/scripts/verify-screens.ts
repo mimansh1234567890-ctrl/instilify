@@ -21,43 +21,98 @@
  */
 const API = process.env.VERIFY_API ?? 'http://localhost:3001/api';
 
-/** Every gated screen that calls the API, and the path its client requests. */
-const SCREENS: Array<{ screen: string; path: string; role?: 'CREATOR' | 'BRAND' }> = [
+/**
+ * Every ungated screen that calls the API, and the path its client requests.
+ *
+ * Generated from lib/api.ts rather than written by hand: the list drifted
+ * behind reality once already, covering 33 screens while 78 were live, which
+ * made a clean run mean much less than it looked like it meant.
+ *
+ * Screens whose first call takes an id are absent — there is nothing to fetch
+ * without one, and inventing an id would test the 404 path rather than the
+ * feature.
+ */
+const SCREENS: Array<{
+  screen: string;
+  path: string;
+  role?: 'CREATOR' | 'BRAND';
+  /** Written, not read — a GET would 404 and say nothing about the feature. */
+  method?: 'POST';
+  /** Needs an id this script has no way to invent. */
+  needsId?: boolean;
+}> = [
   { screen: 'achievements', path: '/gamification/score' },
+  { screen: 'agency-billing', path: '/agency/billing' },
+  { screen: 'agency-clients', path: '/agency/clients' },
+  { screen: 'agency-dashboard', path: '/agency/dashboard' },
+  { screen: 'agency-roster', path: '/agency/roster' },
   { screen: 'ai-insights', path: '/analytics/insights' },
+  { screen: 'analytics', path: '/analytics/dashboard' },
+  { screen: 'audience', path: '/social-accounts' },
+  { screen: 'audit-logs', path: '/audit-logs' },
+  { screen: 'brand-detail', path: '/brands', needsId: true },
   { screen: 'calendar', path: '/calendar' },
-  { screen: 'contacts', path: '/crm/contacts' },
+  { screen: 'campaign-analytics', path: '/analytics/campaigns', needsId: true },
+  { screen: 'campaign-apply', path: '/campaigns' },
+  { screen: 'campaign-detail', path: '/campaigns' },
+  { screen: 'campaign-edit', path: '/campaigns' },
+  { screen: 'change-password', path: '/auth/change-password', method: 'POST' },
+  { screen: 'collab-finder', path: '/discover/collab-suggestions' },
   { screen: 'contact-detail', path: '/crm/contacts' },
+  { screen: 'contacts', path: '/crm/contacts' },
   { screen: 'content-library', path: '/content/library' },
   { screen: 'content-performance', path: '/content/performance' },
+  { screen: 'content-review', path: '/content/reviews' },
   { screen: 'content-scheduler', path: '/content/schedule' },
-  { screen: 'documents', path: '/content/documents' },
-  { screen: 'file-browser', path: '/uploads' },
-  { screen: 'growth-tracker', path: '/analytics/growth' },
-  { screen: 'milestones', path: '/milestones' },
-  { screen: 'payment-methods', path: '/wallet/payment-methods' },
-  { screen: 'portfolio', path: '/profile/portfolio' },
-  { screen: 'reports', path: '/reports' },
-  { screen: 'revenue-analytics', path: '/analytics/revenue' },
-  { screen: 'reviews', path: '/content/reviews' },
-  { screen: 'saved', path: '/saved' },
-  { screen: 'tax-center', path: '/tax/summary?year=2026' },
-  // ── 7 newly-wired screens ──────────────────────────────
-  { screen: 'leaderboard', path: '/discover/leaderboard?category=earnings' },
-  { screen: 'audience', path: '/social-accounts' },
-  { screen: 'team', path: '/teams', role: 'BRAND' },
-  { screen: 'campaign-analytics', path: '/analytics/campaigns/test-verify' },
-  { screen: 'invoice-create', path: '/invoices' },
   { screen: 'contract-create', path: '/contracts' },
-  // ── 8 more screens with live backends ──────────────────
-  { screen: 'collab-finder', path: '/discover/collab-suggestions' },
+  { screen: 'contract-detail', path: '/contracts' },
+  { screen: 'creator-detail', path: '/users', needsId: true },
+  { screen: 'creator-performance', path: '/analytics/creator-dashboard' },
+  { screen: 'creator-score', path: '/users', needsId: true },
+  { screen: 'deal-timeline', path: '/campaigns' },
+  { screen: 'deliverable-history', path: '/milestones' },
+  { screen: 'disputes', path: '/disputes' },
+  { screen: 'documents', path: '/content/documents' },
+  { screen: 'escrow', path: '/wallet/escrows' },
+  { screen: 'file-browser', path: '/uploads' },
+  { screen: 'financial-centre', path: '/financial' },
   { screen: 'follow-up-queue', path: '/crm/follow-ups' },
+  { screen: 'forgot-password', path: '/auth/forgot-password', method: 'POST' },
+  { screen: 'growth-tracker', path: '/analytics/growth' },
+  { screen: 'invoice-detail', path: '/invoices' },
+  { screen: 'invoices', path: '/invoices' },
+  { screen: 'leaderboard', path: '/discover/leaderboard' },
+  { screen: 'leave-review', path: '/campaigns' },
   { screen: 'media-kit-editor', path: '/profile/media-kit' },
+  { screen: 'milestone-new', path: '/campaigns' },
+  { screen: 'milestone', path: '/campaigns' },
+  { screen: 'milestones', path: '/milestones' },
+  { screen: 'my-applications', path: '/campaigns/applications/mine' },
+  { screen: 'negotiate', path: '/applications', needsId: true },
   { screen: 'outreach-templates', path: '/crm/templates' },
+  { screen: 'payment-methods', path: '/wallet/payment-methods' },
+  { screen: 'payouts', path: '/wallet/transactions' },
+  { screen: 'portfolio', path: '/profile/portfolio' },
+  { screen: 'privacy-settings', path: '/account/export' },
+  { screen: 'profile-setup', path: '/users/me' },
+  { screen: 'proof', path: '/earnings/proofs' },
   { screen: 'proposals', path: '/proposals' },
   { screen: 'rate-card', path: '/profile/rate-card' },
+  { screen: 'reports', path: '/reports' },
+  { screen: 'resolution', path: '/wallet/escrows' },
+  { screen: 'revenue-analytics', path: '/analytics/revenue' },
+  { screen: 'reviews', path: '/content/reviews' },
+  { screen: 'saved-creators', path: '/saved-creators', role: 'BRAND' },
+  { screen: 'saved', path: '/saved' },
+  { screen: 'security-settings', path: '/auth/2fa' },
+  { screen: 'send-proposal', path: '/campaigns/mine' },
+  { screen: 'sessions', path: '/auth/sessions' },
   { screen: 'tags-segments', path: '/crm/tags' },
-  { screen: 'contracts-list', path: '/contracts' },
+  { screen: 'tax-center', path: '/tax/summary' },
+  { screen: 'tracking-links', path: '/tracking/my-links' },
+  { screen: 'two-factor-setup', path: '/auth/2fa/enroll', method: 'POST' },
+  { screen: 'withdraw', path: '/wallet/balance' },
+  { screen: 'work', path: '/milestones/mine' },
 ];
 
 type Result = {
@@ -95,7 +150,17 @@ async function main() {
   const brandToken = await register('BRAND');
   const results: Result[] = [];
 
-  for (const { screen, path, role } of SCREENS) {
+  for (const { screen, path, role, method, needsId } of SCREENS) {
+    // Skipped rather than failed. Reporting a write endpoint as broken because
+    // a GET 404s teaches the reader to ignore red, which is worse than not
+    // checking it at all.
+    if (needsId || method === 'POST') {
+      results.push({
+        screen, path, status: -1, authorised: true, empty: false,
+        note: needsId ? 'skipped — needs an id' : 'skipped — write endpoint',
+      });
+      continue;
+    }
     const token = role === 'BRAND' ? brandToken : creatorToken;
     let status = 0;
     let body: unknown = null;
@@ -127,8 +192,13 @@ async function main() {
   }
 
   const width = Math.max(...results.map((r) => r.screen.length));
+  const checked = results.filter((r) => r.status !== -1);
   let ok = 0;
   for (const r of results) {
+    if (r.status === -1) {
+      console.log(`  ·  ${r.screen.padEnd(width)}  ${String(r.path).padEnd(34)} ${r.note}`);
+      continue;
+    }
     const good = r.status === 200 && r.authorised;
     if (good) ok += 1;
     const mark = good ? '✅' : r.status === 200 ? '⚠️ ' : '🔴';
@@ -136,9 +206,12 @@ async function main() {
     console.log(`  ${mark} ${r.screen.padEnd(width)}  ${String(r.path).padEnd(34)} ${state}  ${r.note}`);
   }
 
-  console.log(`\n  ${ok}/${results.length} answer and authorise correctly.`);
+  console.log(
+    `\n  ${ok}/${checked.length} answer and authorise correctly ` +
+      `(${results.length - checked.length} skipped).`,
+  );
   console.log('  A pass here is not a working screen — open it and look before enabling a flag.');
-  process.exit(ok === results.length ? 0 : 1);
+  process.exit(ok === checked.length ? 0 : 1);
 }
 
 main().catch((err) => {

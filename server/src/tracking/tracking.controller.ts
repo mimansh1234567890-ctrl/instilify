@@ -95,7 +95,7 @@ export class TrackingController {
   /**
    * `POST /api/tracking/links` — create a tracking link for a creator on a campaign.
    */
-  @Post('api/tracking/links')
+  @Post('tracking/links')
   @UseGuards(JwtAuthGuard)
   async createLink(
     @Req() req: any,
@@ -112,7 +112,7 @@ export class TrackingController {
    *
    * Brands see all creators' stats. Creators see only their own.
    */
-  @Get('api/tracking/campaigns/:id')
+  @Get('tracking/campaigns/:id')
   @UseGuards(JwtAuthGuard)
   async getCampaignAttribution(@Param('id') id: string, @Req() req: any) {
     return this.tracking.getCampaignAttribution(id, req.user.id);
@@ -121,7 +121,7 @@ export class TrackingController {
   /**
    * `GET /api/tracking/my-links` — a creator's own tracking links across all campaigns.
    */
-  @Get('api/tracking/my-links')
+  @Get('tracking/my-links')
   @UseGuards(JwtAuthGuard)
   async getMyLinks(@Req() req: any) {
     return this.tracking.getMyLinks(req.user.id);
@@ -130,7 +130,7 @@ export class TrackingController {
   /**
    * `DELETE /api/tracking/links/:id` — deactivate a tracking link.
    */
-  @Delete('api/tracking/links/:id')
+  @Delete('tracking/links/:id')
   @UseGuards(JwtAuthGuard)
   async deactivateLink(@Param('id') id: string, @Req() req: any) {
     await this.tracking.deactivateLink(id, req.user.id);
