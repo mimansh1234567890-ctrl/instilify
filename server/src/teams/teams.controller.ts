@@ -51,13 +51,13 @@ export class TeamsController {
   @ApiOperation({ summary: 'Update a member\'s role' })
   updateRole(@Req() req: any, @Param('id') id: string, @Body() body: UpdateRoleDto) {
     if (!req.user.orgId) throw new BadRequestException('Organization required');
-    return this.teams.updateRole(req.user.orgId, id, body.role);
+    return this.teams.updateRole(req.user.orgId, id, body.role, req.user.id);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Remove a member from the organization' })
   remove(@Req() req: any, @Param('id') id: string) {
     if (!req.user.orgId) throw new BadRequestException('Organization required');
-    return this.teams.removeMember(req.user.orgId, id);
+    return this.teams.removeMember(req.user.orgId, id, req.user.id);
   }
 }

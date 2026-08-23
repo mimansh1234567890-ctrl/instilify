@@ -233,9 +233,10 @@ describe('register', () => {
   // through every @Roles check, and staff decide disputes — so this was a
   // stranger granting themselves authority over escrowed money.
   it('refuses AGENCY until there is an agency product to sign up to', async () => {
-    // Not a security rule like ADMIN — Organization and OrgMember have no code
-    // behind them, and the app treats the role as onboarding-complete, so an
-    // agency signup skipped setup and landed somewhere with nothing in it.
+    // Not a security rule like ADMIN. The server side exists now — a BRAND
+    // account can create an organisation and run a team — but the app has no
+    // agency onboarding, so signing up as one lands in the brand product with
+    // a label nothing reads.
     const { service } = makeService({ user: null });
     await expect(
       service.register({

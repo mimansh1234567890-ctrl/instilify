@@ -1,9 +1,27 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { assertMayGrant, assertOutranks } from './org-roles';
 
 @Injectable()
 export class TeamsService {
   constructor(private prisma: PrismaService) {}
+
+  /**
+   * The acting member's own row, which is where their authority comes from.
+   *
+   * Read every time rather than trusted from the request: `orgId` on the token
+   * says which organisation somebody belongs to, never what they may do inside
+   * it. A caller who has been demoted between requests must be treated as
+   * demoted.
+   */
+  private async actor(orgId: string, userId: string) {
+    const member = await this.prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId, userId } },
+      select: { id: true, role: true },
+    });
+    if (!member) throw new ForbiddenException('You are not a member of this organisation');
+    return member;
+  }
 
   async listMembers(orgId: string) {
     return this.prisma.orgMember.findMany({
@@ -25,28 +43,58 @@ export class TeamsService {
   }
 
   async inviteMember(orgId: string, email: string, role: string, inviterId: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) throw new BadRequestException('User must have an account before being invited to a team');
+    const actor = await this.actor(orgId, inviterId);
+    assertMayGrant(actor.role, role);
+
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, orgId: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt) {
+      throw new BadRequestException('User must have an account before being invited to a team');
+    }
 
     const existing = await this.prisma.orgMember.findUnique({
       where: { orgId_userId: { orgId, userId: user.id } },
     });
     if (existing) throw new BadRequestException('User is already a team member');
 
-    return this.prisma.orgMember.create({
-      data: {
-        orgId,
-        userId: user.id,
-        role,
-        invitedBy: inviterId,
-      },
-      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
-    });
+    /**
+     * Somebody already in another organisation is refused rather than moved.
+     *
+     * `User.orgId` is what scopes their campaigns, CRM contacts and deals, so
+     * reassigning it here would silently hand one agency's pipeline to another.
+     * Leaving the first organisation is a decision for them to make.
+     */
+    if (user.orgId && user.orgId !== orgId) {
+      throw new BadRequestException('This person already belongs to another organisation');
+    }
+
+    /**
+     * The membership row and the pointer are written together.
+     *
+     * `OrgMember` records that they belong; `User.orgId` is what every
+     * org-scoped read actually uses. Creating one without the other produces a
+     * member who appears in the team list and cannot see anything.
+     */
+    const [member] = await this.prisma.$transaction([
+      this.prisma.orgMember.create({
+        data: { orgId, userId: user.id, role, invitedBy: inviterId },
+        include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+      }),
+      this.prisma.user.update({ where: { id: user.id }, data: { orgId } }),
+    ]);
+
+    return member;
   }
 
-  async updateRole(orgId: string, memberId: string, role: string) {
+  async updateRole(orgId: string, memberId: string, role: string, actorId: string) {
     const member = await this.prisma.orgMember.findUnique({ where: { id: memberId } });
     if (!member || member.orgId !== orgId) throw new NotFoundException('Member not found');
+
+    const actor = await this.actor(orgId, actorId);
+    assertOutranks(actor.role, member.role, 'change the role of');
+    assertMayGrant(actor.role, role);
 
     if (member.role === 'owner' && role !== 'owner') {
       const owners = await this.prisma.orgMember.count({ where: { orgId, role: 'owner' } });
@@ -59,16 +107,34 @@ export class TeamsService {
     });
   }
 
-  async removeMember(orgId: string, memberId: string) {
+  async removeMember(orgId: string, memberId: string, actorId: string) {
     const member = await this.prisma.orgMember.findUnique({ where: { id: memberId } });
     if (!member || member.orgId !== orgId) throw new NotFoundException('Member not found');
+
+    // Leaving is not the same as removing somebody, and does not need rank:
+    // nobody should need permission to stop being in an organisation. The
+    // last-owner guard below still applies, so an organisation cannot be
+    // abandoned without an owner.
+    if (member.userId !== actorId) {
+      const actor = await this.actor(orgId, actorId);
+      assertOutranks(actor.role, member.role, 'remove');
+    }
 
     if (member.role === 'owner') {
       const owners = await this.prisma.orgMember.count({ where: { orgId, role: 'owner' } });
       if (owners <= 1) throw new BadRequestException('Cannot remove the last owner');
     }
 
-    await this.prisma.orgMember.delete({ where: { id: memberId } });
+    await this.prisma.$transaction([
+      this.prisma.orgMember.delete({ where: { id: memberId } }),
+      // Otherwise the user keeps an `orgId` pointing at an organisation they
+      // are no longer a member of, and every org-scoped read would still be
+      // scoped to it.
+      this.prisma.user.updateMany({
+        where: { id: member.userId, orgId },
+        data: { orgId: null },
+      }),
+    ]);
     return { removed: true };
   }
 }

@@ -11,13 +11,18 @@ import { UserRole } from '@prisma/client';
  */
 /**
  * AGENCY is absent for a different reason than ADMIN: it is not dangerous, it
- * is unbuilt. `Organization` and `OrgMember` have no code behind them, there is
- * no agency UI, and the app's profile-completeness check returns true for the
- * role unconditionally — so an agency signup skipped onboarding and landed in a
- * product with nothing in it for them. Allowing a role the application cannot
- * serve is a worse first impression than not offering it.
+ * is unfinished. The server half now exists — organisations can be created,
+ * members invited and ranked, and every org-scoped read is wired to it — but a
+ * BRAND account reaches all of that already, so the role adds nothing a team
+ * cannot do today.
  *
- * Put it back when agency exists.
+ * What is still missing is the app: there is no agency onboarding and no screen
+ * anywhere that behaves differently for the role. Someone signing up as an
+ * agency would land in the brand product with a label nothing reads. Allowing a
+ * role the application cannot serve is a worse first impression than not
+ * offering it.
+ *
+ * Put it back when the app has somewhere for an agency to land.
  */
 export const REGISTERABLE_ROLES: UserRole[] = [UserRole.CREATOR, UserRole.BRAND];
 

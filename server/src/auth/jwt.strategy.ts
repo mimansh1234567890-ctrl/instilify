@@ -34,10 +34,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: { sub: string; email: string; role: string }) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, role: true, deletedAt: true },
+      select: { id: true, email: true, role: true, orgId: true, deletedAt: true },
     });
     if (!user || user.deletedAt) throw new UnauthorizedException();
 
-    return { id: user.id, email: user.email, role: user.role };
+    /**
+     * `orgId` rides along for the same reason as the role: it decides what an
+     * agency member can see, and reading it per request means removing somebody
+     * from an organisation takes effect immediately rather than whenever their
+     * access token happens to expire.
+     */
+    return { id: user.id, email: user.email, role: user.role, orgId: user.orgId };
   }
 }
