@@ -1,3 +1,4 @@
+import { PressableScale } from '@/components/motion';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyState } from '@/components/EmptyState';
 import { Ionicons } from '@expo/vector-icons';
@@ -5,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showToast } from '@/components/Toast';
 
 import { type CampaignStatus } from '@/constants/mockData';
@@ -51,16 +52,16 @@ export default function CampaignsScreen() {
           {/* The job, not the negotiation. A creator's work lived on one
               campaign screen at a time and only if they found the campaign, so
               "what is due next" had no answer anywhere. */}
-          <TouchableOpacity style={s.mineRow} onPress={() => router.push('/work')}>
+          <PressableScale style={s.mineRow} onPress={() => router.push('/work')}>
             <Ionicons name="briefcase-outline" size={16} color={palette.primary} />
             <Text style={s.mineText}>Your work</Text>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-          </TouchableOpacity>
-          <TouchableOpacity style={s.mineRow} onPress={() => router.push('/my-applications')}>
+          </PressableScale>
+          <PressableScale style={s.mineRow} onPress={() => router.push('/my-applications')}>
             <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
             <Text style={s.mineText}>Your applications and invitations</Text>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         </>
       )}
 
@@ -78,11 +79,11 @@ export default function CampaignsScreen() {
           style={s.searchInput}
         />
         {query.length > 0 ? (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+          <PressableScale onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={18} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         ) : (
-          <TouchableOpacity
+          <PressableScale
             style={s.filterBtn}
             accessibilityRole="button"
             accessibilityLabel="Advanced filters"
@@ -98,7 +99,7 @@ export default function CampaignsScreen() {
               })
             }>
             <Ionicons name="options" size={18} color={palette.primary} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
       </View>
 
@@ -107,9 +108,9 @@ export default function CampaignsScreen() {
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
           {FILTERS.map((f) => (
-            <TouchableOpacity key={f} onPress={() => setActive(f)} style={[s.chip, active === f && s.chipActive]}>
+            <PressableScale key={f} onPress={() => setActive(f)} style={[s.chip, active === f && s.chipActive]}>
               <Text style={[s.chipText, active === f && s.chipTextActive]}>{f}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
       </View>
@@ -123,14 +124,13 @@ export default function CampaignsScreen() {
         ListHeaderComponent={
           // Brands run campaigns; creators browse and apply. The server
           // returns 403 for the other case, so the button is not offered.
-          <TouchableOpacity
-            activeOpacity={0.8}
+          <PressableScale
             onPress={() => router.push(canRunCampaigns ? '/campaign-new' : '/campaign-marketplace')}>
             <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.createBtn}>
               <Ionicons name={canRunCampaigns ? 'add' : 'search'} size={22} color="#fff" />
               <Text style={s.createText}>{canRunCampaigns ? 'New Campaign' : 'Find Campaigns'}</Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         }
         ListEmptyComponent={
           <EmptyState
@@ -142,9 +142,8 @@ export default function CampaignsScreen() {
         renderItem={({ item }) => {
           const st = statusStyle[item.status] ?? statusStyle.Draft;
           return (
-            <TouchableOpacity
+            <PressableScale
               style={s.card}
-              activeOpacity={0.7}
               onPress={() =>
                 router.push({
                   pathname: '/campaign-detail',
@@ -180,7 +179,7 @@ export default function CampaignsScreen() {
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={palette.textDisabled} />
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           );
         }}
       />

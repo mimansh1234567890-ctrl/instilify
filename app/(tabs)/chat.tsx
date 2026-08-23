@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Appear, PressableScale } from '@/components/motion';
 import { initials, type Conversation } from '@/constants/mockData';
 import { palette } from '@/constants/theme';
 import { useChat } from '@/lib/chat';
@@ -31,7 +32,7 @@ export default function ChatScreen() {
   return (
     <View style={s.container}>
       {/* Search */}
-      <View style={s.searchBar}>
+      <Appear index={0} style={s.searchBar}>
         <Ionicons name="search" size={18} color={palette.textGhost} />
         <TextInput
           value={search}
@@ -44,11 +45,11 @@ export default function ChatScreen() {
           style={s.searchInput}
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+          <PressableScale onPress={() => setSearch('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={18} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
-      </View>
+      </Appear>
 
       <FlatList
         data={filtered}
@@ -64,7 +65,7 @@ export default function ChatScreen() {
               <Text style={s.onlineTitle}>ONLINE</Text>
               <View style={s.onlineRow}>
                 {online.map((c) => (
-                  <TouchableOpacity key={c.id} style={s.onlineItem} onPress={() => openThread(c)} activeOpacity={0.7}>
+                  <PressableScale key={c.id} style={s.onlineItem} onPress={() => openThread(c)}>
                     <LinearGradient colors={c.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.onlineAvatar}>
                       <Text style={s.onlineInitial}>{initials(c.name)}</Text>
                     </LinearGradient>
@@ -72,7 +73,7 @@ export default function ChatScreen() {
                     <Text style={s.onlineName} numberOfLines={1}>
                       {c.name.split(' ')[0]}
                     </Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 ))}
               </View>
             </View>
@@ -86,7 +87,7 @@ export default function ChatScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity style={s.convo} activeOpacity={0.6} onPress={() => openThread(item)}>
+          <PressableScale style={s.convo} onPress={() => openThread(item)}>
             <View style={s.avatarWrap}>
               <LinearGradient colors={item.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatar}>
                 <Text style={s.avatarInit}>{initials(item.name)}</Text>
@@ -109,7 +110,7 @@ export default function ChatScreen() {
                 <Text style={s.badgeText}>{item.unread}</Text>
               </View>
             )}
-          </TouchableOpacity>
+          </PressableScale>
         )}
       />
     </View>

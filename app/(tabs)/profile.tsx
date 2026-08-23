@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { Appear, PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { DEFAULT_BIO, useAuth } from '@/lib/auth';
@@ -200,7 +201,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView style={s.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 50 }}>
       {/* Profile Header */}
-      <Animated.View style={[s.header, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+      <Appear index={0} style={s.header}>
         <View style={s.avatarOuter}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarGrad}>
             <View style={s.avatarInner}>
@@ -228,21 +229,20 @@ export default function ProfileScreen() {
         </View>
 
         {/* Edit Profile Button */}
-        <TouchableOpacity
-          activeOpacity={0.8}
+        <PressableScale
           style={{ width: '100%', marginTop: 20 }}
           onPress={() => router.push('/edit-profile')}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.editBtn}>
             <Ionicons name="create-outline" size={18} color="#fff" />
             <Text style={s.editText}>Edit Profile</Text>
           </LinearGradient>
-        </TouchableOpacity>
-      </Animated.View>
+        </PressableScale>
+      </Appear>
 
       {/* Settings Menu */}
       <View style={s.menuCard}>
         {menu.map((item) => (
-          <TouchableOpacity key={item.label} style={s.menuItem} activeOpacity={0.6} onPress={item.onPress}>
+          <PressableScale key={item.label} style={s.menuItem} onPress={item.onPress}>
             <View style={[s.menuIcon, { backgroundColor: alpha(item.accent, 0.09) }]}>
               <Ionicons name={item.icon} size={20} color={item.accent} />
             </View>
@@ -253,7 +253,7 @@ export default function ProfileScreen() {
               </View>
             )}
             <Ionicons name="chevron-forward" size={16} color={palette.textDisabled} />
-          </TouchableOpacity>
+          </PressableScale>
         ))}
 
         {/* Instilify is dark-only by design, so the old "Dark Mode" switch had
@@ -296,10 +296,10 @@ export default function ProfileScreen() {
       </View>
 
       {/* Logout */}
-      <TouchableOpacity style={s.logoutBtn} activeOpacity={0.7} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); confirmSignOut(); }}>
+      <PressableScale style={s.logoutBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); confirmSignOut(); }}>
         <Ionicons name="log-out-outline" size={20} color={palette.danger} />
         <Text style={s.logoutText}>Log Out</Text>
-      </TouchableOpacity>
+      </PressableScale>
 
       <Text style={s.version}>Instilify v1.2.0 • Made with 💜</Text>
     </ScrollView>
