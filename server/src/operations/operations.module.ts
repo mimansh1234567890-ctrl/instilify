@@ -6,15 +6,15 @@ import { RefundsModule } from '../refunds/refunds.module';
 import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
 import { RestoreCheckService } from './restore-check.service';
+import { SwitchesModule } from './switches.module';
 import { SwitchesService } from './switches.service';
 import { RevenueService } from './revenue.service';
 import { StaffGuard } from './staff.guard';
 
 /** The control plane. Read models over what already exists, plus two retries. */
 @Module({
-  imports: [PaymentsModule, IntegrityModule, RefundsModule],
+  imports: [PaymentsModule, IntegrityModule, RefundsModule, SwitchesModule],
   controllers: [OperationsController],
-  providers: [OperationsService, RevenueService, RestoreCheckService, SwitchesService, StaffGuard],
-  exports: [SwitchesService],
+  providers: [OperationsService, RevenueService, RestoreCheckService, StaffGuard],
 })
 export class OperationsModule {}

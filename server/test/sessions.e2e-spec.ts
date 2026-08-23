@@ -43,14 +43,14 @@ describe('session management (e2e)', () => {
   describe('listing', () => {
     it('shows the session a sign-in created', async () => {
       const me = await signIn('sess-one@instilify.com');
-      const res = await http.get('/auth/sessions').set(auth(me.access)).expect(200);
+      const res = await http.post('/auth/sessions').set(auth(me.access)).send({}).expect(200);
       expect(res.body).toHaveLength(1);
       expect(res.body[0]).toMatchObject({ id: expect.any(String) });
     });
 
     it('never returns anything that could be used as a credential', async () => {
       const me = await signIn('sess-leak@instilify.com');
-      const res = await http.get('/auth/sessions').set(auth(me.access)).expect(200);
+      const res = await http.post('/auth/sessions').set(auth(me.access)).send({}).expect(200);
 
       const body = JSON.stringify(res.body);
       expect(body).not.toContain(me.refresh);
@@ -61,7 +61,7 @@ describe('session management (e2e)', () => {
 
     it('says it does not know rather than inventing device details', async () => {
       const me = await signIn('sess-unknown@instilify.com');
-      const res = await http.get('/auth/sessions').set(auth(me.access)).expect(200);
+      const res = await http.post('/auth/sessions').set(auth(me.access)).send({}).expect(200);
       // A plausible-looking device string would be a lie someone might act on.
       expect(res.body[0].device).toBeNull();
       expect(res.body[0].ipAddress).toBeNull();
@@ -71,8 +71,8 @@ describe('session management (e2e)', () => {
       const me = await signIn('sess-current@instilify.com');
       await signInAgain('sess-current@instilify.com');
 
-      const res = await http.get('/auth/sessions')
-        .query({ refreshToken: me.refresh }).set(auth(me.access)).expect(200);
+      const res = await http.post('/auth/sessions')
+        .set(auth(me.access)).send({ refreshToken: me.refresh }).expect(200);
 
       expect(res.body).toHaveLength(2);
       expect(res.body.filter((s: { current: boolean }) => s.current)).toHaveLength(1);
@@ -82,12 +82,12 @@ describe('session management (e2e)', () => {
       await signIn('sess-victim@instilify.com');
       const attacker = await signIn('sess-attacker@instilify.com');
 
-      const res = await http.get('/auth/sessions').set(auth(attacker.access)).expect(200);
+      const res = await http.post('/auth/sessions').set(auth(attacker.access)).expect(200);
       expect(res.body).toHaveLength(1);
     });
 
     it('requires a session to ask', async () => {
-      expect((await http.get('/auth/sessions')).status).toBe(401);
+      expect((await http.post('/auth/sessions')).status).toBe(401);
     });
   });
 
@@ -96,14 +96,14 @@ describe('session management (e2e)', () => {
       const first = await signIn('sess-revoke@instilify.com');
       const second = await signInAgain('sess-revoke@instilify.com');
 
-      const list = await http.get('/auth/sessions')
-        .query({ refreshToken: second.refresh }).set(auth(second.access)).expect(200);
+      const list = await http.post('/auth/sessions')
+        .set(auth(second.access)).send({ refreshToken: second.refresh }).expect(200);
       const other = list.body.find((s: { current: boolean }) => !s.current);
 
       await http.post(`/auth/sessions/${other.id}/revoke`).set(auth(second.access)).expect(200);
 
       // The whole point: the credential stops working.
-      await http.post('/auth/refresh').send({ refreshToken: first.refresh }).expect(401);
+      await http.post('/auth/refresh').send({ refreshToken: first.refresh }).send({}).expect(401);
       // And the surviving one still does.
       await http.post('/auth/refresh').send({ refreshToken: second.refresh }).expect(200);
     });
@@ -112,7 +112,7 @@ describe('session management (e2e)', () => {
       const victim = await signIn('sess-target@instilify.com');
       const attacker = await signIn('sess-thief@instilify.com');
 
-      const victimSessions = await http.get('/auth/sessions').set(auth(victim.access)).expect(200);
+      const victimSessions = await http.post('/auth/sessions').set(auth(victim.access)).expect(200);
       const victimSessionId = victimSessions.body[0].id;
 
       // Not found rather than forbidden: the response must not confirm that
@@ -139,8 +139,8 @@ describe('session management (e2e)', () => {
         .set(auth(third.access)).send({ refreshToken: third.refresh }).expect(200);
       expect(res.body.revoked).toBe(2);
 
-      await http.post('/auth/refresh').send({ refreshToken: first.refresh }).expect(401);
-      await http.post('/auth/refresh').send({ refreshToken: second.refresh }).expect(401);
+      await http.post('/auth/refresh').send({ refreshToken: first.refresh }).send({}).expect(401);
+      await http.post('/auth/refresh').send({ refreshToken: second.refresh }).send({}).expect(401);
       await http.post('/auth/refresh').send({ refreshToken: third.refresh }).expect(200);
     });
 
@@ -161,8 +161,8 @@ describe('session management (e2e)', () => {
       const b = await signInAgain('sess-reason-a@instilify.com');
       const c = await signInAgain('sess-reason-a@instilify.com');
 
-      const list = await http.get('/auth/sessions')
-        .query({ refreshToken: c.refresh }).set(auth(c.access)).expect(200);
+      const list = await http.post('/auth/sessions')
+        .set(auth(c.access)).send({ refreshToken: c.refresh }).expect(200);
       const target = list.body.find((s: { current: boolean }) => !s.current);
       await http.post(`/auth/sessions/${target.id}/revoke`).set(auth(c.access)).expect(200);
 
@@ -184,10 +184,10 @@ describe('session management (e2e)', () => {
       const me = await signIn('sess-reason-b@instilify.com');
       const other = await signInAgain('sess-reason-b@instilify.com');
 
-      const list = await http.get('/auth/sessions')
-        .query({ refreshToken: other.refresh }).set(auth(other.access)).expect(200);
+      const list = await http.post('/auth/sessions')
+        .set(auth(other.access)).send({ refreshToken: other.refresh }).expect(200);
       const target = list.body.find((s: { current: boolean }) => !s.current);
-      await http.post(`/auth/sessions/${target.id}/revoke`).set(auth(other.access)).expect(200);
+      await http.post(`/auth/sessions/${target.id}/revoke`).set(auth(other.access)).send({}).expect(200);
 
       const row = await prisma.refreshToken.findUnique({ where: { id: target.id } });
       expect(row!.revokedReason).toBe('USER_REVOKED');
@@ -199,7 +199,7 @@ describe('session management (e2e)', () => {
       await http.post('/auth/refresh').send({ refreshToken: me.refresh }).expect(200);
 
       // Replay detection must survive the new distinction untouched.
-      await http.post('/auth/refresh').send({ refreshToken: me.refresh }).expect(401);
+      await http.post('/auth/refresh').send({ refreshToken: me.refresh }).send({}).expect(401);
 
       const live = await prisma.refreshToken.count({
         where: { user: { email: 'sess-reason-c@instilify.com' }, revokedAt: null },
@@ -214,8 +214,8 @@ describe('session management (e2e)', () => {
 
     it('never lets a client choose the reason', async () => {
       const me = await signIn('sess-reason-d@instilify.com');
-      const list = await http.get('/auth/sessions')
-        .query({ refreshToken: me.refresh }).set(auth(me.access)).expect(200);
+      const list = await http.post('/auth/sessions')
+        .set(auth(me.access)).send({ refreshToken: me.refresh }).expect(200);
 
       // Whatever the body says, the server assigns the reason.
       await http.post(`/auth/sessions/${list.body[0].id}/revoke`)
@@ -234,8 +234,8 @@ describe('session management (e2e)', () => {
 
       // Presenting the rotated-away token is a copy being replayed, and that
       // must still end every session for the user.
-      await http.post('/auth/refresh').send({ refreshToken: me.refresh }).expect(401);
-      await http.post('/auth/refresh').send({ refreshToken: rotated.body.refreshToken }).expect(401);
+      await http.post('/auth/refresh').send({ refreshToken: me.refresh }).send({}).expect(401);
+      await http.post('/auth/refresh').send({ refreshToken: rotated.body.refreshToken }).send({}).expect(401);
 
       const live = await prisma.refreshToken.count({
         where: { user: { email: 'sess-replay@instilify.com' }, revokedAt: null },
