@@ -87,26 +87,63 @@ async function concurrentBenchmark(concurrency: number) {
   console.log(`  Throughput:  ${Math.round((concurrency / totalMs) * 1000)} req/s`);
 }
 
+/**
+ * Whether an account can be ground down by guessing.
+ *
+ * ── What this used to measure ──────────────────────────────────────────
+ *
+ * Thirty attempts against thirty different addresses, counting 429s. Both
+ * halves were wrong. Per-account lockout triggers on repeated failures against
+ * *one* account, so one attempt each against thirty could never fire it. And
+ * the lockout answers 401, deliberately — 429 would tell an attacker they had
+ * found a real account worth locking, which is the enumeration leak the whole
+ * path exists to avoid.
+ *
+ * So it reported "Not triggered" against a defence that was working, which is
+ * worse than not testing it: an operator reading that output would go looking
+ * for a bug that is not there, or ship believing they have no protection.
+ *
+ * What is observable is the outcome: after enough wrong guesses, the *correct*
+ * password stops working too.
+ */
 async function loginStressTest() {
   console.log(`\n═══════════════════════════════════════════`);
-  console.log(`  LOGIN STRESS TEST (Rate Limit Check)`);
+  console.log(`  LOGIN LOCKOUT CHECK`);
   console.log(`═══════════════════════════════════════════\n`);
 
-  const attempts = 30;
-  let rateLimited = 0;
+  const email = `loadtest-${Date.now()}@instilify.invalid`;
+  const password = 'password123';
 
-  for (let i = 0; i < attempts; i++) {
-    const r = await request('POST', '/auth/login', {
-      email: `stress${i}@test.com`,
-      password: 'wrongpassword',
-    });
-    results.push(r);
-    if (r.status === 429) rateLimited++;
+  const registered = await request('POST', '/auth/register', {
+    name: 'load', email, password, role: 'CREATOR',
+  });
+  results.push(registered);
+
+  if (registered.status !== 201) {
+    console.log(`  Could not create an account (${registered.status}) — skipping.`);
+    console.log(`  This check needs a writable database, not just a reachable API.`);
+    return;
   }
 
-  console.log(`  Total Attempts: ${attempts}`);
-  console.log(`  Rate Limited (429): ${rateLimited}`);
-  console.log(`  Rate Limiter Working: ${rateLimited > 0 ? '✅ YES' : '⚠️  Not triggered (increase attempts or lower limit)'}`);
+  const attempts = 12; // The threshold is ten; two past it.
+  let refused = 0;
+  for (let i = 0; i < attempts; i++) {
+    const r = await request('POST', '/auth/login', { email, password: 'wrong-password' });
+    results.push(r);
+    if (r.status === 401) refused++;
+  }
+
+  // The assertion: the right password, on a locked account.
+  const afterLock = await request('POST', '/auth/login', { email, password });
+  results.push(afterLock);
+  const lockedOut = afterLock.status === 401;
+
+  console.log(`  Wrong-password attempts: ${attempts} (refused: ${refused})`);
+  console.log(`  Correct password afterwards: ${afterLock.status}`);
+  console.log(`  Per-account lockout: ${lockedOut ? '✅ holding' : '❌ NOT holding — the account is still reachable by guessing'}`);
+  if (lockedOut) {
+    console.log(`  Answers 401, not 429, so a locked account is indistinguishable from a wrong password.`);
+  }
 }
 
 function printSummary() {
