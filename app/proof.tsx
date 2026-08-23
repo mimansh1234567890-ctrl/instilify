@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, Share, ActivityIndicator,
+  View, Text, ScrollView, StyleSheet, RefreshControl, Share, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
+import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 import { EmptyState } from '@/components/EmptyState';
 import { api, type EarningsProof } from '@/lib/api';
@@ -123,9 +124,9 @@ export default function ProofScreen() {
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
+        <PressableScale onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Your record</Text>
         <View style={{ width: 24 }} />
       </View>
@@ -159,9 +160,8 @@ export default function ProofScreen() {
 
         {/* The public card. Already live; simply never reachable until now. */}
         {user?.handle ? (
-          <TouchableOpacity
+          <PressableScale
             style={s.cardRow}
-            activeOpacity={0.85}
             onPress={() => Share.share({ message: api.publicUrl(`/c/${user.handle}`) })}
             accessibilityRole="button"
             accessibilityLabel="Share your public creator card"
@@ -174,7 +174,7 @@ export default function ProofScreen() {
               <Text style={s.cardSub}>instilify.com/c/{user.handle} — opens without a login</Text>
             </View>
             <Ionicons name="share-outline" size={18} color={palette.textDim} />
-          </TouchableOpacity>
+          </PressableScale>
         ) : null}
 
         <View style={s.sectionHead}>
@@ -186,9 +186,9 @@ export default function ProofScreen() {
           <View style={s.errorBox}>
             <Ionicons name="alert-circle-outline" size={18} color={palette.danger} />
             <Text style={s.errorText}>{error}</Text>
-            <TouchableOpacity onPress={load} accessibilityRole="button">
+            <PressableScale onPress={load} accessibilityRole="button">
               <Text style={s.retry}>Retry</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         ) : proofs === null ? (
           <View style={s.loading}>
@@ -210,11 +210,10 @@ export default function ProofScreen() {
           rather than a date picker. A period that has not closed can still
           change, and a proof that can change is not one.
         */}
-        <TouchableOpacity
+        <PressableScale
           style={[s.issue, issuing && s.issueBusy]}
           onPress={issue}
           disabled={issuing}
-          activeOpacity={0.9}
           accessibilityRole="button"
           accessibilityLabel={`Issue a proof for ${monthLabel(lastMonth().start)}`}
         >
@@ -226,7 +225,7 @@ export default function ProofScreen() {
               <Text style={s.issueText}>Issue proof for {monthLabel(lastMonth().start)}</Text>
             </>
           )}
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.issueNote}>
           Covers a closed month only. Issuing the same month twice returns the document you already have.
         </Text>
@@ -273,14 +272,14 @@ function ProofRow({
 
       {!revoked ? (
         <View style={s.proofActions}>
-          <TouchableOpacity style={s.action} onPress={() => onShare(proof)} accessibilityRole="button">
+          <PressableScale style={s.action} onPress={() => onShare(proof)} accessibilityRole="button">
             <Ionicons name="share-outline" size={15} color={palette.primaryLight} />
             <Text style={s.actionText}>Share link</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={s.action} onPress={() => onRevoke(proof)} accessibilityRole="button">
+          </PressableScale>
+          <PressableScale style={s.action} onPress={() => onRevoke(proof)} accessibilityRole="button">
             <Ionicons name="close-circle-outline" size={15} color={palette.textDim} />
             <Text style={[s.actionText, { color: palette.textDim }]}>Withdraw</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       ) : (
         <Text style={s.revokedNote}>

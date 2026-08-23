@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert
+  View, Text, ScrollView, StyleSheet, ActivityIndicator, Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import * as Clipboard from 'expo-clipboard';
@@ -61,9 +62,9 @@ export default function TrackingLinksScreen() {
     <SafeAreaView style={s.safeArea} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
+        <PressableScale style={s.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>My Tracking Links</Text>
         <View style={{ width: 40 }} />
       </View>
@@ -91,9 +92,9 @@ export default function TrackingLinksScreen() {
                   {!link.active && <Text style={s.inactiveBadge}>INACTIVE</Text>}
                 </View>
                 {link.active && (
-                  <TouchableOpacity onPress={() => handleDeactivate(link.id)} style={s.deactivateBtn}>
+                  <PressableScale onPress={() => handleDeactivate(link.id)} style={s.deactivateBtn}>
                     <Ionicons name="close-circle-outline" size={20} color={palette.textMuted} />
-                  </TouchableOpacity>
+                  </PressableScale>
                 )}
               </View>
 
@@ -114,14 +115,14 @@ export default function TrackingLinksScreen() {
                 </View>
               </View>
 
-              <TouchableOpacity 
+              <PressableScale 
                 style={[s.copyBtn, !link.active && { opacity: 0.5 }]} 
                 onPress={() => handleCopy(link.shortCode)}
                 disabled={!link.active}
               >
                 <Ionicons name="copy-outline" size={18} color="#fff" />
                 <Text style={s.copyBtnText}>Copy Shortlink</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           ))
         )}

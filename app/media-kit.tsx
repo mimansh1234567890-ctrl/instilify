@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 
 /**
@@ -50,9 +51,9 @@ export default function MediaKitScreen() {
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
+        <PressableScale onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Media kit</Text>
         <View style={{ width: 24 }} />
       </View>
@@ -77,10 +78,9 @@ export default function MediaKitScreen() {
           and unlike a media kit every figure on it was witnessed by this
           platform while money moved.
         */}
-        <TouchableOpacity
+        <PressableScale
           style={s.card}
           onPress={() => router.push('/proof')}
-          activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Open your record, which you can send to a brand"
         >
@@ -95,17 +95,16 @@ export default function MediaKitScreen() {
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={palette.textDim} />
-        </TouchableOpacity>
+        </PressableScale>
 
-        <TouchableOpacity
+        <PressableScale
           style={s.secondary}
           onPress={() => router.push('/creator-score')}
-          activeOpacity={0.85}
           accessibilityRole="button"
         >
           <Text style={s.secondaryText}>See what moves your score</Text>
           <Ionicons name="chevron-forward" size={15} color={palette.textDim} />
-        </TouchableOpacity>
+        </PressableScale>
 
         <Text style={s.footer}>
           When social verification is built, this page becomes a media kit whose numbers come from

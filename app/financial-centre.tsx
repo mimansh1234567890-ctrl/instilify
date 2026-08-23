@@ -6,14 +6,13 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+  Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Share } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -74,9 +73,9 @@ export default function FinancialCentreScreen() {
       <View style={[s.container, s.centre, { padding: 32 }]}>
         <Ionicons name="cloud-offline-outline" size={30} color={palette.amber} />
         <Text style={s.errorText}>{error}</Text>
-        <TouchableOpacity onPress={load} style={s.ghostBtn}>
+        <PressableScale onPress={load} style={s.ghostBtn}>
           <Text style={s.ghostBtnText}>Try again</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     );
   }
@@ -116,10 +115,10 @@ function CreatorView({ data, router }: { data: any; router: ReturnType<typeof us
         <Text style={s.heroLabel}>Available to withdraw</Text>
         <Text style={s.heroAmount}>{money(rupees(data.available))}</Text>
         {!data.payoutReady && (
-          <TouchableOpacity style={s.warnRow} onPress={() => router.push('/payout-account')}>
+          <PressableScale style={s.warnRow} onPress={() => router.push('/payout-account')}>
             <Ionicons name="alert-circle-outline" size={16} color={palette.amber} />
             <Text style={s.warnText}>Add a payout account before you can withdraw</Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
       </View>
 

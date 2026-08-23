@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput,
+  View, Text, ScrollView, StyleSheet, Dimensions, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
 import { api } from '@/lib/api';
@@ -57,24 +58,24 @@ function RateCardScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Rate Card</Text>
-        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
+        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
           <Ionicons name="share-outline" size={18} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Toggle */}
         <View style={s.toggleRow}>
-          <TouchableOpacity onPress={() => setView('individual')} style={[s.toggleBtn, view === 'individual' && s.toggleBtnActive]}>
+          <PressableScale onPress={() => setView('individual')} style={[s.toggleBtn, view === 'individual' && s.toggleBtnActive]}>
             <Text style={[s.toggleText, view === 'individual' && s.toggleTextActive]}>Individual</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setView('packages')} style={[s.toggleBtn, view === 'packages' && s.toggleBtnActive]}>
+          </PressableScale>
+          <PressableScale onPress={() => setView('packages')} style={[s.toggleBtn, view === 'packages' && s.toggleBtnActive]}>
             <Text style={[s.toggleText, view === 'packages' && s.toggleTextActive]}>Packages</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {view === 'individual' ? (
@@ -151,11 +152,11 @@ function RateCardScreenContent() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity onPress={() => showToast('success', 'Saved', 'Rate card updated.')} style={s.bookBtn}>
+                <PressableScale onPress={() => showToast('success', 'Saved', 'Rate card updated.')} style={s.bookBtn}>
                   <LinearGradient colors={i === 1 ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bookBtnGrad}>
                     <Text style={[s.bookBtnText, i !== 1 && { color: palette.textDim }]}>{pkg.price === 'Custom' ? 'Contact' : 'Book Now'}</Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </PressableScale>
               </View>
             ))}
           </View>

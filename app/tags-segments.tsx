@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -36,7 +37,7 @@ function TagsSegmentsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Tags & Segments</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -53,30 +54,30 @@ function TagsSegmentsScreenContent() {
         {/* Tags Section */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Tags</Text>
-          <TouchableOpacity onPress={() => showToast('info', 'Tags', 'Tag creation coming in the next update.')}><Text style={s.addText}>+ Add New</Text></TouchableOpacity>
+          <PressableScale onPress={() => showToast('info', 'Tags', 'Tag creation coming in the next update.')}><Text style={s.addText}>+ Add New</Text></PressableScale>
         </View>
         
         <View style={s.tagsGrid}>
           {tags.map((tag: any) => (
-            <TouchableOpacity onPress={() => router.push('/contacts')} key={tag.id} style={s.tagCard}>
+            <PressableScale onPress={() => router.push('/contacts')} key={tag.id} style={s.tagCard}>
               <View style={[s.tagDot, { backgroundColor: tag.color || palette.primary }]} />
               <Text style={s.tagName}>{tag.name}</Text>
               <View style={s.tagCountBadge}>
                 <Text style={s.tagCountText}>{tag.count}</Text>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
         {/* Segments Section */}
         <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
           <Text style={s.sectionTitle}>Smart Segments</Text>
-          <TouchableOpacity onPress={() => showToast('info', 'Segments', 'Segment creation coming in the next update.')}><Text style={s.addText}>+ Create Segment</Text></TouchableOpacity>
+          <PressableScale onPress={() => showToast('info', 'Segments', 'Segment creation coming in the next update.')}><Text style={s.addText}>+ Create Segment</Text></PressableScale>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {segments.map((seg: any) => (
-            <TouchableOpacity onPress={() => router.push('/contacts')} key={seg.id} style={s.segmentCard}>
+            <PressableScale onPress={() => router.push('/contacts')} key={seg.id} style={s.segmentCard}>
               <View style={s.segTop}>
                 <View style={s.segIconWrap}>
                   <Ionicons name="funnel-outline" size={16} color={palette.primary} />
@@ -85,15 +86,15 @@ function TagsSegmentsScreenContent() {
                   <Text style={s.segName}>{seg.name}</Text>
                   <Text style={s.segDesc}>{seg.desc}</Text>
                 </View>
-                <TouchableOpacity onPress={() => showToast('info', 'Options', 'Segment editing coming in the next update.')}>
+                <PressableScale onPress={() => showToast('info', 'Options', 'Segment editing coming in the next update.')}>
                   <Ionicons name="ellipsis-horizontal" size={18} color={palette.textDim} />
-                </TouchableOpacity>
+                </PressableScale>
               </View>
               <View style={s.segBottom}>
                 <Text style={s.segContactCount}>{seg.contactCount} contacts</Text>
                 <Text style={s.segLastUsed}>Last used {seg.lastUsed}</Text>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       </ScrollView>

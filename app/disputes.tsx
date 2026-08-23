@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -89,9 +90,9 @@ export default function DisputesScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Disputes</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -142,14 +143,14 @@ export default function DisputesScreen() {
                 </View>
               )}
 
-              <TouchableOpacity onPress={() => toggleHistory(d.id)} activeOpacity={0.7} style={s.historyToggle}>
+              <PressableScale onPress={() => toggleHistory(d.id)} style={s.historyToggle}>
                 <Ionicons
                   name={openHistory === d.id ? 'chevron-up' : 'chevron-down'}
                   size={14}
                   color={palette.textDim}
                 />
                 <Text style={s.historyToggleText}>History</Text>
-              </TouchableOpacity>
+              </PressableScale>
 
               {openHistory === d.id && (
                 <View style={s.historyBox}>
@@ -168,15 +169,14 @@ export default function DisputesScreen() {
               )}
 
               {iFiled && d.status === WITHDRAWABLE && (
-                <TouchableOpacity
+                <PressableScale
                   onPress={() => withdraw(d)}
                   disabled={busyId === d.id}
-                  activeOpacity={0.85}
                   style={s.withdrawBtn}>
                   <Text style={s.withdrawText}>
                     {busyId === d.id ? 'Withdrawing…' : 'Withdraw — releases the escrow'}
                   </Text>
-                </TouchableOpacity>
+                </PressableScale>
               )}
             </View>
           );

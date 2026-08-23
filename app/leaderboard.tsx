@@ -1,10 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 
@@ -64,7 +65,7 @@ function LeaderboardScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Leaderboard</Text>
         <View style={s.backBtn} />
       </View>
@@ -73,10 +74,10 @@ function LeaderboardScreenContent() {
         {/* Categories */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, marginBottom: spacing.xl }}>
           {categories.map(c => (
-            <TouchableOpacity key={c.key} onPress={() => setCategory(c.key)} style={[s.catChip, category === c.key && s.catChipActive]}>
+            <PressableScale key={c.key} onPress={() => setCategory(c.key)} style={[s.catChip, category === c.key && s.catChipActive]}>
               <Ionicons name={c.icon as any} size={14} color={category === c.key ? palette.primary : palette.textDim} />
               <Text style={[s.catText, category === c.key && { color: palette.primary }]}>{c.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 

@@ -9,12 +9,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { type CampaignStatus } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useCampaigns, type CampaignDeliverable } from '@/lib/campaigns';
@@ -146,14 +145,14 @@ export default function NewCampaignScreen() {
         </View>
       )}
       <View style={[s.header, { paddingTop: prefill.rebookCreatorName ? 8 : insets.top + 10 }]}>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => router.back()}
           style={s.backBtn}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>New Campaign</Text>
         <View style={s.backBtn} />
       </View>
@@ -169,12 +168,12 @@ export default function NewCampaignScreen() {
           <Field label="Start from a brief">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {templates.map((t) => (
-                <TouchableOpacity
+                <PressableScale
                   key={t.id}
                   onPress={() => applyTemplate(t)}
                   style={[s.chip, templateId === t.id && s.chipOn]}>
                   <Text style={[s.chipText, templateId === t.id && s.chipTextOn]}>{t.label}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </ScrollView>
           </Field>
@@ -247,7 +246,7 @@ export default function NewCampaignScreen() {
             {PLATFORMS.map((p) => {
               const on = platforms.includes(p.value);
               return (
-                <TouchableOpacity
+                <PressableScale
                   key={p.value}
                   onPress={() => {
                     Haptics.selectionAsync();
@@ -257,7 +256,7 @@ export default function NewCampaignScreen() {
                   }}
                   style={[s.chip, on && s.chipOn]}>
                   <Text style={[s.chipText, on && s.chipTextOn]}>{p.label}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
           </View>
@@ -280,26 +279,25 @@ export default function NewCampaignScreen() {
                 keyboardType="number-pad"
                 style={[s.input, { width: 58, textAlign: 'center' }]}
               />
-              <TouchableOpacity onPress={() => removeDeliverable(i)} hitSlop={8}>
+              <PressableScale onPress={() => removeDeliverable(i)} hitSlop={8}>
                 <Ionicons name="close-circle" size={20} color={palette.textDim} />
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           ))}
-          <TouchableOpacity onPress={addDeliverable} style={s.addDeliv}>
+          <PressableScale onPress={addDeliverable} style={s.addDeliv}>
             <Ionicons name="add" size={16} color={palette.primary} />
             <Text style={s.addDelivText}>Add a deliverable</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </Field>
 
         <View style={s.statusRow}>
           {STATUSES.map((st) => (
-            <TouchableOpacity
+            <PressableScale
               key={st}
               onPress={() => setStatus(st)}
-              style={[s.statusChip, status === st && s.statusChipActive]}
-              activeOpacity={0.7}>
+              style={[s.statusChip, status === st && s.statusChipActive]}>
               <Text style={[s.statusText, status === st && s.statusTextActive]}>{st}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
@@ -310,12 +308,12 @@ export default function NewCampaignScreen() {
           </View>
         )}
 
-        <TouchableOpacity onPress={submit} activeOpacity={0.85} style={{ marginTop: 24 }}>
+        <PressableScale onPress={submit} style={{ marginTop: 24 }}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.submitBtn}>
             <Ionicons name="rocket-outline" size={19} color="#fff" />
             <Text style={s.submitText}>Create Campaign</Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </KeyboardAvoidingView>
   );

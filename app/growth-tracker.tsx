@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
 import { api } from '@/lib/api';
@@ -50,9 +51,9 @@ function GrowthTrackerScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Growth Tracker</Text>
-        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}><Ionicons name="share-social-outline" size={20} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}><Ionicons name="share-social-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

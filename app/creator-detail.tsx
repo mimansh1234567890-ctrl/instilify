@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { PressableScale } from '@/components/motion';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
@@ -114,12 +115,12 @@ export default function CreatorDetailScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator">
+        </PressableScale>
+        <PressableScale onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator">
           <Ionicons name="bookmark-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -163,7 +164,7 @@ export default function CreatorDetailScreen() {
               server-side either way; this is about not offering an action that
               cannot work. */}
           {canInvite && creator.id !== user?.id ? (
-            <TouchableOpacity
+            <PressableScale
               onPress={() =>
                 router.push({
                   pathname: '/send-proposal',
@@ -175,11 +176,11 @@ export default function CreatorDetailScreen() {
                 <Ionicons name="send" size={16} color="#fff" />
                 <Text style={s.primaryBtnText}>Send Proposal</Text>
               </LinearGradient>
-            </TouchableOpacity>
+            </PressableScale>
           ) : null}
-          <TouchableOpacity onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]}>
+          <PressableScale onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]}>
             <Ionicons name="chatbubble-outline" size={18} color={palette.primary} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {/* Platforms */}
@@ -216,11 +217,11 @@ export default function CreatorDetailScreen() {
             <View style={s.repHead}>
               <Text style={s.sectionTitle}>Track record</Text>
               {rep.rated && (
-                <TouchableOpacity
+                <PressableScale
                   onPress={() => router.push({ pathname: '/creator-score', params: { userId: creator.id } })}
                   hitSlop={6}>
                   <Text style={s.repScore}>{rep.score}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               )}
             </View>
 

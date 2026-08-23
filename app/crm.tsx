@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
   Dimensions, FlatList, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
@@ -62,8 +63,7 @@ function ContactRow({ contact }: { contact: Contact }) {
   const router = useRouter();
   const stage = stageConfig[contact.stage];
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
+    <PressableScale
       style={s.contactCard}
       onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
       {/* Avatar */}
@@ -94,7 +94,7 @@ function ContactRow({ contact }: { contact: Contact }) {
         <Text style={s.contactValue}>{money(contact.value)}</Text>
         <Text style={s.contactTime}>{contact.lastContact}</Text>
       </View>
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
@@ -150,15 +150,15 @@ function CRMScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>CRM</Text>
-        <TouchableOpacity onPress={() => router.push('/deal-tracker')} style={s.addBtn}>
+        <PressableScale onPress={() => router.push('/deal-tracker')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="person-add" size={18} color="#fff" />
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Pipeline Total */}
@@ -180,9 +180,9 @@ function CRMScreenContent() {
           placeholderTextColor={palette.textGhost}
           style={s.searchInput}
         />
-        <TouchableOpacity onPress={() => router.push('/tags-segments')}>
+        <PressableScale onPress={() => router.push('/tags-segments')}>
           <Ionicons name="filter" size={18} color={palette.textDim} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Contacts */}

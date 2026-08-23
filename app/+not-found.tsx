@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette } from '@/constants/theme';
 
 export default function NotFoundScreen() {
@@ -16,12 +17,12 @@ export default function NotFoundScreen() {
       <Text style={s.title}>Screen not found</Text>
       <Text style={s.sub}>That link doesn&apos;t point anywhere in Instilify.</Text>
 
-      <TouchableOpacity activeOpacity={0.85} onPress={() => router.replace('/(tabs)')} style={{ marginTop: 26 }}>
+      <PressableScale onPress={() => router.replace('/(tabs)')} style={{ marginTop: 26 }}>
         <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.btn}>
           <Ionicons name="home" size={18} color="#fff" />
           <Text style={s.btnText}>Back to Home</Text>
         </LinearGradient>
-      </TouchableOpacity>
+      </PressableScale>
     </View>
   );
 }

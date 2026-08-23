@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText } from '@/lib/actions';
 import { api } from '@/lib/api';
@@ -36,14 +37,14 @@ function OutreachTemplatesScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Email Templates</Text>
         <View style={{ width: 36 }} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* AI Generator CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')} style={s.aiCtaCard}>
+        <PressableScale onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')} style={s.aiCtaCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCtaGrad}>
             <Ionicons name="sparkles" size={24} color="#fff" />
             <View style={{ flex: 1 }}>
@@ -52,12 +53,12 @@ function OutreachTemplatesScreenContent() {
             </View>
             <Ionicons name="arrow-forward" size={20} color="#fff" />
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
 
         {/* Templates List */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Saved Templates</Text>
-          <TouchableOpacity onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')}><Text style={s.addText}>+ Create Manual</Text></TouchableOpacity>
+          <PressableScale onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')}><Text style={s.addText}>+ Create Manual</Text></PressableScale>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
@@ -66,7 +67,7 @@ function OutreachTemplatesScreenContent() {
               <View style={s.tempHeader}>
                 <View style={s.tempIcon}><Ionicons name="mail" size={16} color={palette.primary} /></View>
                 <Text style={s.tempName}>{t.name}</Text>
-                <TouchableOpacity onPress={() => copyText('Instilify')}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></TouchableOpacity>
+                <PressableScale onPress={() => copyText('Instilify')}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
               </View>
               <View style={s.tempBody}>
                 <Text style={s.subjLabel}>Subject</Text>

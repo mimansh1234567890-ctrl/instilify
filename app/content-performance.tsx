@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '@/lib/api';
@@ -44,9 +45,9 @@ function ContentPerformanceScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Content Performance</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Filters', 'Content filters coming in the next update.')} style={s.backBtn}><Ionicons name="filter-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => showToast('info', 'Filters', 'Content filters coming in the next update.')} style={s.backBtn}><Ionicons name="filter-outline" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

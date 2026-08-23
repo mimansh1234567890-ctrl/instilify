@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator,
+  View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -121,9 +122,9 @@ export default function ResolutionScreen() {
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
+        <PressableScale onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Deal resolution</Text>
         <View style={{ width: 24 }} />
       </View>
@@ -132,9 +133,9 @@ export default function ResolutionScreen() {
         <View style={s.centre}>
           <Ionicons name="alert-circle-outline" size={26} color={palette.danger} />
           <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={load} style={s.retryBtn} accessibilityRole="button">
+          <PressableScale onPress={load} style={s.retryBtn} accessibilityRole="button">
             <Text style={s.retry}>Try again</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       ) : !escrow || cancellations === null ? (
         <View style={s.centre}>
@@ -294,14 +295,14 @@ function Actions({
     return (
       <View style={s.actions}>
         <Text style={s.actionsNote}>You proposed this. The other side has not answered yet.</Text>
-        <TouchableOpacity
+        <PressableScale
           style={s.secondaryBtn}
           disabled={acting}
           onPress={() => onRespond(latest.id, 'withdraw')}
           accessibilityRole="button"
         >
           <Text style={s.secondaryBtnText}>Withdraw the proposal</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     );
   }
@@ -311,7 +312,7 @@ function Actions({
       <Text style={s.actionsNote}>
         {state === 'awaiting-you' ? 'The other side proposed ending this deal.' : ''}
       </Text>
-      <TouchableOpacity
+      <PressableScale
         style={[s.primaryBtn, acting && s.busy]}
         disabled={acting}
         onPress={() => onRespond(latest.id, 'accept')}
@@ -321,15 +322,15 @@ function Actions({
         {acting ? <ActivityIndicator color={palette.text} /> : (
           <Text style={s.primaryBtnText}>Agree to these terms</Text>
         )}
-      </TouchableOpacity>
-      <TouchableOpacity
+      </PressableScale>
+      <PressableScale
         style={s.secondaryBtn}
         disabled={acting}
         onPress={() => onRespond(latest.id, 'reject')}
         accessibilityRole="button"
       >
         <Text style={s.secondaryBtnText}>Decline — keep the deal running</Text>
-      </TouchableOpacity>
+      </PressableScale>
     </View>
   );
 }

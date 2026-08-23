@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -45,9 +46,9 @@ function TaxCenterScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Tax Center</Text>
-        <TouchableOpacity onPress={() => router.push('/help-center')} style={s.backBtn}><Ionicons name="help-circle-outline" size={18} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.push('/help-center')} style={s.backBtn}><Ionicons name="help-circle-outline" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -92,7 +93,7 @@ function TaxCenterScreenContent() {
         <Text style={s.sectionTitle}>Documents & Certificates</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {documents.map((doc: any, i: number) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Document', 'Document download coming in the next update.')} key={i} style={s.docCard}>
+            <PressableScale onPress={() => showToast('info', 'Document', 'Document download coming in the next update.')} key={i} style={s.docCard}>
               <View style={[s.docIcon, { backgroundColor: alpha(statusColors[doc.status] || palette.textDim, 0.1) }]}>
                 <Ionicons name={doc.icon as any} size={18} color={statusColors[doc.status] || palette.textDim} />
               </View>
@@ -101,7 +102,7 @@ function TaxCenterScreenContent() {
                 <Text style={s.docDesc}>{doc.desc}</Text>
               </View>
               <Ionicons name="download-outline" size={16} color={palette.textDim} />
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       </ScrollView>

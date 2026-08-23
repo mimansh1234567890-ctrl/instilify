@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput, Alert,
+  View, Text, ScrollView, StyleSheet, Dimensions, TextInput, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -76,17 +77,17 @@ const statusColors: Record<string, string> = {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Content Library</Text>
         <View style={s.headerActions}>
-          <TouchableOpacity onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
+          <PressableScale onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.backBtn}>
+          </PressableScale>
+          <PressableScale onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.backBtn}>
             <Ionicons name="cloud-upload" size={18} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </View>
 
@@ -116,11 +117,11 @@ const statusColors: Record<string, string> = {
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
           {['all', 'image', 'video', 'reel', 'document', 'audio'].map(f => (
-            <TouchableOpacity key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterChipActive]}>
+            <PressableScale key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterChipActive]}>
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>
                 {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1) + 's'}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
@@ -130,14 +131,14 @@ const statusColors: Record<string, string> = {
             {filtered.map(item => {
               const ti = typeIcons[item.type];
               return (
-                <TouchableOpacity onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.gridItem} activeOpacity={0.7}>
+                <PressableScale onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.gridItem}>
                   <View style={[s.gridThumb, { backgroundColor: alpha(ti.color, 0.1) }]}>
                     <Text style={{ fontSize: 28 }}>{item.thumbnail}</Text>
                     <View style={[s.gridStatusDot, { backgroundColor: statusColors[item.status] }]} />
                   </View>
                   <Text style={s.gridName} numberOfLines={1}>{item.title}</Text>
                   <Text style={s.gridSize}>{item.size}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
           </View>
@@ -146,7 +147,7 @@ const statusColors: Record<string, string> = {
             {filtered.map((item: any) => {
               const ti = typeIcons[item.type] || { icon: 'document-text-outline', color: palette.blue };
               return (
-                <TouchableOpacity onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.listItem} activeOpacity={0.7}>
+                <PressableScale onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.listItem}>
                   <View style={[s.listIcon, { backgroundColor: alpha(ti.color, 0.12) }]}>
                     <Ionicons name={ti.icon as any} size={20} color={ti.color} />
                   </View>
@@ -157,20 +158,20 @@ const statusColors: Record<string, string> = {
                   <View style={[s.listStatus, { backgroundColor: alpha(statusColors[item.status] || palette.primary, 0.12) }]}>
                     <Text style={[s.listStatusText, { color: statusColors[item.status] || palette.primary }]}>{item.status}</Text>
                   </View>
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
           </View>
         )}
 
         {/* Upload CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.uploadCta}>
+        <PressableScale onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.uploadCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadCtaGrad}>
             <Ionicons name="add-circle" size={24} color="#fff" />
             <Text style={s.uploadCtaTitle}>Upload Content</Text>
             <Text style={s.uploadCtaSub}>Images, Videos, Documents up to 500MB</Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { Alert } from 'react-native';
 import { api } from '@/lib/api';
@@ -147,13 +148,13 @@ export default function EscrowScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Escrow</Text>
-        <TouchableOpacity onPress={() => router.push('/disputes')} style={s.backBtn}>
+        <PressableScale onPress={() => router.push('/disputes')} style={s.backBtn}>
           <Ionicons name="alert-circle-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -193,7 +194,7 @@ export default function EscrowScreen() {
             const cfg = f === 'all' ? { label: 'All', color: palette.primary } : statusConfig[f];
             if (!cfg) return null;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={f}
                 onPress={() => setFilter(f)}
                 style={[s.filterChip, filter === f && { backgroundColor: alpha(cfg.color, 0.15), borderColor: cfg.color }]}
@@ -201,7 +202,7 @@ export default function EscrowScreen() {
                 <Text style={[s.filterText, filter === f && { color: cfg.color }]}>
                   {cfg.label}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </ScrollView>
@@ -221,11 +222,10 @@ export default function EscrowScreen() {
                   invisible from a list — "is my money coming back" needs the
                   timeline, not a status chip.
                 */}
-                <TouchableOpacity
+                <PressableScale
                   onPress={() => router.push({ pathname: '/resolution', params: { escrowId: item.id } })}
                   accessibilityRole="button"
                   accessibilityLabel={`See what is happening to the ${item.campaign} deal`}
-                  activeOpacity={0.8}
                 >
                 <View style={s.escrowHeader}>
                   <View style={{ flex: 1 }}>
@@ -250,28 +250,28 @@ export default function EscrowScreen() {
                     <Text style={[s.statusText, { color: cfg.color }]}>{cfg.label}</Text>
                   </View>
                 </View>
-                </TouchableOpacity>
+                </PressableScale>
 
                 {/* Release is the brand's call; either party can dispute. Both
                     were `notReady` stubs on a screen made of invented rows. */}
                 {canAct && !item.openDispute && (
                   <View style={s.actionRow}>
                     {item.isBrand && (
-                      <TouchableOpacity
+                      <PressableScale
                         onPress={() => release(item)}
                         disabled={busy}
                         style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
                         <Text style={[s.actionBtnText, { color: palette.mint }]}>
                           {busy ? 'Working…' : 'Release'}
                         </Text>
-                      </TouchableOpacity>
+                      </PressableScale>
                     )}
-                    <TouchableOpacity
+                    <PressableScale
                       onPress={() => dispute(item)}
                       disabled={busy}
                       style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.danger }]}>Dispute</Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   </View>
                 )}
               </View>

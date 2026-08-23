@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -64,7 +65,7 @@ function ContentReviewScreenBody() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Content Review</Text>
         <View style={s.pendingBadge}><Text style={s.pendingText}>{content.filter(c => c.status === 'pending').length}</Text></View>
       </View>
@@ -73,9 +74,9 @@ function ContentReviewScreenBody() {
         {/* Filter */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
           {(['all', 'pending', 'approved', 'revision'] as const).map(f => (
-            <TouchableOpacity key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterChipActive]}>
+            <PressableScale key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterChipActive]}>
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>{f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
@@ -112,16 +113,16 @@ function ContentReviewScreenBody() {
                       <TextInput style={s.commentInput} placeholder="Add feedback..." placeholderTextColor={palette.textGhost} value={comment} onChangeText={setComment} />
                     </View>
                     <View style={s.actionButtons}>
-                      <TouchableOpacity onPress={() => handleAction('revise')} style={s.reviseBtn}>
+                      <PressableScale onPress={() => handleAction('revise')} style={s.reviseBtn}>
                         <Ionicons name="create-outline" size={14} color={palette.danger} />
                         <Text style={s.reviseBtnText}>Request Changes</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => handleAction('approve')} style={{ flex: 1, borderRadius: radius.md, overflow: 'hidden' }}>
+                      </PressableScale>
+                      <PressableScale onPress={() => handleAction('approve')} style={{ flex: 1, borderRadius: radius.md, overflow: 'hidden' }}>
                         <LinearGradient colors={[palette.mint, '#00b894']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.approveBtn}>
                           <Ionicons name="checkmark" size={14} color="#fff" />
                           <Text style={s.approveBtnText}>Approve</Text>
                         </LinearGradient>
-                      </TouchableOpacity>
+                      </PressableScale>
                     </View>
                   </View>
                 )}

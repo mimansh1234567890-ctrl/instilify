@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { StatCard } from '@/components/Charts';
 import { api, ApiError, type AgencyDashboard } from '@/lib/api';
@@ -65,13 +66,13 @@ function AgencyDashboardContent() {
             Agency views cover the campaigns, roster and billing of a team. Create one and you
             become its owner.
           </Text>
-          <TouchableOpacity
+          <PressableScale
             style={s.primaryBtn}
             onPress={() => router.push('/organization-create' as any)}
             accessibilityRole="button"
           >
             <Text style={s.primaryBtnText}>Create an organisation</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </SafeAreaView>
     );
@@ -83,14 +84,14 @@ function AgencyDashboardContent() {
         <View style={s.headerTitleRow}>
           <Text style={s.headerTitle}>Agency HQ</Text>
         </View>
-        <TouchableOpacity
+        <PressableScale
           style={s.iconBtn}
           onPress={() => router.push('/organization' as any)}
           accessibilityRole="button"
           accessibilityLabel="Organisation settings"
         >
           <Ionicons name="settings-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -102,13 +103,13 @@ function AgencyDashboardContent() {
             { icon: 'receipt', label: 'Billing', route: '/agency-billing', color: palette.amber },
             { icon: 'person-add', label: 'Team', route: '/team', color: palette.indigo },
           ].map((action, i) => (
-            <TouchableOpacity key={i} style={s.actionBtn} onPress={() => router.push(action.route as any)}>
+            <PressableScale key={i} style={s.actionBtn} onPress={() => router.push(action.route as any)}>
               <LinearGradient colors={gradients.card} style={s.actionGradient} />
               <View style={[s.actionIcon, { backgroundColor: alpha(action.color, 0.1) }]}>
                 <Ionicons name={action.icon as any} size={20} color={action.color} />
               </View>
               <Text style={s.actionLabel}>{action.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 

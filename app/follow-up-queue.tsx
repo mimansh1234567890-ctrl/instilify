@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -45,9 +46,9 @@ function FollowUpQueueScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Follow-up Queue</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.backBtn}><Ionicons name="checkmark-done" size={20} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.backBtn}><Ionicons name="checkmark-done" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -64,9 +65,9 @@ function FollowUpQueueScreenContent() {
             const isDone = completed.includes(task.id);
             return (
               <View key={task.id} style={[s.taskCard, isDone && s.taskCardDone]}>
-                <TouchableOpacity onPress={() => handleComplete(task.id)} style={[s.checkbox, isDone && s.checkboxDone]}>
+                <PressableScale onPress={() => handleComplete(task.id)} style={[s.checkbox, isDone && s.checkboxDone]}>
                   {isDone && <Ionicons name="checkmark" size={14} color="#fff" />}
-                </TouchableOpacity>
+                </PressableScale>
                 <View style={{ flex: 1, opacity: isDone ? 0.5 : 1 }}>
                   <View style={s.taskHeader}>
                     <Text style={s.brandName}>{task.brand} <Text style={s.contactName}>({task.contact})</Text></Text>
@@ -78,18 +79,18 @@ function FollowUpQueueScreenContent() {
                   
                   {!isDone && (
                     <View style={s.actionRow}>
-                      <TouchableOpacity onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
+                      <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
                         <Ionicons name="mail" size={12} color={palette.primary} />
                         <Text style={s.actionText}>Email Template</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
+                      </PressableScale>
+                      <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
                         <Ionicons name="logo-whatsapp" size={12} color={palette.mint} />
                         <Text style={[s.actionText, { color: palette.mint }]}>WhatsApp</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
+                      </PressableScale>
+                      <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
                         <Ionicons name="time" size={12} color={palette.textDim} />
                         <Text style={[s.actionText, { color: palette.textDim }]}>Snooze</Text>
-                      </TouchableOpacity>
+                      </PressableScale>
                     </View>
                   )}
                 </View>

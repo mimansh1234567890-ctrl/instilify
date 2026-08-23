@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
@@ -101,13 +102,13 @@ export default function CampaignMarketplace() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Campaign Marketplace</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.backBtn}>
           <Ionicons name="options-outline" size={18} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -160,19 +161,18 @@ export default function CampaignMarketplace() {
         {/* Filter Chips */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
           {niches.map(n => (
-            <TouchableOpacity key={n} onPress={() => setFilter(n)} style={[s.filterChip, filter === n && s.filterChipActive]}>
+            <PressableScale key={n} onPress={() => setFilter(n)} style={[s.filterChip, filter === n && s.filterChipActive]}>
               <Text style={[s.filterText, filter === n && s.filterTextActive]}>{n === 'all' ? 'All' : n.charAt(0).toUpperCase() + n.slice(1)}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
         {/* Briefs */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
           {filtered.map(brief => (
-            <TouchableOpacity
+            <PressableScale
               key={brief.id}
               style={[s.briefCard, brief.status === 'closing_soon' && s.briefCardClosing]}
-              activeOpacity={0.7}
               onPress={() => router.push({ pathname: '/campaign-detail', params: { id: brief.id } })}>
               {brief.status === 'closing_soon' && (
                 <View style={s.closingBadge}><Text style={s.closingText}>⏰ Closing Soon</Text></View>
@@ -209,7 +209,7 @@ export default function CampaignMarketplace() {
               </View>
 
               <View style={s.briefActions}>
-                <TouchableOpacity
+                <PressableScale
                   onPress={() =>
                     router.push({
                       pathname: '/campaign-apply',
@@ -221,12 +221,12 @@ export default function CampaignMarketplace() {
                     <Text style={s.applyBtnText}>Apply Now</Text>
                     <Ionicons name="arrow-forward" size={14} color="#fff" />
                   </LinearGradient>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.saveBtn}>
+                </PressableScale>
+                <PressableScale onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.saveBtn}>
                   <Ionicons name="bookmark-outline" size={18} color={palette.textDim} />
-                </TouchableOpacity>
+                </PressableScale>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       </ScrollView>

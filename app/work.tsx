@@ -7,12 +7,11 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+  Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
@@ -87,9 +86,9 @@ export default function WorkScreen() {
   return (
     <View style={s.container}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Your work</Text>
         <View style={s.iconBtn} />
       </View>
@@ -121,9 +120,9 @@ export default function WorkScreen() {
               Work appears here once a brand agrees a price with you and assigns a deliverable. You
               will be told when that happens.
             </Text>
-            <TouchableOpacity style={s.emptyBtn} onPress={() => router.push('/campaign-marketplace')}>
+            <PressableScale style={s.emptyBtn} onPress={() => router.push('/campaign-marketplace')}>
               <Text style={s.emptyBtnText}>Find campaigns</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         ) : (
           rows.map((m) => {
@@ -131,9 +130,8 @@ export default function WorkScreen() {
             const when = due(m.dueDate);
             const funded = m.escrow?.funded === true;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={m.id}
-                activeOpacity={0.85}
                 style={s.card}
                 onPress={() => {
                   Haptics.selectionAsync();
@@ -179,7 +177,7 @@ export default function WorkScreen() {
                 {!!m.amount && (
                   <Text style={s.amount}>{money(fromMinor(Number(m.amount)))}</Text>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
             );
           })
         )}

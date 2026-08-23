@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -30,7 +31,7 @@ function HashtagResearchScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Hashtag Research</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -62,7 +63,7 @@ function HashtagResearchScreenContent() {
               </View>
               <View style={s.tagRight}>
                 <Ionicons name={h.trend === 'up' ? "trending-up" : "remove"} size={16} color={h.trend === 'up' ? palette.mint : palette.textDim} />
-                <TouchableOpacity onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></TouchableOpacity>
+                <PressableScale onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></PressableScale>
               </View>
             </View>
           ))}
@@ -78,7 +79,7 @@ function HashtagResearchScreenContent() {
               </View>
               <View style={s.tagRight}>
                 <Ionicons name="trending-up" size={16} color={palette.mint} />
-                <TouchableOpacity onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></TouchableOpacity>
+                <PressableScale onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></PressableScale>
               </View>
             </View>
           ))}
@@ -91,9 +92,9 @@ function HashtagResearchScreenContent() {
           <Text style={s.fabTitle}>3 Tags Selected</Text>
           <Text style={s.fabSubtitle}>Optimal for Instagram Reels</Text>
         </View>
-        <TouchableOpacity onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.copyBtn}>
+        <PressableScale onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.copyBtn}>
           <Text style={s.copyBtnText}>Copy Tags</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </SafeAreaView>
   );

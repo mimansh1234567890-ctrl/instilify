@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, TextInput,
+  View, Text, ScrollView, StyleSheet, Dimensions, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -70,13 +71,13 @@ function ContactsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Contacts</Text>
-        <TouchableOpacity style={s.backBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
+        <PressableScale style={s.backBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
           <Ionicons name="add" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -113,21 +114,20 @@ function ContactsScreenContent() {
         {/* Sort */}
         <View style={s.sortRow}>
           {(['recent', 'value', 'deals'] as const).map(s2 => (
-            <TouchableOpacity key={s2} onPress={() => setSortBy(s2)} style={[s.sortChip, sortBy === s2 && s.sortChipActive]}>
+            <PressableScale key={s2} onPress={() => setSortBy(s2)} style={[s.sortChip, sortBy === s2 && s.sortChipActive]}>
               <Text style={[s.sortText, sortBy === s2 && s.sortTextActive]}>
                 {s2 === 'recent' ? 'Recent' : s2 === 'value' ? 'Value' : 'Deals'}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
         {/* Contacts */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {sorted.map(contact => (
-            <TouchableOpacity
+            <PressableScale
               key={contact.id}
               style={s.contactCard}
-              activeOpacity={0.7}
               onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
               <View style={s.contactTop}>
                 <View style={[s.contactAvatar, { backgroundColor: alpha(palette.primary, 0.15) }]}>
@@ -160,17 +160,17 @@ function ContactsScreenContent() {
               </View>
 
               <View style={s.contactActions}>
-                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
+                <PressableScale onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
                   <Ionicons name="call-outline" size={14} color={palette.mint} />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
+                </PressableScale>
+                <PressableScale onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
                   <Ionicons name="mail-outline" size={14} color={palette.primary} />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
+                </PressableScale>
+                <PressableScale onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
                   <Ionicons name="chatbubble-outline" size={14} color={palette.amber} />
-                </TouchableOpacity>
+                </PressableScale>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
           {sorted.length === 0 && (
             <EmptyState

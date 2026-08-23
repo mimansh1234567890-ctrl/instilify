@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 
@@ -26,7 +27,7 @@ export default function HelpCenterScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Help Center</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -45,29 +46,29 @@ export default function HelpCenterScreen() {
             <Text style={s.csTitle}>Need direct help?</Text>
             <Text style={s.csDesc}>Our creator success team usually responds in under 5 minutes.</Text>
           </View>
-          <TouchableOpacity onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} style={s.csBtn}>
+          <PressableScale onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} style={s.csBtn}>
             <Ionicons name="chatbubbles" size={16} color="#fff" />
             <Text style={s.csBtnText}>Chat Now</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         <Text style={s.sectionTitle}>Topics</Text>
         <View style={s.grid}>
           {categories.map((c, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.gridItem}>
+            <PressableScale onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.gridItem}>
               <Ionicons name={c.icon as any} size={24} color={palette.primary} />
               <Text style={s.gridItemText}>{c.title}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
         <Text style={s.sectionTitle}>Frequently Asked</Text>
         <View style={s.faqList}>
           {faqs.map((faq, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.faqItem}>
+            <PressableScale onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.faqItem}>
               <Text style={s.faqText}>{faq}</Text>
               <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 

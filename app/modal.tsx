@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, palette } from '@/constants/theme';
 
 /**
@@ -33,9 +34,9 @@ export default function ModalScreen() {
       <Text style={s.title}>{title}</Text>
       <Text style={s.message}>{message}</Text>
 
-      <TouchableOpacity style={s.closeBtn} activeOpacity={0.8} onPress={() => router.back()}>
+      <PressableScale style={s.closeBtn} onPress={() => router.back()}>
         <Text style={s.closeText}>Got it</Text>
-      </TouchableOpacity>
+      </PressableScale>
     </View>
   );
 }

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -46,18 +47,18 @@ function ContentSchedulerScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Scheduler</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></PressableScale>
       </View>
 
       {/* Calendar Strip */}
       <View style={s.calendarStrip}>
         {days.map((d, i) => (
-          <TouchableOpacity onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
+          <PressableScale onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
             <Text style={[s.dayName, d.active && s.dayTextActive]}>{d.day}</Text>
             <Text style={[s.dayDate, d.active && s.dayTextActive]}>{d.date}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         ))}
       </View>
 

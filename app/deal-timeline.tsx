@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { palette } from '@/constants/theme';
 import { api, TimelineEvent } from '@/lib/api';
 
@@ -52,9 +53,9 @@ export default function DealTimelineScreen() {
   return (
     <View style={s.container}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>{data?.title ?? 'Deal history'}</Text>
         <View style={s.iconBtn} />
       </View>

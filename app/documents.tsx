@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -72,13 +73,13 @@ function DocumentsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Documents</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.backBtn}>
           <Ionicons name="cloud-upload-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -129,7 +130,7 @@ function DocumentsScreenContent() {
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterScroll} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
           {['all', 'identity', 'tax', 'contract', 'invoice', 'bank'].map(f => (
-            <TouchableOpacity
+            <PressableScale
               key={f}
               onPress={() => setFilter(f)}
               style={[s.filterChip, filter === f && s.filterChipActive]}
@@ -137,7 +138,7 @@ function DocumentsScreenContent() {
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>
                 {f === 'all' ? 'All' : typeConfig[f]?.label || f}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
@@ -147,7 +148,7 @@ function DocumentsScreenContent() {
             const type = typeConfig[doc.type];
             const status = statusConfig[doc.status];
             return (
-              <TouchableOpacity onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} key={doc.id} style={s.docCard} activeOpacity={0.7}>
+              <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} key={doc.id} style={s.docCard}>
                 <View style={[s.docIcon, { backgroundColor: alpha(type.color, 0.12) }]}>
                   <Ionicons name={type.icon as any} size={20} color={type.color} />
                 </View>
@@ -163,19 +164,19 @@ function DocumentsScreenContent() {
                   <Ionicons name={status.icon as any} size={12} color={status.color} />
                   <Text style={[s.docStatusText, { color: status.color }]}>{status.label}</Text>
                 </View>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </View>
 
         {/* Upload CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.uploadCard}>
+        <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.uploadCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadGrad}>
             <Ionicons name="cloud-upload" size={24} color="#fff" />
             <Text style={s.uploadTitle}>Upload Document</Text>
             <Text style={s.uploadSub}>PDF, JPG, PNG up to 10MB</Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </SafeAreaView>
   );

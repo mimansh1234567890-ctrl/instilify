@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -65,9 +66,9 @@ function SavedScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Saved</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -78,11 +79,11 @@ function SavedScreenContent() {
           {Object.entries(typeConfig).map(([key, cfg]) => {
             const count = items.filter(i => i.type === key).length;
             return (
-              <TouchableOpacity key={key} onPress={() => setFilter(filter === key ? 'all' : key)} style={[s.summaryChip, filter === key && { borderColor: cfg.color }]}>
+              <PressableScale key={key} onPress={() => setFilter(filter === key ? 'all' : key)} style={[s.summaryChip, filter === key && { borderColor: cfg.color }]}>
                 <Ionicons name={cfg.icon as any} size={16} color={cfg.color} />
                 <Text style={s.summaryChipCount}>{count}</Text>
                 <Text style={s.summaryChipLabel}>{cfg.label}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </View>
@@ -111,9 +112,9 @@ function SavedScreenContent() {
                       <Text style={s.savedSubtitle}>{item.subtitle}</Text>
                       <Text style={s.savedMeta}>{item.meta}</Text>
                     </View>
-                    <TouchableOpacity onPress={() => handleRemove(item.id)} style={s.removeBtn}>
+                    <PressableScale onPress={() => handleRemove(item.id)} style={s.removeBtn}>
                       <Ionicons name="bookmark" size={18} color={palette.primary} />
-                    </TouchableOpacity>
+                    </PressableScale>
                   </View>
                   <View style={s.savedFooter}>
                     <View style={[s.typeBadge, { backgroundColor: alpha(cfg.color, 0.08) }]}>

@@ -31,7 +31,15 @@ export function PressableScale({
   onPress,
   ...rest
 }: PressableProps & {
-  children: ReactNode;
+  /**
+   * Optional, because a pressable is not always a container.
+   *
+   * Required at first, which broke on a colour swatch — an empty pressable
+   * whose whole content is its background. Pressable itself has never needed
+   * children, and a primitive stricter than the thing it wraps is one people
+   * work around.
+   */
+  children?: ReactNode;
   /**
    * Accepts anything a Pressable would.
    *

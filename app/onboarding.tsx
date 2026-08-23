@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Dimensions, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 
 import { alpha, gradients, palette, type Gradient } from '@/constants/theme';
@@ -80,9 +81,9 @@ export default function OnboardingScreen() {
 
   return (
     <View style={s.container}>
-      <TouchableOpacity style={[s.skipBtn, { top: insets.top + 8 }]} onPress={finish}>
+      <PressableScale style={[s.skipBtn, { top: insets.top + 8 }]} onPress={finish}>
         <Text style={s.skipText}>Skip</Text>
-      </TouchableOpacity>
+      </PressableScale>
 
       <FlatList
         ref={flatRef}
@@ -123,7 +124,7 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
-        <TouchableOpacity onPress={next} activeOpacity={0.8}>
+        <PressableScale onPress={next}>
           <LinearGradient
             colors={activeIdx === slides.length - 1 ? gradients.brand : gradients.primary}
             start={{ x: 0, y: 0 }}
@@ -135,7 +136,7 @@ export default function OnboardingScreen() {
               <Ionicons name="arrow-forward" size={22} color="#fff" />
             )}
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </View>
   );

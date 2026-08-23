@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
@@ -122,13 +123,13 @@ export default function ContractDetailScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Contract</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Contract', 'PDF download coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => showToast('info', 'Contract', 'PDF download coming in the next update.')} style={s.backBtn}>
           <Ionicons name="ellipsis-horizontal" size={18} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
@@ -225,27 +226,27 @@ export default function ContractDetailScreen() {
 
       {/* Bottom Actions */}
       <View style={s.bottomBar}>
-        <TouchableOpacity onPress={() => showToast('info', 'Contract', 'PDF download coming in the next update.')} style={s.downloadBtn}>
+        <PressableScale onPress={() => showToast('info', 'Contract', 'PDF download coming in the next update.')} style={s.downloadBtn}>
           <Ionicons name="download-outline" size={16} color={palette.textDim} />
           <Text style={s.downloadBtnText}>PDF</Text>
-        </TouchableOpacity>
+        </PressableScale>
         {/* The two things a party can actually do. "Request Amendment" was
             a `notReady` stub; the real state machine is send → accept. */}
         {isBrand && contract.status === 'DRAFT' && (
-          <TouchableOpacity onPress={send} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+          <PressableScale onPress={send} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
               <Ionicons name="paper-plane-outline" size={16} color="#fff" />
               <Text style={s.primaryBtnText}>{busy ? 'Sending…' : 'Send for acceptance'}</Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         )}
         {contract.status === 'PENDING_SIGNATURE' && !myAcceptance && (
-          <TouchableOpacity onPress={accept} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+          <PressableScale onPress={accept} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
               <Ionicons name="checkmark-outline" size={16} color="#fff" />
               <Text style={s.primaryBtnText}>{busy ? 'Recording…' : 'Accept as written'}</Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         )}
         {contract.status === 'PENDING_SIGNATURE' && myAcceptance && !theirAcceptance && (
           <View style={{ flex: 2, alignItems: 'center', justifyContent: 'center' }}>

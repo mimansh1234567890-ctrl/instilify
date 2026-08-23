@@ -1,12 +1,13 @@
 import React from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, Share,
+  View, Text, ScrollView, StyleSheet, Dimensions, Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 
 const { width } = Dimensions.get('window');
@@ -67,9 +68,9 @@ function ReferralScreenBody() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Rewards</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -87,10 +88,10 @@ function ReferralScreenBody() {
               <Text style={s.codeText}>PRIYA2026</Text>
             </View>
 
-            <TouchableOpacity onPress={handleShare} style={s.shareBtn}>
+            <PressableScale onPress={handleShare} style={s.shareBtn}>
               <Ionicons name="share-social" size={18} color={palette.primary} />
               <Text style={s.shareBtnText}>Share Invite Link</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </LinearGradient>
         </View>
 

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { showToast } from '@/components/Toast';
@@ -70,7 +71,7 @@ function ContractCreateScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>New Contract</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -139,11 +140,11 @@ function ContractCreateScreenContent() {
       {/* Footer Nav */}
       <View style={s.footer}>
         {step > 1 && (
-          <TouchableOpacity onPress={() => setStep(step - 1)} style={s.footerBtnOutline}>
+          <PressableScale onPress={() => setStep(step - 1)} style={s.footerBtnOutline}>
             <Text style={s.footerBtnOutlineText}>Back</Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
-        <TouchableOpacity
+        <PressableScale
           onPress={() => step === 3 ? handleCreate() : setStep(step + 1)}
           disabled={sending}
           style={[s.footerBtn, { flex: 1, opacity: sending ? 0.6 : 1 }]}
@@ -151,7 +152,7 @@ function ContractCreateScreenContent() {
           <Text style={s.footerBtnText}>
             {step === 3 ? (sending ? 'Creating…' : 'Create & Send') : 'Next'}
           </Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </SafeAreaView>
   );

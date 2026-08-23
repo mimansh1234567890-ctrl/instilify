@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText } from '@/lib/actions';
 import { api } from '@/lib/api';
@@ -59,7 +60,7 @@ function CaptionGeneratorScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Caption AI</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -75,10 +76,10 @@ function CaptionGeneratorScreenContent() {
         <Text style={s.sectionTitle}>Platform</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {platforms.map(p => (
-            <TouchableOpacity key={p.key} onPress={() => setPlatform(p.key)} style={[s.platformChip, platform === p.key && s.platformChipActive]}>
+            <PressableScale key={p.key} onPress={() => setPlatform(p.key)} style={[s.platformChip, platform === p.key && s.platformChipActive]}>
               <Ionicons name={p.icon as any} size={14} color={platform === p.key ? palette.primary : palette.textDim} />
               <Text style={[s.platformText, platform === p.key && { color: palette.primary }]}>{p.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
@@ -86,19 +87,19 @@ function CaptionGeneratorScreenContent() {
         <Text style={s.sectionTitle}>Tone</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {tones.map(t => (
-            <TouchableOpacity key={t.key} onPress={() => setTone(t.key)} style={[s.toneChip, tone === t.key && { borderColor: t.color, backgroundColor: alpha(t.color, 0.08) }]}>
+            <PressableScale key={t.key} onPress={() => setTone(t.key)} style={[s.toneChip, tone === t.key && { borderColor: t.color, backgroundColor: alpha(t.color, 0.08) }]}>
               <Text style={[s.toneText, tone === t.key && { color: t.color }]}>{t.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
         {/* Generate Button */}
-        <TouchableOpacity onPress={handleGenerate} style={{ marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' }}>
+        <PressableScale onPress={handleGenerate} style={{ marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.generateBtn}>
             <Ionicons name="sparkles" size={18} color="#fff" />
             <Text style={s.generateBtnText}>{generating ? 'Generating...' : 'Generate Captions'}</Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
 
         {/* Results */}
         {captions.length > 0 && (
@@ -110,9 +111,9 @@ function CaptionGeneratorScreenContent() {
                   <View style={s.captionHeader}>
                     <Text style={s.captionNumber}>Option {i + 1}</Text>
                     <View style={s.captionActions}>
-                      <TouchableOpacity onPress={() => copyText(caption)} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></TouchableOpacity>
-                      <TouchableOpacity onPress={() => { copyText(caption); showToast('success', 'Copied', 'Caption copied — paste and edit anywhere.'); }} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></TouchableOpacity>
-                      <TouchableOpacity onPress={() => { copyText(caption); showToast('success', 'Saved', 'Caption copied to clipboard.'); }} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></TouchableOpacity>
+                      <PressableScale onPress={() => copyText(caption)} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></PressableScale>
+                      <PressableScale onPress={() => { copyText(caption); showToast('success', 'Copied', 'Caption copied — paste and edit anywhere.'); }} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></PressableScale>
+                      <PressableScale onPress={() => { copyText(caption); showToast('success', 'Saved', 'Caption copied to clipboard.'); }} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></PressableScale>
                     </View>
                   </View>
                   <Text style={s.captionText}>{caption}</Text>

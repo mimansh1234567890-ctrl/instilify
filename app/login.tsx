@@ -11,11 +11,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
@@ -151,9 +150,8 @@ export default function LoginScreen() {
                 Settings, gating the app once a session exists. */}
 
             {/* Google button */}
-            <TouchableOpacity
+            <PressableScale
               style={s.googleBtn}
-              activeOpacity={0.7}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 // "Coming Soon" implied it was unbuilt. It is built on both
@@ -168,7 +166,7 @@ export default function LoginScreen() {
               }}>
               <Ionicons name="logo-google" size={18} color={palette.text} />
               <Text style={s.googleText}>Continue with Google</Text>
-            </TouchableOpacity>
+            </PressableScale>
 
             <View style={s.divider}>
               <View style={s.divLine} />
@@ -221,13 +219,13 @@ export default function LoginScreen() {
                 editable={!loading}
                 style={s.input}
               />
-              <TouchableOpacity
+              <PressableScale
                 onPress={() => setShowPw(!showPw)}
                 style={s.eyeBtn}
                 accessibilityRole="button"
                 accessibilityLabel={showPw ? 'Hide password' : 'Show password'}>
                 <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={18} color={palette.textGhost} />
-              </TouchableOpacity>
+              </PressableScale>
             </View>
 
             {error && (
@@ -237,14 +235,14 @@ export default function LoginScreen() {
               </Animated.View>
             )}
 
-            <TouchableOpacity
+            <PressableScale
               style={s.forgotBtn}
               onPress={() => router.push('/forgot-password')}>
               <Text style={s.forgotText}>Forgot password?</Text>
-            </TouchableOpacity>
+            </PressableScale>
 
             {/* Sign In */}
-            <TouchableOpacity onPress={handleLogin} activeOpacity={0.8} disabled={loading}>
+            <PressableScale onPress={handleLogin} disabled={loading}>
               <LinearGradient
                 colors={gradients.primary}
                 start={{ x: 0, y: 0 }}
@@ -259,15 +257,15 @@ export default function LoginScreen() {
                   </>
                 )}
               </LinearGradient>
-            </TouchableOpacity>
+            </PressableScale>
           </Animated.View>
 
           {/* Sign Up Link with fade */}
           <Animated.View style={[s.bottomRow, { opacity: bottomOpacity }]}>
             <Text style={s.bottomText}>Don&apos;t have an account? </Text>
-            <TouchableOpacity onPress={() => router.push('/register')}>
+            <PressableScale onPress={() => router.push('/register')}>
               <Text style={s.bottomLink}>Create one</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -10,12 +10,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -97,9 +96,9 @@ export default function CampaignApplyScreen() {
         <Text style={s.blockedBody}>
           You are signed in as a brand. Brands post campaigns and review applications — creators apply to them.
         </Text>
-        <TouchableOpacity style={s.blockedBtn} onPress={() => router.back()}>
+        <PressableScale style={s.blockedBtn} onPress={() => router.back()}>
           <Text style={s.blockedBtnText}>Go back</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     );
   }
@@ -107,14 +106,14 @@ export default function CampaignApplyScreen() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => router.back()}
           style={s.iconBtn}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Apply</Text>
         <View style={s.iconBtn} />
       </View>
@@ -184,7 +183,7 @@ export default function CampaignApplyScreen() {
           </View>
         )}
 
-        <TouchableOpacity onPress={submit} activeOpacity={0.85} disabled={sending} style={{ marginTop: 24 }}>
+        <PressableScale onPress={submit} disabled={sending} style={{ marginTop: 24 }}>
           <LinearGradient
             colors={gradients.primary}
             start={{ x: 0, y: 0 }}
@@ -199,7 +198,7 @@ export default function CampaignApplyScreen() {
               </>
             )}
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </KeyboardAvoidingView>
   );

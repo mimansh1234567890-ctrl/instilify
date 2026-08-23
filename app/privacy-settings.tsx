@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Share, View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch } from 'react-native';
+import { Alert, Share, View, Text, ScrollView, StyleSheet, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, type PrivacySettings } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -175,7 +176,7 @@ export default function PrivacySettingsScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Privacy</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -188,11 +189,11 @@ export default function PrivacySettingsScreen() {
               Could not load your privacy settings, so they are not shown rather than guessed.
               Nothing has changed.
             </Text>
-            <TouchableOpacity onPress={loadSettings}>
+            <PressableScale onPress={loadSettings}>
               <Text style={[s.settingTitle, { color: palette.primary, marginTop: spacing.sm }]}>
                 Try again
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         ) : null}
 
@@ -236,18 +237,18 @@ export default function PrivacySettingsScreen() {
           </>
         ) : null}
 
-        <TouchableOpacity onPress={exportData} disabled={busy !== null} style={s.dangerBtn}>
+        <PressableScale onPress={exportData} disabled={busy !== null} style={s.dangerBtn}>
           <Text style={s.dangerText}>{busy === 'export' ? 'Preparing…' : 'Request Data Archive'}</Text>
-        </TouchableOpacity>
+        </PressableScale>
 
-        <TouchableOpacity
+        <PressableScale
           onPress={confirmDelete}
           disabled={busy !== null}
           style={[s.dangerBtn, { marginTop: spacing.md, borderWidth: 0, backgroundColor: alpha(palette.danger, 0.1) }]}>
           <Text style={[s.dangerText, { color: palette.danger }]}>
             {busy === 'delete' ? 'Deleting…' : 'Delete Account'}
           </Text>
-        </TouchableOpacity>
+        </PressableScale>
 
         <Text style={s.dangerNote}>
           Deleting is permanent. If money is still held in escrow for you, the server will refuse

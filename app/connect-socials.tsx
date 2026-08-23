@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 
@@ -134,9 +135,9 @@ export default function ConnectSocialsScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Connect Socials</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -189,24 +190,24 @@ export default function ConnectSocialsScreen() {
                         </View>
 
                         {expired ? (
-                          <TouchableOpacity
+                          <PressableScale
                             onPress={() => handleConnect(account.platform)}
                             style={s.reconnectBtn}
                           >
                             <Ionicons name="refresh" size={14} color={palette.amber} />
                             <Text style={[s.connectBtnText, { color: palette.amber }]}>Reconnect</Text>
-                          </TouchableOpacity>
+                          </PressableScale>
                         ) : (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                             <View style={s.connectedBadge}>
                               <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
                             </View>
-                            <TouchableOpacity onPress={() => handleSync(account.id)} style={s.syncBtn}>
+                            <PressableScale onPress={() => handleSync(account.id)} style={s.syncBtn}>
                               <Ionicons name="sync" size={12} color={palette.textDim} />
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => handleDisconnect(account)} style={s.disconnectBtn}>
+                            </PressableScale>
+                            <PressableScale onPress={() => handleDisconnect(account)} style={s.disconnectBtn}>
                               <Ionicons name="ellipsis-horizontal" size={16} color={palette.textDim} />
-                            </TouchableOpacity>
+                            </PressableScale>
                           </View>
                         )}
                       </View>
@@ -222,7 +223,7 @@ export default function ConnectSocialsScreen() {
             </Text>
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
               {availablePlatforms.map(([key, meta]) => (
-                <TouchableOpacity
+                <PressableScale
                   key={key}
                   onPress={() => handleConnect(key)}
                   style={s.platformCard}
@@ -245,7 +246,7 @@ export default function ConnectSocialsScreen() {
                       <Text style={s.connectBtnText}>{meta.supported ? 'Connect' : 'Soon'}</Text>
                     </View>
                   )}
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
           </>

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -41,7 +42,7 @@ function PaymentMethodsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Payment Methods</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -57,7 +58,7 @@ function PaymentMethodsScreenContent() {
         <Text style={s.sectionTitle}>Payout Methods</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {methods.map((m: any) => (
-            <TouchableOpacity key={m.id} onPress={() => setDefaultMethod(m.id)} style={[s.methodCard, defaultMethod === m.id && s.methodCardDefault]}>
+            <PressableScale key={m.id} onPress={() => setDefaultMethod(m.id)} style={[s.methodCard, defaultMethod === m.id && s.methodCardDefault]}>
               <View style={[s.methodIcon, { backgroundColor: alpha(typeColors[m.type], 0.12) }]}>
                 <Ionicons name={m.icon as any} size={18} color={typeColors[m.type]} />
               </View>
@@ -77,14 +78,14 @@ function PaymentMethodsScreenContent() {
               <View style={s.radioOuter}>
                 {defaultMethod === m.id && <View style={s.radioInner} />}
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
 
           {/* Add New */}
-          <TouchableOpacity onPress={() => showToast('info', 'Payments', 'Payment method setup coming in the next update.')} style={s.addCard}>
+          <PressableScale onPress={() => showToast('info', 'Payments', 'Payment method setup coming in the next update.')} style={s.addCard}>
             <Ionicons name="add-circle-outline" size={22} color={palette.primary} />
             <Text style={s.addText}>Add Payment Method</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {/* Supported */}

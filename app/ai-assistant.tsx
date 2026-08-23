@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
   Dimensions, KeyboardAvoidingView, Platform, Animated, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
@@ -63,10 +64,10 @@ function MessageBubble({ message, onAction }: MessageBubbleProps) {
         {message.actions ? (
           <View style={s.actionRow}>
             {message.actions.map((action, i) => (
-              <TouchableOpacity onPress={() => onAction?.(action.label)} key={i} style={s.actionChip}>
+              <PressableScale onPress={() => onAction?.(action.label)} key={i} style={s.actionChip}>
                 <Ionicons name={action.icon as any} size={14} color={palette.primary} />
                 <Text style={s.actionChipText}>{action.label}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </View>
         ) : null}
@@ -161,9 +162,9 @@ function AIAssistantScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <View style={s.headerCenter}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.headerIcon}>
             <Ionicons name="sparkles" size={14} color="#fff" />
@@ -173,9 +174,9 @@ function AIAssistantScreenContent() {
             <Text style={s.headerSub}>Always available</Text>
           </View>
         </View>
-        <TouchableOpacity onPress={() => { setMessages(INITIAL_MESSAGES); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.backBtn}>
+        <PressableScale onPress={() => { setMessages(INITIAL_MESSAGES); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.backBtn}>
           <Ionicons name="refresh-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <KeyboardAvoidingView
@@ -196,15 +197,14 @@ function AIAssistantScreenContent() {
               <Text style={s.suggestionsTitle}>Quick Actions</Text>
               <View style={s.suggestionsGrid}>
                 {SUGGESTIONS.map((sug, i) => (
-                  <TouchableOpacity
+                  <PressableScale
                     key={i}
                     style={s.suggestionCard}
-                    activeOpacity={0.7}
                     onPress={() => sendMessage(sug.prompt)}
                   >
                     <Ionicons name={sug.icon as any} size={20} color={palette.primary} />
                     <Text style={s.suggestionLabel}>{sug.label}</Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 ))}
               </View>
             </View>
@@ -231,7 +231,7 @@ function AIAssistantScreenContent() {
               onSubmitEditing={() => sendMessage(input)}
             />
           </View>
-          <TouchableOpacity
+          <PressableScale
             onPress={() => sendMessage(input)}
             disabled={!input.trim()}
             style={s.sendBtn}
@@ -243,7 +243,7 @@ function AIAssistantScreenContent() {
             >
               <Ionicons name="arrow-up" size={18} color={input.trim() ? '#fff' : palette.textGhost} />
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

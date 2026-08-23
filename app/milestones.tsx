@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, Alert,
+  View, Text, ScrollView, StyleSheet, Dimensions, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -67,9 +68,9 @@ function MilestonesScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Milestones</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -118,13 +119,12 @@ function MilestonesScreenContent() {
                 </View>
 
                 {/* Card */}
-                <TouchableOpacity
+                <PressableScale
                   style={[s.milestoneCard, milestone.status === 'active' && s.milestoneCardActive]}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setExpandedId(isExpanded ? null : milestone.id);
                   }}
-                  activeOpacity={0.7}
                 >
                   <View style={s.milestoneHeader}>
                     <View style={{ flex: 1 }}>
@@ -151,15 +151,15 @@ function MilestonesScreenContent() {
                         </View>
                       ))}
                       {milestone.status === 'active' && (
-                        <TouchableOpacity onPress={() => Alert.alert('Submit for Review', 'Are you sure you want to submit this milestone?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Submit', style: 'default', onPress: () => showToast('success', 'Submitted', 'Milestone submitted for review.') }])} style={s.submitBtn}>
+                        <PressableScale onPress={() => Alert.alert('Submit for Review', 'Are you sure you want to submit this milestone?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Submit', style: 'default', onPress: () => showToast('success', 'Submitted', 'Milestone submitted for review.') }])} style={s.submitBtn}>
                           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
                             <Text style={s.submitBtnText}>Submit for Review</Text>
                           </LinearGradient>
-                        </TouchableOpacity>
+                        </PressableScale>
                       )}
                     </View>
                   )}
-                </TouchableOpacity>
+                </PressableScale>
               </View>
             );
           })}

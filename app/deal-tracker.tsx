@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -49,9 +50,9 @@ function DealTrackerScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Deal Tracker</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Deals', 'Deal creation coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => showToast('info', 'Deals', 'Deal creation coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -72,21 +73,21 @@ function DealTrackerScreenContent() {
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
-          <TouchableOpacity onPress={() => setActiveStage('all')} style={[s.filterChip, activeStage === 'all' && s.filterChipActive]}>
+          <PressableScale onPress={() => setActiveStage('all')} style={[s.filterChip, activeStage === 'all' && s.filterChipActive]}>
             <Text style={[s.filterText, activeStage === 'all' && s.filterTextActive]}>All Deals</Text>
-          </TouchableOpacity>
+          </PressableScale>
           {stages.map(stage => (
-            <TouchableOpacity key={stage} onPress={() => setActiveStage(stage)} style={[s.filterChip, activeStage === stage && s.filterChipActive]}>
+            <PressableScale key={stage} onPress={() => setActiveStage(stage)} style={[s.filterChip, activeStage === stage && s.filterChipActive]}>
               <View style={[s.stageDot, { backgroundColor: stageColors[stage as keyof typeof stageColors] }]} />
               <Text style={[s.filterText, activeStage === stage && s.filterTextActive]}>{stageLabels[stage as keyof typeof stageLabels]}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
         {/* Deals List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filteredDeals.map((deal: any) => (
-            <TouchableOpacity
+            <PressableScale
               key={deal.id}
               style={s.dealCard}
               onPress={() =>
@@ -128,7 +129,7 @@ function DealTrackerScreenContent() {
               <View style={s.probBarBg}>
                 <View style={[s.probBarFill, { width: `${deal.probability}%`, backgroundColor: deal.probability > 75 ? palette.mint : deal.probability > 40 ? palette.amber : palette.danger }]} />
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       </ScrollView>

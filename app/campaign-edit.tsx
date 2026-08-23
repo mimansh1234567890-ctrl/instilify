@@ -4,10 +4,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet,
-  Text, TextInput, TouchableOpacity, View,
+  Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -103,9 +104,9 @@ export default function CampaignEditScreen() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Edit campaign</Text>
         <View style={s.iconBtn} />
       </View>
@@ -141,7 +142,7 @@ export default function CampaignEditScreen() {
         {STATUSES.map((opt) => {
           const picked = status === opt.value;
           return (
-            <TouchableOpacity key={opt.value} style={[s.option, picked && s.optionPicked]}
+            <PressableScale key={opt.value} style={[s.option, picked && s.optionPicked]}
               onPress={() => { Haptics.selectionAsync(); setStatus(opt.value); setBlockedReason(null); }}>
               <Ionicons name={picked ? 'radio-button-on' : 'radio-button-off'} size={18}
                 color={picked ? palette.primary : palette.textDim} />
@@ -149,7 +150,7 @@ export default function CampaignEditScreen() {
                 <Text style={s.optionLabel}>{opt.label}</Text>
                 <Text style={s.optionHint}>{opt.hint}</Text>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           );
         })}
 
@@ -167,9 +168,9 @@ export default function CampaignEditScreen() {
           </View>
         )}
 
-        <TouchableOpacity style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={save}>
+        <PressableScale style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={save}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Save changes</Text>}
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </KeyboardAvoidingView>
   );

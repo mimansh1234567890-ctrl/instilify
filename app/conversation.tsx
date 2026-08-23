@@ -9,12 +9,11 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { initials, type Message } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useChat } from '@/lib/chat';
@@ -64,14 +63,14 @@ export default function ConversationScreen() {
       keyboardVerticalOffset={0}>
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => router.back()}
           style={s.backBtn}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.headerAvatar}>
           <Text style={s.headerInit}>{initials(name)}</Text>
         </LinearGradient>
@@ -83,7 +82,7 @@ export default function ConversationScreen() {
             {isOnline ? 'Online now' : 'Offline'}
           </Text>
         </View>
-        <TouchableOpacity
+        <PressableScale
           style={s.callBtn}
           accessibilityRole="button"
           accessibilityLabel={`Start a video call with ${name}`}
@@ -99,7 +98,7 @@ export default function ConversationScreen() {
             })
           }>
           <Ionicons name="videocam-outline" size={20} color={palette.primary} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Messages */}
@@ -124,7 +123,7 @@ export default function ConversationScreen() {
 
       {/* Input */}
       <View style={[s.inputBar, { paddingBottom: insets.bottom > 0 ? insets.bottom : 16 }]}>
-        <TouchableOpacity
+        <PressableScale
           style={s.attachBtn}
           accessibilityRole="button"
           accessibilityLabel="Add an attachment"
@@ -140,7 +139,7 @@ export default function ConversationScreen() {
             })
           }>
           <Ionicons name="add-circle-outline" size={24} color={palette.textGhost} />
-        </TouchableOpacity>
+        </PressableScale>
         <TextInput
           value={draft}
           onChangeText={setDraft}
@@ -149,8 +148,7 @@ export default function ConversationScreen() {
           style={s.msgInput}
           multiline
         />
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <PressableScale
           onPress={send}
           disabled={!canSend}
           accessibilityRole="button"
@@ -163,7 +161,7 @@ export default function ConversationScreen() {
             style={[s.sendBtn, !canSend && { opacity: 0.4 }]}>
             <Ionicons name="send" size={18} color="#fff" />
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </KeyboardAvoidingView>
   );

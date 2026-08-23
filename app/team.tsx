@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Alert, ActivityIndicator,
+  View, Text, ScrollView, StyleSheet, TextInput, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api, ApiError, type OrgMember } from '@/lib/api';
 import { canManageMembers, outranks } from '@/lib/orgRoles';
@@ -121,19 +122,19 @@ function TeamScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Team</Text>
         {mayInvite ? (
-          <TouchableOpacity
+          <PressableScale
             onPress={() => setShowInvite(!showInvite)}
             style={s.backBtn}
             accessibilityRole="button"
             accessibilityLabel="Invite a team member"
           >
             <Ionicons name="person-add-outline" size={18} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
         ) : (
           <View style={s.backBtn} />
         )}
@@ -189,9 +190,9 @@ function TeamScreenContent() {
                     keyboardType="email-address"
                     autoCapitalize="none"
                   />
-                  <TouchableOpacity onPress={handleInvite} style={s.inviteBtn} disabled={inviting}>
+                  <PressableScale onPress={handleInvite} style={s.inviteBtn} disabled={inviting}>
                     <Text style={s.inviteBtnText}>{inviting ? '…' : 'Send'}</Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 </View>
               </LinearGradient>
             </View>
@@ -220,7 +221,7 @@ function TeamScreenContent() {
                         <Text style={[s.roleBadgeText, { color }]}>{m.role}</Text>
                       </View>
                       {mayRemove(m) && (
-                        <TouchableOpacity
+                        <PressableScale
                           onPress={() => handleRemove(m)}
                           accessibilityRole="button"
                           accessibilityLabel={
@@ -234,7 +235,7 @@ function TeamScreenContent() {
                             size={14}
                             color={palette.danger}
                           />
-                        </TouchableOpacity>
+                        </PressableScale>
                       )}
                     </View>
                   </View>

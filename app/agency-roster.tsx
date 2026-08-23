@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, ApiError, type AgencyRosterEntry } from '@/lib/api';
 import { useFocusEffect } from 'expo-router';
@@ -47,9 +48,9 @@ function AgencyRosterContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Talent Roster</Text>
         {/* No add button: a creator joins a roster by approving the
             representation themselves, which cannot be done from here. */}
@@ -84,7 +85,7 @@ function AgencyRosterContent() {
           const waiting = !entry.approvedByCreator;
 
           return (
-            <TouchableOpacity
+            <PressableScale
               key={entry.id}
               style={s.card}
               onPress={() => router.push(`/creator-detail?id=${c.id}` as any)}
@@ -116,7 +117,7 @@ function AgencyRosterContent() {
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={palette.border} />
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           );
         })}
       </ScrollView>

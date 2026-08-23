@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -95,9 +96,9 @@ export default function SavedCreatorsScreen() {
                   {c.completedCampaigns} campaign{c.completedCampaigns === 1 ? '' : 's'} together
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => remove(c.linkedUserId)} hitSlop={8} accessibilityLabel={`Remove ${c.name}`}>
+              <PressableScale onPress={() => remove(c.linkedUserId)} hitSlop={8} accessibilityLabel={`Remove ${c.name}`}>
                 <Ionicons name="close" size={18} color={palette.textDim} />
-              </TouchableOpacity>
+              </PressableScale>
             </View>
 
             {!!c.notes && <Text style={s.note}>{c.notes}</Text>}
@@ -112,18 +113,18 @@ export default function SavedCreatorsScreen() {
             <View style={s.actions}>
               {/* A saved creator with no route to their profile is a bookmark
                   that cannot be acted on. */}
-              <TouchableOpacity
+              <PressableScale
                 style={s.profileBtn}
                 onPress={() =>
                   router.push({ pathname: '/creator-detail', params: { id: c.linkedUserId, name: c.name } })
                 }>
                 <Ionicons name="person-outline" size={16} color={palette.textDim} />
                 <Text style={s.profileText}>Profile</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={s.rebookBtn} onPress={() => openRebook(c.linkedUserId)}>
+              </PressableScale>
+              <PressableScale style={s.rebookBtn} onPress={() => openRebook(c.linkedUserId)}>
                 <Ionicons name="repeat" size={16} color={palette.primary} />
                 <Text style={s.rebookText}>Rebook</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
         ))
@@ -133,9 +134,9 @@ export default function SavedCreatorsScreen() {
         <View style={s.sheet}>
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>Last time</Text>
-            <TouchableOpacity onPress={() => setRebook(null)} hitSlop={8} accessibilityLabel="Close">
+            <PressableScale onPress={() => setRebook(null)} hitSlop={8} accessibilityLabel="Close">
               <Ionicons name="close" size={20} color={palette.textDim} />
-            </TouchableOpacity>
+            </PressableScale>
           </View>
           <Text style={s.sheetCampaign}>{rebook.previousCampaign?.title}</Text>
           <Text style={s.sheetPrice}>{money(fromMinor(Number(rebook.previousTerms?.agreedAmount ?? 0)))}</Text>
@@ -148,7 +149,7 @@ export default function SavedCreatorsScreen() {
             <Text style={s.sheetReview}>You rated them {rebook.yourReview.rating}/5</Text>
           )}
           <Text style={s.sheetNote}>{rebook.note}</Text>
-          <TouchableOpacity
+          <PressableScale
             style={s.sheetBtn}
             onPress={() => {
               const creator = rebook.creatorId;
@@ -167,7 +168,7 @@ export default function SavedCreatorsScreen() {
               });
             }}>
             <Text style={s.sheetBtnText}>Book again with these terms</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       )}
     </ScrollView>

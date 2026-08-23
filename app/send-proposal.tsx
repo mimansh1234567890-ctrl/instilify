@@ -9,12 +9,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -118,9 +117,9 @@ export default function SendProposalScreen() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>
           Propose to {creatorName ?? 'creator'}
         </Text>
@@ -140,9 +139,9 @@ export default function SendProposalScreen() {
                 here to approach, so publishing a campaign left the brand back
                 at square one with no way to return to them. Pushed instead, so
                 going back lands here with `creatorId` intact. */}
-            <TouchableOpacity style={s.emptyBtn} onPress={() => router.push('/campaign-new')}>
+            <PressableScale style={s.emptyBtn} onPress={() => router.push('/campaign-new')}>
               <Text style={s.emptyBtnText}>Create a campaign</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         ) : (
           <>
@@ -150,7 +149,7 @@ export default function SendProposalScreen() {
             {campaigns.map((c) => {
               const picked = campaignId === c.id;
               return (
-                <TouchableOpacity
+                <PressableScale
                   key={c.id}
                   style={[s.option, picked && s.optionPicked]}
                   onPress={() => {
@@ -171,7 +170,7 @@ export default function SendProposalScreen() {
                       Budget {money(fromMinor(Number(c.budgetTotal ?? 0)))}
                     </Text>
                   </View>
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
 
@@ -217,9 +216,9 @@ export default function SendProposalScreen() {
               </View>
             )}
 
-            <TouchableOpacity style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
+            <PressableScale style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Send proposal</Text>}
-            </TouchableOpacity>
+            </PressableScale>
           </>
         )}
       </ScrollView>

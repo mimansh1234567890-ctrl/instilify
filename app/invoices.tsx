@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
 import { api } from '@/lib/api';
@@ -101,15 +102,15 @@ export default function InvoicesScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Invoices</Text>
-        <TouchableOpacity onPress={() => router.push('/invoice-create')}>
+        <PressableScale onPress={() => router.push('/invoice-create')}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="add" size={20} color="#fff" />
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Summary Cards */}
@@ -131,7 +132,7 @@ export default function InvoicesScreen() {
       {/* Filters */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
         {['ALL', 'PAID', 'SENT', 'OVERDUE', 'DRAFT'].map(f => (
-          <TouchableOpacity
+          <PressableScale
             key={f}
             onPress={() => setFilter(f)}
             style={[s.filterChip, filter === f && s.filterChipActive]}
@@ -139,7 +140,7 @@ export default function InvoicesScreen() {
             <Text style={[s.filterText, filter === f && s.filterTextActive]}>
               {f === 'ALL' ? 'All' : statusConfig[f]?.label || f}
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
         ))}
       </ScrollView>
 
@@ -148,9 +149,8 @@ export default function InvoicesScreen() {
         {filtered.map(inv => {
           const config = statusConfig[inv.status];
           return (
-            <TouchableOpacity
+            <PressableScale
               key={inv.id}
-              activeOpacity={0.7}
               style={s.invoiceCard}
               onPress={() => router.push({ pathname: '/invoice-detail', params: { id: inv.id } })}>
               <View style={s.invoiceHeader}>
@@ -184,7 +184,7 @@ export default function InvoicesScreen() {
                 <Text style={s.invoiceAmount}>{money(inv.amount)}</Text>
                 <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           );
         })}
       </ScrollView>

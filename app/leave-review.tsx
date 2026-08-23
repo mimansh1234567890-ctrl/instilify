@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -80,9 +81,9 @@ export default function LeaveReviewScreen() {
           Reviews need a completed campaign with money actually released, so a rating always stands
           for a real deal.
         </Text>
-        <TouchableOpacity onPress={() => router.back()} style={s.ghostBtn}>
+        <PressableScale onPress={() => router.back()} style={s.ghostBtn}>
           <Text style={s.ghostBtnText}>Go back</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     );
   }
@@ -95,9 +96,9 @@ export default function LeaveReviewScreen() {
 
         <View style={s.stars}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <TouchableOpacity key={n} onPress={() => { setRating(n); Haptics.selectionAsync(); }} hitSlop={6} accessibilityLabel={`${n} stars`}>
+            <PressableScale key={n} onPress={() => { setRating(n); Haptics.selectionAsync(); }} hitSlop={6} accessibilityLabel={`${n} stars`}>
               <Ionicons name={n <= rating ? 'star' : 'star-outline'} size={38} color={n <= rating ? palette.amber : palette.textGhost} />
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
@@ -107,9 +108,9 @@ export default function LeaveReviewScreen() {
             <Text style={s.factorLabel}>{f.label}</Text>
             <View style={s.miniStars}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <TouchableOpacity key={n} onPress={() => { setScores((p) => ({ ...p, [f.key]: n })); Haptics.selectionAsync(); }} hitSlop={4}>
+                <PressableScale key={n} onPress={() => { setScores((p) => ({ ...p, [f.key]: n })); Haptics.selectionAsync(); }} hitSlop={4}>
                   <Ionicons name={n <= (scores[f.key] ?? 0) ? 'star' : 'star-outline'} size={18} color={n <= (scores[f.key] ?? 0) ? palette.amber : palette.textGhost} />
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
           </View>
@@ -125,9 +126,9 @@ export default function LeaveReviewScreen() {
           accessibilityLabel="Your review"
         />
 
-        <TouchableOpacity style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
+        <PressableScale style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Post review</Text>}
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.footnote}>You can review this deal once, and they can reply once.</Text>
       </ScrollView>
     </KeyboardAvoidingView>

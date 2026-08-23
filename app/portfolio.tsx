@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -68,20 +69,20 @@ function PortfolioScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Portfolio</Text>
         <View style={s.headerActions}>
-          <TouchableOpacity
+          <PressableScale
             onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
             style={s.backBtn}
           >
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.backBtn}>
+          </PressableScale>
+          <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.backBtn}>
             <Ionicons name="add" size={20} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </View>
 
@@ -103,7 +104,7 @@ function PortfolioScreenContent() {
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
           {['all', 'instagram', 'youtube', 'tiktok'].map(f => (
-            <TouchableOpacity
+            <PressableScale
               key={f}
               onPress={() => setFilter(f)}
               style={[s.filterChip, filter === f && s.filterChipActive]}
@@ -111,7 +112,7 @@ function PortfolioScreenContent() {
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>
                 {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1)}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
@@ -119,7 +120,7 @@ function PortfolioScreenContent() {
         {view === 'grid' ? (
           <View style={s.grid}>
             {filtered.map(item => (
-              <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} key={item.id} style={s.gridItem} activeOpacity={0.7}>
+              <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} key={item.id} style={s.gridItem}>
                 {/* Placeholder thumbnail */}
                 <View style={[s.gridThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
                   <Ionicons name="play-circle" size={32} color={alpha(item.color, 0.6)} />
@@ -137,13 +138,13 @@ function PortfolioScreenContent() {
                   </View>
                   <Text style={s.gridMetric}>{item.metrics.views} views</Text>
                 </View>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </View>
         ) : (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
             {filtered.map(item => (
-              <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} key={item.id} style={s.listItem} activeOpacity={0.7}>
+              <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} key={item.id} style={s.listItem}>
                 <View style={[s.listThumb, { backgroundColor: alpha(item.color, 0.15) }]}>
                   <Ionicons name="play-circle" size={24} color={alpha(item.color, 0.6)} />
                 </View>
@@ -155,19 +156,19 @@ function PortfolioScreenContent() {
                   <Text style={s.listViews}>{item.metrics.views}</Text>
                   <Text style={[s.listEng, { color: palette.mint }]}>{item.metrics.engagement}</Text>
                 </View>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </View>
         )}
 
         {/* Add Content CTA */}
-        <TouchableOpacity onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.addCta}>
+        <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.addCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addCtaGrad}>
             <Ionicons name="cloud-upload" size={22} color="#fff" />
             <Text style={s.addCtaTitle}>Add to Portfolio</Text>
             <Text style={s.addCtaSub}>Upload content or import from social accounts</Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </SafeAreaView>
   );

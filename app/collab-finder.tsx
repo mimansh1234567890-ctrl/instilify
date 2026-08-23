@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '@/lib/api';
@@ -36,9 +37,9 @@ function CollabFinderScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Collab Finder</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Collabs', 'Collab finder coming in the next update.')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => showToast('info', 'Collabs', 'Collab finder coming in the next update.')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -69,9 +70,9 @@ function CollabFinderScreenContent() {
           <Ionicons name="flash" size={24} color={palette.primary} />
           <Text style={s.ideaTitle}>Collab Idea with Rahul</Text>
           <Text style={s.ideaText}>"Tech gadgets for fitness enthusiasts". You cover the workout, he covers the smartwatch. Great audience crossover.</Text>
-          <TouchableOpacity onPress={() => showToast('info', 'Collabs', 'Collab finder coming in the next update.')} style={s.pitchBtn}>
+          <PressableScale onPress={() => showToast('info', 'Collabs', 'Collab finder coming in the next update.')} style={s.pitchBtn}>
             <Text style={s.pitchBtnText}>Send Pitch</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
       </ScrollView>

@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '@/lib/api';
@@ -60,7 +61,7 @@ function SubscriptionScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Upgrade</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -102,11 +103,11 @@ function SubscriptionScreenContent() {
             ))}
           </View>
 
-          <TouchableOpacity onPress={handleUpgrade} style={s.upgradeBtn} disabled={loading}>
+          <PressableScale onPress={handleUpgrade} style={s.upgradeBtn} disabled={loading}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.upgradeBtnGrad}>
               <Text style={s.upgradeBtnText}>{loading ? 'Upgrading...' : 'Upgrade to PRO'}</Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
           <Text style={s.guarantee}>Cancel anytime. No hidden fees.</Text>
         </View>
       </ScrollView>

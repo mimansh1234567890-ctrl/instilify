@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -65,9 +66,9 @@ function ReviewsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Reviews</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -104,9 +105,9 @@ function ReviewsScreenContent() {
             { key: 'brand' as const, label: 'From Brands' },
             { key: 'creator' as const, label: 'From Creators' },
           ].map(f => (
-            <TouchableOpacity key={f.key} onPress={() => setFilter(f.key)} style={[s.filterChip, filter === f.key && s.filterChipActive]}>
+            <PressableScale key={f.key} onPress={() => setFilter(f.key)} style={[s.filterChip, filter === f.key && s.filterChipActive]}>
               <Text style={[s.filterText, filter === f.key && s.filterTextActive]}>{f.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
@@ -138,10 +139,10 @@ function ReviewsScreenContent() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity onPress={() => showToast('info', 'Reviews', 'Review actions coming in the next update.')} style={s.helpfulBtn}>
+                <PressableScale onPress={() => showToast('info', 'Reviews', 'Review actions coming in the next update.')} style={s.helpfulBtn}>
                   <Ionicons name="thumbs-up-outline" size={12} color={palette.textDim} />
                   <Text style={s.helpfulText}>{review.helpful}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               </View>
             </View>
           ))}

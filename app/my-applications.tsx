@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
@@ -86,9 +87,9 @@ export default function MyApplicationsScreen() {
   return (
     <View style={s.container}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Your applications</Text>
         <View style={s.iconBtn} />
       </View>
@@ -105,9 +106,9 @@ export default function MyApplicationsScreen() {
             <Text style={s.emptyBody}>
               Campaigns you apply to, and brands who approach you, both appear here.
             </Text>
-            <TouchableOpacity style={s.emptyBtn} onPress={() => router.push('/campaign-marketplace')}>
+            <PressableScale style={s.emptyBtn} onPress={() => router.push('/campaign-marketplace')}>
               <Text style={s.emptyBtnText}>Find campaigns</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         ) : (
           rows.map((r) => {
@@ -115,9 +116,8 @@ export default function MyApplicationsScreen() {
             const offer = r.offers?.[0];
             const invited = !!r.invitedBy;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={r.id}
-                activeOpacity={0.85}
                 style={s.card}
                 onPress={() =>
                   /**
@@ -161,7 +161,7 @@ export default function MyApplicationsScreen() {
                     Agreed at {money(fromMinor(Number(r.agreedAmount)))}
                   </Text>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
             );
           })
         )}

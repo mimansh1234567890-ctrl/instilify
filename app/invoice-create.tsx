@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -64,9 +65,9 @@ function InvoiceCreateScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Create Invoice</Text>
         <View style={s.backBtn} />
       </View>
@@ -99,9 +100,9 @@ function InvoiceCreateScreenContent() {
             <View key={i} style={[s.lineItem, i > 0 && { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.md, marginTop: spacing.md }]}>
               <View style={s.lineItemTop}>
                 <TextInput style={[s.input, { flex: 1 }]} value={item.description} onChangeText={v => { const n = [...items]; n[i].description = v; setItems(n); }} placeholder="Description" placeholderTextColor={palette.textGhost} />
-                <TouchableOpacity onPress={() => removeItem(i)} style={s.removeBtn}>
+                <PressableScale onPress={() => removeItem(i)} style={s.removeBtn}>
                   <Ionicons name="trash-outline" size={14} color={palette.danger} />
-                </TouchableOpacity>
+                </PressableScale>
               </View>
               <View style={s.lineItemBottom}>
                 <View style={{ flex: 1 }}>
@@ -119,22 +120,22 @@ function InvoiceCreateScreenContent() {
               </View>
             </View>
           ))}
-          <TouchableOpacity onPress={addItem} style={s.addItemBtn}>
+          <PressableScale onPress={addItem} style={s.addItemBtn}>
             <Ionicons name="add-circle-outline" size={16} color={palette.primary} />
             <Text style={s.addItemText}>Add Line Item</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {/* GST Toggle */}
         <View style={s.card}>
-          <TouchableOpacity onPress={() => setGst(!gst)} style={s.gstToggle}>
+          <PressableScale onPress={() => setGst(!gst)} style={s.gstToggle}>
             <View>
               <Text style={s.gstLabel}>Apply 18% GST</Text>
             </View>
             <View style={[s.toggle, gst && s.toggleActive]}>
               <View style={[s.toggleDot, gst && s.toggleDotActive]} />
             </View>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {/* Totals */}
@@ -164,15 +165,15 @@ function InvoiceCreateScreenContent() {
 
       {/* Bottom Actions */}
       <View style={s.bottomBar}>
-        <TouchableOpacity onPress={() => router.back()} style={s.draftBtn}>
+        <PressableScale onPress={() => router.back()} style={s.draftBtn}>
           <Text style={s.draftBtnText}>Cancel</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleSend} disabled={sending} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden', opacity: sending ? 0.6 : 1 }}>
+        </PressableScale>
+        <PressableScale onPress={handleSend} disabled={sending} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden', opacity: sending ? 0.6 : 1 }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sendBtnGrad}>
             <Ionicons name="send" size={16} color="#fff" />
             <Text style={s.sendBtnText}>{sending ? 'Sending…' : 'Send Invoice'}</Text>
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </SafeAreaView>
   );

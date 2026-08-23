@@ -14,12 +14,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
@@ -276,7 +275,7 @@ export default function ProfileSetupScreen() {
       <Text style={s.stepTitle}>Add a profile photo</Text>
       <Text style={s.stepDesc}>Help people recognize you {isCreator ? '— brands love seeing your face!' : '— show your brand identity!'}</Text>
 
-      <TouchableOpacity onPress={pickAvatar} style={s.avatarPicker} activeOpacity={0.7}>
+      <PressableScale onPress={pickAvatar} style={s.avatarPicker}>
         {avatar ? (
           <Image source={{ uri: avatar }} style={s.avatarImage} />
         ) : (
@@ -287,15 +286,15 @@ export default function ProfileSetupScreen() {
         <View style={s.avatarBadge}>
           <Ionicons name={avatar ? 'pencil' : 'add'} size={14} color="#fff" />
         </View>
-      </TouchableOpacity>
+      </PressableScale>
 
       <Text style={s.avatarHint}>Tap to upload</Text>
 
       {!avatar && (
-        <TouchableOpacity onPress={() => { setStep(step + 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} style={s.skipBtn}>
+        <PressableScale onPress={() => { setStep(step + 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} style={s.skipBtn}>
           <Text style={s.skipText}>Skip for now</Text>
           <Ionicons name="arrow-forward" size={14} color={palette.textGhost} />
-        </TouchableOpacity>
+        </PressableScale>
       )}
     </>
   );
@@ -352,26 +351,26 @@ export default function ProfileSetupScreen() {
             <Text style={s.label}>Niche</Text>
             <View style={s.chipGrid}>
               {NICHES.map(n => (
-                <TouchableOpacity
+                <PressableScale
                   key={n.label}
                   onPress={() => { setNiche(n.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[s.chip, niche === n.label && s.chipActive]}>
                   <Text style={s.chipEmoji}>{n.icon}</Text>
                   <Text style={[s.chipText, niche === n.label && s.chipTextActive]}>{n.label}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
 
             <Text style={[s.label, { marginTop: 20 }]}>Content Type</Text>
             <View style={s.chipGrid}>
               {CATEGORIES.map(c => (
-                <TouchableOpacity
+                <PressableScale
                   key={c.label}
                   onPress={() => { setCategory(c.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[s.chip, category === c.label && s.chipActive]}>
                   <Text style={s.chipEmoji}>{c.icon}</Text>
                   <Text style={[s.chipText, category === c.label && s.chipTextActive]}>{c.label}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
           </>
@@ -389,7 +388,7 @@ export default function ProfileSetupScreen() {
                 // selected is exactly what gets sent.
                 const active = selectedPlatforms.includes(p.value);
                 return (
-                  <TouchableOpacity
+                  <PressableScale
                     key={p.value}
                     onPress={() => togglePlatform(p.value)}
                     style={[s.platformCard, active && s.platformActive]}>
@@ -400,7 +399,7 @@ export default function ProfileSetupScreen() {
                         <Ionicons name="checkmark" size={12} color="#fff" />
                       </View>
                     )}
-                  </TouchableOpacity>
+                  </PressableScale>
                 );
               })}
             </View>
@@ -448,13 +447,13 @@ export default function ProfileSetupScreen() {
             <Text style={s.label}>Industry</Text>
             <View style={s.chipGrid}>
               {INDUSTRIES.map(i => (
-                <TouchableOpacity
+                <PressableScale
                   key={i.label}
                   onPress={() => { setIndustry(i.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[s.chip, industry === i.label && s.chipActive]}>
                   <Text style={s.chipEmoji}>{i.icon}</Text>
                   <Text style={[s.chipText, industry === i.label && s.chipTextActive]}>{i.label}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
           </>
@@ -549,15 +548,14 @@ export default function ProfileSetupScreen() {
           {/* Navigation Buttons */}
           <View style={s.btnRow}>
             {step > 0 && (
-              <TouchableOpacity onPress={handleBack} style={s.backBtn}>
+              <PressableScale onPress={handleBack} style={s.backBtn}>
                 <Ionicons name="arrow-back" size={20} color={palette.textFaint} />
                 <Text style={s.backText}>Back</Text>
-              </TouchableOpacity>
+              </PressableScale>
             )}
 
-            <TouchableOpacity
+            <PressableScale
               onPress={handleNext}
-              activeOpacity={0.8}
               disabled={loading || !canProceed()}
               style={{ flex: 1, marginLeft: step > 0 ? 12 : 0 }}>
               <LinearGradient
@@ -576,7 +574,7 @@ export default function ProfileSetupScreen() {
                   </>
                 )}
               </LinearGradient>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

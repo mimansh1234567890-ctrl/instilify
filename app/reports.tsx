@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline, StatCard } from '@/components/Charts';
 import { api } from '@/lib/api';
@@ -41,19 +42,19 @@ function ReportsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Reports</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Export', 'Report export coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => showToast('info', 'Export', 'Report export coming in the next update.')} style={s.backBtn}>
           <Ionicons name="download-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Period Selector */}
       <View style={s.periodRow}>
         {['week', 'month', 'quarter', 'year'].map(p => (
-          <TouchableOpacity
+          <PressableScale
             key={p}
             onPress={() => setPeriod(p)}
             style={[s.periodChip, period === p && s.periodChipActive]}
@@ -61,7 +62,7 @@ function ReportsScreenContent() {
             <Text style={[s.periodText, period === p && s.periodTextActive]}>
               {p[0].toUpperCase() + p.slice(1)}
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
         ))}
       </View>
 
@@ -140,7 +141,7 @@ function ReportsScreenContent() {
             { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
             { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
           ].map((report, i) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Reports', 'Detailed report view coming in the next update.')} key={i} style={s.reportRow} activeOpacity={0.7}>
+            <PressableScale onPress={() => showToast('info', 'Reports', 'Detailed report view coming in the next update.')} key={i} style={s.reportRow}>
               <View style={s.reportIcon}>
                 <Ionicons name={report.icon as any} size={18} color={palette.primary} />
               </View>
@@ -149,7 +150,7 @@ function ReportsScreenContent() {
                 <Text style={s.reportSub}>{report.sub}</Text>
               </View>
               <Ionicons name="download-outline" size={18} color={palette.textDim} />
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       </ScrollView>

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator, Linking,
+  View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 import { api, type BrandTrust } from '@/lib/api';
 import {
@@ -78,9 +79,9 @@ export default function BrandDetailScreen() {
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
+        <PressableScale onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Brand record</Text>
         <View style={{ width: 24 }} />
       </View>
@@ -89,9 +90,9 @@ export default function BrandDetailScreen() {
         <View style={s.centre}>
           <Ionicons name="alert-circle-outline" size={26} color={palette.danger} />
           <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={load} accessibilityRole="button" style={s.retryBtn}>
+          <PressableScale onPress={load} accessibilityRole="button" style={s.retryBtn}>
             <Text style={s.retry}>Try again</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       ) : !trust ? (
         <View style={s.centre}>
@@ -182,13 +183,13 @@ function Identity({ trust }: { trust: BrandTrust }) {
         </View>
         <Text style={s.meta}>{identityLine(trust)}</Text>
         {trust.website ? (
-          <TouchableOpacity
+          <PressableScale
             onPress={() => Linking.openURL(trust.website!)}
             accessibilityRole="link"
             hitSlop={8}
           >
             <Text style={s.link} numberOfLines={1}>{trust.website}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         ) : null}
       </View>
     </View>

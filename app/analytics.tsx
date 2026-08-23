@@ -3,9 +3,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { moneyShort as money } from '@/lib/money';
@@ -103,29 +104,29 @@ export default function AnalyticsScreen() {
       contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => router.back()}
           style={s.backBtn}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Analytics</Text>
         {!isLive && (
           <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
         )}
         {/* The period chip used to be a dead dropdown affordance. */}
-        <TouchableOpacity style={s.periodBtn} onPress={() => setPickerOpen((v) => !v)} activeOpacity={0.7}>
+        <PressableScale style={s.periodBtn} onPress={() => setPickerOpen((v) => !v)}>
           <Text style={s.periodText}>{period}</Text>
           <Ionicons name={pickerOpen ? 'chevron-up' : 'chevron-down'} size={14} color={palette.primary} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {pickerOpen && (
         <View style={s.periodMenu}>
           {PERIODS.map((p) => (
-            <TouchableOpacity
+            <PressableScale
               key={p}
               style={s.periodItem}
               onPress={() => {
@@ -134,7 +135,7 @@ export default function AnalyticsScreen() {
               }}>
               <Text style={[s.periodItemText, p === period && { color: palette.primarySoft, fontWeight: '700' }]}>{p}</Text>
               {p === period && <Ionicons name="checkmark" size={16} color={palette.primary} />}
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       )}

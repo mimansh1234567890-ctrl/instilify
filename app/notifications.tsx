@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
 import { alpha, palette } from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
@@ -74,14 +75,14 @@ export default function NotificationsScreen() {
     <View style={s.container}>
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => router.back()}
           style={s.backBtn}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Notifications</Text>
         {unreadCount > 0 && (
           <View style={s.unreadBadge}>
@@ -89,7 +90,7 @@ export default function NotificationsScreen() {
           </View>
         )}
         <View style={{ flex: 1 }} />
-        <TouchableOpacity
+        <PressableScale
           onPress={markAllRead}
           disabled={unreadCount === 0}
           hitSlop={8}
@@ -97,16 +98,16 @@ export default function NotificationsScreen() {
           accessibilityLabel="Mark all notifications read"
           accessibilityState={{ disabled: unreadCount === 0 }}>
           <Text style={[s.markAll, unreadCount === 0 && { color: palette.textDisabled }]}>Mark all read</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Filters — scrollable so the chips never clip on narrow screens */}
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
           {FILTERS.map((f) => (
-            <TouchableOpacity key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterActive]}>
+            <PressableScale key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterActive]}>
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>{f}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
       </View>
@@ -126,7 +127,7 @@ export default function NotificationsScreen() {
         renderItem={({ item }) => {
           const cfg = typeConfig[item.type];
           return (
-            <TouchableOpacity style={[s.notif, !item.read && s.notifUnread]} activeOpacity={0.6} onPress={() => open(item)}>
+            <PressableScale style={[s.notif, !item.read && s.notifUnread]} onPress={() => open(item)}>
               <View style={[s.notifIcon, { backgroundColor: alpha(cfg.color, 0.09) }]}>
                 <Ionicons name={cfg.icon} size={20} color={cfg.color} />
               </View>
@@ -140,7 +141,7 @@ export default function NotificationsScreen() {
                 </Text>
                 <Text style={s.notifTime}>{item.time}</Text>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           );
         }}
       />

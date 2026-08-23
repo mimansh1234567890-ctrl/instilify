@@ -1,12 +1,13 @@
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
   RefreshControl, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
@@ -60,8 +61,7 @@ function ContractCard({ contract }: { contract: Contract }) {
   const status = statusConfig[contract.status];
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
+    <PressableScale
       style={s.card}
       onPress={() => router.push({ pathname: '/contract-detail', params: { id: contract.id } })}
     >
@@ -92,7 +92,7 @@ function ContractCard({ contract }: { contract: Contract }) {
           <Text style={s.cardStatText}>{contract.startDate} → {contract.endDate}</Text>
         </View>
       </View>
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
@@ -131,9 +131,9 @@ export default function ContractsScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Contracts</Text>
         {/**
           * No add button, because drafting is not built.
@@ -162,7 +162,7 @@ export default function ContractsScreen() {
       {/* Filters */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterRow} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
         {filters.map(f => (
-          <TouchableOpacity
+          <PressableScale
             key={f}
             onPress={() => setFilter(f)}
             style={[s.filterChip, filter === f && s.filterChipActive]}
@@ -170,7 +170,7 @@ export default function ContractsScreen() {
             <Text style={[s.filterChipText, filter === f && s.filterChipTextActive]}>
               {filterLabels[f]}
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
         ))}
       </ScrollView>
 

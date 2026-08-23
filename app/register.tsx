@@ -11,11 +11,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
@@ -151,34 +150,32 @@ export default function RegisterScreen() {
             {/* Role Toggle with haptic */}
             <View style={s.roleToggle}>
               {(['creator', 'brand'] as const).map((r) => (
-                <TouchableOpacity
+                <PressableScale
                   key={r}
                   onPress={() => {
                     setRole(r);
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
-                  style={[s.roleBtn, role === r && s.roleBtnActive]}
-                  activeOpacity={0.7}>
+                  style={[s.roleBtn, role === r && s.roleBtnActive]}>
                   <Text style={s.roleEmoji}>{r === 'creator' ? '🎨' : '🏢'}</Text>
                   <View>
                     <Text style={[s.roleText, role === r && s.roleTextActive]}>{r === 'creator' ? 'Creator' : 'Brand'}</Text>
                     <Text style={s.roleDesc}>{r === 'creator' ? 'I create content' : 'I run campaigns'}</Text>
                   </View>
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
 
             {/* Google */}
-            <TouchableOpacity
+            <PressableScale
               style={s.googleBtn}
-              activeOpacity={0.7}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 showToast('info', 'Coming Soon', 'Google sign-up will be available in the next update');
               }}>
               <Ionicons name="logo-google" size={18} color={palette.text} />
               <Text style={s.googleText}>Sign up with Google</Text>
-            </TouchableOpacity>
+            </PressableScale>
 
             <View style={s.divider}>
               <View style={s.divLine} />
@@ -242,9 +239,9 @@ export default function RegisterScreen() {
                 editable={!loading}
                 style={s.input}
               />
-              <TouchableOpacity onPress={() => setShowPw(!showPw)} style={s.eyeBtn}>
+              <PressableScale onPress={() => setShowPw(!showPw)} style={s.eyeBtn}>
                 <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={18} color={palette.textGhost} />
-              </TouchableOpacity>
+              </PressableScale>
             </View>
 
             {/* Password Strength Bar */}
@@ -279,7 +276,7 @@ export default function RegisterScreen() {
             )}
 
             {/* Terms */}
-            <TouchableOpacity style={s.termsRow} onPress={() => setAgreed(!agreed)} activeOpacity={0.7}>
+            <PressableScale style={s.termsRow} onPress={() => setAgreed(!agreed)}>
               <View style={[s.checkbox, agreed && s.checkboxActive]}>
                 {agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
               </View>
@@ -287,10 +284,10 @@ export default function RegisterScreen() {
                 I agree to the <Text style={s.termsLink}>Terms of Service</Text> and{' '}
                 <Text style={s.termsLink}>Privacy Policy</Text>
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
 
             {/* Register */}
-            <TouchableOpacity onPress={handleRegister} activeOpacity={0.8} disabled={loading}>
+            <PressableScale onPress={handleRegister} disabled={loading}>
               <LinearGradient
                 colors={gradients.primary}
                 start={{ x: 0, y: 0 }}
@@ -305,15 +302,15 @@ export default function RegisterScreen() {
                   </>
                 )}
               </LinearGradient>
-            </TouchableOpacity>
+            </PressableScale>
           </Animated.View>
 
           {/* Sign In Link */}
           <View style={s.bottomRow}>
             <Text style={s.bottomText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => router.replace('/login')}>
+            <PressableScale onPress={() => router.replace('/login')}>
               <Text style={s.bottomLink}>Sign in</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

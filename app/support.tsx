@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
   Linking, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 
@@ -31,9 +32,9 @@ export default function SupportScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Help & Support</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -46,14 +47,14 @@ export default function SupportScreen() {
             <Text style={s.contactTitle}>Need Help?</Text>
             <Text style={s.contactSub}>Our support team typically responds within 2 hours</Text>
             <View style={s.contactBtns}>
-              <TouchableOpacity style={s.contactBtn} onPress={() => Linking.openURL('mailto:support@instilify.com')}>
+              <PressableScale style={s.contactBtn} onPress={() => Linking.openURL('mailto:support@instilify.com')}>
                 <Ionicons name="mail" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Email</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} style={s.contactBtn}>
+              </PressableScale>
+              <PressableScale onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} style={s.contactBtn}>
                 <Ionicons name="chatbubble" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Live Chat</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </LinearGradient>
         </View>
@@ -68,10 +69,10 @@ export default function SupportScreen() {
             { icon: 'shield-outline', label: 'Security', color: palette.blue },
             { icon: 'people-outline', label: 'Account', color: palette.pink },
           ].map((item, i) => (
-            <TouchableOpacity onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} key={i} style={s.helpCard}>
+            <PressableScale onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} key={i} style={s.helpCard}>
               <Ionicons name={item.icon as any} size={22} color={item.color} />
               <Text style={s.helpLabel}>{item.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
 
@@ -79,11 +80,10 @@ export default function SupportScreen() {
         <Text style={s.sectionTitle}>Frequently Asked Questions</Text>
         <View style={{ paddingHorizontal: spacing.lg }}>
           {FAQS.map((faq, i) => (
-            <TouchableOpacity
+            <PressableScale
               key={i}
               style={s.faqCard}
               onPress={() => setExpandedFaq(expandedFaq === i ? null : i)}
-              activeOpacity={0.7}
             >
               <View style={s.faqHeader}>
                 <Text style={s.faqQuestion}>{faq.q}</Text>
@@ -96,7 +96,7 @@ export default function SupportScreen() {
               {expandedFaq === i && (
                 <Text style={s.faqAnswer}>{faq.a}</Text>
               )}
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
@@ -113,7 +113,7 @@ export default function SupportScreen() {
             numberOfLines={4}
             textAlignVertical="top"
           />
-          <TouchableOpacity onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} activeOpacity={0.8}>
+          <PressableScale onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')}>
             <LinearGradient
               colors={message.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
@@ -122,7 +122,7 @@ export default function SupportScreen() {
               <Ionicons name="send" size={16} color={message.trim() ? '#fff' : palette.textGhost} />
               <Text style={[s.submitBtnText, !message.trim() && { color: palette.textGhost }]}>Send Message</Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </ScrollView>
     </SafeAreaView>

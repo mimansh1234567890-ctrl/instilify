@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -59,9 +60,9 @@ function AIInsightsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>AI Insights</Text>
-        <TouchableOpacity onPress={handleRefresh} style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></TouchableOpacity>
+        <PressableScale onPress={handleRefresh} style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -84,7 +85,7 @@ function AIInsightsScreenContent() {
         <Text style={s.sectionTitle}>Personalized Recommendations</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {insights.map((insight: any, i: number) => (
-            <TouchableOpacity key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard} activeOpacity={0.7}>
+            <PressableScale key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard}>
               <View style={s.insightTop}>
                 <View style={[s.insightIcon, { backgroundColor: alpha(insight.color, 0.12) }]}>
                   <Ionicons name={insight.icon as any} size={18} color={insight.color} />
@@ -106,18 +107,18 @@ function AIInsightsScreenContent() {
                     <Ionicons name="flash" size={12} color={palette.mint} />
                     <Text style={s.impactText}>{insight.impact}</Text>
                   </View>
-                  <TouchableOpacity onPress={() => showToast('success', 'Applied', 'Insight added to your action items.')} style={s.actionBtn}>
+                  <PressableScale onPress={() => showToast('success', 'Applied', 'Insight added to your action items.')} style={s.actionBtn}>
                     <Text style={s.actionBtnText}>Apply This Insight</Text>
                     <Ionicons name="arrow-forward" size={14} color={palette.primary} />
-                  </TouchableOpacity>
+                  </PressableScale>
                 </View>
               )}
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
         {/* AI Chat CTA */}
-        <TouchableOpacity onPress={() => router.push('/ai-assistant')} style={s.chatCTA}>
+        <PressableScale onPress={() => router.push('/ai-assistant')} style={s.chatCTA}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.chatCTAGrad}>
             <Ionicons name="sparkles" size={20} color="#fff" />
             <View>
@@ -126,7 +127,7 @@ function AIInsightsScreenContent() {
             </View>
             <Ionicons name="arrow-forward" size={16} color="#fff" />
           </LinearGradient>
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </SafeAreaView>
   );

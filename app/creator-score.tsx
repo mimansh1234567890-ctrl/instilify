@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, palette } from '@/constants/theme';
 import { api, Reputation } from '@/lib/api';
 
@@ -54,9 +55,9 @@ export default function CreatorScoreScreen() {
 
   return (
     <ScrollView style={s.container} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
-      <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={s.back} accessibilityLabel="Back">
+      <PressableScale onPress={() => router.back()} hitSlop={8} style={s.back} accessibilityLabel="Back">
         <Ionicons name="chevron-back" size={24} color={palette.text} />
-      </TouchableOpacity>
+      </PressableScale>
 
       {error ? (
         <Text style={s.errorText}>{error}</Text>

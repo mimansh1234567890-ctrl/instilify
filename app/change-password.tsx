@@ -9,12 +9,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { palette } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -96,9 +95,9 @@ export default function ChangePasswordScreen() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Change password</Text>
         <View style={s.iconBtn} />
       </View>
@@ -122,9 +121,9 @@ export default function ChangePasswordScreen() {
           </View>
         )}
 
-        <TouchableOpacity style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
+        <PressableScale style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Change password</Text>}
-        </TouchableOpacity>
+        </PressableScale>
       </ScrollView>
     </KeyboardAvoidingView>
   );

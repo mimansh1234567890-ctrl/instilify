@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, palette } from '@/constants/theme';
 import { api, DeliverableVersion } from '@/lib/api';
 
@@ -55,9 +56,9 @@ export default function DeliverableHistoryScreen() {
   return (
     <View style={s.container}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>{title || 'Submissions'}</Text>
         <View style={s.iconBtn} />
       </View>
@@ -84,10 +85,10 @@ export default function DeliverableHistoryScreen() {
                   {v.submittedBy?.name ?? 'Creator'} · {new Date(v.createdAt).toLocaleString()}
                 </Text>
 
-                <TouchableOpacity style={s.link} onPress={() => Linking.openURL(v.url)} accessibilityRole="link">
+                <PressableScale style={s.link} onPress={() => Linking.openURL(v.url)} accessibilityRole="link">
                   <Ionicons name="link-outline" size={15} color={palette.primary} />
                   <Text style={s.linkText} numberOfLines={1}>{v.url}</Text>
-                </TouchableOpacity>
+                </PressableScale>
 
                 {!!v.reviewComments && (
                   <View style={s.feedback}>

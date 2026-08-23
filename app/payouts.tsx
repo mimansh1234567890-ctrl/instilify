@@ -1,10 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
@@ -104,9 +105,9 @@ export default function PayoutsScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Payouts</Text>
         <View style={s.backBtn} />
       </View>
@@ -138,9 +139,9 @@ export default function PayoutsScreen() {
           {['all', 'completed', 'processing', 'failed'].map(f => {
             const cfg = f === 'all' ? { color: palette.primary, label: 'All' } : statusConfig[f];
             return (
-              <TouchableOpacity key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && { backgroundColor: alpha(cfg.color, 0.15), borderColor: cfg.color }]}>
+              <PressableScale key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && { backgroundColor: alpha(cfg.color, 0.15), borderColor: cfg.color }]}>
                 <Text style={[s.filterText, filter === f && { color: cfg.color }]}>{cfg.label}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </ScrollView>
@@ -150,7 +151,7 @@ export default function PayoutsScreen() {
           {filtered.map(payout => {
             const cfg = statusConfig[payout.status];
             return (
-              <TouchableOpacity key={payout.id} style={s.payoutCard} activeOpacity={0.7}>
+              <PressableScale key={payout.id} style={s.payoutCard}>
                 <View style={s.payoutHeader}>
                   <View style={[s.payoutIcon, { backgroundColor: alpha(cfg.color, 0.12) }]}>
                     <Ionicons name={cfg.icon as any} size={18} color={cfg.color} />
@@ -171,12 +172,12 @@ export default function PayoutsScreen() {
                   {payout.campaign && <Text style={s.payoutCampaign}>{payout.campaign}</Text>}
                 </View>
                 {payout.status === 'failed' && (
-                  <TouchableOpacity onPress={load} style={s.retryBtn}>
+                  <PressableScale onPress={load} style={s.retryBtn}>
                     <Ionicons name="refresh" size={14} color={palette.primary} />
                     <Text style={s.retryText}>Retry Payout</Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </View>

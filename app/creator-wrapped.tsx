@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
 import { api } from '@/lib/api';
@@ -108,17 +109,17 @@ function CreatorWrappedScreenContent() {
       <LinearGradient colors={current.bg} style={StyleSheet.absoluteFill} />
 
       <View style={s.topBar}>
-        <TouchableOpacity onPress={() => router.back()} style={s.closeBtn}>
+        <PressableScale onPress={() => router.back()} style={s.closeBtn}>
           <Ionicons name="close" size={22} color="#fff" />
-        </TouchableOpacity>
+        </PressableScale>
         <View style={s.progressBar}>
           {slides.map((_: any, i: number) => (
             <View key={i} style={[s.progressDot, i === slide && s.progressDotActive, i < slide && s.progressDotDone]} />
           ))}
         </View>
-        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.closeBtn}>
+        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.closeBtn}>
           <Ionicons name="share-outline" size={18} color="#fff" />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <View style={s.slideContent}>
@@ -137,13 +138,13 @@ function CreatorWrappedScreenContent() {
       </View>
 
       <View style={s.navRow}>
-        <TouchableOpacity onPress={() => setSlide(Math.max(0, slide - 1))} style={[s.navBtn, slide === 0 && { opacity: 0.3 }]} disabled={slide === 0}>
+        <PressableScale onPress={() => setSlide(Math.max(0, slide - 1))} style={[s.navBtn, slide === 0 && { opacity: 0.3 }]} disabled={slide === 0}>
           <Ionicons name="chevron-back" size={24} color="#fff" />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.slideCounter}>{slide + 1} / {slides.length}</Text>
-        <TouchableOpacity onPress={() => setSlide(Math.min(slides.length - 1, slide + 1))} style={[s.navBtn, slide === slides.length - 1 && { opacity: 0.3 }]} disabled={slide === slides.length - 1}>
+        <PressableScale onPress={() => setSlide(Math.min(slides.length - 1, slide + 1))} style={[s.navBtn, slide === slides.length - 1 && { opacity: 0.3 }]} disabled={slide === slides.length - 1}>
           <Ionicons name="chevron-forward" size={24} color="#fff" />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     </SafeAreaView>
   );
