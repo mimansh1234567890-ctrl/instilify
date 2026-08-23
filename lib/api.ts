@@ -519,8 +519,10 @@ class ApiClient {
 
   sessions(refreshToken?: string): Promise<AuthSession[]> {
     // The current device is identified by the token it holds, not by position.
-    const query = refreshToken ? `?refreshToken=${encodeURIComponent(refreshToken)}` : '';
-    return this.request(`/auth/sessions${query}`);
+    return this.request('/auth/sessions', {
+      method: 'POST',
+      body: refreshToken ? { refreshToken } : {},
+    });
   }
 
   revokeSession(id: string): Promise<{ message: string }> {

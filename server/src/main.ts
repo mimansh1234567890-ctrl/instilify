@@ -51,8 +51,11 @@ async function bootstrap() {
     .filter(Boolean);
   app.enableCors({
     // Native apps send no Origin header at all — allow those through.
+    // Explicitly `undefined`, not falsy: browsers send `origin: null` for
+    // sandboxed iframes and opaque-origin contexts, and treating that as
+    // "no origin" lets an attacker bypass CORS from a crafted page.
     origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) =>
-      cb(null, !origin || origins.includes(origin)),
+      cb(null, origin === undefined || origins.includes(origin)),
     credentials: true,
   });
 

@@ -12,6 +12,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { DiscoverModule } from './discover/discover.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { RequestContextMiddleware } from './common/request-context.middleware';
+import { CorrelationIdMiddleware } from './common/correlation-id.middleware';
 import { HealthModule } from './health/health.module';
 import { PaymentsModule } from './payments/payments.module';
 import { LedgerModule } from './ledger/ledger.module';
@@ -118,6 +119,11 @@ import { validateEnv } from './config/env.validation';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestContextMiddleware).forRoutes('*');
+    // Correlation id first: it stamps the request before anything else reads it.
+    consumer
+      .apply(CorrelationIdMiddleware)
+      .forRoutes('*')
+      .apply(RequestContextMiddleware)
+      .forRoutes('*');
   }
 }

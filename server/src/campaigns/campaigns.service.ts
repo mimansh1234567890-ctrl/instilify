@@ -77,7 +77,11 @@ export class CampaignsService {
         title: data.title,
         description: data.description || '',
         brief: data.brief,
-        budgetTotal: data.budgetTotal || 0,
+        /**
+         * Paise, as BigInt, matching every other monetary column. The DTO
+         * validates it as `@IsInt()` so this is the integer-to-bigint boundary.
+         */
+        budgetTotal: BigInt(data.budgetTotal ?? 0),
         maxCreators: data.maxCreators,
         niche: data.niche,
         platforms: data.platforms,
@@ -243,7 +247,12 @@ export class CampaignsService {
     for (const field of CampaignsService.EDITABLE_FIELDS) {
       if (source[field] === undefined) continue;
       const isDate = field === 'startDate' || field === 'endDate' || field === 'applicationDeadline';
-      data[field] = isDate ? new Date(source[field] as string) : source[field];
+      const isMoney = field === 'budgetTotal';
+      data[field] = isDate
+        ? new Date(source[field] as string)
+        : isMoney
+          ? BigInt(source[field] as number)
+          : source[field];
     }
 
     const nextStatus = data.status as CampaignStatus | undefined;

@@ -36,7 +36,11 @@ class GoogleAuthDto {
    * your own role. Without it every Google signup became a creator, so a brand
    * using the Google button landed in an account that cannot run a campaign.
    */
-  @IsOptional() @IsEnum(UserRole) role?: UserRole;
+  /**
+   * Only marketplace roles may be chosen at sign-up. The service narrows this
+   * too, but the DTO is the first gate and should not be wider.
+   */
+  @IsOptional() @IsIn(REGISTERABLE_ROLES) role?: UserRole;
 }
 
 class ChangePasswordDto {
@@ -257,12 +261,18 @@ export class AuthController {
   // caller's own session is recognised by the refresh token it presents, never
   // by an id it chooses, or it could name someone else's as "current".
 
-  @Get('sessions')
+  @Post('sessions')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Devices currently signed in to your account' })
-  async listSessions(@Req() req: any, @Query('refreshToken') refreshToken?: string) {
-    return this.sessions.list(req.user.id, refreshToken ? hashToken(refreshToken) : undefined);
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Devices currently signed in to your account',
+    description:
+      'POST rather than GET: the optional refresh token identifies the current session, ' +
+      'and credentials must not travel in query strings where they are logged, cached, and leaked via Referer.',
+  })
+  async listSessions(@Req() req: any, @Body() body: { refreshToken?: string }) {
+    return this.sessions.list(req.user.id, body?.refreshToken ? hashToken(body.refreshToken) : undefined);
   }
 
   @Post('sessions/:id/revoke')

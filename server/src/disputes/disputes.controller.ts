@@ -1,15 +1,35 @@
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { DisputeStatus } from '@prisma/client';
+import { DisputeStatus, Prisma } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Length, Min } from 'class-validator';
 import type { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import {
-  DisputesService,
-  type DisputeFiling,
-  type DisputeResolution,
-} from './disputes.service';
+import { DisputesService } from './disputes.service';
+
+/**
+ * Proper DTOs so the global ValidationPipe can do its job. The previous
+ * inline types were invisible to `class-validator` — status, reason and
+ * amounts passed through unvalidated.
+ */
+class FileDisputeDto {
+  @IsString() @IsNotEmpty() escrowId: string;
+  @IsString() @Length(3, 2000) reason: string;
+  @IsOptional() evidence?: Prisma.InputJsonValue;
+}
+
+class TransitionDisputeDto {
+  @IsEnum(DisputeStatus) status: DisputeStatus;
+}
+
+class ResolveDisputeDto {
+  /** Paise returned to the brand. Refunded through the payment provider. */
+  @IsInt() @Min(0) amountBrand: number;
+  /** Paise credited to the creator's available balance. */
+  @IsInt() @Min(0) amountCreator: number;
+  @IsString() @Length(3, 2000) resolution: string;
+}
 
 function actor(req: Request) {
   return {
@@ -52,7 +72,7 @@ export class DisputesController {
 
   @Post()
   @ApiOperation({ summary: 'Dispute an escrow you are party to. This holds it shut.' })
-  file(@Req() req: any, @Body() body: DisputeFiling) {
+  file(@Req() req: any, @Body() body: FileDisputeDto) {
     return this.disputes.file(req.user.id, body, actor(req));
   }
 
@@ -61,7 +81,7 @@ export class DisputesController {
   // rather than the route.
   @Post(':id/status')
   @ApiOperation({ summary: 'Review, escalate, or withdraw' })
-  transition(@Param('id') id: string, @Req() req: any, @Body() body: { status: DisputeStatus }) {
+  transition(@Param('id') id: string, @Req() req: any, @Body() body: TransitionDisputeDto) {
     return this.disputes.transition(id, caller(req), body.status, actor(req));
   }
 
@@ -71,7 +91,7 @@ export class DisputesController {
     description:
       'The award must add up to exactly what is still held. The creator share is credited immediately; the brand share is refunded through the payment provider and lands when the provider confirms it.',
   })
-  resolve(@Param('id') id: string, @Req() req: any, @Body() body: DisputeResolution) {
+  resolve(@Param('id') id: string, @Req() req: any, @Body() body: ResolveDisputeDto) {
     return this.disputes.resolve(id, caller(req), body, actor(req));
   }
 }

@@ -101,9 +101,6 @@ export class WalletService {
       escrow: (escrowTotal._sum.amount ?? 0n) - (escrowTotal._sum.releasedAmount ?? 0n),
       totalEarned: wallet.totalEarned,
       totalWithdrawn: wallet.totalWithdrawn,
-      /** Diagnostics for the cutover; drops out once the column is removed. */
-      _cachedBalance: wallet.balance,
-      _drift: drift,
     };
   }
 

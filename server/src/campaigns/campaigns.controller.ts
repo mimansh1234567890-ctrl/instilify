@@ -87,8 +87,19 @@ class ApplicationNoteDto {
   @IsString() @Length(0, 2000) note: string;
 }
 
+/**
+ * Only the three statuses a brand may actually set. The service enforces
+ * this too (BRAND_SETTABLE), but the DTO is the first gate and should not
+ * accept values the service will always refuse.
+ */
+const BRAND_SETTABLE_STATUSES = [
+  ApplicationStatus.SHORTLISTED,
+  ApplicationStatus.ACCEPTED,
+  ApplicationStatus.REJECTED,
+] as const;
+
 class ApplicationStatusDto {
-  @IsEnum(ApplicationStatus) status: ApplicationStatus;
+  @IsIn(BRAND_SETTABLE_STATUSES) status: ApplicationStatus;
   /** The brand's own words, sent to the creator with the rejection. */
   @IsOptional() @IsString() @Length(0, 500) reason?: string;
 }

@@ -1,18 +1,48 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ContractStatus } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsDateString, IsOptional } from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Length, Min } from 'class-validator';
+import { Prisma } from '@prisma/client';
 import type { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { ContractsService, type ContractDraft } from './contracts.service';
+import { ContractsService } from './contracts.service';
 
-/** Pulls the details worth recording alongside an acceptance. */
+/**
+ * Proper DTOs so the global ValidationPipe validates every field. The
+ * previous `ContractDraft` type was invisible to class-validator.
+ */
+class CreateContractDto {
+  @IsString() @IsNotEmpty() creatorId: string;
+  @IsString() @Length(1, 200) title: string;
+  @IsString() @Length(1, 50000) content: string;
+  /** Paise. */
+  @IsInt() @Min(1) totalAmount: number;
+  @IsOptional() @IsString() campaignId?: string;
+  @IsOptional() terms?: Prisma.InputJsonValue;
+  @IsOptional() @IsDateString() startDate?: string;
+  @IsOptional() @IsDateString() endDate?: string;
+}
+
+class UpdateContractDto {
+  @IsOptional() @IsString() @Length(1, 200) title?: string;
+  @IsOptional() @IsString() @Length(1, 50000) content?: string;
+  @IsOptional() @IsInt() @Min(1) totalAmount?: number;
+  @IsOptional() terms?: Prisma.InputJsonValue;
+  @IsOptional() @IsDateString() startDate?: string;
+  @IsOptional() @IsDateString() endDate?: string;
+}
+
+/** A six-digit authenticator code. */
 class SendContractDto {
   /** ISO date. After this the contract can no longer be accepted. */
   @IsOptional() @IsDateString() expiresAt?: string;
+}
+
+class TransitionContractDto {
+  @IsEnum(ContractStatus) status: ContractStatus;
 }
 
 function actor(req: Request) {
@@ -57,13 +87,13 @@ export class ContractsController {
   // Brands draft contracts; a creator accepts or declines one.
   @Post()
   @Roles('BRAND')
-  create(@Req() req: any, @Body() body: ContractDraft) {
+  create(@Req() req: any, @Body() body: CreateContractDto) {
     return this.contracts.create(req.user.id, body, actor(req));
   }
 
   @Put(':id')
   @Roles('BRAND')
-  update(@Param('id') id: string, @Req() req: any, @Body() body: Partial<ContractDraft>) {
+  update(@Param('id') id: string, @Req() req: any, @Body() body: UpdateContractDto) {
     return this.contracts.update(id, req.user.id, body, actor(req));
   }
 
@@ -88,7 +118,8 @@ export class ContractsController {
 
   @Post(':id/status')
   @ApiOperation({ summary: 'Move the contract through its lifecycle' })
-  transition(@Param('id') id: string, @Req() req: any, @Body() body: { status: ContractStatus }) {
+  transition(@Param('id') id: string, @Req() req: any, @Body() body: TransitionContractDto) {
     return this.contracts.transition(id, req.user.id, body.status, actor(req));
   }
 }
+

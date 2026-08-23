@@ -5,7 +5,8 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { StepUpAction, StepUpService } from '../auth/step-up.service';
 import { UserRole } from '@prisma/client';
-import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Length, Matches } from 'class-validator';
+import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Length, Matches, Min } from 'class-validator';
+import { Type } from 'class-transformer';
 import { WalletService } from './wallet.service';
 
 /** Either a bank account with IFSC, or a UPI id. Validated before it leaves. */
@@ -60,6 +61,15 @@ class PayoutDto {
   @IsInt() @IsPositive() amount: number;
 }
 
+class EscrowsQueryDto {
+  @IsOptional() @IsString() cursor?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) take?: number;
+}
+
+class TransactionsQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+}
+
 @ApiTags('wallet')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -80,15 +90,14 @@ export class WalletController {
   @Get('escrows')
   async listEscrows(
     @Req() req: any,
-    @Query('cursor') cursor?: string,
-    @Query('take') take?: number,
+    @Query() query: EscrowsQueryDto,
   ) {
-    return this.walletService.listEscrows(req.user.id, cursor, take);
+    return this.walletService.listEscrows(req.user.id, query.cursor, query.take);
   }
 
   @Get('transactions')
-  async getTransactions(@Req() req: any, @Query('page') page?: number) {
-    return this.walletService.getTransactions(req.user.id, page);
+  async getTransactions(@Req() req: any, @Query() query: TransactionsQueryDto) {
+    return this.walletService.getTransactions(req.user.id, query.page);
   }
 
   // Funding and releasing escrow is the brand's side of the deal.
