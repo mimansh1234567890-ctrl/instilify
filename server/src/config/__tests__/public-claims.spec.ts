@@ -123,3 +123,57 @@ describe('render blueprint', () => {
     expect(yaml).not.toMatch(/type: psql/);
   });
 });
+
+/**
+ * The backup path, checked as configuration rather than behaviour.
+ *
+ * backup.sh was correct and nothing ran it, so the recovery position was
+ * whatever somebody last did by hand. It also wrote only to local disk, which
+ * survives a bad migration and nothing else — not the disk, not the host, not
+ * the account.
+ *
+ * Asserted here because the alternative is executing pg_dump against a real
+ * database and an object store, which is an integration test needing
+ * credentials this repository does not have.
+ */
+describe('backups', () => {
+  const script = readFileSync(join(ROOT, 'server', 'scripts', 'backup.sh'), 'utf8');
+  const blueprint = readFileSync(join(ROOT, 'render.yaml'), 'utf8')
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+
+  it('is scheduled by something', () => {
+    expect(blueprint).toMatch(/type: cron/);
+    expect(blueprint).toMatch(/backup\.sh/);
+    // A schedule that is not a real cron expression is a job that never fires.
+    expect(blueprint).toMatch(/schedule: "[\d*\/, -]+ [\d*\/, -]+ [\d*\/, -]+ [\d*\/, -]+ [\d*\/, -]+"/);
+  });
+
+  it('replicates the dump off the machine', () => {
+    expect(script).toContain('BACKUP_S3_BUCKET');
+    expect(script).toMatch(/aws s3 cp/);
+    for (const key of ['BACKUP_S3_BUCKET', 'BACKUP_S3_ACCESS_KEY_ID', 'BACKUP_S3_SECRET_ACCESS_KEY']) {
+      expect(blueprint).toContain(key);
+    }
+  });
+
+  /**
+   * `set -euo pipefail` is what makes a failed upload fail the run. Without it
+   * the script would report success having written only to local disk, which is
+   * worse than no backup because it gets counted as one.
+   */
+  it('fails the run rather than reporting a backup it did not replicate', () => {
+    expect(script).toContain('set -euo pipefail');
+    expect(script).toMatch(/aws CLI is not installed[\s\S]{0,40}exit 1/);
+  });
+
+  it('still proves each dump is readable', () => {
+    // The check that was already there and must not be lost in the rewrite.
+    expect(script).toMatch(/pg_restore --list/);
+  });
+
+  it('does not carry backup credentials in the repository', () => {
+    expect(blueprint).not.toMatch(/BACKUP_S3_SECRET_ACCESS_KEY\s*\n\s*value:/);
+  });
+});

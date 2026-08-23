@@ -129,11 +129,18 @@ enabled on the project before it holds real money.
   Sub-hour RPO needs WAL archiving, which is a database-host / managed-Postgres
   capability, not something these scripts can provide. This is the next step and
   the reason to run production Postgres on a managed service.
-- **Off-machine storage is not wired.** The scripts write locally; shipping to
-  object storage is a deployment concern that lands with staging (see the gap
-  report's P1-4).
-- **No automated schedule runs yet** — there is no deployed environment to run
-  cron in. The scripts are ready; the scheduler is not.
+- **Off-machine storage is wired but has never run.** `backup.sh` copies each
+  dump to `BACKUP_S3_BUCKET` before reporting success, and a failed upload fails
+  the whole run — a dump that silently stayed local is worse than none, because
+  it gets counted. The bucket is deliberately separate from `S3_BUCKET`: backups
+  should live where the application's own credentials can neither read nor
+  delete them. Unset, the script warns loudly and continues, so a local-only run
+  is distinguishable from a replicated one.
+- **A schedule exists but has never fired.** `render.yaml` declares a daily cron
+  service running `backup.sh`. Nothing has executed it, because nothing is
+  deployed. Both of these are configuration, verified by tests in
+  `server/src/config/__tests__/public-claims.spec.ts`; neither is evidence that
+  a backup has ever reached object storage.
 - **Object-storage (uploaded files) backup** is separate and depends on the
   provider chosen at deploy time; S3/R2 versioning covers it, but that is not
   configured here.

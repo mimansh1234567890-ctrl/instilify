@@ -93,3 +93,41 @@ services:
         sync: false
       - key: S3_ENDPOINT
         sync: false
+
+  # Nothing ran backup.sh. The script existed, was correct, verified its own
+  # dumps with `pg_restore --list`, and was invoked by nobody — so the recovery
+  # position was whatever someone last did by hand.
+  #
+  # Daily rather than hourly because these are logical dumps: they protect
+  # against losing Supabase itself (an account problem, a billing lapse, a
+  # provider incident), while PITR covers losing data within the day. The two
+  # fail independently, which is the only reason to have both.
+  - type: cron
+    name: instilify-backup
+    env: docker
+    plan: starter
+    region: singapore
+    schedule: "17 19 * * *" # 00:47 IST, off the hour to avoid the stampede
+    dockerContext: ./server
+    dockerfilePath: ./server/Dockerfile
+    dockerCommand: bash scripts/backup.sh
+
+    envVars:
+      # The direct URL, not the pooled one: pg_dump holds a session across
+      # statements and a transaction-mode pooler will not give it one.
+      - key: DATABASE_URL
+        sync: false
+
+      # A bucket the API's own credentials cannot reach, so a compromise of the
+      # application cannot delete the backups taken to survive it.
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_S3_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: BACKUP_S3_ENDPOINT
+        sync: false
+
+      - key: BACKUP_RETENTION_DAYS
+        value: "14"
