@@ -43,9 +43,18 @@ export class AgencyService {
     const memberIds = await this.memberIds(orgId);
 
     const [campaigns, liveCampaigns, roster, pendingDeliverables] = await Promise.all([
-      this.prisma.campaign.findMany({
+      /**
+       * Summed by the database, not by this process.
+       *
+       * This fetched every campaign the organisation had ever run and added
+       * the columns up in a for-loop — thousands of rows crossing the wire to
+       * produce two numbers, and growing with the agency's whole history
+       * rather than with anything on the screen.
+       */
+      this.prisma.campaign.aggregate({
         where: { orgId },
-        select: { budgetTotal: true, budgetSpent: true, status: true },
+        _sum: { budgetTotal: true, budgetSpent: true },
+        _count: true,
       }),
       this.prisma.campaign.count({
         where: { orgId, status: { in: AgencyService.LIVE_CAMPAIGNS as never } },
@@ -63,12 +72,9 @@ export class AgencyService {
       }),
     ]);
 
-    let committed = 0n;
-    let spent = 0n;
-    for (const campaign of campaigns) {
-      committed += campaign.budgetTotal;
-      spent += campaign.budgetSpent;
-    }
+    // `_sum` is null when there are no rows, which is zero rather than unknown.
+    const committed = campaigns._sum.budgetTotal ?? 0n;
+    const spent = campaigns._sum.budgetSpent ?? 0n;
 
     return {
       overview: {
@@ -76,7 +82,7 @@ export class AgencyService {
         // ambiguously: what has been promised, and what has actually moved.
         budgetCommitted: committed.toString(),
         budgetSpent: spent.toString(),
-        campaignsTotal: campaigns.length,
+        campaignsTotal: campaigns._count,
         campaignsLive: liveCampaigns,
         rosterSize: roster,
         deliverablesAwaitingReview: pendingDeliverables,
@@ -172,6 +178,10 @@ export class AgencyService {
         },
       },
       orderBy: { createdAt: 'desc' },
+      // A roster is small in practice and unbounded in the schema; a ceiling
+      // here costs nothing and stops one pathological org from timing out the
+      // request.
+      take: 500,
     });
 
     return rows.map((r) => ({

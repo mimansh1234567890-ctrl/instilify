@@ -106,6 +106,32 @@ describe('agency (e2e)', () => {
     }
   });
 
+  /**
+   * Two campaigns, because one does not exercise addition.
+   *
+   * The totals are summed by the database now rather than by a loop over every
+   * campaign the organisation has ever run. A single-campaign test passes
+   * against an aggregate that returns the first row, or the last, or ignores
+   * the filter — so the arithmetic has to be visible in the assertion.
+   */
+  it('adds the budgets up across campaigns, and counts them', async () => {
+    const owner = await withOrg('ag-sum@instilify.com');
+
+    for (const [title, budget] of [['First', 300000], ['Second', 250000]] as const) {
+      await http.post('/campaigns').set(auth(owner.token))
+        .send({ title, description: 'x', budgetTotal: budget, maxCreators: 1, status: 'ACTIVE' })
+        .expect(201);
+    }
+
+    const dash = await http.get('/agency/dashboard').set(auth(owner.token)).expect(200);
+    expect(dash.body.overview.budgetCommitted).toBe('550000');
+    expect(dash.body.overview.campaignsTotal).toBe(2);
+    expect(dash.body.overview.campaignsLive).toBe(2);
+    // Nothing has been spent, and an empty sum must read as zero rather than
+    // null crossing the wire.
+    expect(dash.body.overview.budgetSpent).toBe('0');
+  });
+
   it('counts a real campaign and its brand, and nobody else', async () => {
     const owner = await withOrg('ag-real@instilify.com');
     const outsider = await withOrg('ag-outsider@instilify.com');
