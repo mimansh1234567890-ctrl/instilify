@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 
 import { creatorCategories, initials, type Creator } from '@/constants/mockData';
@@ -192,23 +193,23 @@ export default function DiscoverScreen() {
     <View style={s.container}>
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => router.back()}
           style={s.backBtn}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Discover Creators</Text>
-        <TouchableOpacity
+        <PressableScale
           style={[s.aiBtn, byEngagement && { backgroundColor: alpha(palette.amber, 0.22) }]}
           accessibilityRole="switch"
           accessibilityLabel="Sort by engagement"
           accessibilityState={{ checked: byEngagement }}
           onPress={() => setByEngagement((v) => !v)}>
           <Ionicons name="trending-up" size={18} color={palette.amber} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       {/* Search */}
@@ -225,9 +226,9 @@ export default function DiscoverScreen() {
           style={s.searchInput}
         />
         {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+          <PressableScale onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={18} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
       </View>
 
@@ -249,23 +250,23 @@ export default function DiscoverScreen() {
           />
         </View>
         {maxRate.length > 0 && (
-          <TouchableOpacity onPress={() => setMaxRate('')} hitSlop={8} accessibilityLabel="Clear budget">
+          <PressableScale onPress={() => setMaxRate('')} hitSlop={8} accessibilityLabel="Clear budget">
             <Ionicons name="close-circle" size={18} color={palette.textDim} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
       </View>
 
       {/* The rest of what the server can narrow on.
           Behind a toggle rather than always open: a brand who wants "fashion
           under ₹15,000" should not scroll past four controls to get there. */}
-      <TouchableOpacity style={s.moreFilters} onPress={() => setShowFilters((v) => !v)}>
+      <PressableScale style={s.moreFilters} onPress={() => setShowFilters((v) => !v)}>
         <Ionicons name="options-outline" size={16} color={palette.textDim} />
         <Text style={s.moreFiltersText}>
           {showFilters ? 'Fewer filters' : 'More filters'}
           {activeFilters > 0 ? ` · ${activeFilters}` : ''}
         </Text>
         <Ionicons name={showFilters ? 'chevron-up' : 'chevron-down'} size={16} color={palette.textDim} />
-      </TouchableOpacity>
+      </PressableScale>
 
       {showFilters && (
         <View style={s.filterPanel}>
@@ -274,7 +275,7 @@ export default function DiscoverScreen() {
             {DISCOVER_PLATFORMS.map((p) => {
               const on = platforms.includes(p.value);
               return (
-                <TouchableOpacity
+                <PressableScale
                   key={p.value}
                   onPress={() => {
                     Haptics.selectionAsync();
@@ -282,7 +283,7 @@ export default function DiscoverScreen() {
                   }}
                   style={[s.filterChip, on && s.filterChipOn]}>
                   <Text style={[s.filterChipText, on && s.filterChipTextOn]}>{p.label}</Text>
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
           </View>
@@ -298,7 +299,7 @@ export default function DiscoverScreen() {
             accessibilityLabel="Minimum followers"
           />
 
-          <TouchableOpacity
+          <PressableScale
             style={s.verifiedRow}
             onPress={() => {
               Haptics.selectionAsync();
@@ -312,10 +313,10 @@ export default function DiscoverScreen() {
               color={verifiedOnly ? palette.primary : palette.textDim}
             />
             <Text style={s.verifiedText}>Verified accounts only</Text>
-          </TouchableOpacity>
+          </PressableScale>
 
           {activeFilters > 0 && (
-            <TouchableOpacity
+            <PressableScale
               onPress={() => {
                 setPlatforms([]);
                 setMinFollowers('');
@@ -323,7 +324,7 @@ export default function DiscoverScreen() {
                 setMaxRate('');
               }}>
               <Text style={s.clearAll}>Clear all filters</Text>
-            </TouchableOpacity>
+            </PressableScale>
           )}
         </View>
       )}
@@ -332,15 +333,15 @@ export default function DiscoverScreen() {
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.catRow}>
           {creatorCategories.map((c) => (
-            <TouchableOpacity key={c} onPress={() => setActiveCat(c)} style={[s.catChip, activeCat === c && s.catChipActive]}>
+            <PressableScale key={c} onPress={() => setActiveCat(c)} style={[s.catChip, activeCat === c && s.catChipActive]}>
               <Text style={[s.catText, activeCat === c && s.catTextActive]}>{c}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
       </View>
 
       {/* Sort banner. Was "AI Smart Match" — see the note on `byEngagement`. */}
-      <TouchableOpacity style={s.aiBanner} activeOpacity={0.8} onPress={() => setByEngagement((v) => !v)}>
+      <PressableScale style={s.aiBanner} onPress={() => setByEngagement((v) => !v)}>
         <LinearGradient
           colors={gradients.card}
           start={{ x: 0, y: 0 }}
@@ -363,7 +364,7 @@ export default function DiscoverScreen() {
             color={byEngagement ? palette.amber : palette.textGhost}
           />
         </LinearGradient>
-      </TouchableOpacity>
+      </PressableScale>
 
       {/* Creator Grid */}
       {source === 'loading' ? (
@@ -395,18 +396,18 @@ export default function DiscoverScreen() {
             <Ionicons name="search-outline" size={40} color={palette.textDisabled} />
             <Text style={s.emptyTitle}>No creators found</Text>
             <Text style={s.emptySub}>Try a different search or clear the category filter.</Text>
-            <TouchableOpacity
+            <PressableScale
               style={s.emptyBtn}
               onPress={() => {
                 setQuery('');
                 setActiveCat('All');
               }}>
               <Text style={s.emptyBtnText}>Reset filters</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity style={s.creatorCard} activeOpacity={0.7} onPress={() => openCreator(item)}>
+          <PressableScale style={s.creatorCard} onPress={() => openCreator(item)}>
             {/* Avatar — badge is anchored to this wrapper rather than to a
                 hand-computed offset from the card edge. */}
             <View style={s.avatarWrap}>
@@ -442,7 +443,7 @@ export default function DiscoverScreen() {
               <Text style={s.nicheText}>{item.niche}</Text>
             </View>
             <Text style={s.rate}>From {item.rate}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
       />
       )}

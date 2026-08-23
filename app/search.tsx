@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
   Animated, Dimensions, FlatList, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -93,9 +94,9 @@ function SearchScreenBody() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Search Bar */}
       <View style={s.searchHeader}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <View style={s.searchWrap}>
           <Ionicons name="search" size={18} color={palette.textGhost} />
           <TextInput
@@ -110,9 +111,9 @@ function SearchScreenBody() {
             returnKeyType="search"
           />
           {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')}>
+            <PressableScale onPress={() => setQuery('')}>
               <Ionicons name="close-circle" size={18} color={palette.textDim} />
-            </TouchableOpacity>
+            </PressableScale>
           )}
         </View>
       </View>
@@ -121,7 +122,7 @@ function SearchScreenBody() {
       {query.trim().length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterScroll} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
           {filters.map(f => (
-            <TouchableOpacity
+            <PressableScale
               key={f}
               onPress={() => setFilter(f)}
               style={[s.filterChip, filter === f && s.filterChipActive]}
@@ -129,7 +130,7 @@ function SearchScreenBody() {
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>
                 {f === 'all' ? 'All' : typeLabels[f] || f}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
       )}
@@ -139,9 +140,8 @@ function SearchScreenBody() {
         {!query.trim() && (
           <>
             {/* AI Search */}
-            <TouchableOpacity
+            <PressableScale
               style={s.aiCard}
-              activeOpacity={0.7}
               onPress={() => router.push('/ai-assistant')}
             >
               <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCardGrad}>
@@ -154,20 +154,20 @@ function SearchScreenBody() {
                   <Ionicons name="arrow-forward" size={18} color="rgba(255,255,255,0.6)" />
                 </View>
               </LinearGradient>
-            </TouchableOpacity>
+            </PressableScale>
 
             {/* Recent */}
             <View style={s.section}>
               <View style={s.sectionHeader}>
                 <Text style={s.sectionTitle}>Recent</Text>
-                <TouchableOpacity onPress={() => showToast('info', 'Search', 'Advanced filters coming in the next update.')}><Text style={s.clearText}>Clear</Text></TouchableOpacity>
+                <PressableScale onPress={() => showToast('info', 'Search', 'Advanced filters coming in the next update.')}><Text style={s.clearText}>Clear</Text></PressableScale>
               </View>
               {RECENT.map((item, i) => (
-                <TouchableOpacity key={i} style={s.recentRow} onPress={() => setQuery(item)}>
+                <PressableScale key={i} style={s.recentRow} onPress={() => setQuery(item)}>
                   <Ionicons name="time-outline" size={16} color={palette.textGhost} />
                   <Text style={s.recentText}>{item}</Text>
                   <Ionicons name="arrow-forward-outline" size={14} color={palette.textGhost} />
-                </TouchableOpacity>
+                </PressableScale>
               ))}
             </View>
 
@@ -176,10 +176,10 @@ function SearchScreenBody() {
               <Text style={s.sectionTitle}>Trending</Text>
               <View style={s.trendGrid}>
                 {TRENDING.map((t, i) => (
-                  <TouchableOpacity key={i} style={s.trendCard} onPress={() => setQuery(t.label)}>
+                  <PressableScale key={i} style={s.trendCard} onPress={() => setQuery(t.label)}>
                     <Ionicons name={t.icon as any} size={20} color={palette.primary} />
                     <Text style={s.trendLabel}>{t.label}</Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 ))}
               </View>
             </View>
@@ -191,7 +191,7 @@ function SearchScreenBody() {
           <View style={s.resultsSection}>
             <Text style={s.resultsCount}>{results.length} result{results.length !== 1 ? 's' : ''}</Text>
             {results.map(item => (
-              <TouchableOpacity onPress={() => showToast('info', 'Search', 'Advanced filters coming in the next update.')} key={item.id} style={s.resultCard} activeOpacity={0.7}>
+              <PressableScale onPress={() => showToast('info', 'Search', 'Advanced filters coming in the next update.')} key={item.id} style={s.resultCard}>
                 <View style={[s.resultIcon, { backgroundColor: alpha(item.color, 0.12) }]}>
                   <Ionicons name={item.icon as any} size={18} color={item.color} />
                 </View>
@@ -202,19 +202,19 @@ function SearchScreenBody() {
                 <View style={s.typeBadge}>
                   <Text style={s.typeText}>{typeLabels[item.type]}</Text>
                 </View>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
             {results.length === 0 && query.trim().length > 0 && (
               <View style={s.noResults}>
                 <Ionicons name="search-outline" size={48} color={palette.textGhost} />
                 <Text style={s.noResultsTitle}>No results found</Text>
                 <Text style={s.noResultsSub}>Try a different search term or use AI Search</Text>
-                <TouchableOpacity onPress={() => router.push('/ai-assistant')}>
+                <PressableScale onPress={() => router.push('/ai-assistant')}>
                   <LinearGradient colors={gradients.brand} style={s.aiSearchBtn}>
                     <Ionicons name="sparkles" size={16} color="#fff" />
                     <Text style={s.aiSearchBtnText}>Try AI Search</Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </PressableScale>
               </View>
             )}
           </View>

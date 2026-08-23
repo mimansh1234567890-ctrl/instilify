@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -106,25 +107,25 @@ function CalendarScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Calendar</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Month Selector */}
         <View style={s.monthRow}>
-          <TouchableOpacity onPress={() => goMonth(-1)} style={s.monthArrow}>
+          <PressableScale onPress={() => goMonth(-1)} style={s.monthArrow}>
             <Ionicons name="chevron-back" size={20} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
           <Text style={s.monthText}>{MONTHS[currentMonth]} {currentYear}</Text>
-          <TouchableOpacity onPress={() => goMonth(1)} style={s.monthArrow}>
+          <PressableScale onPress={() => goMonth(1)} style={s.monthArrow}>
             <Ionicons name="chevron-forward" size={20} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {/* Day Headers */}
@@ -145,11 +146,10 @@ function CalendarScreenContent() {
             const isSelected = dateKey === selectedDate;
             const isTodayDate = isToday(day);
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={dateKey}
                 style={[s.dayCell, isSelected && s.dayCellSelected, isTodayDate && !isSelected && s.dayCellToday]}
                 onPress={() => setSelectedDate(dateKey)}
-                activeOpacity={0.7}
               >
                 <Text style={[s.dayText, isSelected && s.dayTextSelected, isTodayDate && !isSelected && s.dayTextToday]}>
                   {day}
@@ -161,7 +161,7 @@ function CalendarScreenContent() {
                     ))}
                   </View>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </View>
@@ -176,14 +176,14 @@ function CalendarScreenContent() {
             <View style={s.emptyEvents}>
               <Ionicons name="calendar-outline" size={40} color={palette.textGhost} />
               <Text style={s.emptyEventsText}>No events scheduled</Text>
-              <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} style={s.addEventBtn}>
+              <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} style={s.addEventBtn}>
                 <Ionicons name="add" size={16} color={palette.primary} />
                 <Text style={s.addEventText}>Add Event</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           ) : (
             selectedEvents.map((ev) => (
-              <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} key={ev.id} style={s.eventCard} activeOpacity={0.7}>
+              <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} key={ev.id} style={s.eventCard}>
                 <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
                 <View style={s.eventContent}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -193,7 +193,7 @@ function CalendarScreenContent() {
                   <Text style={s.eventTitle}>{ev.title}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-              </TouchableOpacity>
+              </PressableScale>
             ))
           )}
         </View>
@@ -202,13 +202,13 @@ function CalendarScreenContent() {
         <View style={s.eventsSection}>
           <Text style={s.eventsSectionTitle}>Upcoming This Week</Text>
           {upcomingEvents.map((ev, idx) => (
-            <TouchableOpacity onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} key={ev.id || idx} style={s.eventCard} activeOpacity={0.7}>
+            <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} key={ev.id || idx} style={s.eventCard}>
               <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
               <View style={s.eventContent}>
                 <Text style={s.eventTime}>{ev.date} · {ev.time}</Text>
                 <Text style={s.eventTitle}>{ev.title}</Text>
               </View>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
           {upcomingEvents.length === 0 && (
             <Text style={s.emptyEventsText}>No upcoming events</Text>

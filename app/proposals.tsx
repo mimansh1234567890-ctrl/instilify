@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -70,13 +71,13 @@ function ProposalsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Proposals</Text>
-        <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -99,9 +100,9 @@ function ProposalsScreenContent() {
           {['all', 'sent', 'accepted', 'negotiating', 'declined', 'expired'].map(f => {
             const cfg = f === 'all' ? { label: 'All', color: palette.primary } : statusConfig[f];
             return (
-              <TouchableOpacity key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && { backgroundColor: alpha(cfg.color, 0.15), borderColor: cfg.color }]}>
+              <PressableScale key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && { backgroundColor: alpha(cfg.color, 0.15), borderColor: cfg.color }]}>
                 <Text style={[s.filterText, filter === f && { color: cfg.color }]}>{cfg.label}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </ScrollView>
@@ -111,10 +112,9 @@ function ProposalsScreenContent() {
           {filtered.map(proposal => {
             const cfg = statusConfig[proposal.status];
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={proposal.id}
                 style={s.proposalCard}
-                activeOpacity={0.7}
                 onPress={() =>
                   router.push({
                     pathname: '/modal',
@@ -162,25 +162,25 @@ function ProposalsScreenContent() {
                 {/* Actions */}
                 {proposal.status === 'sent' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
+                    <PressableScale onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.primary }]}>Edit</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                    </PressableScale>
+                    <PressableScale onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.danger }]}>Withdraw</Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   </View>
                 )}
                 {proposal.status === 'negotiating' && (
                   <View style={s.actionRow}>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
+                    <PressableScale onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.mint }]}>Accept Counter</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
+                    </PressableScale>
+                    <PressableScale onPress={() => showToast('info', 'Proposals', 'Proposal actions coming in the next update.')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
                       <Text style={[s.actionBtnText, { color: palette.amber }]}>Counter</Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   </View>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
           {filtered.length === 0 && (

@@ -11,12 +11,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette } from '@/constants/theme';
 import { api, DeliverableVersion, Milestone, MilestoneStatus } from '@/lib/api';
@@ -165,9 +164,9 @@ export default function MilestoneScreen() {
       <View style={[s.container, s.centre, { padding: 32 }]}>
         <Ionicons name="alert-circle-outline" size={30} color={palette.amber} />
         <Text style={s.errorText}>{error}</Text>
-        <TouchableOpacity onPress={() => router.back()} style={s.ghostBtn}>
+        <PressableScale onPress={() => router.back()} style={s.ghostBtn}>
           <Text style={s.ghostBtnText}>Go back</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </View>
     );
   }
@@ -186,9 +185,9 @@ export default function MilestoneScreen() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>
           Milestone
         </Text>
@@ -248,16 +247,16 @@ export default function MilestoneScreen() {
 
         {/* ── Actions ────────────────────────────────────────────────── */}
         {canStart && (
-          <TouchableOpacity
+          <PressableScale
             style={[s.btn, s.btnGhost]}
             disabled={busy}
             onPress={() => act(() => api.startMilestone(milestone.id), 'Marked as in progress')}>
             <Text style={s.btnGhostText}>Start working on this</Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
         {canSubmit && (
-          <TouchableOpacity style={[s.btn, s.btnPrimary]} disabled={busy} onPress={submitWork}>
+          <PressableScale style={[s.btn, s.btnPrimary]} disabled={busy} onPress={submitWork}>
             {busy ? (
               <ActivityIndicator color="#fff" />
             ) : (
@@ -265,20 +264,20 @@ export default function MilestoneScreen() {
                 {milestone.status === 'REVISION_REQUESTED' ? 'Submit a new version' : 'Submit your work'}
               </Text>
             )}
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
         {canReview && !showNotes && (
           <>
-            <TouchableOpacity
+            <PressableScale
               style={[s.btn, s.btnPrimary]}
               disabled={busy}
               onPress={() => act(() => api.approveMilestone(milestone.id), 'Work approved')}>
               <Text style={s.btnPrimaryText}>Approve this work</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[s.btn, s.btnGhost]} disabled={busy} onPress={() => setShowNotes(true)}>
+            </PressableScale>
+            <PressableScale style={[s.btn, s.btnGhost]} disabled={busy} onPress={() => setShowNotes(true)}>
               <Text style={s.btnGhostText}>Request changes</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </>
         )}
 
@@ -298,15 +297,15 @@ export default function MilestoneScreen() {
               Saved against this version, so it is still readable after the next one arrives.
             </Text>
             <View style={s.notesActions}>
-              <TouchableOpacity
+              <PressableScale
                 style={[s.btn, s.btnPrimary, { flex: 1 }]}
                 disabled={busy || notes.trim().length < 3}
                 onPress={() => act(() => api.requestRevision(milestone.id, notes.trim()), 'Sent back for changes')}>
                 <Text style={s.btnPrimaryText}>Send</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[s.btn, s.btnGhost, { flex: 1 }]} onPress={() => setShowNotes(false)}>
+              </PressableScale>
+              <PressableScale style={[s.btn, s.btnGhost, { flex: 1 }]} onPress={() => setShowNotes(false)}>
                 <Text style={s.btnGhostText}>Cancel</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
         )}
@@ -322,7 +321,7 @@ export default function MilestoneScreen() {
         )}
 
         {versions.length > 0 && (
-          <TouchableOpacity
+          <PressableScale
             style={s.historyLink}
             onPress={() =>
               router.push({
@@ -334,7 +333,7 @@ export default function MilestoneScreen() {
             <Text style={s.historyText}>
               See all {versions.length} submission{versions.length === 1 ? '' : 's'}
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
       </ScrollView>
     </KeyboardAvoidingView>

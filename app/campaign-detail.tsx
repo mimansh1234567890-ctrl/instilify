@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Dimensions, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, moneyShort, fromMinor } from '@/lib/money';
@@ -350,11 +351,11 @@ export default function CampaignDetailScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>Campaign</Text>
-        <TouchableOpacity
+        <PressableScale
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push({ pathname: '/deal-timeline', params: { campaignId: String(id) } });
@@ -362,9 +363,9 @@ export default function CampaignDetailScreen() {
           style={s.moreBtn}
           accessibilityLabel="Deal history">
           <Ionicons name="time-outline" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         {canRunCampaigns && (
-          <TouchableOpacity
+          <PressableScale
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               router.push({ pathname: '/campaign-edit', params: { id: String(id) } });
@@ -372,11 +373,11 @@ export default function CampaignDetailScreen() {
             style={s.moreBtn}
             accessibilityLabel="Edit campaign">
             <Ionicons name="create-outline" size={20} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
-        <TouchableOpacity onPress={() => showToast('info', 'Campaign', 'Campaign details coming in the next update.')} style={s.moreBtn}>
+        <PressableScale onPress={() => showToast('info', 'Campaign', 'Campaign details coming in the next update.')} style={s.moreBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -398,7 +399,7 @@ export default function CampaignDetailScreen() {
                 has answered "how do they behave" for some time; nothing asked.
               */}
               {remote?.brand?.id ? (
-                <TouchableOpacity
+                <PressableScale
                   onPress={() => router.push({ pathname: '/brand-detail', params: { id: remote.brand.id } })}
                   accessibilityRole="button"
                   accessibilityLabel={`See ${campaign.brand}'s record on Instilify`}
@@ -407,7 +408,7 @@ export default function CampaignDetailScreen() {
                 >
                   <Text style={s.heroBrand}>{campaign.brand}</Text>
                   <Ionicons name="chevron-forward" size={14} color={palette.textDim} />
-                </TouchableOpacity>
+                </PressableScale>
               ) : (
                 <Text style={s.heroBrand}>{campaign.brand}</Text>
               )}
@@ -451,7 +452,7 @@ export default function CampaignDetailScreen() {
         {/* Tabs */}
         <View style={s.tabRow}>
           {(['overview', 'milestones', 'creators'] as const).map(tab => (
-            <TouchableOpacity
+            <PressableScale
               key={tab}
               onPress={() => setActiveTab(tab)}
               style={[s.tab, activeTab === tab && s.tabActive]}
@@ -459,7 +460,7 @@ export default function CampaignDetailScreen() {
               <Text style={[s.tabText, activeTab === tab && s.tabTextActive]}>
                 {tab[0].toUpperCase() + tab.slice(1)}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
 
@@ -482,11 +483,11 @@ export default function CampaignDetailScreen() {
                   ? 'The provider told us the payment was not completed, so nothing has been held and the creator has not been told to start. You can try funding again.'
                   : 'Card and UPI checkout is not built into the app yet, so this escrow is waiting for payment. Nothing is released to the creator until it arrives.'}
               </Text>
-              <TouchableOpacity onPress={checkPayment} disabled={checkingPayment} style={s.pendingBtn}>
+              <PressableScale onPress={checkPayment} disabled={checkingPayment} style={s.pendingBtn}>
                 <Text style={s.pendingBtnText}>
                   {checkingPayment ? 'Checking…' : pendingEscrow.failed ? 'Check again' : 'I have paid — check now'}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
         )}
@@ -504,7 +505,7 @@ export default function CampaignDetailScreen() {
           !canRunCampaigns &&
           (remote?.status === 'ACTIVE' || remote?.status === 'REVIEW') &&
           !applications.some((a: any) => a.creatorId === user?.id) && (
-            <TouchableOpacity
+            <PressableScale
               style={s.applyCta}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -512,14 +513,14 @@ export default function CampaignDetailScreen() {
               }}>
               <Ionicons name="paper-plane" size={18} color="#fff" />
               <Text style={s.applyCtaText}>Apply to this campaign</Text>
-            </TouchableOpacity>
+            </PressableScale>
           )}
 
         {/* One page both sides can point at. Offered as soon as a price is
             agreed, because that is when "what did we actually say" starts
             mattering — not after something goes wrong. */}
         {activeTab === 'overview' && applications.some((a: any) => a.agreedAmount) && (
-          <TouchableOpacity
+          <PressableScale
             style={s.rebookCta}
             onPress={async () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -538,14 +539,14 @@ export default function CampaignDetailScreen() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
         {/* Repeat business starts here, not in a discovery feed. A brand that
             just finished a good campaign is the likeliest buyer of the next
             one, and completion used to be a dead end. */}
         {activeTab === 'overview' && canRunCampaigns && remote?.status === 'COMPLETED' && (
-          <TouchableOpacity
+          <PressableScale
             style={s.rebookCta}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -570,11 +571,11 @@ export default function CampaignDetailScreen() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
         {activeTab === 'overview' && reviewable?.canReview && (
-          <TouchableOpacity
+          <PressableScale
             style={s.reviewCta}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -591,7 +592,7 @@ export default function CampaignDetailScreen() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
         {activeTab === 'overview' && (
@@ -660,9 +661,8 @@ export default function CampaignDetailScreen() {
             {milestones.map((m: any) => {
               const done = m.status === 'APPROVED' || m.status === 'PAID';
               return (
-                <TouchableOpacity
+                <PressableScale
                   key={m.id}
-                  activeOpacity={0.85}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push({
@@ -685,12 +685,12 @@ export default function CampaignDetailScreen() {
                   </View>
                   <Text style={s.workAmount}>{money(fromMinor(Number(m.amount)))}</Text>
                   <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
-                </TouchableOpacity>
+                </PressableScale>
               );
             })}
 
             {canRunCampaigns && (
-              <TouchableOpacity
+              <PressableScale
                 style={s.addWork}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -698,7 +698,7 @@ export default function CampaignDetailScreen() {
                 }}>
                 <Ionicons name="add" size={16} color={palette.primary} />
                 <Text style={s.addWorkText}>Add a milestone</Text>
-              </TouchableOpacity>
+              </PressableScale>
             )}
 
             {escrows.length > 0 && <Text style={s.sectionLabel}>Money held</Text>}
@@ -728,10 +728,9 @@ export default function CampaignDetailScreen() {
                     </View>
 
                     {canRunCampaigns && canRelease && (
-                      <TouchableOpacity
+                      <PressableScale
                         onPress={() => release(e)}
                         disabled={releasingId === e.id}
-                        activeOpacity={0.85}
                         style={s.releaseBtn}>
                         {releasingId === e.id ? (
                           <ActivityIndicator size="small" color={palette.mint} />
@@ -741,7 +740,7 @@ export default function CampaignDetailScreen() {
                             <Text style={s.releaseText}>Approve &amp; release {money(fromMinor(held))}</Text>
                           </>
                         )}
-                      </TouchableOpacity>
+                      </PressableScale>
                     )}
                   </View>
                 </View>
@@ -764,7 +763,7 @@ export default function CampaignDetailScreen() {
                   {/* Saving is what makes rebooking possible later; without it
                       the saved-creators list could never have anything in it. */}
                   {canRunCampaigns && (
-                    <TouchableOpacity
+                    <PressableScale
                       onPress={() => saveCreator(app)}
                       hitSlop={8}
                       disabled={savingId === app.creatorId}
@@ -775,14 +774,13 @@ export default function CampaignDetailScreen() {
                         size={18}
                         color={saved.has(app.creatorId) ? palette.primary : palette.textDim}
                       />
-                    </TouchableOpacity>
+                    </PressableScale>
                   )}
                   {/* The profile is real: verified track record, reviews and
                       a save button, all from settled deals. This was a toast
                       saying "not ready" in front of a working screen. */}
-                  <TouchableOpacity
+                  <PressableScale
                     onPress={() => router.push({ pathname: '/creator-detail', params: { id: app.creatorId } })}
-                    activeOpacity={0.7}
                     style={s.creatorRow}>
                     <View style={s.creatorAvatar}>
                       <Text style={s.creatorAvatarText}>{name[0]}</Text>
@@ -803,13 +801,13 @@ export default function CampaignDetailScreen() {
                           pending ? palette.amber : palette.danger,
                       }]}>{app.status}</Text>
                     </View>
-                  </TouchableOpacity>
+                  </PressableScale>
 
                   {/* Negotiation, which used to happen in chat where it bound
                       nobody and never reached the escrow. Hidden once a price
                       is agreed — there is nothing left to negotiate. */}
                   {canRunCampaigns && !app.agreedAmount && app.status !== 'REJECTED' && (
-                    <TouchableOpacity
+                    <PressableScale
                       onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                         router.push({
@@ -817,12 +815,11 @@ export default function CampaignDetailScreen() {
                           params: { applicationId: app.id, title: name },
                         });
                       }}
-                      activeOpacity={0.85}
                       style={[s.decideBtn, s.negotiateBtn]}>
                       <Text style={[s.decideText, { color: palette.primary }]}>
                         {app.status === 'NEGOTIATING' ? 'Continue negotiation' : 'Negotiate price'}
                       </Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   )}
 
                   {/* Shortlist: "interested, not decided".
@@ -832,14 +829,13 @@ export default function CampaignDetailScreen() {
                       why the usual outcome is accepting the first two and
                       ghosting the rest. */}
                   {canRunCampaigns && pending && app.status !== 'SHORTLISTED' && (
-                    <TouchableOpacity
+                    <PressableScale
                       onPress={() => decide(app, 'SHORTLISTED')}
                       disabled={busy}
-                      activeOpacity={0.85}
                       style={[s.decideBtn, s.shortlistBtn]}>
                       <Ionicons name="bookmark-outline" size={14} color={palette.cyan} />
                       <Text style={[s.decideText, { color: palette.cyan }]}>Shortlist</Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   )}
 
                   {/* Deciding on an application is the step between a pitch and
@@ -848,10 +844,9 @@ export default function CampaignDetailScreen() {
                   {canRunCampaigns && app.status === 'ACCEPTED' && app.agreedAmount &&
                     !escrows.some((e: any) => e.creatorId === app.creatorId) && (
                     <View style={s.decideRow}>
-                      <TouchableOpacity
+                      <PressableScale
                         onPress={() => fund(app)}
                         disabled={fundingId === app.id}
-                        activeOpacity={0.85}
                         style={[s.decideBtn, s.acceptBtn]}>
                         {fundingId === app.id ? (
                           <ActivityIndicator size="small" color={palette.mint} />
@@ -865,7 +860,7 @@ export default function CampaignDetailScreen() {
                             Fund escrow · {money(fromMinor(Number(app.agreedAmount)))} agreed
                           </Text>
                         )}
-                      </TouchableOpacity>
+                      </PressableScale>
                     </View>
                   )}
 
@@ -875,7 +870,7 @@ export default function CampaignDetailScreen() {
                           heard nothing, learned nothing, and applied to the
                           next thing exactly as badly. A reason is optional —
                           the point is that it is offered. */}
-                      <TouchableOpacity
+                      <PressableScale
                         onPress={() =>
                           Alert.prompt
                             ? Alert.prompt(
@@ -894,10 +889,9 @@ export default function CampaignDetailScreen() {
                             : decide(app, 'REJECTED')
                         }
                         disabled={busy}
-                        activeOpacity={0.85}
                         style={[s.decideBtn, s.rejectBtn]}>
                         <Text style={[s.decideText, { color: palette.textDim }]}>Decline</Text>
-                      </TouchableOpacity>
+                      </PressableScale>
                       {/**
                         * Accepting without a price is a trap, so it is not
                         * offered.
@@ -915,7 +909,7 @@ export default function CampaignDetailScreen() {
                         * prefilled; where they did not, the brand has to say a
                         * number, which they were always going to have to do.
                         */}
-                      <TouchableOpacity
+                      <PressableScale
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                           router.push({
@@ -928,12 +922,11 @@ export default function CampaignDetailScreen() {
                           });
                         }}
                         disabled={busy}
-                        activeOpacity={0.85}
                         style={[s.decideBtn, s.acceptBtn]}>
                         <Text style={[s.decideText, { color: palette.mint }]}>
                           {app.proposedRate ? 'Agree & accept' : 'Set price & accept'}
                         </Text>
-                      </TouchableOpacity>
+                      </PressableScale>
                     </View>
                   )}
                 </View>
