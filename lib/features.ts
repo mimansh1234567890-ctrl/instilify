@@ -3,9 +3,18 @@
  *
  * A feature turns on when its backend exists and is tested. Not before.
  *
- * Screens whose endpoints return 200 with auth and 401 without have been
- * ungated (FeatureGate removed). Only screens with NO backend (404) or
- * a prerequisite not met (team → 400 Organization required) remain here.
+ * ── The state of this file ─────────────────────────────────────────────
+ *
+ * No screen reads it any more: every FeatureGate was removed once the
+ * endpoints behind those screens were shown to answer. What remains is a
+ * record of why each thing was withheld, which is worth keeping — the
+ * reasons are the argument, and they are the part that would otherwise be
+ * relearned the hard way.
+ *
+ * It stays honest only if entries are corrected when they stop being true.
+ * `organizations` was false because nothing could create one; that is no
+ * longer the case, and leaving it would have made this file a description of
+ * a product that no longer exists.
  */
 
 export type Feature =
@@ -28,7 +37,9 @@ const ENABLED: Record<Feature, boolean> = {
   creatorWrapped: false,
   dealTracker: false,
   hashtagResearch: false,
-  organizations: false,
+  // Organisations can be created now, and everything behind them — team
+  // membership, roles, the agency views — is wired and tested.
+  organizations: true,
   socialAnalytics: false,
   subscriptions: false,
 };
@@ -42,7 +53,7 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   dealTracker: 'Your live deals are on the campaign screen; this duplicate was never wired up.',
   hashtagResearch: 'This needs a social data source that is not connected.',
   organizations:
-    'Team management requires creating an organization first. The endpoint exists but returns 400 until an org is set up.',
+    'Available. Left in this list so the reason is on record: it was off because nothing could create an organisation, so every team endpoint answered 400 to everybody.',
   socialAnalytics: 'Social platform data is not ingested yet.',
   subscriptions:
     'There are no paid plans. Instilify takes a percentage of completed deals, and nothing else.',
