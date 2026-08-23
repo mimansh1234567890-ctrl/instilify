@@ -1,10 +1,19 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-const WEB = join(__dirname, '..', '..', 'web', 'src');
+const ROOT = join(__dirname, '..', '..', '..', '..');
+const WEB = join(ROOT, 'web', 'src');
 const read = (p: string) => readFileSync(join(WEB, p), 'utf8');
 
 /**
+ * The marketing copy and the deploy blueprint, checked against the code.
+ *
+ * These live under server/ because it is the only project whose test runner has
+ * Node types configured, and every assertion here reads a file from disk. They
+ * were briefly at the repository root, where jest transpiled them happily and
+ * `tsc` could not resolve `fs`, `path` or `__dirname` — green locally, red in
+ * CI's type-check step.
+ *
  * The marketing copy, checked against what the product can actually do.
  *
  * These are regressions, not style rules. Each was live on the site: the
@@ -63,7 +72,7 @@ describe('public claims', () => {
  * Cashfree variables, and succeeded at putting production on the wrong database.
  */
 describe('render blueprint', () => {
-  const raw = readFileSync(join(__dirname, '..', '..', 'render.yaml'), 'utf8');
+  const raw = readFileSync(join(ROOT, 'render.yaml'), 'utf8');
   /**
    * Comments stripped before asserting.
    *
@@ -76,7 +85,7 @@ describe('render blueprint', () => {
     .filter((l) => !l.trim().startsWith('#'))
     .join('\n');
   const provider = readFileSync(
-    join(__dirname, '..', '..', 'server', 'src', 'payments', 'cashfree.provider.ts'),
+    join(ROOT, 'server', 'src', 'payments', 'cashfree.provider.ts'),
     'utf8',
   );
 
@@ -102,7 +111,7 @@ describe('render blueprint', () => {
 
   it('sets the direct database URL that prisma requires for migrations', () => {
     const schema = readFileSync(
-      join(__dirname, '..', '..', 'server', 'prisma', 'schema.prisma'),
+      join(ROOT, 'server', 'prisma', 'schema.prisma'),
       'utf8',
     );
     // `env()` has no fallback: unset means P1012 at migrate time, not a default.
