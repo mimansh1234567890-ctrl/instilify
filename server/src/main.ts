@@ -85,4 +85,27 @@ async function bootstrap() {
   if (!isProd) logger.log(`Swagger docs at http://localhost:${port}/api/docs`);
 }
 
-bootstrap();
+/**
+ * A failed boot has to end the process, not just log.
+ *
+ * This was a bare `bootstrap()`. Environment validation threw exactly as
+ * intended — the container printed all seventeen missing variables and
+ * "Refusing to start" — and then the process stayed up, because Nest's
+ * ExceptionHandler logs the rejection and something keeps the event loop
+ * alive. Verified against the built image: it ran for over two minutes and had
+ * to be killed.
+ *
+ * That is the difference between failing closed and appearing to. An
+ * orchestrator sees a container in `running`, so the rollout does not abort; it
+ * waits for the liveness probe to fail three times and then sits in a degraded
+ * state. A non-zero exit is what stops a bad release from going out.
+ */
+bootstrap().catch((err) => {
+  // The validator has already printed what is wrong and why. This is the exit,
+  // and a last resort for anything that failed before it could report itself.
+  if (!(err instanceof Error) || !/Invalid environment/.test(err.message)) {
+    // eslint-disable-next-line no-console
+    console.error('Bootstrap failed:', err);
+  }
+  process.exit(1);
+});
