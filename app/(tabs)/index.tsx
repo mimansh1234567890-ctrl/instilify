@@ -3,12 +3,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Animated, Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { Appear, PressableScale } from '@/components/motion';
 import { useNotifications } from '@/lib/notifications';
 import { useRole } from '@/lib/useRole';
 import { useServerData } from '@/lib/useServerData';
@@ -97,43 +98,20 @@ export default function HomeScreen() {
     };
   });
 
-  // ── Staggered Entrance Animations ──
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const headerY = useRef(new Animated.Value(-20)).current;
-  const heroScale = useRef(new Animated.Value(0.92)).current;
-  const heroOpacity = useRef(new Animated.Value(0)).current;
-  const quickOpacity = useRef(new Animated.Value(0)).current;
-  const metricsOpacity = useRef(new Animated.Value(0)).current;
-  const metricsY = useRef(new Animated.Value(30)).current;
-  const activityOpacity = useRef(new Animated.Value(0)).current;
-  const activityY = useRef(new Animated.Value(30)).current;
-
-  useEffect(() => {
-    Animated.stagger(100, [
-      // Header slides down
-      Animated.parallel([
-        Animated.spring(headerY, { toValue: 0, tension: 60, friction: 10, useNativeDriver: true }),
-        Animated.timing(headerOpacity, { toValue: 1, duration: 350, useNativeDriver: true }),
-      ]),
-      // Hero card scales in
-      Animated.parallel([
-        Animated.spring(heroScale, { toValue: 1, tension: 50, friction: 10, useNativeDriver: true }),
-        Animated.timing(heroOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-      ]),
-      // Quick actions fade
-      Animated.timing(quickOpacity, { toValue: 1, duration: 250, useNativeDriver: true }),
-      // Metrics slide up
-      Animated.parallel([
-        Animated.spring(metricsY, { toValue: 0, tension: 50, friction: 10, useNativeDriver: true }),
-        Animated.timing(metricsOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-      ]),
-      // Activity slides up
-      Animated.parallel([
-        Animated.spring(activityY, { toValue: 0, tension: 50, friction: 10, useNativeDriver: true }),
-        Animated.timing(activityOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-      ]),
-    ]).start();
-  }, []);
+  /**
+   * Entrances come from the motion layer now.
+   *
+   * This was nine Animated.Values driven by a hand-tuned stagger — durations of
+   * 350, 300, 250, 300 and 300, springs at tension 60 and 50 — every number
+   * chosen here and nowhere else, which is why this screen moved unlike the rest
+   * of the app.
+   *
+   * None of it read the reduce-motion setting, so somebody who had asked their
+   * phone to stop animating got all of it anyway.
+   *
+   * `Appear` takes an index and derives the delay, so the order below is the
+   * order on screen and there is nothing left to tune.
+   */
 
   const quickActions = [
     {
@@ -236,7 +214,7 @@ export default function HomeScreen() {
     <View style={s.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
         {/* ═══ HEADER ═══ */}
-        <Animated.View style={[s.header, { paddingTop: insets.top + 14, opacity: headerOpacity, transform: [{ translateY: headerY }] }]}>
+        <Appear index={0} from="above" style={{ ...s.header, paddingTop: insets.top + 14 }}>
           <View style={{ flex: 1 }}>
             <Text style={s.greeting}>{greeting}</Text>
             <Text style={s.name} numberOfLines={1}>
@@ -272,11 +250,11 @@ export default function HomeScreen() {
               </LinearGradient>
             </TouchableOpacity>
           </View>
-        </Animated.View>
+        </Appear>
 
         {/* ═══ BALANCE HERO CARD ═══ */}
-        <Animated.View style={[s.heroWrap, { opacity: heroOpacity, transform: [{ scale: heroScale }] }]}>
-          <TouchableOpacity activeOpacity={0.85} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); router.navigate('/(tabs)/wallet'); }}>
+        <Appear index={1} style={s.heroWrap}>
+          <PressableScale haptic="medium" onPress={() => router.navigate('/(tabs)/wallet')}>
             <GlassCard style={s.heroCard}>
               <View style={s.heroGlow} />
               <View style={s.heroGlow2} />
@@ -298,31 +276,31 @@ export default function HomeScreen() {
                 </View>
               </View>
             </GlassCard>
-          </TouchableOpacity>
-        </Animated.View>
+          </PressableScale>
+        </Appear>
 
         {/* ═══ QUICK ACTIONS ═══ */}
         {/* 14 actions in a fixed row squeezed every tile to ~20px and the
             labels overlapped into gibberish. It scrolls now, with each tile
             wide enough to read. */}
-        <Animated.View style={{ opacity: quickOpacity }}>
+        <Appear index={2}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={s.quickRow}>
           {quickActions.map((a) => (
-            <TouchableOpacity key={a.label} style={s.quickBtn} activeOpacity={0.7} onPress={a.onPress}>
+            <PressableScale key={a.label} style={s.quickBtn} onPress={a.onPress}>
               <View style={[s.quickIcon, { backgroundColor: alpha(a.color, 0.1) }]}>
                 <Ionicons name={a.icon} size={22} color={a.color} />
               </View>
               <Text style={s.quickLabel}>{a.label}</Text>
-            </TouchableOpacity>
+            </PressableScale>
             ))}
           </ScrollView>
-        </Animated.View>
+        </Appear>
 
         {/* ═══ METRICS GRID ═══ */}
-        <Animated.View style={[s.section, { opacity: metricsOpacity, transform: [{ translateY: metricsY }] }]}>
+        <Appear index={3} style={s.section}>
           <Text style={s.sectionTitle}>Overview</Text>
           <View style={s.metricsGrid}>
             {metrics.map((m) => (
@@ -339,10 +317,10 @@ export default function HomeScreen() {
               </TouchableOpacity>
             ))}
           </View>
-        </Animated.View>
+        </Appear>
 
         {/* ═══ RECENT ACTIVITY ═══ */}
-        <Animated.View style={[s.section, { opacity: activityOpacity, transform: [{ translateY: activityY }] }]}>
+        <Appear index={4} style={s.section}>
           <View style={s.sectionHeader}>
             <Text style={[s.sectionTitle, { marginBottom: 0 }]}>Activity</Text>
             <TouchableOpacity onPress={() => router.push('/notifications')}>
@@ -376,7 +354,7 @@ export default function HomeScreen() {
               </TouchableOpacity>
             ))}
           </View>
-        </Animated.View>
+        </Appear>
       </ScrollView>
     </View>
   );
