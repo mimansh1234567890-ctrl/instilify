@@ -3,7 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+import { Appear, PressableScale } from '@/components/motion';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showToast } from '@/components/Toast';
 
 import { alpha, gradients, palette } from '@/constants/theme';
@@ -136,7 +138,7 @@ export default function WalletScreen() {
   return (
     <ScrollView style={s.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
       {/* Balance Card */}
-      <View style={s.balanceWrap}>
+      <Appear index={0} style={s.balanceWrap}>
         <LinearGradient colors={gradients.balance} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balanceCard}>
           {/* Decorative circles */}
           <View style={[s.deco, { top: -30, right: -20, width: 120, height: 120, backgroundColor: alpha(palette.primary, 0.08) }]} />
@@ -168,17 +170,17 @@ export default function WalletScreen() {
             </View>
           </View>
         </LinearGradient>
-      </View>
+      </Appear>
 
       {/* Action Buttons */}
       <View style={s.actions}>
         {actions.map((a) => (
-          <TouchableOpacity key={a.label} style={s.actionBtn} activeOpacity={0.7} onPress={a.onPress}>
+          <PressableScale key={a.label} style={s.actionBtn} onPress={a.onPress}>
             <View style={[s.actionIcon, { backgroundColor: alpha(a.color, 0.09) }]}>
               <Ionicons name={a.icon} size={22} color={a.color} />
             </View>
             <Text style={s.actionLabel}>{a.label}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         ))}
       </View>
 
@@ -186,17 +188,17 @@ export default function WalletScreen() {
       <View style={s.section}>
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Transactions</Text>
-          <TouchableOpacity style={s.monthBtn} onPress={() => setRangeOpen((v) => !v)} activeOpacity={0.7}>
+          <PressableScale style={s.monthBtn} onPress={() => setRangeOpen((v) => !v)}>
             <Text style={s.monthText}>{range}</Text>
             <Ionicons name={rangeOpen ? 'chevron-up' : 'chevron-down'} size={14} color={palette.primary} />
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         {/* The range chip used to be a dead dropdown affordance. */}
         {rangeOpen && (
           <View style={s.rangeMenu}>
             {RANGES.map((r) => (
-              <TouchableOpacity
+              <PressableScale
                 key={r}
                 style={s.rangeItem}
                 onPress={() => {
@@ -205,7 +207,7 @@ export default function WalletScreen() {
                 }}>
                 <Text style={[s.rangeText, r === range && { color: palette.primarySoft, fontWeight: '700' }]}>{r}</Text>
                 {r === range && <Ionicons name="checkmark" size={16} color={palette.primary} />}
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </View>
         )}
@@ -218,10 +220,9 @@ export default function WalletScreen() {
             </View>
           ) : (
             visible.map((tx, i) => (
-              <TouchableOpacity
+              <PressableScale
                 key={tx.id}
                 style={[s.txItem, i === visible.length - 1 && { borderBottomWidth: 0 }]}
-                activeOpacity={0.6}
                 onPress={() =>
                   showSheet(
                     tx.desc,
@@ -238,7 +239,7 @@ export default function WalletScreen() {
                   <Text style={s.txTime}>{tx.time}</Text>
                 </View>
                 <Text style={[s.txAmount, { color: tx.type === 'in' ? palette.mint : palette.danger }]}>{tx.amount}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             ))
           )}
         </View>

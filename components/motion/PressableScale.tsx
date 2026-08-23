@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { type ReactNode } from 'react';
-import { Pressable, type PressableProps, type ViewStyle } from 'react-native';
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle, useSharedValue, withSpring,
 } from 'react-native-reanimated';
@@ -32,7 +32,14 @@ export function PressableScale({
   ...rest
 }: PressableProps & {
   children: ReactNode;
-  style?: ViewStyle;
+  /**
+   * Accepts anything a Pressable would.
+   *
+   * Typed as ViewStyle first, which made it not quite a drop-in replacement:
+   * real call sites pass arrays with conditional entries, and a primitive the
+   * caller has to work around is one they stop reaching for.
+   */
+  style?: StyleProp<ViewStyle>;
   /** `none` for destructive actions, which get their own confirmation instead. */
   haptic?: 'light' | 'medium' | 'none';
 }) {
