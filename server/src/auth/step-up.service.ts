@@ -16,6 +16,21 @@ export enum StepUpAction {
   REGENERATE_RECOVERY_CODES = 'REGENERATE_RECOVERY_CODES',
   /** Changes where every future payout lands. */
   CHANGE_PAYOUT_ACCOUNT = 'CHANGE_PAYOUT_ACCOUNT',
+  /**
+   * Tombstoning the account is the one action with no undo.
+   *
+   * It was the asymmetry worth closing: a proof was already required to turn
+   * the second factor *off*, while deleting the whole account — strictly worse
+   * for the person it happens to — needed only the access token.
+   */
+  DELETE_ACCOUNT = 'DELETE_ACCOUNT',
+  /**
+   * The export is every piece of personal data in one response, which makes it
+   * the highest-value single request in the product for someone holding a
+   * stolen token. Reading one campaign is not worth re-asking for; reading
+   * everything at once is.
+   */
+  EXPORT_DATA = 'EXPORT_DATA',
 }
 
 /**

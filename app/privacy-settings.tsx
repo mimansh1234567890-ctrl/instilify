@@ -4,36 +4,95 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { api, type PrivacySettings } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { StepUpPrompt } from '@/components/StepUpPrompt';
+import { messageFor, withStepUp, type StepUpInput } from '@/lib/stepUp';
+
+type PrivacyAction = 'EXPORT_DATA' | 'DELETE_ACCOUNT';
+
+const PROMPT_COPY: Record<
+  PrivacyAction,
+  { title: string; description: string; confirmLabel: string }
+> = {
+  EXPORT_DATA: {
+    title: 'Download your data?',
+    description:
+      'This gathers everything held about you into one file. Because that is all of it at once, please confirm it is you.',
+    confirmLabel: 'Prepare my data',
+  },
+  DELETE_ACCOUNT: {
+    title: 'Delete your account?',
+    description:
+      'This cannot be undone. Your profile and history are erased; records of completed payments are kept so the other party’s books stay intact.',
+    confirmLabel: 'Delete my account',
+  },
+};
 
 export default function PrivacySettingsScreen() {
+  const router = useRouter();
   const { signOut } = useAuth();
-  const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
+  const [prompt, setPrompt] = useState<PrivacyAction | null>(null);
+  const [promptBusy, setPromptBusy] = useState(false);
+  const [promptError, setPromptError] = useState<string | null>(null);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+
+  // Decides which factor the prompt asks for. A failure here leaves it false,
+  // which asks for a password — the server still enforces the real requirement,
+  // so a wrong guess is a worse prompt rather than a weaker check.
+  React.useEffect(() => {
+    api
+      .twoFactorStatus()
+      .then((status) => setTwoFactorEnabled(Boolean(status?.enabled)))
+      .catch(() => setTwoFactorEnabled(false));
+  }, []);
+
+  const busy: 'export' | 'delete' | null = promptBusy
+    ? prompt === 'EXPORT_DATA'
+      ? 'export'
+      : 'delete'
+    : null;
 
   /**
-   * Both endpoints have worked since they were written and the screen could
-   * only say so the two rights a privacy screen exists to offer were
-   * the two things it could not do.
+   * Both of these are step-up proofed.
+   *
+   * They are the two rights this screen exists to offer, and also the two
+   * requests worth the most to someone holding a stolen token: one hands over
+   * every piece of personal data at once, the other cannot be undone.
    */
-  const exportData = async () => {
-    setBusy('export');
+  const runPrompted = async (input: StepUpInput) => {
+    if (!prompt || promptBusy) return;
+    setPromptBusy(true);
+    setPromptError(null);
     try {
-      const data = await api.exportAccount();
-      // Sharing rather than writing to disk: the export contains everything
-      // held about the person, and the share sheet lets them choose where it
-      // goes instead of this deciding for them.
-      await Share.share({
-        title: 'Your Instilify data',
-        message: JSON.stringify(data, null, 2).slice(0, 100_000),
-      });
+      if (prompt === 'EXPORT_DATA') {
+        const data = await withStepUp(prompt, input, (token) => api.exportAccount(token));
+        setPrompt(null);
+        // Sharing rather than writing to disk: the export contains everything
+        // held about the person, and the share sheet lets them choose where it
+        // goes instead of this deciding for them.
+        await Share.share({
+          title: 'Your Instilify data',
+          message: JSON.stringify(data, null, 2).slice(0, 100_000),
+        });
+      } else {
+        await withStepUp(prompt, input, (token) => api.deleteAccount(token));
+        setPrompt(null);
+        showToast('success', 'Account deleted');
+        await signOut();
+        router.replace('/login');
+      }
     } catch (err) {
-      showToast('error', 'Could not prepare it', err instanceof Error ? err.message : undefined);
+      // The server refuses deletion while an escrow still holds money. That is
+      // the useful answer, so it is shown rather than a generic failure.
+      setPromptError(messageFor(err));
     } finally {
-      setBusy(null);
+      setPromptBusy(false);
     }
   };
+
+  const exportData = () => setPrompt('EXPORT_DATA');
 
   const confirmDelete = () => {
     Alert.alert(
@@ -41,54 +100,73 @@ export default function PrivacySettingsScreen() {
       'This removes your profile, campaigns and history. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setBusy('delete');
-            try {
-              await api.deleteAccount();
-              showToast('success', 'Account deleted');
-              await signOut();
-              router.replace('/login');
-            } catch (err) {
-              // The server refuses while an escrow still holds money. That is
-              // the useful answer, so show it rather than a generic failure.
-              showToast('error', 'Could not delete', err instanceof Error ? err.message : undefined);
-            } finally {
-              setBusy(null);
-            }
-          },
-        },
+        // Establishes intent only; the prompt that follows establishes that it
+        // is really them.
+        { text: 'Delete', style: 'destructive', onPress: () => setPrompt('DELETE_ACCOUNT') },
       ],
     );
   };
-
-  const router = useRouter();
   
-  const [settings, setSettings] = useState({
-    publicProfile: true,
-    showEarnings: false,
-    showFollowers: true,
-    allowMessages: true,
-    dataSharing: false,
-    searchEngine: true,
-  });
+  /**
+   * These were six switches in component state that nothing ever saved.
+   *
+   * A creator could turn off "show earnings", watch it move, and still have the
+   * figure on their profile — and it reset on the next launch. That is worse
+   * than an absent feature, because they believe they are private and act on
+   * it. Now each one is stored and enforced server-side, and the two that could
+   * not be enforced are gone rather than displayed.
+   */
+  const [settings, setSettings] = useState<PrivacySettings | null>(null);
+  const [settingsFailed, setSettingsFailed] = useState(false);
+  const [saving, setSaving] = useState<keyof PrivacySettings | null>(null);
 
-  const toggle = (key: keyof typeof settings) => {
-    setSettings(prev => ({ ...prev, [key]: !prev[key] }));
+  const loadSettings = React.useCallback(async () => {
+    setSettingsFailed(false);
+    try {
+      setSettings(await api.getPrivacy());
+    } catch {
+      setSettingsFailed(true);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
+
+  /**
+   * Moves the switch optimistically, then puts it back if the save fails.
+   *
+   * The alternative — waiting for the round trip — makes a privacy toggle feel
+   * broken on a slow connection. What must never happen is the switch staying
+   * moved when the server did not agree, so the catch restores the old value
+   * and says so.
+   */
+  const toggle = async (key: keyof PrivacySettings) => {
+    if (!settings || saving) return;
+    const next = !settings[key];
+    setSettings({ ...settings, [key]: next });
+    setSaving(key);
+    try {
+      setSettings(await api.updatePrivacy({ [key]: next }));
+    } catch {
+      setSettings({ ...settings, [key]: !next });
+      showToast('error', 'Could not save that', 'Your setting has not been changed.');
+    } finally {
+      setSaving(null);
+    }
   };
 
-  const SettingRow = ({ title, desc, value, onToggle }: { title: string, desc: string, value: boolean, onToggle: () => void }) => (
+  const SettingRow = ({ title, desc, value, onToggle, busy }: { title: string, desc: string, value: boolean, onToggle: () => void, busy?: boolean }) => (
     <View style={s.settingRow}>
       <View style={{ flex: 1, paddingRight: spacing.lg }}>
         <Text style={s.settingTitle}>{title}</Text>
         <Text style={s.settingDesc}>{desc}</Text>
       </View>
-      <Switch 
-        value={value} 
-        onValueChange={onToggle} 
-        trackColor={{ false: palette.surfaceHigh, true: palette.primary }} 
+      <Switch
+        value={value}
+        onValueChange={onToggle}
+        disabled={busy}
+        trackColor={{ false: palette.surfaceHigh, true: palette.primary }}
         thumbColor="#fff"
       />
     </View>
@@ -104,23 +182,59 @@ export default function PrivacySettingsScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         
-        <Text style={s.sectionTitle}>Profile Visibility</Text>
-        <View style={s.sectionGroup}>
-          <SettingRow title="Public Profile" desc="Allow brands to find you in the Creator Marketplace." value={settings.publicProfile} onToggle={() => toggle('publicProfile')} />
-          <SettingRow title="Show Earnings" desc="Display your past campaign earnings on your public profile." value={settings.showEarnings} onToggle={() => toggle('showEarnings')} />
-          <SettingRow title="Show Audience Size" desc="Display your connected social media follower counts." value={settings.showFollowers} onToggle={() => toggle('showFollowers')} />
-          <SettingRow title="Search Engine Indexing" desc="Allow Google to index your public Instilify profile." value={settings.searchEngine} onToggle={() => toggle('searchEngine')} />
-        </View>
+        {settingsFailed ? (
+          <View style={s.sectionGroup}>
+            <Text style={s.settingDesc}>
+              Could not load your privacy settings, so they are not shown rather than guessed.
+              Nothing has changed.
+            </Text>
+            <TouchableOpacity onPress={loadSettings}>
+              <Text style={[s.settingTitle, { color: palette.primary, marginTop: spacing.sm }]}>
+                Try again
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
-        <Text style={s.sectionTitle}>Communications</Text>
-        <View style={s.sectionGroup}>
-          <SettingRow title="Allow Direct Messages" desc="Allow verified brands to message you directly without an active campaign." value={settings.allowMessages} onToggle={() => toggle('allowMessages')} />
-        </View>
+        {settings ? (
+          <>
+            <Text style={s.sectionTitle}>Profile Visibility</Text>
+            <View style={s.sectionGroup}>
+              <SettingRow
+                title="Appear in Creator Search"
+                desc="Let brands find you in the Creator Marketplace. Turning this off removes you from search; anyone you are already working with is unaffected."
+                value={settings.discoverable}
+                busy={saving === 'discoverable'}
+                onToggle={() => toggle('discoverable')}
+              />
+              <SettingRow
+                title="Show Audience Size"
+                desc="Display your follower count and engagement rate on your public profile."
+                value={settings.showAudienceSize}
+                busy={saving === 'showAudienceSize'}
+                onToggle={() => toggle('showAudienceSize')}
+              />
+              <SettingRow
+                title="Show Your Rate"
+                desc="Display your advertised rate per post on your public profile."
+                value={settings.showRates}
+                busy={saving === 'showRates'}
+                onToggle={() => toggle('showRates')}
+              />
+            </View>
 
-        <Text style={s.sectionTitle}>Data & Analytics</Text>
-        <View style={s.sectionGroup}>
-          <SettingRow title="Anonymous Data Sharing" desc="Share anonymous usage data to help improve our AI algorithms." value={settings.dataSharing} onToggle={() => toggle('dataSharing')} />
-        </View>
+            <Text style={s.sectionTitle}>Communications</Text>
+            <View style={s.sectionGroup}>
+              <SettingRow
+                title="Allow Direct Messages"
+                desc="Let brands message you without an existing deal. Turning this off does not close conversations you are already in."
+                value={settings.allowDirectMessages}
+                busy={saving === 'allowDirectMessages'}
+                onToggle={() => toggle('allowDirectMessages')}
+              />
+            </View>
+          </>
+        ) : null}
 
         <TouchableOpacity onPress={exportData} disabled={busy !== null} style={s.dangerBtn}>
           <Text style={s.dangerText}>{busy === 'export' ? 'Preparing…' : 'Request Data Archive'}</Text>
@@ -141,6 +255,24 @@ export default function PrivacySettingsScreen() {
         </Text>
 
       </ScrollView>
+
+      {prompt ? (
+        <StepUpPrompt
+          visible
+          action={prompt}
+          twoFactorEnabled={twoFactorEnabled}
+          submitting={promptBusy}
+          error={promptError}
+          title={PROMPT_COPY[prompt].title}
+          description={PROMPT_COPY[prompt].description}
+          confirmLabel={PROMPT_COPY[prompt].confirmLabel}
+          onSubmit={runPrompted}
+          onCancel={() => {
+            setPrompt(null);
+            setPromptError(null);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

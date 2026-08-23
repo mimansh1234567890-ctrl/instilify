@@ -48,10 +48,47 @@ export class UsersService {
           },
         },
         brandProfile: { select: { companyName: true, industry: true, website: true } },
+        // Read here rather than in a second query: what a stranger is shown has
+        // to be decided in the same breath as fetching it, or some future
+        // caller returns the row before the check runs.
+        privacy: {
+          select: { showAudienceSize: true, showRates: true },
+        },
       },
     });
     if (!user) throw new NotFoundException('User not found');
-    return user;
+
+    const { privacy, ...rest } = user;
+
+    /**
+     * Absent means default, and the default is to show.
+     *
+     * A row only exists once someone has changed something, so treating a
+     * missing row as "hide" would silently make every existing creator
+     * invisible the moment this shipped.
+     */
+    const showAudienceSize = privacy?.showAudienceSize ?? true;
+    const showRates = privacy?.showRates ?? true;
+
+    if (!rest.creatorProfile || (showAudienceSize && showRates)) return rest;
+
+    /**
+     * Omitted, not zeroed.
+     *
+     * Returning 0 followers would be a statement about the account rather than
+     * a refusal to answer, and a client cannot tell the two apart. Dropping the
+     * keys lets the profile screen say nothing at all, which is the truth.
+     */
+    const { totalFollowers, avgEngagement, ratePerPost, ...creatorProfile } = rest.creatorProfile;
+
+    return {
+      ...rest,
+      creatorProfile: {
+        ...creatorProfile,
+        ...(showAudienceSize ? { totalFollowers, avgEngagement } : {}),
+        ...(showRates ? { ratePerPost } : {}),
+      },
+    };
   }
 
   /**

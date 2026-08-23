@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { MessageType } from '@prisma/client';
 
@@ -20,7 +20,12 @@ export class ChatService {
       },
     });
 
+    // An existing thread is never closed off. The preference governs who may
+    // open one; withdrawing it should not strand a conversation already under
+    // way, possibly one with a live deal in it.
     if (existing) return existing;
+
+    await this.assertMayOpenConversation(userIdA, userIdB);
 
     // Create new conversation
     return this.prisma.conversation.create({
@@ -35,6 +40,50 @@ export class ChatService {
         members: { include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } } },
       },
     });
+  }
+
+  /**
+   * Whether this person is open to being messaged out of the blue.
+   *
+   * The switch offering this says "allow verified brands to message you
+   * directly without an active campaign", so that is exactly what is enforced:
+   * turning it off blocks cold approaches and nothing else. Anyone already
+   * working with the creator — an application to their campaign, a contract, or
+   * escrow between them — can still start a thread, because the setting was
+   * never a claim that they could not.
+   */
+  private async assertMayOpenConversation(initiatorId: string, recipientId: string) {
+    // Absent means default, and the default is to allow.
+    const privacy = await this.prisma.privacyPreference.findUnique({
+      where: { userId: recipientId },
+      select: { allowDirectMessages: true },
+    });
+    if (privacy?.allowDirectMessages !== false) return;
+
+    const [contracts, applications] = await Promise.all([
+      this.prisma.contract.count({
+        where: {
+          OR: [
+            { brandId: initiatorId, creatorId: recipientId },
+            { brandId: recipientId, creatorId: initiatorId },
+          ],
+        },
+      }),
+      this.prisma.campaignApplication.count({
+        where: {
+          OR: [
+            { creatorId: recipientId, campaign: { brandId: initiatorId } },
+            { creatorId: initiatorId, campaign: { brandId: recipientId } },
+          ],
+        },
+      }),
+    ]);
+
+    if (contracts === 0 && applications === 0) {
+      throw new ForbiddenException(
+        'This person only accepts messages from brands they are already working with',
+      );
+    }
   }
 
   async getConversations(userId: string) {

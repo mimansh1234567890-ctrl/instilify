@@ -14,6 +14,39 @@ import { useAuth } from '@/lib/auth';
 import { getBiometricType, isBiometricAvailable, setBiometricEnabled, isBiometricEnabled } from '@/lib/biometric';
 
 /**
+ * What each prompt says, keyed by the action it is proving.
+ *
+ * A map rather than nested ternaries: a third action turned the conditional
+ * into something where the wrong branch would show reassuring copy above an
+ * irreversible one.
+ */
+type SecurityAction = 'DISABLE_TWO_FACTOR' | 'REGENERATE_RECOVERY_CODES' | 'DELETE_ACCOUNT';
+
+const PROMPT_COPY: Record<
+  SecurityAction,
+  { title: string; description: string; confirmLabel: string }
+> = {
+  DISABLE_TWO_FACTOR: {
+    title: 'Turn off two-factor?',
+    description:
+      'This removes an extra layer of protection. Anyone with your password will be able to sign in.',
+    confirmLabel: 'Turn off two-factor',
+  },
+  REGENERATE_RECOVERY_CODES: {
+    title: 'Replace your recovery codes?',
+    description:
+      'Your previous recovery codes will stop working immediately, and the new ones are shown only once.',
+    confirmLabel: 'Replace codes',
+  },
+  DELETE_ACCOUNT: {
+    title: 'Delete your account?',
+    description:
+      'This cannot be undone. Your profile and history are erased; records of completed payments are kept so the other party’s books stay intact.',
+    confirmLabel: 'Delete my account',
+  },
+};
+
+/**
  * Security, with nothing on it invented.
  *
  * This screen previously showed a security score of 95, three signed-in
@@ -24,12 +57,11 @@ import { getBiometricType, isBiometricAvailable, setBiometricEnabled, isBiometri
  * That is worse than an unfinished screen. A person reads "2FA enabled" and
  * three known devices and concludes their account is protected — so the one
  * page whose entire job is telling the truth about account safety was the page
- * telling the biggest lie. `Session`, `TwoFactor` and `Passkey` are all models
- * with no code behind them; until something writes to them there is nothing
- * here to show.
- *
- * What remains is what is real: biometric unlock, which genuinely works, and
- * account deletion, which the server genuinely performs.
+ * telling the biggest lie. Nothing here is a literal any more: the two-factor
+ * state is read from the server, the devices are a link to the screen that
+ * lists them, biometric unlock is read from the device, and deleting the
+ * account is something the server genuinely performs. `Passkey` remains a model
+ * with no code behind it, which is why this screen does not mention passkeys.
  */
 export default function SecuritySettingsScreen() {
   const router = useRouter();
@@ -42,7 +74,8 @@ export default function SecuritySettingsScreen() {
   const [twoFactorError, setTwoFactorError] = useState(false);
 
   /** Which sensitive action is awaiting confirmation, if any. */
-  const [prompt, setPrompt] = useState<StepUpAction | null>(null);
+  // Narrowed to what this screen raises, so the copy map cannot be missing an entry.
+  const [prompt, setPrompt] = useState<SecurityAction | null>(null);
   const [promptBusy, setPromptBusy] = useState(false);
   const [promptError, setPromptError] = useState<string | null>(null);
   /** Held only until the user says they have written them down. */
@@ -50,7 +83,9 @@ export default function SecuritySettingsScreen() {
 
   const [biometric, setBiometric] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  // Derived, not tracked: the delete button is busy exactly while the prompt
+  // it opens is working. A separate flag could disagree with reality.
+  const deleting = promptBusy && prompt === 'DELETE_ACCOUNT';
 
   const loadTwoFactor = useCallback(async () => {
     setTwoFactorError(false);
@@ -103,6 +138,12 @@ export default function SecuritySettingsScreen() {
           setPrompt(null);
           setFreshCodes(result.recoveryCodes);
           await loadTwoFactor();
+        } else if (prompt === 'DELETE_ACCOUNT') {
+          await withStepUp(prompt, input, (token) => api.deleteAccount(token));
+          setPrompt(null);
+          showToast('success', 'Account deleted');
+          await signOut();
+          router.replace('/login');
         }
       } catch (err) {
         setPromptError(messageFor(err));
@@ -110,7 +151,7 @@ export default function SecuritySettingsScreen() {
         setPromptBusy(false);
       }
     },
-    [loadTwoFactor, prompt, promptBusy],
+    [loadTwoFactor, prompt, promptBusy, router, signOut],
   );
 
   const toggleBiometric = async (next: boolean) => {
@@ -132,21 +173,10 @@ export default function SecuritySettingsScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: async () => {
-            setDeleting(true);
-            try {
-              await api.deleteAccount();
-              showToast('success', 'Account deleted');
-              await signOut();
-              router.replace('/login');
-            } catch (err) {
-              // The server refuses while an escrow still holds money, which is
-              // the useful answer rather than a generic failure.
-              showToast('error', 'Could not delete', err instanceof Error ? err.message : undefined);
-            } finally {
-              setDeleting(false);
-            }
-          },
+          // Deliberately does not delete yet. The alert establishes intent;
+          // the prompt that follows establishes that it is really them, which
+          // is the part a stolen access token cannot supply.
+          onPress: () => setPrompt('DELETE_ACCOUNT'),
         },
       ],
     );
@@ -302,17 +332,9 @@ export default function SecuritySettingsScreen() {
           twoFactorEnabled={Boolean(twoFactor?.enabled)}
           submitting={promptBusy}
           error={promptError}
-          title={
-            prompt === 'DISABLE_TWO_FACTOR'
-              ? 'Turn off two-factor?'
-              : 'Replace your recovery codes?'
-          }
-          description={
-            prompt === 'DISABLE_TWO_FACTOR'
-              ? 'This removes an extra layer of protection. Anyone with your password will be able to sign in.'
-              : 'Your previous recovery codes will stop working immediately, and the new ones are shown only once.'
-          }
-          confirmLabel={prompt === 'DISABLE_TWO_FACTOR' ? 'Turn off two-factor' : 'Replace codes'}
+          title={PROMPT_COPY[prompt].title}
+          description={PROMPT_COPY[prompt].description}
+          confirmLabel={PROMPT_COPY[prompt].confirmLabel}
           onSubmit={runPrompted}
           onCancel={() => {
             setPrompt(null);

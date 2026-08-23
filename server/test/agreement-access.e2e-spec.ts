@@ -279,7 +279,10 @@ describe('agreement access (e2e)', () => {
 
     it('keeps them out of the account export as well', async () => {
       const deal = await fundedEscrow('leak-export');
-      const res = await http.get('/account/export').set(auth(deal.brand)).expect(200);
+      const proof = await http.post('/auth/step-up').set(auth(deal.brand))
+        .send({ action: 'EXPORT_DATA', password: 'password123' }).expect(200);
+      const res = await http.post('/account/export').set(auth(deal.brand))
+        .send({ stepUpToken: proof.body.stepUpToken }).expect(200);
       const escrows = JSON.stringify(res.body.escrows ?? []);
       for (const field of FORBIDDEN) {
         expect(escrows).not.toContain(field);

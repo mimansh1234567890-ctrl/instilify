@@ -114,6 +114,62 @@ export class AccountService {
     };
   }
 
+  // ── Privacy preferences ─────────────────────────────────────────────────
+
+  /**
+   * The defaults, which are also what an account with no row yet means.
+   *
+   * Every one is permissive. That matches how the product behaved before these
+   * were storable, so adding them changes nothing for anyone who never opens
+   * the screen — a migration that silently made existing profiles private would
+   * cost creators work they were already receiving.
+   */
+  static readonly PRIVACY_DEFAULTS = {
+    discoverable: true,
+    showAudienceSize: true,
+    showRates: true,
+    allowDirectMessages: true,
+  };
+
+  /**
+   * What this user has chosen, falling back to the defaults.
+   *
+   * Read on paths that decide what a *stranger* is shown, so it has to answer
+   * for accounts that have never saved a preference rather than throwing.
+   */
+  async privacy(userId: string) {
+    const row = await this.prisma.privacyPreference.findUnique({ where: { userId } });
+    return {
+      discoverable: row?.discoverable ?? AccountService.PRIVACY_DEFAULTS.discoverable,
+      showAudienceSize: row?.showAudienceSize ?? AccountService.PRIVACY_DEFAULTS.showAudienceSize,
+      showRates: row?.showRates ?? AccountService.PRIVACY_DEFAULTS.showRates,
+      allowDirectMessages:
+        row?.allowDirectMessages ?? AccountService.PRIVACY_DEFAULTS.allowDirectMessages,
+    };
+  }
+
+  /**
+   * Saves a partial change.
+   *
+   * Upserts because the row is created lazily: an account only gets one when it
+   * first expresses a preference, so the common case never writes.
+   */
+  async updatePrivacy(userId: string, patch: Partial<typeof AccountService.PRIVACY_DEFAULTS>) {
+    // Only the keys actually sent are applied, so a client that knows about
+    // three of these cannot reset the fourth to its default by omission.
+    const changes = Object.fromEntries(
+      Object.entries(patch).filter(([, v]) => typeof v === 'boolean'),
+    );
+
+    await this.prisma.privacyPreference.upsert({
+      where: { userId },
+      create: { userId, ...changes },
+      update: changes,
+    });
+
+    return this.privacy(userId);
+  }
+
   // ── Account deletion ────────────────────────────────────────────────────
 
   /**

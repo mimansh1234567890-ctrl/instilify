@@ -219,6 +219,10 @@ function readable(action: StepUpAction): string {
       return 'replacing your recovery codes';
     case 'CHANGE_PAYOUT_ACCOUNT':
       return 'changing where your payouts go';
+    case 'DELETE_ACCOUNT':
+      return 'permanently deleting your account';
+    case 'EXPORT_DATA':
+      return 'downloading a copy of all your data';
   }
 }
 

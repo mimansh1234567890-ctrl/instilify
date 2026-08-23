@@ -93,7 +93,10 @@ const SCREENS: Array<{
   { screen: 'payment-methods', path: '/wallet/payment-methods' },
   { screen: 'payouts', path: '/wallet/transactions' },
   { screen: 'portfolio', path: '/profile/portfolio' },
-  { screen: 'privacy-settings', path: '/account/export' },
+  // POST and step-up proofed, so it is skipped here by the same rule as every
+  // other mutation. Its real coverage is the e2e test that proves the endpoint
+  // refuses without a proof and answers with one.
+  { screen: 'privacy-settings', path: '/account/export', method: 'POST' },
   { screen: 'profile-setup', path: '/users/me' },
   { screen: 'proof', path: '/earnings/proofs' },
   { screen: 'proposals', path: '/proposals' },

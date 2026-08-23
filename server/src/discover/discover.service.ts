@@ -52,6 +52,25 @@ export class DiscoverService {
       where.platforms = { hasSome: filters.platforms };
     }
 
+    /**
+     * Creators who have turned off discoverability are not in these results.
+     *
+     * Composed under AND rather than as another `OR` key, because a text query
+     * already puts an `OR` on `where.user` and a second one would replace it —
+     * turning "matches the search" into "matches the search or is discoverable",
+     * which returns everyone.
+     *
+     * The null branch is the default: a row exists only once someone has
+     * changed a setting, so its absence has to mean discoverable.
+     */
+    where.user = {
+      ...where.user,
+      AND: [
+        ...(Array.isArray(where.user?.AND) ? where.user.AND : []),
+        { OR: [{ privacy: { is: null } }, { privacy: { discoverable: true } }] },
+      ],
+    };
+
     const [creators, total] = await Promise.all([
       this.prisma.creatorProfile.findMany({
         where,

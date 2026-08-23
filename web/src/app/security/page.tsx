@@ -48,9 +48,10 @@ export default function SecurityPage() {
         </Item>
 
         <Item title="Step-up verification">
-          Sensitive changes ask you to confirm again, even while you are signed in. Turning off
-          two-factor, replacing recovery codes and changing where your payouts are sent each need a
-          fresh confirmation, and a confirmation given for one of them will not authorise another.
+          Sensitive actions ask you to confirm again, even while you are signed in. Turning off
+          two-factor, replacing recovery codes, changing where your payouts are sent, downloading a
+          copy of all your data and deleting your account each need a fresh confirmation, and a
+          confirmation given for one of them will not authorise another.
         </Item>
 
         <Item title="Escrow protection">

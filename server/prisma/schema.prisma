@@ -457,6 +457,7 @@ model User {
   orgMemberships OrgMember[]
   passkeys       Passkey[]
   twoFactor      TwoFactor?
+  privacy        PrivacyPreference?
   creatorProfile CreatorProfile?
   brandProfile   BrandProfile?
 
@@ -626,6 +627,46 @@ model Passkey {
   createdAt    DateTime @default(now())
 
   @@index([userId])
+}
+
+/// What a person has chosen to keep to themselves.
+///
+/// ── Why only four ──────────────────────────────────────────────────────
+///
+/// The screen offering these previously held six switches in local component
+/// state. Nothing was stored, so a creator could turn off "show earnings",
+/// watch the switch move, and still have the figure on their profile — and it
+/// reset on the next launch. That is a worse failure than an absent feature,
+/// because the person believes they are private and behaves accordingly.
+///
+/// These four are here because each one has somewhere it is actually enforced.
+/// Two others were removed rather than stored: search-engine indexing, which
+/// controls nothing while no public web profile pages exist, and anonymous data
+/// sharing, which named no pipeline it could gate. A preference that is
+/// recorded but not honoured is the same lie with a database row behind it.
+model PrivacyPreference {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Whether this creator appears in brand-facing search. Enforced in
+  /// DiscoverService.searchCreators.
+  discoverable Boolean @default(true)
+
+  /// Whether follower counts and engagement appear on the public profile.
+  /// Enforced in UsersService.findPublicProfile.
+  showAudienceSize Boolean @default(true)
+
+  /// Whether the advertised rate per post appears on the public profile.
+  /// Enforced in UsersService.findPublicProfile.
+  showRates Boolean @default(true)
+
+  /// Whether a brand can open a conversation without an existing campaign
+  /// relationship. Enforced where conversations are created.
+  allowDirectMessages Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model TwoFactor {

@@ -56,10 +56,23 @@ export type AuthSession = {
  * The actions the server will mint a proof for. Mirrors the server-side enum;
  * anything else is refused there, so this cannot widen what is possible.
  */
+export type PrivacySettings = {
+  /** Whether this creator appears in brand-facing search. */
+  discoverable: boolean;
+  /** Whether follower counts and engagement show on the public profile. */
+  showAudienceSize: boolean;
+  /** Whether the advertised rate per post shows on the public profile. */
+  showRates: boolean;
+  /** Whether someone with no existing deal can open a conversation. */
+  allowDirectMessages: boolean;
+};
+
 export type StepUpAction =
   | 'DISABLE_TWO_FACTOR'
   | 'REGENERATE_RECOVERY_CODES'
-  | 'CHANGE_PAYOUT_ACCOUNT';
+  | 'CHANGE_PAYOUT_ACCOUNT'
+  | 'DELETE_ACCOUNT'
+  | 'EXPORT_DATA';
 
 export class ApiError extends Error {
   constructor(
@@ -879,9 +892,14 @@ class ApiClient {
   // Both endpoints have worked since they were written and neither had a
   // client method, so the screens offering them could only say notReady.
 
-  /** Everything held about the caller, as JSON. */
-  exportAccount() {
-    return this.request('/account/export');
+  /**
+   * Everything held about the caller, as JSON.
+   *
+   * POST, and step-up proofed: this is the whole of someone's personal data in
+   * one response, so it is not something an access token alone should reach.
+   */
+  exportAccount(stepUpToken: string) {
+    return this.request('/account/export', { method: 'POST', body: { stepUpToken } });
   }
 
   /**
@@ -891,8 +909,24 @@ class ApiClient {
    * the right answer, not an obstacle: leaving with an unreleased escrow would
    * strand a creator's payment.
    */
-  deleteAccount() {
-    return this.request('/account', { method: 'DELETE' });
+  deleteAccount(stepUpToken: string) {
+    return this.request('/account', { method: 'DELETE', body: { stepUpToken } });
+  }
+
+  /**
+   * The privacy switches, each of which the server actually enforces.
+   *
+   * There were six on the screen and two of them controlled nothing, so they
+   * are gone rather than stored: search-engine indexing has no public web
+   * profile page to index, and "anonymous data sharing" named no pipeline it
+   * could gate.
+   */
+  getPrivacy(): Promise<PrivacySettings> {
+    return this.request('/account/privacy');
+  }
+
+  updatePrivacy(patch: Partial<PrivacySettings>): Promise<PrivacySettings> {
+    return this.request('/account/privacy', { method: 'PATCH', body: patch });
   }
 
   getConsents() {
