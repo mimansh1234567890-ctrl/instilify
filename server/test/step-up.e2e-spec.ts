@@ -230,7 +230,9 @@ describe('step-up authentication (e2e)', () => {
     it('still serves a low-risk read on the access token alone', async () => {
       const token = await register('su-lowrisk@instilify.com');
       await http.get('/wallet/balance').set(auth(token)).expect(200);
-      await http.get('/auth/sessions').set(auth(token)).expect(200);
+      // POST, because the route takes the refresh token in the body — a
+      // credential in a query string ends up in access logs.
+      await http.post('/auth/sessions').set(auth(token)).send({}).expect(200);
     });
   });
 });
