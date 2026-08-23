@@ -7,7 +7,7 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 29 migrations. Four contain destructive statements, classified below.
+There are 33 migrations. Four contain destructive statements, classified below.
 
 ## The rule for destructive migrations
 
@@ -20,9 +20,15 @@ column and then fails on the next statement leaves the database in neither the
 old shape nor the new one. Forward-only recovery from that state is guesswork;
 restoring is not.
 
-See `production-backup.md` — which currently reports that no backup mechanism
-exists, so **no destructive migration should run against production data until
-that is true**.
+The mechanism for that is `server/scripts/backup.sh`, documented in
+`DISASTER_RECOVERY.md`. It proves each dump readable with `pg_restore --list`
+before reporting success, and replicates off-machine when `BACKUP_S3_BUCKET` is
+set — which is the copy that matters here, since a dump on the database host
+does not survive the host.
+
+This paragraph previously pointed at a production-backup document that does
+not exist, and said no backup mechanism existed — gating every destructive migration
+on a condition that had already been met, via a file the reader could not open.
 
 ## Existing destructive migrations
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 const ROOT = join(__dirname, '..', '..', '..', '..');
@@ -175,5 +175,58 @@ describe('backups', () => {
 
   it('does not carry backup credentials in the repository', () => {
     expect(blueprint).not.toMatch(/BACKUP_S3_SECRET_ACCESS_KEY\s*\n\s*value:/);
+  });
+});
+
+/**
+ * Cross-references in the operational docs, checked against the filesystem.
+ *
+ * `database-migrations.md` pointed at `production-backup.md`, which does not
+ * exist, and used it to assert that no backup mechanism existed — gating every
+ * destructive migration on a condition that had already been met, through a
+ * file the reader could not open. A dangling link in a runbook is not a typo:
+ * it is a step somebody cannot take while believing they must.
+ */
+describe('operational docs', () => {
+  const DOCS = join(ROOT, 'docs');
+
+  const docFiles = () =>
+    readdirSync(DOCS).filter((f) => f.endsWith('.md'));
+
+  it('never links to a document that does not exist', () => {
+    const missing: string[] = [];
+
+    for (const file of docFiles()) {
+      const body = readFileSync(join(DOCS, file), 'utf8');
+      // Backticked references to sibling markdown files, which is how this
+      // repository's runbooks cite each other.
+      for (const [, name] of body.matchAll(/`([A-Za-z0-9._-]+\.md)`/g)) {
+        if (!existsSync(join(DOCS, name)) && !existsSync(join(ROOT, name))) {
+          missing.push(`${file} -> ${name}`);
+        }
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+
+  /**
+   * The count is load-bearing: the destructive-migration table below it claims
+   * to classify all of them, and a stale number means the table is silently
+   * incomplete.
+   */
+  it('states the real number of migrations', () => {
+    const doc = readFileSync(join(DOCS, 'database-migrations.md'), 'utf8');
+    const actual = readdirSync(join(ROOT, 'server', 'prisma', 'migrations'))
+      .filter((d) => /^\d/.test(d)).length;
+
+    expect(doc).toContain(`There are ${actual} migrations.`);
+  });
+
+  it('does not claim the backup mechanism is absent', () => {
+    const doc = readFileSync(join(DOCS, 'database-migrations.md'), 'utf8');
+    // Present tense only: the sentence explaining that this used to be claimed
+    // is deliberately allowed.
+    expect(doc).not.toMatch(/currently reports that no backup mechanism\s+exists/);
   });
 });
