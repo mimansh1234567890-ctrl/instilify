@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { ConfigService } from '@nestjs/config';
@@ -77,10 +78,11 @@ async function bootstrap() {
   // Lets Prisma close its pool on SIGTERM instead of dropping connections.
   app.enableShutdownHooks();
 
+  const logger = new Logger('Bootstrap');
   const port = config.get('PORT', 3001);
   await app.listen(port);
-  console.log(`Instilify API running on http://localhost:${port}/api`);
-  if (!isProd) console.log(`Swagger docs at http://localhost:${port}/api/docs`);
+  logger.log(`Instilify API running on http://localhost:${port}/api`);
+  if (!isProd) logger.log(`Swagger docs at http://localhost:${port}/api/docs`);
 }
 
 bootstrap();

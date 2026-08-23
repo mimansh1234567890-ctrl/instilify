@@ -10,13 +10,6 @@ import { useFocusEffect } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
-const PLATFORMS = [
-  { name: 'Instagram', icon: 'logo-instagram', color: '#E4405F', followers: '1.2M', growth: '+12%', avgViews: '850K', engagement: '6.5%' },
-  { name: 'YouTube', icon: 'logo-youtube', color: '#FF0000', followers: '890K', growth: '+8%', avgViews: '1.1M', engagement: '8.2%' },
-  { name: 'TikTok', icon: 'logo-tiktok', color: '#fff', followers: '2.4M', growth: '+24%', avgViews: '3.2M', engagement: '9.4%' },
-  { name: 'LinkedIn', icon: 'logo-linkedin', color: '#0A66C2', followers: '145K', growth: '+45%', avgViews: '85K', engagement: '4.1%' },
-];
-
 function PlatformBreakdownScreenContent() {
   const router = useRouter();
   const [loading, setLoading] = React.useState(true);

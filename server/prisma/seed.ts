@@ -1,19 +1,21 @@
-import { PrismaClient, UserRole, AuthProvider, CampaignStatus, NotificationType, ContentPlatform } from '@prisma/client';
+import {
+  PrismaClient,
+  UserRole,
+  AuthProvider,
+  CampaignStatus,
+  NotificationType,
+  ContentPlatform,
+  OfferStatus,
+  ContractStatus,
+  InvoiceStatus,
+  DisputeStatus
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
 /**
  * Refuses to seed anything that is not obviously a local development database.
- *
- * This script creates accounts whose password is `password123`. Run against a
- * production URL — a mistyped env var, a shell with the wrong DATABASE_URL
- * exported — it would plant working credentials in the live system, and the
- * demo brand and creator would be real logins. There was no guard at all.
- *
- * The check is deliberately conservative: a recognised local host, or an
- * explicit ALLOW_SEED=1 for the rare case of seeding a remote scratch
- * database on purpose.
  */
 function assertSeedable(): void {
   const url = process.env.DATABASE_URL ?? '';
@@ -32,7 +34,7 @@ function assertSeedable(): void {
 
 async function main() {
   assertSeedable();
-  console.log('🌱 Seeding Instilify database...');
+  console.log('🌱 Seeding Instilify database (Comprehensive)...');
 
   // ── Demo Users ──
   const password = await bcrypt.hash('password123', 12);
@@ -61,6 +63,21 @@ async function main() {
       industry: 'Sportswear',
       website: 'https://nike.com',
       description: 'Just Do It.',
+    },
+  });
+
+  const staff = await prisma.user.upsert({
+    where: { email: 'staff@instilify.com' },
+    update: {},
+    create: {
+      email: 'staff@instilify.com',
+      passwordHash: password,
+      name: 'Instilify Staff',
+      handle: 'instilify_admin',
+      bio: 'Platform Staff',
+      role: UserRole.ADMIN,
+      provider: AuthProvider.EMAIL,
+      verified: true,
     },
   });
 
@@ -110,6 +127,36 @@ async function main() {
     creators.push(user);
   }
 
+  // ── Badges ──
+  const badgeTopCreator = await prisma.badge.upsert({
+    where: { name: 'Top 1% Creator' },
+    update: {},
+    create: {
+      name: 'Top 1% Creator',
+      description: 'Achieved top 1% engagement on the platform.',
+      category: 'achievement',
+    },
+  });
+
+  const badgeVerified = await prisma.badge.upsert({
+    where: { name: 'Verified Talent' },
+    update: {},
+    create: {
+      name: 'Verified Talent',
+      description: 'Passed identity and portfolio verification.',
+      category: 'trust',
+    },
+  });
+
+  await prisma.userBadge.createMany({
+    data: [
+      { userId: creators[0].id, badgeId: badgeTopCreator.id },
+      { userId: creators[0].id, badgeId: badgeVerified.id },
+      { userId: creators[1].id, badgeId: badgeVerified.id },
+    ],
+    skipDuplicates: true,
+  });
+
   // ── Demo Campaigns ──
   const campaigns = [
     { title: 'Summer Vibes Collection', status: CampaignStatus.ACTIVE, budget: 1500000, niche: 'Lifestyle' },
@@ -137,27 +184,80 @@ async function main() {
     });
 
     // Add milestones
-    await prisma.milestone.createMany({
-      data: [
-        { campaignId: campaign.id, title: 'Content Brief Review', amount: Math.floor(c.budget * 0.2) },
-        { campaignId: campaign.id, title: 'First Draft Submission', amount: Math.floor(c.budget * 0.3) },
-        { campaignId: campaign.id, title: 'Final Content Delivery', amount: Math.floor(c.budget * 0.5) },
-      ],
-    });
+    const ms1 = await prisma.milestone.create({ data: { campaignId: campaign.id, title: 'Content Brief Review', amount: Math.floor(c.budget * 0.2) } });
+    const ms2 = await prisma.milestone.create({ data: { campaignId: campaign.id, title: 'First Draft Submission', amount: Math.floor(c.budget * 0.3) } });
+    const ms3 = await prisma.milestone.create({ data: { campaignId: campaign.id, title: 'Final Content Delivery', amount: Math.floor(c.budget * 0.5) } });
 
     // Add applications from creators
     if (c.status !== CampaignStatus.DRAFT) {
       for (let i = 0; i < Math.min(3, creators.length); i++) {
-        await prisma.campaignApplication.create({
+        const creatorId = creators[i].id;
+        const app = await prisma.campaignApplication.create({
           data: {
             campaignId: campaign.id,
-            creatorId: creators[i].id,
+            creatorId: creatorId,
             status: c.status === CampaignStatus.ACTIVE ? 'ACCEPTED' : 'PENDING',
             pitch: `I'd love to collaborate on ${c.title}!`,
             proposedRate: creatorsData[i].rate,
           },
         });
+
+        // ── Offers & Contracts ──
+        if (c.status === CampaignStatus.ACTIVE && i === 0) {
+          const offer = await prisma.offer.create({
+            data: {
+              applicationId: app.id,
+              proposedById: brand.id,
+              amount: creatorsData[i].rate,
+              deliverables: 'Standard collaboration terms.',
+              status: OfferStatus.ACCEPTED,
+              expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            },
+          });
+
+          await prisma.contract.create({
+            data: {
+              campaignId: campaign.id,
+              brandId: brand.id,
+              creatorId: creatorId,
+              title: `Contract: ${c.title}`,
+              content: '## Agreement\nStandard collaboration terms.',
+              totalAmount: creatorsData[i].rate,
+              currency: 'INR',
+              status: ContractStatus.ACTIVE,
+              brandSignedAt: new Date(),
+              creatorSignedAt: new Date(),
+              brandSignature: 'Nike Inc.',
+              creatorSignature: creatorsData[i].name,
+            },
+          });
+
+          // ── Calendar Event ──
+          await prisma.calendarEvent.create({
+            data: {
+              userId: creatorId,
+              campaignId: campaign.id,
+              milestoneId: ms2.id,
+              title: `Draft Due: ${c.title}`,
+              description: 'Submit first draft for review.',
+              startTime: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            }
+          });
+        }
       }
+    }
+
+    // ── Reviews for Completed ──
+    if (c.status === CampaignStatus.COMPLETED) {
+      await prisma.review.create({
+        data: {
+          campaignId: campaign.id,
+          reviewerId: brand.id,
+          revieweeId: creators[0].id,
+          rating: 5,
+          comment: 'Amazing work! Super professional and delivered great engagement.',
+        }
+      });
     }
   }
 
@@ -182,15 +282,68 @@ async function main() {
     });
   }
 
+  // ── Demo CRM (Brand side) ──
+  const contact = await prisma.crmContact.create({
+    data: {
+      ownerId: brand.id,
+      linkedUserId: creators[2].id,
+      name: creatorsData[2].name,
+      email: creatorsData[2].email,
+      stage: 'negotiating',
+      source: 'campaign',
+    }
+  });
+
+  const deal = await prisma.crmDeal.create({
+    data: {
+      ownerId: brand.id,
+      contactId: contact.id,
+      title: 'Long-term Ambassador Deal',
+      value: 1500000,
+      stage: 'negotiation',
+      probability: 70,
+    }
+  });
+
+  await prisma.crmActivity.create({
+    data: {
+      ownerId: brand.id,
+      contactId: contact.id,
+      dealId: deal.id,
+      type: 'meeting',
+      title: 'Introductory Call',
+      description: 'Discussed ambassador terms.',
+      completed: true,
+      completedAt: new Date(),
+    }
+  });
+
+  // ── Demo Referrals ──
+  const refCode = await prisma.referralCode.create({
+    data: {
+      userId: creators[0].id,
+      code: 'SARAHVIP',
+    }
+  });
+
+  await prisma.referral.create({
+    data: {
+      codeId: refCode.id,
+      referrerId: creators[0].id,
+      referredId: creators[1].id,
+      status: 'rewarded',
+      rewardAmount: 5000,
+    }
+  });
+
   // ── Demo Transactions ──
-  // Every transaction belongs to a wallet and carries a net amount, so the
-  // wallets have to exist first.
   const walletFor = async (userId: string) =>
     prisma.wallet.upsert({ where: { userId }, create: { userId }, update: {} });
 
   const brandWallet = await walletFor(brand.id);
   const c0Wallet = await walletFor(creators[0].id);
   const c1Wallet = await walletFor(creators[1].id);
+  const c2Wallet = await walletFor(creators[2].id);
 
   await prisma.transaction.createMany({
     data: [
@@ -200,6 +353,21 @@ async function main() {
       { userId: creators[1].id, walletId: c1Wallet.id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 180000, netAmount: 180000, description: 'Payment — Tech Unboxing milestone 1' },
       { userId: brand.id, walletId: brandWallet.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -280000, netAmount: -280000, description: 'Escrow funded — Tech Unboxing' },
     ],
+  });
+
+  // ── Invoices ──
+  await prisma.invoice.create({
+    data: {
+      number: 'INV-2026-0001',
+      fromUserId: creators[0].id,
+      toUserId: brand.id,
+      subtotal: 250000,
+      total: 250000,
+      currency: 'INR',
+      status: InvoiceStatus.PAID,
+      pdfUrl: 'https://example.com/invoice1.pdf',
+      dueDate: new Date(),
+    }
   });
 
   // ── Demo Notifications ──
@@ -216,6 +384,7 @@ async function main() {
   console.log('✅ Seed complete!');
   console.log(`   Brand login:   brand@instilify.com / password123`);
   console.log(`   Creator login:  sarah@instilify.com / password123`);
+  console.log(`   Staff login:    staff@instilify.com / password123`);
 }
 
 main()

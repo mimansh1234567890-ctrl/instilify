@@ -8,15 +8,6 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { showToast } from '@/components/Toast';
 
-const HASHTAGS = [
-  { tag: '#SummerFitness', volume: '1.2M', competition: 'High', trend: 'up' },
-  { tag: '#WorkoutRoutine', volume: '8.4M', competition: 'Very High', trend: 'flat' },
-  { type: 'niche', items: [
-    { tag: '#NikeIndia', volume: '450K', competition: 'Medium', trend: 'up' },
-    { tag: '#DesiFitness', volume: '120K', competition: 'Low', trend: 'up' },
-  ]}
-];
-
 function HashtagResearchScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');

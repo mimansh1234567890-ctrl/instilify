@@ -8,6 +8,7 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
+import { Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { ChatService } from './chat.service';
 import { RedisService } from '../common/redis.service';
@@ -40,6 +41,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   // userId -> Set<socketId>
   private onlineUsers = new Map<string, Set<string>>();
+  private readonly log = new Logger(ChatGateway.name);
 
   constructor(
     private chatService: ChatService,
@@ -77,7 +79,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.server.emit('userOnline', { userId });
       await this.redis.setCache(`online:${userId}`, true, 3600);
 
-      console.log(`🟢 User ${userId} connected (socket: ${client.id})`);
+      this.log.log(`User ${userId} connected (socket: ${client.id})`);
     } catch {
       client.disconnect();
     }
@@ -94,7 +96,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.onlineUsers.delete(userId);
       this.server.emit('userOffline', { userId });
       await this.redis.del(`online:${userId}`);
-      console.log(`🔴 User ${userId} disconnected`);
+      this.log.log(`User ${userId} disconnected`);
     }
   }
 

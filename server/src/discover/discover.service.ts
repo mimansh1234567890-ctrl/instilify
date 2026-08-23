@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { fromMinor } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
@@ -7,6 +7,7 @@ import OpenAI from 'openai';
 
 @Injectable()
 export class DiscoverService {
+  private readonly log = new Logger(DiscoverService.name);
   private openai: OpenAI;
 
   constructor(
@@ -138,7 +139,7 @@ export class DiscoverService {
 
       return { creators: matched, source: 'ai' };
     } catch (err) {
-      console.error('AI matching failed, falling back to engagement sort:', err);
+      this.log.error(`AI matching failed, falling back to engagement sort: ${err}`);
       const fallback = allCreators
         .sort((a, b) => b.avgEngagement - a.avgEngagement)
         .slice(0, maxResults);

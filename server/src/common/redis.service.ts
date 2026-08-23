@@ -1,6 +1,8 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
+
+const logger = new Logger('RedisService');
 
 @Injectable()
 export class RedisService extends Redis implements OnModuleDestroy {
@@ -11,8 +13,8 @@ export class RedisService extends Redis implements OnModuleDestroy {
     // than failing — sessions and OTPs land somewhere nobody is looking.
     const url = config.get<string>('REDIS_URL', 'redis://localhost:6380');
     super(url as string);
-    this.on('connect', () => console.log('✅ Redis connected'));
-    this.on('error', (err: Error) => console.error('❌ Redis error:', err.message));
+    this.on('connect', () => logger.log('Redis connected'));
+    this.on('error', (err: Error) => logger.error(`Redis error: ${err.message}`));
   }
 
   async onModuleDestroy() {

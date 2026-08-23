@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationType } from '@prisma/client';
@@ -6,6 +6,7 @@ import Expo, { ExpoPushMessage } from 'expo-server-sdk';
 
 @Injectable()
 export class NotificationsService {
+  private readonly log = new Logger(NotificationsService.name);
   private expo: Expo;
 
   constructor(
@@ -35,7 +36,7 @@ export class NotificationsService {
       try {
         await this.expo.sendPushNotificationsAsync([message]);
       } catch (err) {
-        console.error('Push notification failed:', err);
+        this.log.error(`Push notification failed: ${err}`);
       }
     }
 

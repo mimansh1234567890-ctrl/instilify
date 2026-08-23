@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomInt } from 'crypto';
@@ -102,6 +102,7 @@ function normaliseEmail(email: string): string {
 
 @Injectable()
 export class AuthService {
+  private readonly log = new Logger(AuthService.name);
   private googleClient?: OAuth2Client;
 
   constructor(
@@ -198,7 +199,7 @@ export class AuthService {
 
     // Send welcome email (non-blocking)
     this.emailService.sendWelcome(dto.email, dto.name).catch(err => {
-      console.error('Welcome email failed:', err.message);
+      this.log.error(`Welcome email failed: ${err.message}`);
     });
 
     return this.issueTokens(user.id, user.email, user.role);
@@ -435,7 +436,7 @@ export class AuthService {
       // failure here meant a broken mail service was invisible to anyone who
       // signed up with Google.
       this.emailService.sendWelcome(payload.email, payload.name || 'User').catch((err) => {
-        console.error('Welcome email failed:', err.message);
+        this.log.error(`Welcome email failed: ${err.message}`);
       });
     }
 

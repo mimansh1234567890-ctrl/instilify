@@ -53,6 +53,8 @@ export async function bootE2E(): Promise<NestExpressApplication> {
   return bootE2EInner();
 }
 
+import { EmailService } from '../src/auth/email.service';
+
 async function bootE2EInner(): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PAYMENT_PROVIDER)
