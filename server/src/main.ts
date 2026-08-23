@@ -63,17 +63,19 @@ async function bootstrap() {
   // work against the running server.
   app.setGlobalPrefix('api');
 
-  // Docs describe every endpoint and payload — useful locally, an inventory
-  // for anyone else in production.
-  if (!isProd) {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('Instilify API')
-      .setDescription('Creator Commerce Operating System — REST API')
-      .setVersion('1.0')
-      .addBearerAuth()
-      .build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
-  }
+  // Docs describe every endpoint and payload. Available in all environments —
+  // API consumers need the reference, and ops endpoints are excluded via
+  // @ApiExcludeController so nothing sensitive leaks.
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Instilify API')
+    .setDescription('Creator Commerce Operating System — REST API')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .addServer(isProd ? 'https://instilify-api.onrender.com' : `http://localhost:${config.get('PORT', 3001)}`)
+    .setContact('Instilify Support', 'https://instilify.com/support', 'support@instilify.com')
+    .setLicense('Proprietary', 'https://instilify.com/terms')
+    .build();
+  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 
   // Lets Prisma close its pool on SIGTERM instead of dropping connections.
   app.enableShutdownHooks();
