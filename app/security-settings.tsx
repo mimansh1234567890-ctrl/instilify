@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api, type StepUpAction, type TwoFactorStatus } from '@/lib/api';
@@ -185,9 +186,9 @@ export default function SecuritySettingsScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Security</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -236,9 +237,9 @@ export default function SecuritySettingsScreen() {
               <Text style={s.empty}>
                 Could not load your two-factor status. This does not change your account.
               </Text>
-              <TouchableOpacity onPress={loadTwoFactor} accessibilityRole="button">
+              <PressableScale onPress={loadTwoFactor} accessibilityRole="button">
                 <Text style={s.link}>Try again</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           ) : (
             <>
@@ -261,32 +262,32 @@ export default function SecuritySettingsScreen() {
               </View>
 
               {!twoFactor.enabled ? (
-                <TouchableOpacity
+                <PressableScale
                   style={s.action}
                   onPress={() => router.push('/two-factor-setup')}
                   accessibilityRole="button"
                   accessibilityLabel="Turn on two-factor authentication"
                 >
                   <Text style={s.actionText}>Turn on two-factor</Text>
-                </TouchableOpacity>
+                </PressableScale>
               ) : (
                 <>
-                  <TouchableOpacity
+                  <PressableScale
                     style={s.actionQuiet}
                     onPress={() => setPrompt('REGENERATE_RECOVERY_CODES')}
                     accessibilityRole="button"
                     accessibilityLabel="Replace your recovery codes"
                   >
                     <Text style={s.actionQuietText}>Replace recovery codes</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  </PressableScale>
+                  <PressableScale
                     style={s.actionQuiet}
                     onPress={() => setPrompt('DISABLE_TWO_FACTOR')}
                     accessibilityRole="button"
                     accessibilityLabel="Turn off two-factor authentication"
                   >
                     <Text style={s.actionDanger}>Turn off two-factor</Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 </>
               )}
             </>
@@ -300,25 +301,25 @@ export default function SecuritySettingsScreen() {
             See everything currently signed in to your account, and sign out anything you do not
             recognise.
           </Text>
-          <TouchableOpacity
+          <PressableScale
             style={s.action}
             onPress={() => router.push('/sessions')}
             accessibilityRole="button"
             accessibilityLabel="Manage signed-in devices"
           >
             <Text style={s.actionText}>Manage devices</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
 
         <Text style={s.sectionTitle}>Danger zone</Text>
-        <TouchableOpacity
+        <PressableScale
           onPress={confirmDelete}
           disabled={deleting}
           style={s.dangerCard}
           accessibilityRole="button">
           <Ionicons name="trash-outline" size={18} color={palette.danger} />
           <Text style={s.dangerText}>{deleting ? 'Deleting…' : 'Delete account'}</Text>
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.dangerNote}>
           Permanent. If money is still held in escrow for you, the server will refuse until it is
           settled — leaving with an unreleased payment would strand it.
@@ -367,7 +368,7 @@ export default function SecuritySettingsScreen() {
               {/* Length of what the server returned, never a stored count. */}
               <Text style={s.codesNote}>{freshCodes.length} codes. Each works once.</Text>
 
-              <TouchableOpacity
+              <PressableScale
                 style={s.action}
                 onPress={async () => {
                   await Clipboard.setStringAsync(freshCodes.join('\n'));
@@ -377,16 +378,16 @@ export default function SecuritySettingsScreen() {
                 accessibilityLabel="Copy all recovery codes"
               >
                 <Text style={s.actionText}>Copy all codes</Text>
-              </TouchableOpacity>
+              </PressableScale>
 
-              <TouchableOpacity
+              <PressableScale
                 style={s.actionQuiet}
                 onPress={() => setFreshCodes(null)}
                 accessibilityRole="button"
                 accessibilityLabel="I have saved my recovery codes"
               >
                 <Text style={s.actionQuietText}>I’ve saved them</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
         </Modal>

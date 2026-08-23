@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
-  StyleSheet, Text, TextInput, TouchableOpacity, View,
+  StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { StepUpPrompt } from '@/components/StepUpPrompt';
@@ -108,9 +109,9 @@ export default function PayoutAccountScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Payout account</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -124,14 +125,14 @@ export default function PayoutAccountScreen() {
 
           <View style={s.tabs}>
             {(['upi', 'bank'] as const).map((m) => (
-              <TouchableOpacity
+              <PressableScale
                 key={m}
                 onPress={() => setMethod(m)}
                 style={[s.tab, method === m && s.tabActive]}>
                 <Text style={[s.tabText, method === m && s.tabTextActive]}>
                   {m === 'upi' ? 'UPI' : 'Bank account'}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </View>
 
@@ -184,7 +185,7 @@ export default function PayoutAccountScreen() {
 
           {!!error && <Text style={s.error}>{error}</Text>}
 
-          <TouchableOpacity onPress={submit} disabled={!valid || saving} activeOpacity={0.85} style={{ marginTop: spacing.xl }}>
+          <PressableScale onPress={submit} disabled={!valid || saving} style={{ marginTop: spacing.xl }}>
             <LinearGradient
               colors={valid && !saving ? gradients.brand : [palette.surfaceRaised, palette.surfaceRaised]}
               start={{ x: 0, y: 0 }}
@@ -196,7 +197,7 @@ export default function PayoutAccountScreen() {
                 <Text style={[s.submitText, !valid && { color: palette.textDim }]}>Save payout account</Text>
               )}
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         </ScrollView>
       </KeyboardAvoidingView>
 

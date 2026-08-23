@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, shareText } from '@/lib/actions';
 import { useLocalSearchParams } from 'expo-router';
@@ -83,13 +84,13 @@ export default function InvoiceDetailScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Invoice</Text>
-        <TouchableOpacity onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
+        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
           <Ionicons name="share-outline" size={18} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -153,42 +154,40 @@ export default function InvoiceDetailScreen() {
         {/* The two transitions the API actually supports. Everything in the
             row below is still export/duplicate work that has no endpoint. */}
         {invoice.status === 'DRAFT' && (
-          <TouchableOpacity
+          <PressableScale
             onPress={() => setStatus('SENT', 'Invoice sent')}
             disabled={busy}
-            activeOpacity={0.85}
             style={s.statusBtn}>
             <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
             <Text style={s.statusBtnText}>{busy ? 'Sending…' : 'Send invoice'}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
         {['SENT', 'VIEWED', 'OVERDUE'].includes(invoice.status) && (
-          <TouchableOpacity
+          <PressableScale
             onPress={() => setStatus('PAID', 'Marked as paid')}
             disabled={busy}
-            activeOpacity={0.85}
             style={s.statusBtn}>
             <Ionicons name="checkmark-circle-outline" size={16} color={palette.mint} />
             <Text style={[s.statusBtnText, { color: palette.mint }]}>
               {busy ? 'Updating…' : 'Mark as paid'}
             </Text>
-          </TouchableOpacity>
+          </PressableScale>
         )}
 
         {/* Actions */}
         <View style={s.actionsRow}>
-          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
+          <PressableScale onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
             <Ionicons name="download-outline" size={20} color={palette.primary} />
             <Text style={s.actionText}>Download PDF</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
+          </PressableScale>
+          <PressableScale onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
             <Ionicons name="mail-outline" size={20} color={palette.mint} />
             <Text style={s.actionText}>Resend</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => copyText('Instilify')} style={s.actionCard}>
+          </PressableScale>
+          <PressableScale onPress={() => copyText('Instilify')} style={s.actionCard}>
             <Ionicons name="copy-outline" size={20} color={palette.amber} />
             <Text style={s.actionText}>Duplicate</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </ScrollView>
     </SafeAreaView>

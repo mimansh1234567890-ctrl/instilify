@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
+  View, Text, ScrollView, StyleSheet, TextInput,
   Dimensions, Animated, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -128,11 +129,11 @@ export default function WithdrawScreen() {
               </View>
             )}
           </View>
-          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: spacing.xl }}>
+          <PressableScale onPress={() => router.back()} style={{ marginTop: spacing.xl }}>
             <LinearGradient colors={gradients.brand} style={s.doneBtn}>
               <Text style={s.doneBtnText}>Done</Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </SafeAreaView>
     );
@@ -141,9 +142,9 @@ export default function WithdrawScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle}>Withdraw</Text>
         <View style={{ width: 36 }} />
       </View>
@@ -161,8 +162,7 @@ export default function WithdrawScreen() {
               so every withdrawal failed on "not connected" with nothing the
               creator could do about it. */}
           {connected === false && (
-            <TouchableOpacity
-              activeOpacity={0.85}
+            <PressableScale
               onPress={() => router.push('/payout-account')}
               style={s.connectCard}>
               <Ionicons name="link-outline" size={18} color={palette.amber} />
@@ -171,7 +171,7 @@ export default function WithdrawScreen() {
                 <Text style={s.connectSub}>Connect a bank account before withdrawing.</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={palette.textDim} />
-            </TouchableOpacity>
+            </PressableScale>
           )}
 
           {/* Amount Input */}
@@ -192,7 +192,7 @@ export default function WithdrawScreen() {
           {/* Quick Amounts */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
             {QUICK_AMOUNTS.map(amt => (
-              <TouchableOpacity
+              <PressableScale
                 key={amt}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -201,9 +201,9 @@ export default function WithdrawScreen() {
                 style={[s.quickChip, amount === amt.replace(/[^0-9]/g, '') && s.quickChipActive]}
               >
                 <Text style={[s.quickChipText, amount === amt.replace(/[^0-9]/g, '') && s.quickChipTextActive]}>{amt}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
-            <TouchableOpacity
+            <PressableScale
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setAmount(balance.toString());
@@ -211,7 +211,7 @@ export default function WithdrawScreen() {
               style={[s.quickChip, s.quickChipMax]}
             >
               <Text style={[s.quickChipText, { color: palette.mint }]}>Max</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </ScrollView>
 
           {/* Payout Method */}
@@ -232,9 +232,9 @@ export default function WithdrawScreen() {
                 </Text>
               </View>
               {!connected && (
-                <TouchableOpacity onPress={() => router.push('/payout-account')}>
+                <PressableScale onPress={() => router.push('/payout-account')}>
                   <Text style={s.addAccount}>Add</Text>
-                </TouchableOpacity>
+                </PressableScale>
               )}
             </View>
           </View>
@@ -271,7 +271,7 @@ export default function WithdrawScreen() {
 
           {/* Withdraw Button */}
           <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
-            <TouchableOpacity onPress={handleWithdraw} disabled={!isValid || processing} activeOpacity={0.8}>
+            <PressableScale onPress={handleWithdraw} disabled={!isValid || processing}>
               <LinearGradient
                 colors={isValid ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
@@ -288,7 +288,7 @@ export default function WithdrawScreen() {
                   </>
                 )}
               </LinearGradient>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -11,12 +11,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -154,9 +153,9 @@ export default function ForgotPasswordScreen() {
           showsVerticalScrollIndicator={false}>
 
           {/* Back Button */}
-          <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <PressableScale onPress={() => router.back()} style={s.backBtn}>
             <Ionicons name="arrow-back" size={22} color={palette.text} />
-          </TouchableOpacity>
+          </PressableScale>
 
           {/* Header */}
           <View style={s.header}>
@@ -198,11 +197,11 @@ export default function ForgotPasswordScreen() {
                   </View>
                 )}
 
-                <TouchableOpacity onPress={handleSendOtp} disabled={loading} activeOpacity={0.8}>
+                <PressableScale onPress={handleSendOtp} disabled={loading}>
                   <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[s.btn, loading && { opacity: 0.7 }]}>
                     {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Send Code</Text>}
                   </LinearGradient>
-                </TouchableOpacity>
+                </PressableScale>
               </>
             )}
 
@@ -235,19 +234,19 @@ export default function ForgotPasswordScreen() {
                   </View>
                 )}
 
-                <TouchableOpacity onPress={handleVerifyOtp} disabled={loading} activeOpacity={0.8}>
+                <PressableScale onPress={handleVerifyOtp} disabled={loading}>
                   <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[s.btn, loading && { opacity: 0.7 }]}>
                     {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Verify Code</Text>}
                   </LinearGradient>
-                </TouchableOpacity>
+                </PressableScale>
 
-                <TouchableOpacity onPress={handleSendOtp} style={s.resendBtn} disabled={loading || resendCooldown > 0}>
+                <PressableScale onPress={handleSendOtp} style={s.resendBtn} disabled={loading || resendCooldown > 0}>
                   <Text style={s.resendText}>
                     {resendCooldown > 0
                       ? `Resend in ${resendCooldown}s`
                       : <>Didn't receive it? <Text style={{ color: palette.primary, fontWeight: '700' }}>Resend</Text></>}
                   </Text>
-                </TouchableOpacity>
+                </PressableScale>
               </>
             )}
 
@@ -268,9 +267,9 @@ export default function ForgotPasswordScreen() {
                     editable={!loading}
                     style={s.input}
                   />
-                  <TouchableOpacity onPress={() => setShowPw(!showPw)} style={s.eyeBtn}>
+                  <PressableScale onPress={() => setShowPw(!showPw)} style={s.eyeBtn}>
                     <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={18} color={palette.textGhost} />
-                  </TouchableOpacity>
+                  </PressableScale>
                 </View>
 
                 <View style={s.inputWrap}>
@@ -312,11 +311,11 @@ export default function ForgotPasswordScreen() {
                   </View>
                 )}
 
-                <TouchableOpacity onPress={handleResetPassword} disabled={loading} activeOpacity={0.8}>
+                <PressableScale onPress={handleResetPassword} disabled={loading}>
                   <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[s.btn, loading && { opacity: 0.7 }]}>
                     {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Reset Password</Text>}
                   </LinearGradient>
-                </TouchableOpacity>
+                </PressableScale>
               </>
             )}
 
@@ -331,11 +330,11 @@ export default function ForgotPasswordScreen() {
                   <Text style={s.desc}>Your password has been successfully changed. You can now sign in with your new password.</Text>
                 </View>
 
-                <TouchableOpacity onPress={() => router.replace('/login')} activeOpacity={0.8}>
+                <PressableScale onPress={() => router.replace('/login')}>
                   <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.btn}>
                     <Text style={s.btnText}>Back to Sign In</Text>
                   </LinearGradient>
-                </TouchableOpacity>
+                </PressableScale>
               </>
             )}
           </View>

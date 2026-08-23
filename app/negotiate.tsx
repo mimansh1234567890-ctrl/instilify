@@ -10,12 +10,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette } from '@/constants/theme';
 import { api, ApiError, Offer } from '@/lib/api';
@@ -148,9 +147,9 @@ export default function NegotiateScreen() {
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
+        <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
-        </TouchableOpacity>
+        </PressableScale>
         <Text style={s.headerTitle} numberOfLines={1}>
           {params.title || 'Negotiation'}
         </Text>
@@ -161,9 +160,9 @@ export default function NegotiateScreen() {
         <View style={[s.centre, { flex: 1, padding: 32 }]}>
           <Ionicons name="alert-circle-outline" size={30} color={palette.amber} />
           <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => router.back()} style={s.ghostBtn}>
+          <PressableScale onPress={() => router.back()} style={s.ghostBtn}>
             <Text style={s.ghostBtnText}>Go back</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       ) : (
         <ScrollView
@@ -202,7 +201,7 @@ export default function NegotiateScreen() {
                 * helping.
                 */}
               {campaignId && (
-                <TouchableOpacity
+                <PressableScale
                   style={s.nextBtn}
                   onPress={() =>
                     router.push({ pathname: '/campaign-detail', params: { id: String(campaignId) } })
@@ -211,7 +210,7 @@ export default function NegotiateScreen() {
                   <Text style={s.nextBtnText}>
                     {canRunCampaigns ? 'Go to campaign to fund it' : 'Open the campaign'}
                   </Text>
-                </TouchableOpacity>
+                </PressableScale>
               )}
             </>
           ) : live ? (
@@ -227,26 +226,26 @@ export default function NegotiateScreen() {
 
               <View style={s.actions}>
                 {mine ? (
-                  <TouchableOpacity
+                  <PressableScale
                     style={[s.btn, s.btnGhost]}
                     disabled={busy}
                     onPress={() => act(() => api.withdrawOffer(live.id), 'Offer withdrawn')}>
                     <Text style={s.btnGhostText}>Withdraw</Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                 ) : (
                   <>
-                    <TouchableOpacity
+                    <PressableScale
                       style={[s.btn, s.btnPrimary]}
                       disabled={busy}
                       onPress={() => act(() => api.acceptOffer(live.id), 'Price agreed')}>
                       <Text style={s.btnPrimaryText}>Accept</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
+                    </PressableScale>
+                    <PressableScale
                       style={[s.btn, s.btnGhost]}
                       disabled={busy}
                       onPress={() => act(() => api.rejectOffer(live.id), 'Offer declined')}>
                       <Text style={s.btnGhostText}>Decline</Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   </>
                 )}
               </View>
@@ -282,7 +281,7 @@ export default function NegotiateScreen() {
                 style={s.messageInput}
                 accessibilityLabel="Message with your offer"
               />
-              <TouchableOpacity
+              <PressableScale
                 style={[s.btn, s.btnPrimary, busy && s.btnDisabled]}
                 disabled={busy}
                 onPress={propose}>
@@ -291,7 +290,7 @@ export default function NegotiateScreen() {
                 ) : (
                   <Text style={s.btnPrimaryText}>{live ? 'Send counter-offer' : 'Send offer'}</Text>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
               {!!live && (
                 <Text style={s.supersedeNote}>
                   Countering replaces the offer above. Only one can be live at a time.
