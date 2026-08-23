@@ -193,7 +193,6 @@ export default function Home() {
               <a href="#features" className="text-sm text-[var(--paper)]/40 hover:text-[var(--paper)] transition-colors">Features</a>
               <a href="#how-it-works" className="text-sm text-[var(--paper)]/40 hover:text-[var(--paper)] transition-colors">How It Works</a>
               <a href="#pricing" className="text-sm text-[var(--paper)]/40 hover:text-[var(--paper)] transition-colors">Pricing</a>
-              <a href="#testimonials" className="text-sm text-[var(--paper)]/40 hover:text-[var(--paper)] transition-colors">Reviews</a>
               <a href="#faq" className="text-sm text-[var(--paper)]/40 hover:text-[var(--paper)] transition-colors">FAQ</a>
             </div>
             <a href="#download" className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-gradient-to-r from-[#E0402F] to-[#E9A13B] text-sm font-semibold text-[var(--paper)] hover:opacity-90 transition-opacity">
@@ -288,8 +287,10 @@ export default function Home() {
 
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={stagger} className="space-y-6">
             {[
-              { step: "01", title: "Download & Sign Up", desc: "Get the app from App Store or Play Store. Create your account in 30 seconds — as a Creator, Brand, or Agency.", gradient: "from-[#E0402F] to-[#0ea5e9]" },
-              { step: "02", title: "Set Up Your Profile", desc: "Connect your social accounts. Our AI auto-generates your Media Kit with verified metrics and rate cards.", gradient: "from-[#E9A13B] to-[#B8452E]" },
+              { step: "01", title: "Sign Up", desc: PUBLISHED
+                ? "Get the app from the App Store or Play Store. Create your account as a Creator, Brand, or Agency."
+                : "Join the early access list. When the apps are live you will be able to create an account as a Creator, Brand, or Agency.", gradient: "from-[#E0402F] to-[#0ea5e9]" },
+              { step: "02", title: "Set Up Your Profile", desc: "Build your Media Kit with your audience figures and rate card. Audience figures are self-reported today and shown as such.", gradient: "from-[#E9A13B] to-[#B8452E]" },
               { step: "03", title: "Discover & Match", desc: "Brands discover creators through AI matching. Creators receive personalized campaign invites.", gradient: "from-[#B8452E] to-[#E9A13B]" },
               { step: "04", title: "Campaign & Contract", desc: "Create campaigns, set milestones, and generate smart contracts. Terms are agreed before any work begins.", gradient: "from-[#C9962F] to-[#059669]" },
               { step: "05", title: "Create & Deliver", desc: "Upload content through the Content Library. Track milestones and get real-time feedback.", gradient: "from-[#E0402F] to-[#C2331F]" },

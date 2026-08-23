@@ -1,50 +1,95 @@
+# Render blueprint for the API.
+#
+# ── What this does and does not provision ──────────────────────────────
+#
+# Only the API container. Postgres is Supabase and Redis is Upstash, per
+# docs/LAUNCH.md §3c — Supabase because the plan carrying PITR is the whole
+# reason to use a managed Postgres, and PITR is the recovery gap named in
+# docs/DISASTER_RECOVERY.md. An earlier version of this file declared Render's
+# own `psql` and `redis` services, which would have put production on a database
+# with no point-in-time recovery while the documentation said otherwise.
+#
+# ── Why nothing here has a value ───────────────────────────────────────
+#
+# Every secret is `sync: false`, meaning Render prompts for it and stores it
+# outside this file. The previous version carried placeholder literals —
+# including a STRIPE_SECRET_KEY for a payment provider this product does not
+# use, and CASHFREE_APP_ID / CASHFREE_SECRET_KEY, which are not the names the
+# code reads. `src/config/env.validation.ts` requires CASHFREE_CLIENT_ID and
+# CASHFREE_CLIENT_SECRET in production, so that deploy would have failed at boot.
+#
+# Run `npm run preflight` before `migrate:deploy` — see docs/LAUNCH.md §3d.
+
 services:
-  # Redis for Caching & Rate Limiting
-  - type: redis
-    name: instilify-redis
-    ipAllowList: [] # only allow internal connections
-    plan: free
-    maxmemoryPolicy: allkeys-lru
-
-  # PostgreSQL for Primary Database
-  - type: psql
-    name: instilify-db
-    plan: starter
-    databaseName: instilify_prod
-    user: instilify_admin
-
-  # NestJS API Backend
   - type: web
     name: instilify-api
     env: docker
     plan: starter
-    region: oregon
+    region: singapore # closest Render region to the Indian userbase
     dockerContext: ./server
     dockerfilePath: ./server/Dockerfile
+    healthCheckPath: /api/health/ready
+
     envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: instilify-db
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: instilify-redis
-          property: connectionString
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "8080"
+
+      # Supabase. Both are needed and they are not interchangeable: the pooled
+      # URL (6543) is what the application uses, the direct one (5432) is what
+      # migrations need, and prisma/schema.prisma reads DIRECT_DATABASE_URL via
+      # `directUrl` — which has no fallback, so leaving it unset fails schema
+      # validation rather than degrading.
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+
+      # Upstash.
+      - key: REDIS_URL
+        sync: false
+
+      # Generated once and then never rotated casually: TWO_FACTOR_ENCRYPTION_KEY
+      # decrypts existing enrolments, so changing it locks out every enrolled
+      # user. It must differ from JWT_SECRET, which the server enforces at boot.
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
-      # You MUST manually override these in the Render Dashboard after deployment
-      - key: STRIPE_SECRET_KEY
-        value: "sk_test_..."
-      - key: CASHFREE_APP_ID
-        value: "cashfree_..."
-      - key: CASHFREE_SECRET_KEY
-        value: "cashfree_..."
-      - key: OPENAI_API_KEY
-        value: "sk-..."
+      - key: TWO_FACTOR_ENCRYPTION_KEY
+        sync: false
+      - key: SOCIAL_ENCRYPTION_KEY
+        sync: false
+
+      # Names the code actually reads — see src/payments/cashfree.provider.ts.
+      - key: CASHFREE_CLIENT_ID
+        sync: false
+      - key: CASHFREE_CLIENT_SECRET
+        sync: false
+
+      - key: PUBLIC_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+
+      # Cloudflare R2, which is S3-compatible via S3_ENDPOINT.
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
