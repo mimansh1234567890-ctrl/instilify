@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { StepUpAction, StepUpService } from '../auth/step-up.service';
+import { Switch, SwitchesService } from '../operations/switches.service';
 import { UserRole } from '@prisma/client';
 import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Length, Matches, Min } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -78,6 +79,7 @@ export class WalletController {
   constructor(
     private walletService: WalletService,
     private stepUp: StepUpService,
+    private switches: SwitchesService,
   ) {}
 
   @Get('balance')
@@ -104,6 +106,16 @@ export class WalletController {
   @Roles(UserRole.BRAND)
   @Post('escrow/fund')
   async fundEscrow(@Req() req: any, @Body() body: FundEscrowDto) {
+    /**
+     * Checked before anything is created, not after.
+     *
+     * The point of the switch is to stop new exposure the moment somebody
+     * decides funding is going wrong; a check after the order exists would let
+     * through the very requests it was thrown for. Money already in escrow is
+     * untouched — pausing intake is the safe half.
+     */
+    await this.switches.assertRunning(Switch.ESCROW_FUNDING);
+
     return this.walletService.fundEscrow(body.campaignId, req.user.id, body.creatorUserId, body.amount);
   }
 

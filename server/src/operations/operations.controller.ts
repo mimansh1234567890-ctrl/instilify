@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { IsString, Length } from 'class-validator';
+import { IsBoolean, IsString, Length } from 'class-validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperationsService } from './operations.service';
 import { RestoreCheckService } from './restore-check.service';
+import { Switch, SwitchesService } from './switches.service';
 import { RevenueService } from './revenue.service';
 import { Staff, StaffGuard } from './staff.guard';
 
@@ -31,12 +32,18 @@ class ReasonDto {
  * to move money by hand — corrections go through the same services everyone
  * else uses, and dispute resolution stays where it already is.
  */
+class SwitchDto {
+  @IsBoolean()
+  paused!: boolean;
+}
+
 @ApiExcludeController()
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, StaffGuard)
 @Controller('ops')
 export class OperationsController {
   constructor(
+    private switches: SwitchesService,
     private ops: OperationsService,
     private revenue: RevenueService,
     private restoreCheck: RestoreCheckService,
@@ -134,6 +141,34 @@ export class OperationsController {
   @ApiOperation({ summary: 'Refunds requested, unknown, or processing too long' })
   stuckRefunds(@Query('take') take?: string) {
     return this.ops.stuckRefunds(take ? Number(take) : undefined);
+  }
+
+  /**
+   * The switches an operator can throw without a deploy.
+   *
+   * Deliberately the smallest surface that is useful: three things that can be
+   * stopped, and no way to invent a fourth from a request body. A switch that
+   * exists only in the database is one nobody can find in the code.
+   */
+  @Get('switches')
+  @ApiOperation({ summary: 'What can be paused, and what currently is' })
+  listSwitches() {
+    return this.switches.list();
+  }
+
+  @Post('switches/:key')
+  @ApiOperation({
+    summary: 'Pause or resume one of them',
+    description:
+      'Takes effect within about five seconds across instances. This stops new activity; it does not touch money already held, and it is not an authorisation boundary.',
+  })
+  setSwitch(@Req() req: any, @Param('key') key: string, @Body() body: SwitchDto) {
+    // Validated against the enum rather than trusted: the closed set is the
+    // whole point, and a typo would otherwise create a flag governing nothing.
+    if (!Object.values(Switch).includes(key as Switch)) {
+      throw new BadRequestException(`Unknown switch. Known: ${Object.values(Switch).join(', ')}`);
+    }
+    return this.switches.set(key as Switch, body.paused, req.user.id);
   }
 
   @Get('tasks/dead')

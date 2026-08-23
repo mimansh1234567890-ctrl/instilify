@@ -762,8 +762,21 @@ describe('money integrity detector (e2e)', () => {
       const deal = await driftedCreator('cache-read', 99_999_999n);
       const res = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
       expect(BigInt(res.body.available)).toBe(285_000n);
-      // The column is returned alongside, labelled, so drift is visible.
-      expect(BigInt(res.body._cachedBalance)).toBe(99_999_999n);
+
+      /**
+       * The response no longer carries the cached column alongside it.
+       *
+       * `_cachedBalance` and `_drift` were cutover diagnostics, marked in the
+       * service as dropping out once the column stopped being authoritative,
+       * and they have. Drift is still caught — by `wallet-cache-drift` in the
+       * integrity check below, which is where an invariant belongs rather than
+       * on a response every client parses.
+       *
+       * Asserted as an absence, so this cannot quietly come back as a field
+       * nothing reads.
+       */
+      expect(res.body).not.toHaveProperty('_cachedBalance');
+      expect(res.body).not.toHaveProperty('_drift');
     });
 
     it('a payout cannot spend money the ledger does not have', async () => {
