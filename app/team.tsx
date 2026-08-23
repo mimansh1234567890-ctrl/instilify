@@ -7,18 +7,21 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type OrgMember } from '@/lib/api';
+import { canManageMembers, outranks } from '@/lib/orgRoles';
 import { EmptyState } from '@/components/EmptyState';
 import { showToast } from '@/components/Toast';
 
-type TeamMember = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  avatarUrl: string | null;
-  joinedAt: string;
-};
+/**
+ * The server nests the person under `user`; the membership carries the role.
+ *
+ * This screen declared a flat shape with `name` and `email` on the row, so
+ * `m.name.toLowerCase()` threw on the first member that ever loaded. Nobody saw
+ * it because the endpoint was unreachable — `orgId` never reached the request,
+ * so every call answered "Organization required" and the screen only ever
+ * rendered its error state.
+ */
+type TeamMember = OrgMember;
 
 const roleColors: Record<string, string> = {
   owner: palette.amber, admin: palette.primary, manager: palette.mint,
@@ -28,6 +31,9 @@ const roleColors: Record<string, string> = {
 function TeamScreenContent() {
   const router = useRouter();
   const [members, setMembers] = useState<TeamMember[]>([]);
+  /** The caller's own role, which decides which controls are offered at all. */
+  const [yourRole, setYourRole] = useState<string | null>(null);
+  const [selfId, setSelfId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -39,11 +45,22 @@ function TeamScreenContent() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    api.getTeamMembers()
-      .then((data: TeamMember[]) => setMembers(data))
+    // Both, because the member list alone does not say which row is you.
+    Promise.all([api.getTeamMembers(), api.getOrganization()])
+      .then(([data, org]) => {
+        setMembers(data);
+        setYourRole(org.yourRole);
+        const mine = data.find((m) => m.role === org.yourRole);
+        setSelfId(mine?.user.id ?? null);
+      })
       .catch((err: any) => {
         if (err instanceof ApiError && err.status === 403) {
           setError('Team management is available for brand and agency accounts.');
+        } else if (err instanceof ApiError && err.status === 400) {
+          // Not a failure: they simply have no organisation yet.
+          setError(null);
+          setMembers([]);
+          setYourRole(null);
         } else {
           setError(err.message ?? 'Failed to load team');
         }
@@ -72,14 +89,14 @@ function TeamScreenContent() {
   };
 
   const handleRemove = (member: TeamMember) => {
-    Alert.alert('Remove member', `Remove ${member.name} from the team?`, [
+    Alert.alert('Remove member', `Remove ${member.user.name} from the team?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove', style: 'destructive',
         onPress: async () => {
           try {
             await api.removeTeamMember(member.id);
-            showToast('success', 'Removed', `${member.name} has been removed`);
+            showToast('success', 'Removed', `${member.user.name} has been removed`);
             load();
           } catch (err: any) {
             showToast('error', 'Failed', err.message);
@@ -89,10 +106,17 @@ function TeamScreenContent() {
     ]);
   };
 
-  const filtered = members.filter(m =>
-    m.name.toLowerCase().includes(search.toLowerCase()) ||
-    m.email.toLowerCase().includes(search.toLowerCase()),
+  const needle = search.toLowerCase();
+  const filtered = members.filter((m) =>
+    (m.user.name ?? '').toLowerCase().includes(needle) ||
+    (m.user.email ?? '').toLowerCase().includes(needle),
   );
+
+  // Mirrors the server's rules so the app does not offer a control that is
+  // certain to be refused. The server remains the one that decides.
+  const mayInvite = canManageMembers(yourRole);
+  const mayRemove = (m: TeamMember) =>
+    m.user.id === selfId ? true : outranks(yourRole, m.role);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -101,9 +125,18 @@ function TeamScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Team</Text>
-        <TouchableOpacity onPress={() => setShowInvite(!showInvite)} style={s.backBtn}>
-          <Ionicons name="person-add-outline" size={18} color={palette.text} />
-        </TouchableOpacity>
+        {mayInvite ? (
+          <TouchableOpacity
+            onPress={() => setShowInvite(!showInvite)}
+            style={s.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Invite a team member"
+          >
+            <Ionicons name="person-add-outline" size={18} color={palette.text} />
+          </TouchableOpacity>
+        ) : (
+          <View style={s.backBtn} />
+        )}
       </View>
 
       {loading ? (
@@ -175,20 +208,32 @@ function TeamScreenContent() {
                   <View key={m.id} style={s.memberCard}>
                     <View style={s.memberLeft}>
                       <View style={[s.memberAvatar, { borderColor: color }]}>
-                        <Text style={[s.memberAvatarText, { color }]}>{(m.name ?? '?').charAt(0)}</Text>
+                        <Text style={[s.memberAvatarText, { color }]}>{(m.user.name ?? '?').charAt(0)}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={s.memberName}>{m.name}</Text>
-                        <Text style={s.memberEmail}>{m.email}</Text>
+                        <Text style={s.memberName}>{m.user.name}</Text>
+                        <Text style={s.memberEmail}>{m.user.email}</Text>
                       </View>
                     </View>
                     <View style={s.memberRight}>
                       <View style={[s.roleBadge, { backgroundColor: alpha(color, 0.12) }]}>
                         <Text style={[s.roleBadgeText, { color }]}>{m.role}</Text>
                       </View>
-                      {m.role !== 'owner' && (
-                        <TouchableOpacity onPress={() => handleRemove(m)}>
-                          <Ionicons name="trash-outline" size={14} color={palette.danger} />
+                      {mayRemove(m) && (
+                        <TouchableOpacity
+                          onPress={() => handleRemove(m)}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            m.user.id === selfId
+                              ? 'Leave this organisation'
+                              : `Remove ${m.user.name}`
+                          }
+                        >
+                          <Ionicons
+                            name={m.user.id === selfId ? 'exit-outline' : 'trash-outline'}
+                            size={14}
+                            color={palette.danger}
+                          />
                         </TouchableOpacity>
                       )}
                     </View>

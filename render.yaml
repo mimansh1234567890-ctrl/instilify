@@ -1,0 +1,50 @@
+services:
+  # Redis for Caching & Rate Limiting
+  - type: redis
+    name: instilify-redis
+    ipAllowList: [] # only allow internal connections
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+
+  # PostgreSQL for Primary Database
+  - type: psql
+    name: instilify-db
+    plan: starter
+    databaseName: instilify_prod
+    user: instilify_admin
+
+  # NestJS API Backend
+  - type: web
+    name: instilify-api
+    env: docker
+    plan: starter
+    region: oregon
+    dockerContext: ./server
+    dockerfilePath: ./server/Dockerfile
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: instilify-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: instilify-redis
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "8080"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # You MUST manually override these in the Render Dashboard after deployment
+      - key: STRIPE_SECRET_KEY
+        value: "sk_test_..."
+      - key: CASHFREE_APP_ID
+        value: "cashfree_..."
+      - key: CASHFREE_SECRET_KEY
+        value: "cashfree_..."
+      - key: OPENAI_API_KEY
+        value: "sk-..."

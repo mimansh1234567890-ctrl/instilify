@@ -56,9 +56,23 @@ export class CampaignsService {
         ? data.status
         : CampaignStatus.DRAFT;
 
+    /**
+     * A campaign belongs to the organisation of whoever created it.
+     *
+     * `Campaign.orgId` existed and nothing ever set it, so every agency view
+     * aggregated over an empty set — an agency running real work still saw
+     * zeros. Read here rather than passed in: the caller should not be able to
+     * file a campaign under an organisation they do not belong to.
+     */
+    const creator = await this.prisma.user.findUnique({
+      where: { id: brandId },
+      select: { orgId: true },
+    });
+
     return this.prisma.campaign.create({
       data: {
         brandId,
+        orgId: creator?.orgId ?? null,
         status: opening,
         title: data.title,
         description: data.description || '',

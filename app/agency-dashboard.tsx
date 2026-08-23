@@ -1,31 +1,47 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { StatCard, BarChart } from '@/components/Charts';
-import { api } from '@/lib/api';
+import { StatCard } from '@/components/Charts';
+import { api, ApiError, type AgencyDashboard } from '@/lib/api';
+import { fromMinor, moneyShort } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * The agency's own numbers.
+ *
+ * Everything on this screen used to be invented by the server: ₹14,50,000 of
+ * spend, a "+12%" that was a literal in this file, a revenue chart of six made
+ * up months, and recent activity naming brands and creators who do not exist.
+ * All of it is gone. What is left is counted from rows, and where there are no
+ * rows it says zero.
+ */
 function AgencyDashboardContent() {
   const router = useRouter();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<AgencyDashboard | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Distinct from an error: they simply have no organisation yet. */
+  const [noOrg, setNoOrg] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
-          const res = await api.getAgencyDashboard();
-          setData(res);
+          setNoOrg(false);
+          setData(await api.getAgencyDashboard());
         } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load agency dashboard', text2: e.message });
+          if (e instanceof ApiError && e.status === 400) {
+            setNoOrg(true);
+          } else {
+            Toast.show({ type: 'error', text1: 'Failed to load agency dashboard', text2: e.message });
+          }
         } finally {
           setLoading(false);
         }
@@ -34,23 +50,47 @@ function AgencyDashboardContent() {
     }, [])
   );
 
-  const overview = data?.overview || {
-    totalSpend: '₹0',
-    activeCampaigns: 0,
-    rosterUtilization: '0%',
-    pendingDeliverables: 0,
-  };
-  const recentActivity = data?.recentActivity || [];
-  const chartData = data?.revenueChart || [];
+  const overview = data?.overview;
+
+  if (noOrg) {
+    return (
+      <SafeAreaView style={s.container} edges={['top']}>
+        <View style={s.header}>
+          <Text style={s.headerTitle}>Agency HQ</Text>
+        </View>
+        <View style={s.emptyWrap}>
+          <Ionicons name="business-outline" size={44} color={palette.textDim} />
+          <Text style={s.emptyTitle}>You are not in an organisation yet</Text>
+          <Text style={s.emptyBody}>
+            Agency views cover the campaigns, roster and billing of a team. Create one and you
+            become its owner.
+          </Text>
+          <TouchableOpacity
+            style={s.primaryBtn}
+            onPress={() => router.push('/organization-create' as any)}
+            accessibilityRole="button"
+          >
+            <Text style={s.primaryBtnText}>Create an organisation</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <View style={s.headerTitleRow}>
           <Text style={s.headerTitle}>Agency HQ</Text>
-          <View style={s.proBadge}><Text style={s.proText}>PARTNER</Text></View>
         </View>
-        <TouchableOpacity style={s.iconBtn}><Ionicons name="notifications-outline" size={22} color={palette.text} /></TouchableOpacity>
+        <TouchableOpacity
+          style={s.iconBtn}
+          onPress={() => router.push('/organization' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Organisation settings"
+        >
+          <Ionicons name="settings-outline" size={20} color={palette.text} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -60,7 +100,7 @@ function AgencyDashboardContent() {
             { icon: 'business', label: 'Clients', route: '/agency-clients', color: palette.primary },
             { icon: 'people', label: 'Roster', route: '/agency-roster', color: palette.mint },
             { icon: 'receipt', label: 'Billing', route: '/agency-billing', color: palette.amber },
-            { icon: 'stats-chart', label: 'Reports', route: '/reports', color: palette.indigo },
+            { icon: 'person-add', label: 'Team', route: '/team', color: palette.indigo },
           ].map((action, i) => (
             <TouchableOpacity key={i} style={s.actionBtn} onPress={() => router.push(action.route as any)}>
               <LinearGradient colors={gradients.card} style={s.actionGradient} />
@@ -72,42 +112,28 @@ function AgencyDashboardContent() {
           ))}
         </View>
 
-        {/* Aggregate Overview */}
-        <Text style={s.sectionTitle}>Portfolio Overview</Text>
-        <View style={s.statsGrid}>
-          <StatCard label="Total Client Spend" value={overview.totalSpend} change="+12%" />
-          <StatCard label="Active Campaigns" value={overview.activeCampaigns.toString()} />
-          <StatCard label="Roster Utilization" value={overview.rosterUtilization} />
-          <StatCard label="Pending Deliverables" value={overview.pendingDeliverables.toString()} />
-        </View>
+        <Text style={s.sectionTitle}>Portfolio</Text>
+        {loading && !overview ? (
+          <ActivityIndicator color={palette.textDim} style={{ marginVertical: spacing.xl }} />
+        ) : overview ? (
+          <>
+            <View style={s.statsGrid}>
+              {/* No `change` on any of these: the old screen showed a hardcoded
+                  "+12%" to everyone. Nothing here records a previous period, so
+                  there is no comparison to make. */}
+              <StatCard label="Budget Committed" value={moneyShort(fromMinor(Number(overview.budgetCommitted)))} />
+              <StatCard label="Budget Spent" value={moneyShort(fromMinor(Number(overview.budgetSpent)))} />
+              <StatCard label="Campaigns Live" value={String(overview.campaignsLive)} />
+              <StatCard label="Campaigns Total" value={String(overview.campaignsTotal)} />
+              <StatCard label="Creators Represented" value={String(overview.rosterSize)} />
+              <StatCard label="Awaiting Review" value={String(overview.deliverablesAwaitingReview)} />
+            </View>
 
-        {/* Revenue Chart */}
-        <View style={s.chartSection}>
-          <Text style={s.chartTitle}>Agency Revenue</Text>
-          {chartData.length > 0 && <BarChart data={chartData} height={180} />}
-        </View>
-
-        {/* Recent Activity */}
-        <Text style={s.sectionTitle}>Recent Activity</Text>
-        <View style={s.activityList}>
-          {recentActivity.length === 0 ? (
-            <Text style={s.emptyText}>No recent activity.</Text>
-          ) : (
-            recentActivity.map((act: any, i: number) => (
-              <View key={i} style={s.activityCard}>
-                <View style={s.actIcon}>
-                  <Ionicons name={act.type === 'campaign_launched' ? 'rocket' : 'checkmark-done'} size={18} color={palette.mint} />
-                </View>
-                <View style={s.actContent}>
-                  <Text style={s.actText}>
-                    <Text style={s.bold}>{act.brand}</Text> — {act.type === 'campaign_launched' ? 'Launched campaign with' : 'Approved deliverable from'} <Text style={s.bold}>{act.creator}</Text>
-                  </Text>
-                  <Text style={s.actTime}>{act.time}</Text>
-                </View>
-              </View>
-            ))
-          )}
-        </View>
+            {/* The server says what these numbers cover, and the screen repeats
+                it rather than letting the labels imply something wider. */}
+            {data?.scope ? <Text style={s.scopeNote}>{data.scope}</Text> : null}
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -142,6 +168,12 @@ const s = StyleSheet.create({
   bold: { fontWeight: '600', color: '#fff' },
   actTime: { fontSize: 11, color: palette.textDim, marginTop: 4 },
   emptyText: { color: palette.textDim, fontStyle: 'italic' },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+  emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  emptyBody: { color: palette.textDim, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 300 },
+  primaryBtn: { backgroundColor: palette.primary, borderRadius: radius.md, paddingHorizontal: spacing.xl, paddingVertical: 14, marginTop: spacing.sm },
+  primaryBtnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
+  scopeNote: { color: palette.textDim, fontSize: 12, lineHeight: 17, paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
 });
 
 export default function AgencyDashboardScreen() {

@@ -1,27 +1,39 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { api, ApiError, type AgencyClient } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
 
+/**
+ * The brands this agency runs campaigns for.
+ *
+ * Derived from campaigns, because there is no client list in the product — an
+ * agency's relationship with a brand exists only as the work between them. The
+ * previous version of this screen listed Nike India, L'Oréal Paris and Zomato,
+ * none of which were real, along with a "Switch to Client Portal" button that
+ * did nothing and an add button with no handler.
+ */
 function AgencyClientsContent() {
   const router = useRouter();
-  const [clients, setClients] = useState<any[]>([]);
+  const [clients, setClients] = useState<AgencyClient[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noOrg, setNoOrg] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
-          const res = await api.getAgencyClients();
-          setClients(res);
+          setNoOrg(false);
+          setClients(await api.getAgencyClients());
         } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load clients', text2: e.message });
+          if (e instanceof ApiError && e.status === 400) setNoOrg(true);
+          else Toast.show({ type: 'error', text1: 'Failed to load clients', text2: e.message });
         } finally {
           setLoading(false);
         }
@@ -33,47 +45,67 @@ function AgencyClientsContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Brand Clients</Text>
-        <TouchableOpacity style={s.addBtn}>
-          <Ionicons name="add" size={24} color={palette.primary} />
-        </TouchableOpacity>
+        {/* The add button here had no handler. A brand becomes a client by
+            having a campaign run for them, so there is nothing to add from
+            this screen. */}
+        <View style={s.addBtn} />
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        {clients.map((client: any) => (
+        {loading && !clients ? (
+          <ActivityIndicator color={palette.textDim} style={{ marginTop: spacing.xl }} />
+        ) : null}
+
+        {noOrg ? (
+          <View style={s.empty}>
+            <Ionicons name="business-outline" size={40} color={palette.textDim} />
+            <Text style={s.emptyTitle}>You are not in an organisation</Text>
+            <Text style={s.emptyBody}>Create one to track the brands your team works with.</Text>
+          </View>
+        ) : null}
+
+        {clients && clients.length === 0 && !noOrg ? (
+          <View style={s.empty}>
+            <Ionicons name="business-outline" size={40} color={palette.textDim} />
+            <Text style={s.emptyTitle}>No clients yet</Text>
+            <Text style={s.emptyBody}>
+              A brand appears here once your organisation runs a campaign for them.
+            </Text>
+          </View>
+        ) : null}
+
+        {clients?.map((client) => (
           <View key={client.id} style={s.card}>
             <View style={s.cardHeader}>
               <View style={s.cardIcon}>
                 <Ionicons name="business" size={20} color={palette.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.cardTitle}>{client.name}</Text>
-                <Text style={s.cardSub}>{client.industry}</Text>
+                <Text style={s.cardTitle}>{client.companyName ?? client.name}</Text>
+                {/* Shown only when the brand filled it in — never a guess. */}
+                {client.industry ? <Text style={s.cardSub}>{client.industry}</Text> : null}
               </View>
-              <View style={[s.badge, client.status === 'active' ? s.badgeActive : s.badgePaused]}>
-                <Text style={[s.badgeText, client.status === 'active' ? s.badgeTextActive : s.badgeTextPaused]}>
-                  {client.status.toUpperCase()}
-                </Text>
-              </View>
+              {client.campaignsLive > 0 ? (
+                <View style={[s.badge, s.badgeActive]}>
+                  <Text style={[s.badgeText, s.badgeTextActive]}>
+                    {client.campaignsLive} LIVE
+                  </Text>
+                </View>
+              ) : null}
             </View>
             <View style={s.cardMetrics}>
               <View style={s.metric}>
-                <Text style={s.metricLabel}>Active Campaigns</Text>
-                <Text style={s.metricVal}>{client.activeCampaigns}</Text>
+                <Text style={s.metricLabel}>Campaigns</Text>
+                <Text style={s.metricVal}>{client.campaignsTotal}</Text>
               </View>
               <View style={s.metric}>
-                <Text style={s.metricLabel}>Budget Allocated</Text>
-                <Text style={s.metricVal}>{client.budgetAllocated}</Text>
+                <Text style={s.metricLabel}>Budget Committed</Text>
+                <Text style={s.metricVal}>{money(fromMinor(Number(client.budgetCommitted)))}</Text>
               </View>
-            </View>
-            <View style={s.cardActions}>
-              <TouchableOpacity style={s.switchBtn}>
-                <Text style={s.switchBtnText}>Switch to Client Portal</Text>
-                <Ionicons name="swap-horizontal" size={16} color={palette.primary} />
-              </TouchableOpacity>
             </View>
           </View>
         ))}
@@ -87,7 +119,10 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
   headerTitle: { fontSize: 18, fontWeight: '600', color: palette.text },
   backBtn: { padding: spacing.sm, marginLeft: -spacing.sm },
-  addBtn: { padding: spacing.sm, marginRight: -spacing.sm },
+  addBtn: { padding: spacing.sm, marginRight: -spacing.sm, width: 40 },
+  empty: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg },
+  emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  emptyBody: { color: palette.textDim, fontSize: 13, lineHeight: 19, textAlign: 'center', maxWidth: 280 },
   content: { padding: spacing.lg, gap: spacing.md },
   
   card: { backgroundColor: palette.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, overflow: 'hidden' },

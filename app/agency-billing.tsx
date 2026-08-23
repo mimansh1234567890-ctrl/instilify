@@ -5,14 +5,16 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { StatCard } from '@/components/Charts';
-import { api } from '@/lib/api';
+import { api, ApiError, type AgencyBilling } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
 
 function AgencyBillingContent() {
   const router = useRouter();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<AgencyBilling | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noOrg, setNoOrg] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -22,6 +24,7 @@ function AgencyBillingContent() {
           const res = await api.getAgencyBilling();
           setData(res);
         } catch (e: any) {
+          if (e instanceof ApiError && e.status === 400) { setNoOrg(true); return; }
           Toast.show({ type: 'error', text1: 'Failed to load billing', text2: e.message });
         } finally {
           setLoading(false);
@@ -31,9 +34,7 @@ function AgencyBillingContent() {
     }, [])
   );
 
-  const outstanding = data?.outstanding || '₹0';
-  const totalBilled = data?.totalBilled || '₹0';
-  const invoices = data?.invoices || [];
+  const invoices = data?.invoices ?? [];
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -42,40 +43,84 @@ function AgencyBillingContent() {
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>Client Billing</Text>
-        <TouchableOpacity style={s.addBtn}>
-          <Ionicons name="download-outline" size={24} color={palette.text} />
-        </TouchableOpacity>
+        {/* The download button had no handler and nothing to export. */}
+        <View style={s.addBtn} />
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.statsRow}>
-          <StatCard label="Outstanding" value={outstanding} />
-          <StatCard label="Total Billed YTD" value={totalBilled} />
-        </View>
+        {noOrg ? (
+          <View style={s.empty}>
+            <Ionicons name="receipt-outline" size={40} color={palette.textDim} />
+            <Text style={s.emptyTitle}>You are not in an organisation</Text>
+            <Text style={s.emptyBody}>Create one to see your team's billing together.</Text>
+          </View>
+        ) : null}
 
-        <Text style={s.sectionTitle}>Recent Invoices</Text>
+        {data ? (
+          <>
+            <View style={s.statsRow}>
+              {/* "Receivable", not "outstanding": this counts only what the
+                  organisation is owed. Netting that against what it owes would
+                  be a debt cancelling an asset. And not "YTD" — the server does
+                  not filter by year, and the old label said it did. */}
+              <StatCard
+                label="Owed to you"
+                value={money(fromMinor(Number(data.outstandingReceivable)))}
+              />
+              <StatCard label="Total Billed" value={money(fromMinor(Number(data.totalBilled)))} />
+            </View>
+            {data.scope ? <Text style={s.scopeNote}>{data.scope}</Text> : null}
+          </>
+        ) : null}
+
+        {data && invoices.length === 0 ? (
+          <View style={s.empty}>
+            <Ionicons name="receipt-outline" size={40} color={palette.textDim} />
+            <Text style={s.emptyTitle}>No invoices yet</Text>
+            <Text style={s.emptyBody}>
+              Invoices raised or received by anyone on your team appear here.
+            </Text>
+          </View>
+        ) : null}
+
+        {invoices.length > 0 ? <Text style={s.sectionTitle}>Recent Invoices</Text> : null}
         <View style={s.invoiceList}>
-          {invoices.map((inv: any) => (
+          {invoices.map((inv) => {
+            const status = (inv.status ?? '').toUpperCase();
+            const paid = status === 'PAID';
+            const overdue =
+              !paid && inv.dueDate != null && new Date(inv.dueDate).getTime() < Date.now();
+            // The counterparty is whichever end of the invoice is not us.
+            const other = inv.direction === 'outgoing' ? inv.toUser : inv.fromUser;
+
+            return (
             <View key={inv.id} style={s.invoiceCard}>
               <View style={s.invLeft}>
                 <View style={s.invIcon}>
-                  <Ionicons name="document-text" size={20} color={palette.primary} />
+                  <Ionicons
+                    name={inv.direction === 'outgoing' ? 'arrow-up-circle' : 'arrow-down-circle'}
+                    size={20}
+                    color={inv.direction === 'outgoing' ? palette.primary : palette.mint}
+                  />
                 </View>
                 <View>
-                  <Text style={s.invClient}>{inv.client}</Text>
-                  <Text style={s.invId}>{inv.id} • {inv.date}</Text>
+                  <Text style={s.invClient}>{other?.name ?? 'Unknown'}</Text>
+                  <Text style={s.invId}>
+                    {inv.number} • {new Date(inv.createdAt).toLocaleDateString('en-IN')}
+                  </Text>
                 </View>
               </View>
               <View style={s.invRight}>
-                <Text style={s.invAmount}>{inv.amount}</Text>
-                <View style={[s.badge, inv.status === 'paid' ? s.badgePaid : inv.status === 'overdue' ? s.badgeOverdue : s.badgePending]}>
-                  <Text style={[s.badgeText, inv.status === 'paid' ? s.badgeTextPaid : inv.status === 'overdue' ? s.badgeTextOverdue : s.badgeTextPending]}>
-                    {inv.status.toUpperCase()}
+                <Text style={s.invAmount}>{money(fromMinor(Number(inv.total)))}</Text>
+                <View style={[s.badge, paid ? s.badgePaid : overdue ? s.badgeOverdue : s.badgePending]}>
+                  <Text style={[s.badgeText, paid ? s.badgeTextPaid : overdue ? s.badgeTextOverdue : s.badgeTextPending]}>
+                    {overdue ? 'OVERDUE' : status}
                   </Text>
                 </View>
               </View>
             </View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -87,7 +132,11 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
   headerTitle: { fontSize: 18, fontWeight: '600', color: palette.text },
   backBtn: { padding: spacing.sm, marginLeft: -spacing.sm },
-  addBtn: { padding: spacing.sm, marginRight: -spacing.sm },
+  addBtn: { padding: spacing.sm, marginRight: -spacing.sm, width: 40 },
+  empty: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg },
+  emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  emptyBody: { color: palette.textDim, fontSize: 13, lineHeight: 19, textAlign: 'center', maxWidth: 280 },
+  scopeNote: { color: palette.textDim, fontSize: 12, lineHeight: 17, marginBottom: spacing.lg },
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
   
   statsRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xl },

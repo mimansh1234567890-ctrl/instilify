@@ -56,6 +56,81 @@ export type AuthSession = {
  * The actions the server will mint a proof for. Mirrors the server-side enum;
  * anything else is refused there, so this cannot widen what is possible.
  */
+/**
+ * The agency views, all scoped to an organisation.
+ *
+ * Every money field is a string of paise, matching the server. They arrive as
+ * strings because a rupee total in an agency's range overflows the precision a
+ * JavaScript number keeps for integers, and because the server has no business
+ * deciding how the app formats currency.
+ */
+export type AgencyOverview = {
+  budgetCommitted: string;
+  budgetSpent: string;
+  campaignsTotal: number;
+  campaignsLive: number;
+  rosterSize: number;
+  deliverablesAwaitingReview: number;
+};
+
+export type AgencyDashboard = { overview: AgencyOverview; scope: string };
+
+export type AgencyClient = {
+  id: string;
+  name: string;
+  handle: string | null;
+  avatarUrl: string | null;
+  companyName: string | null;
+  industry: string | null;
+  campaignsTotal: number;
+  campaignsLive: number;
+  budgetCommitted: string;
+};
+
+export type AgencyRosterEntry = {
+  id: string;
+  status: 'PENDING' | 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+  /** Delegation is the creator's to grant, so this is not the same as status. */
+  approvedByCreator: boolean;
+  scope: string[];
+  validFrom: string;
+  validUntil: string | null;
+  managedBy: { id: string; name: string };
+  creator: {
+    id: string; name: string; handle: string | null; avatarUrl: string | null;
+    niche: string | null; category: string | null;
+  };
+};
+
+export type AgencyInvoice = {
+  id: string; number: string; status: string; total: string; currency: string;
+  dueDate: string | null; paidAt: string | null; createdAt: string;
+  direction: 'outgoing' | 'incoming';
+  fromUser: { id: string; name: string };
+  toUser: { id: string; name: string };
+};
+
+export type AgencyBilling = {
+  totalBilled: string;
+  outstandingReceivable: string;
+  invoices: AgencyInvoice[];
+  scope: string;
+};
+
+export type Organization = {
+  id: string; name: string; slug: string; logoUrl: string | null;
+  industry: string | null; website: string | null; size: string | null;
+  tier: string; createdAt: string;
+  memberCount: number;
+  yourRole: string | null;
+  joinedAt: string | null;
+};
+
+export type OrgMember = {
+  id: string; role: string; joinedAt: string;
+  user: { id: string; name: string; email: string; avatarUrl: string | null };
+};
+
 export type PrivacySettings = {
   /** Whether this creator appears in brand-facing search. */
   discoverable: boolean;
@@ -1385,7 +1460,7 @@ class ApiClient {
   getUpcomingEvents() { return this.request('/calendar/upcoming'); }
 
   // ── Teams ──
-  getTeamMembers() { return this.request('/teams'); }
+  getTeamMembers(): Promise<OrgMember[]> { return this.request('/teams'); }
   getTeamMember(id: string) { return this.request(`/teams/${id}`); }
   inviteTeamMember(data: { email: string; role: string }) { return this.request('/teams/invite', { method: 'POST', body: data }); }
   updateTeamRole(memberId: string, role: string) { return this.request(`/teams/${memberId}/role`, { method: 'PUT', body: { role } }); }
@@ -1397,10 +1472,22 @@ class ApiClient {
   applyReferralCode(code: string) { return this.request('/referrals/apply', { method: 'POST', body: { code } }); }
 
   // ── Agency (Phase 9) ──
-  getAgencyDashboard() { return this.request('/agency/dashboard'); }
-  getAgencyClients() { return this.request('/agency/clients'); }
-  getAgencyRoster() { return this.request('/agency/roster'); }
-  getAgencyBilling() { return this.request('/agency/billing'); }
+  // All four refuse with 400 when the caller belongs to no organisation, which
+  // the screens surface as an invitation to create one rather than an error.
+  getAgencyDashboard(): Promise<AgencyDashboard> { return this.request('/agency/dashboard'); }
+  getAgencyClients(): Promise<AgencyClient[]> { return this.request('/agency/clients'); }
+  getAgencyRoster(): Promise<AgencyRosterEntry[]> { return this.request('/agency/roster'); }
+  getAgencyBilling(): Promise<AgencyBilling> { return this.request('/agency/billing'); }
+
+  createOrganization(data: { name: string; industry?: string; website?: string }): Promise<Organization> {
+    return this.request('/organizations', { method: 'POST', body: data });
+  }
+
+  getOrganization(): Promise<Organization> { return this.request('/organizations/current'); }
+
+  updateOrganization(patch: { name?: string; industry?: string; website?: string; size?: string }): Promise<Organization> {
+    return this.request('/organizations/current', { method: 'PATCH', body: patch });
+  }
 }
 
 export const api = new ApiClient();
