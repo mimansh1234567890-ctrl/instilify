@@ -115,6 +115,7 @@ function ProposalsScreenContent() {
               <PressableScale
                 key={proposal.id}
                 style={s.proposalCard}
+                scale={false}
                 onPress={() =>
                   router.push({
                     pathname: '/modal',

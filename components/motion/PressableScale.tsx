@@ -27,6 +27,7 @@ export function PressableScale({
   children,
   style,
   haptic = 'light',
+  scale = true,
   disabled,
   onPress,
   ...rest
@@ -50,6 +51,18 @@ export function PressableScale({
   style?: StyleProp<ViewStyle>;
   /** `none` for destructive actions, which get their own confirmation instead. */
   haptic?: 'light' | 'medium' | 'none';
+  /**
+   * Set false on a pressable that contains other pressables.
+   *
+   * A parent's onPressIn fires when the finger lands anywhere inside it,
+   * including on a button of its own — so a card wrapping a "Retry" button
+   * scaled the whole card *and* the button, two things moving for one tap.
+   *
+   * The rule is that only the innermost thing under the finger should move. The
+   * card still responds to a tap on itself; it just stops competing with its own
+   * controls. Haptics are unaffected, because the inner control owns those.
+   */
+  scale?: boolean;
 }) {
   const reduced = useReducedMotion();
   const held = useSharedValue(0);
@@ -66,7 +79,7 @@ export function PressableScale({
         // Reduced motion means no scale, but the haptic still fires — it is
         // feedback, not animation, and it is the part that carries on a screen
         // somebody may not be watching closely.
-        if (!reduced) held.value = withSpring(1, spring.press);
+        if (!reduced && scale) held.value = withSpring(1, spring.press);
         if (haptic !== 'none' && !disabled) {
           Haptics.impactAsync(
             haptic === 'medium'

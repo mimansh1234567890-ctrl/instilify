@@ -128,6 +128,7 @@ function ContactsScreenContent() {
             <PressableScale
               key={contact.id}
               style={s.contactCard}
+                scale={false}
               onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
               <View style={s.contactTop}>
                 <View style={[s.contactAvatar, { backgroundColor: alpha(palette.primary, 0.15) }]}>

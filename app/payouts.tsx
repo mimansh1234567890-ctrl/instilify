@@ -150,8 +150,10 @@ export default function PayoutsScreen() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filtered.map(payout => {
             const cfg = statusConfig[payout.status];
+            // A View, not a pressable: this card has no action of its own, and
+            // as a TouchableOpacity it competed with the Retry button inside it.
             return (
-              <PressableScale key={payout.id} style={s.payoutCard}>
+              <View key={payout.id} style={s.payoutCard}>
                 <View style={s.payoutHeader}>
                   <View style={[s.payoutIcon, { backgroundColor: alpha(cfg.color, 0.12) }]}>
                     <Ionicons name={cfg.icon as any} size={18} color={cfg.color} />
@@ -177,7 +179,7 @@ export default function PayoutsScreen() {
                     <Text style={s.retryText}>Retry Payout</Text>
                   </PressableScale>
                 )}
-              </PressableScale>
+              </View>
             );
           })}
         </View>
