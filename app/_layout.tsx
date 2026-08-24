@@ -9,6 +9,8 @@ import 'react-native-reanimated';
 
 import { palette } from '@/constants/theme';
 import { configureForegroundBehaviour } from '@/lib/push';
+import { useReducedMotion } from '@/components/motion';
+import { screenTransition } from '@/lib/screenTransition';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CampaignsProvider } from '@/lib/campaigns';
 
@@ -114,6 +116,20 @@ function RootLayoutNav() {
     return <LoadingScreen />;
   }
 
+  /**
+   * Navigation is the animation this app performs most — every screen change.
+   *
+   * It was `slide_from_right` unconditionally, so somebody who had asked their
+   * phone to reduce motion still got a full slide on every push. The entrances
+   * inside screens read that setting; the transitions between them did not,
+   * which is the larger of the two because it happens far more often.
+   *
+   * `fade` rather than `none`: a screen that simply appears is disorienting,
+   * and the setting asks for less movement, not for less feedback.
+   */
+  const reducedMotion = useReducedMotion();
+  const transition = screenTransition(reducedMotion);
+
   return (
     <BiometricGate>
       {/* `backgroundColor` was removed from expo-status-bar in SDK 54's
@@ -123,14 +139,14 @@ function RootLayoutNav() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: palette.bg },
-          animation: 'slide_from_right',
+          animation: transition,
         }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="login" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="register" />
         <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="profile-setup" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
+        <Stack.Screen name="profile-setup" options={{ animation: transition, gestureEnabled: false }} />
         <Stack.Screen name="discover" />
         <Stack.Screen name="conversation" />
         <Stack.Screen name="analytics" />
