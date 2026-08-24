@@ -8,5 +8,5 @@
  */
 export { Appear } from './Appear';
 export { PressableScale } from './PressableScale';
-export { Skeleton, SkeletonText } from './Skeleton';
+export { Skeleton, SkeletonList, SkeletonRow, SkeletonText } from './Skeleton';
 export { useReducedMotion } from './useReducedMotion';

@@ -4,7 +4,7 @@ import Animated, {
   useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 
-import { alpha, palette, radius } from '@/constants/theme';
+import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { duration } from '@/constants/motion';
 import { easing } from './easing';
 import { useReducedMotion } from './useReducedMotion';
@@ -80,3 +80,56 @@ const s = StyleSheet.create({
     borderRadius: radius.sm,
   },
 });
+
+/**
+ * A placeholder shaped like a row with an avatar and two lines of text.
+ *
+ * ── Why the numbers are hardcoded here ─────────────────────────────────
+ *
+ * A skeleton of the wrong shape is worse than a spinner: the screen rearranges
+ * itself under the reader's eye when the real content lands. So the geometry
+ * has to match, and it is taken from the row it stands in for — a 44pt circular
+ * avatar, a 14pt name, an 11pt line under it — rather than guessed at.
+ *
+ * That is also why this takes the sizes as props with those defaults: a list
+ * whose rows are a different shape should pass its own, not reuse these because
+ * they are convenient.
+ */
+export function SkeletonRow({
+  avatar = 44,
+  lines = [14, 11],
+  padding = spacing.lg,
+  gap = spacing.md,
+  style,
+}: {
+  avatar?: number;
+  /** Heights of the text lines, in the order they appear. */
+  lines?: number[];
+  padding?: number;
+  gap?: number;
+  style?: ViewStyle;
+}) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', padding, gap }, style]}>
+      <Skeleton width={avatar} height={avatar} style={{ borderRadius: avatar / 2 }} />
+      <View style={{ flex: 1, gap: 6 }}>
+        {lines.map((h, i) => (
+          // The first line is a name and the rest are metadata, which is
+          // shorter — a stack of equal bars reads as a paragraph, not a row.
+          <Skeleton key={i} width={i === 0 ? '55%' : '35%'} height={h} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The same row, repeated. Enough to fill a screen and no more. */
+export function SkeletonList({ rows = 6, ...row }: { rows?: number } & Parameters<typeof SkeletonRow>[0]) {
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <SkeletonRow key={i} {...row} />
+      ))}
+    </View>
+  );
+}

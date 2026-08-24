@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TextInput,
-  Dimensions, FlatList, ActivityIndicator,
+  Dimensions, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Appear, PressableScale } from '@/components/motion';
+import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
@@ -134,7 +134,16 @@ function CRMScreenContent() {
   if (loading) {
     return (
       <SafeAreaView style={s.container} edges={['top']}>
-        <ActivityIndicator size="large" color={palette.primary} style={{ flex: 1 }} />
+        {/* The geometry is the contact row's own: a 44pt circular avatar, a
+            14pt name, an 11pt handle under it. A skeleton of the wrong shape is
+            worse than a spinner, because the screen then rearranges itself
+            under the reader's eye when the real rows land. */}
+        <SkeletonList
+          rows={6}
+          avatar={44}
+          lines={[14, 11]}
+          style={{ marginHorizontal: spacing.lg }}
+        />
       </SafeAreaView>
     );
   }

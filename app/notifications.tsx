@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PressableScale } from '@/components/motion';
+import { Appear, PressableScale } from '@/components/motion';
 import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
 import { alpha, palette , radius} from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
@@ -124,9 +124,10 @@ export default function NotificationsScreen() {
             subtitle={filter === 'All' ? "You're up to date — no new notifications." : `No ${filter.toLowerCase()} notifications yet.`}
           />
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const cfg = typeConfig[item.type];
           return (
+            <Appear index={index}>
             <PressableScale style={[s.notif, !item.read && s.notifUnread]} onPress={() => open(item)}>
               <View style={[s.notifIcon, { backgroundColor: alpha(cfg.color, 0.09) }]}>
                 <Ionicons name={cfg.icon} size={20} color={cfg.color} />
@@ -142,6 +143,7 @@ export default function NotificationsScreen() {
                 <Text style={s.notifTime}>{item.time}</Text>
               </View>
             </PressableScale>
+            </Appear>
           );
         }}
       />
