@@ -119,7 +119,7 @@ function MilestonesScreenContent() {
                 </View>
 
                 {/* Card */}
-                <PressableScale
+                <PressableScale scale={false}
                   style={[s.milestoneCard, milestone.status === 'active' && s.milestoneCardActive]}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

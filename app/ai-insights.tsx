@@ -85,7 +85,7 @@ function AIInsightsScreenContent() {
         <Text style={s.sectionTitle}>Personalized Recommendations</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {insights.map((insight: any, i: number) => (
-            <PressableScale key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard}>
+            <PressableScale scale={false} key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard}>
               <View style={s.insightTop}>
                 <View style={[s.insightIcon, { backgroundColor: alpha(insight.color, 0.12) }]}>
                   <Ionicons name={insight.icon as any} size={18} color={insight.color} />

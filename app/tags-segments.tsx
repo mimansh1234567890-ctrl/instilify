@@ -77,7 +77,7 @@ function TagsSegmentsScreenContent() {
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {segments.map((seg: any) => (
-            <PressableScale onPress={() => router.push('/contacts')} key={seg.id} style={s.segmentCard}>
+            <PressableScale scale={false} onPress={() => router.push('/contacts')} key={seg.id} style={s.segmentCard}>
               <View style={s.segTop}>
                 <View style={s.segIconWrap}>
                   <Ionicons name="funnel-outline" size={16} color={palette.primary} />
