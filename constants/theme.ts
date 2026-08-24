@@ -20,7 +20,22 @@ export const palette = {
   textGhost: '#4a4a6a',
   textDisabled: '#3a3a5a',
 
-  // Brand
+  /**
+   * The brand, and the colour the app is actually painted in.
+   *
+   * These are not the same thing yet, and saying so is the point of this
+   * comment. `brand` is the identity — it is what the website uses, what the
+   * app icon and splash are drawn in, and what the founder confirmed.
+   * `primary` is what 3601 references across the app currently render.
+   *
+   * Repainting those blind would change every gradient, badge and contrast
+   * relationship in the product with nobody having looked at a screen, so it is
+   * a deliberate open decision rather than an oversight. Until then this file
+   * tells the truth about both.
+   */
+  brand: '#E0402F',
+  brandInk: '#12100F',
+
   primary: '#7c5cfc',
   primaryLight: '#a78bfa',
   primarySoft: '#b4a0ff',
@@ -43,6 +58,7 @@ export const palette = {
 /** Brand gradients. Tuples, so they satisfy LinearGradient's `readonly [c, c, ...c[]]`. */
 export const gradients = {
   primary: ['#7c5cfc', '#a78bfa'] as const,
+  /** Named for the sweep, not the identity — see `palette.brand`. */
   brand: ['#7c5cfc', '#30e8bd'] as const,
   sunset: ['#7c5cfc', '#f0a8d0'] as const,
   mint: ['#30e8bd', '#22d3ee'] as const,

@@ -69,3 +69,28 @@ describe('typography scale', () => {
     expect(type.body).not.toHaveProperty('letterSpacing');
   });
 });
+
+import { palette } from '../theme';
+
+/**
+ * The brand colour, pinned against the assets it has to match.
+ *
+ * The app icon, the splash background and the website are all drawn in these
+ * two values. They live in the palette so that the eventual repaint has one
+ * place to read from, and so nobody re-derives them by eye from a screenshot.
+ */
+describe('brand identity', () => {
+  it('matches the mark the icon and website are drawn in', () => {
+    expect(palette.brand).toBe('#E0402F');
+    expect(palette.brandInk).toBe('#12100F');
+  });
+
+  /**
+   * Not an assertion that the app is painted correctly — an assertion that it
+   * is not yet, so nobody reads `primary` as the identity. When the repaint
+   * happens this test is the thing that has to change, deliberately.
+   */
+  it('records that the app is still painted in something else', () => {
+    expect(palette.primary).not.toBe(palette.brand);
+  });
+});
