@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { PressableScale } from '@/components/motion';
+import { Appear, PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
@@ -189,7 +189,14 @@ function CRMScreenContent() {
       <FlatList
         data={filtered}
         keyExtractor={item => item.id}
-        renderItem={({ item }) => <ContactRow contact={item} />}
+        // A row is a self-contained unit, so wrapping it cannot animate a
+        // fragment of the screen the way wrapping a layout can. Appear caps
+        // the stagger, so a long list does not become a queue.
+        renderItem={({ item, index }) => (
+          <Appear index={index}>
+            <ContactRow contact={item} />
+          </Appear>
+        )}
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={

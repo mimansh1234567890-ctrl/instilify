@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PressableScale } from '@/components/motion';
+import { Appear, PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 
 import { creatorCategories, initials, type Creator } from '@/constants/mockData';
@@ -406,7 +406,8 @@ export default function DiscoverScreen() {
             </PressableScale>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
+          <Appear index={index}>
           <PressableScale style={s.creatorCard} onPress={() => openCreator(item)}>
             {/* Avatar — badge is anchored to this wrapper rather than to a
                 hand-computed offset from the card edge. */}
@@ -444,6 +445,7 @@ export default function DiscoverScreen() {
             </View>
             <Text style={s.rate}>From {item.rate}</Text>
           </PressableScale>
+          </Appear>
         )}
       />
       )}
