@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api, DeliverableVersion, Milestone, MilestoneStatus } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, fromMinor } from '@/lib/money';
@@ -366,7 +366,7 @@ const s = StyleSheet.create({
     gap: 6,
     paddingVertical: 5,
     paddingHorizontal: 11,
-    borderRadius: 999,
+    borderRadius: radius.pill,
   },
   badgeText: { fontSize: 12, fontWeight: '700' },
   title: { color: palette.text, fontSize: 24, fontWeight: '800', marginTop: 12 },
@@ -381,7 +381,7 @@ const s = StyleSheet.create({
   calloutLabel: { color: palette.amber, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   calloutText: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 5 },
 
-  btn: { paddingVertical: 15, borderRadius: 12, alignItems: 'center', marginTop: 14 },
+  btn: { paddingVertical: 15, borderRadius: radius.md, alignItems: 'center', marginTop: 14 },
   btnPrimary: { backgroundColor: palette.primary },
   btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   btnGhost: { backgroundColor: palette.fill },
@@ -393,7 +393,7 @@ const s = StyleSheet.create({
     marginTop: 8,
     padding: 14,
     minHeight: 100,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
     color: palette.text,
     fontSize: 14,

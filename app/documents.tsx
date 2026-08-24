@@ -232,7 +232,7 @@ const s = StyleSheet.create({
     padding: spacing.lg, marginBottom: spacing.sm,
     borderWidth: 1, borderColor: palette.border,
   },
-  docIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  docIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   docName: { fontSize: 14, fontWeight: '700', color: palette.text },
   docMeta: { fontSize: 10, color: palette.textGhost },
   docStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },

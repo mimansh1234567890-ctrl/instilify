@@ -156,7 +156,7 @@ const s = StyleSheet.create({
   dealCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   dealHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brandAvatar: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  brandAvatar: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   brandAvatarText: { fontSize: 14, fontWeight: '800', color: palette.primary },
   brandName: { fontSize: 15, fontWeight: '700', color: palette.text },
   dealAmount: { fontSize: 16, fontWeight: '800', color: palette.mint },

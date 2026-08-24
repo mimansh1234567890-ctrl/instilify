@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -129,7 +129,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     padding: 12,
     paddingLeft: 0,
     overflow: 'hidden',

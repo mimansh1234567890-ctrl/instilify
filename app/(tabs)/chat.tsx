@@ -7,7 +7,7 @@ import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { initials, type Conversation } from '@/constants/mockData';
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 import { useChat } from '@/lib/chat';
 
 export default function ChatScreen() {
@@ -127,7 +127,7 @@ const s = StyleSheet.create({
     marginTop: 8,
     gap: 10,
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,

@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 
 /**
  * Premium animated loading screen shown during auth state resolution.
@@ -143,7 +143,7 @@ const s = StyleSheet.create({
   logoGrad: {
     width: 72,
     height: 72,
-    borderRadius: 24,
+    borderRadius: radius.xxl,
     alignItems: 'center',
     justifyContent: 'center',
   },

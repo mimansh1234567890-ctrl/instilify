@@ -125,7 +125,7 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   methodCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   methodCardDefault: { borderColor: alpha(palette.primary, 0.3), backgroundColor: alpha(palette.primary, 0.04) },
-  methodIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  methodIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   methodLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   methodLabel: { fontSize: 14, fontWeight: '700', color: palette.text },
   defaultBadge: { backgroundColor: alpha(palette.primary, 0.12), paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },

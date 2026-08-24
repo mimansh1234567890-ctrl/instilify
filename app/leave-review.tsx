@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 
 /**
@@ -145,8 +145,8 @@ const s = StyleSheet.create({
   factorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
   factorLabel: { color: palette.text, fontSize: 15 },
   miniStars: { flexDirection: 'row', gap: 4 },
-  comment: { marginTop: 18, padding: 14, minHeight: 110, borderRadius: 12, backgroundColor: palette.surface, color: palette.text, fontSize: 14, textAlignVertical: 'top' },
-  btn: { marginTop: 20, paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  comment: { marginTop: 18, padding: 14, minHeight: 110, borderRadius: radius.md, backgroundColor: palette.surface, color: palette.text, fontSize: 14, textAlignVertical: 'top' },
+  btn: { marginTop: 20, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   footnote: { color: palette.textGhost, fontSize: 12, textAlign: 'center', marginTop: 12 },

@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api, ApiError, Offer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
@@ -360,7 +360,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     padding: 16,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     backgroundColor: alpha(palette.mint, 0.08),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: alpha(palette.mint, 0.25),
@@ -369,14 +369,14 @@ const s = StyleSheet.create({
   agreedAmount: { color: palette.text, fontSize: 28, fontWeight: '800', marginTop: 2 },
   nextBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    marginTop: 14, paddingVertical: 14, borderRadius: 12, backgroundColor: palette.primary,
+    marginTop: 14, paddingVertical: 14, borderRadius: radius.md, backgroundColor: palette.primary,
   },
   nextBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   agreedNote: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 6 },
 
   liveCard: {
     padding: 16,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.borderStrong,
@@ -389,7 +389,7 @@ const s = StyleSheet.create({
 
   emptyCard: {
     padding: 20,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
     alignItems: 'center',
   },
@@ -403,7 +403,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   currency: { color: palette.textDim, fontSize: 22, fontWeight: '700' },
@@ -412,7 +412,7 @@ const s = StyleSheet.create({
     marginTop: 10,
     padding: 14,
     minHeight: 76,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
     color: palette.text,
     fontSize: 14,
@@ -420,7 +420,7 @@ const s = StyleSheet.create({
   },
   supersedeNote: { color: palette.textDim, fontSize: 12, textAlign: 'center', marginTop: 10 },
 
-  btn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  btn: { flex: 1, paddingVertical: 14, borderRadius: radius.md, alignItems: 'center', marginTop: 12 },
   btnPrimary: { backgroundColor: palette.primary },
   btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   btnGhost: { backgroundColor: palette.fill },

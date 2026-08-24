@@ -266,7 +266,7 @@ const s = StyleSheet.create({
   closingBadge: { position: 'absolute', top: -8, right: 12, backgroundColor: palette.amber, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, zIndex: 1 },
   closingText: { fontSize: 9, fontWeight: '700', color: '#000' },
   briefTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
-  brandAvatar: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  brandAvatar: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   brandAvatarText: { fontSize: 18, fontWeight: '700', color: palette.primary },
   briefTitle: { fontSize: 15, fontWeight: '700', color: palette.text },
   briefBrand: { fontSize: 11, color: palette.textDim, marginTop: 2 },

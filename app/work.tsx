@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 
@@ -199,14 +199,14 @@ const s = StyleSheet.create({
   due: { color: palette.textDim, fontSize: 12, fontWeight: '700' },
   title: { color: palette.text, fontSize: 15, fontWeight: '700', marginTop: 4, lineHeight: 21 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill },
   pillText: { fontSize: 11, fontWeight: '700' },
   amount: { color: palette.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
 
   empty: { alignItems: 'center', padding: 30, gap: 8 },
   emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { marginTop: 12, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, backgroundColor: palette.primary },
+  emptyBtn: { marginTop: 12, paddingVertical: 11, paddingHorizontal: 20, borderRadius: radius.md, backgroundColor: palette.primary },
   emptyBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
   errorText: { flex: 1, color: palette.danger, fontSize: 13 },

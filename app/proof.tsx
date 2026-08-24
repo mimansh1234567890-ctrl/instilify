@@ -351,11 +351,11 @@ const s = StyleSheet.create({
   dim: { color: palette.textFaint },
   verifiedTag: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: palette.surfaceHigh, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
+    backgroundColor: palette.surfaceHigh, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
   },
   verifiedTagText: { color: palette.primaryLight, fontSize: 11, fontWeight: '600' },
   revokedTag: {
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
     borderWidth: 1, borderColor: palette.borderStrong,
   },
   revokedTagText: { color: palette.textFaint, fontSize: 11, fontWeight: '600' },

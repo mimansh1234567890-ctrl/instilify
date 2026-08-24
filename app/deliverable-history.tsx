@@ -6,7 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api, DeliverableVersion } from '@/lib/api';
 
 /**
@@ -123,15 +123,15 @@ const s = StyleSheet.create({
   errorText: { color: palette.textMuted, fontSize: 15 },
   empty: { color: palette.textGhost, fontSize: 14 },
 
-  card: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, marginBottom: 12 },
+  card: { padding: 16, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: 12 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   version: { color: palette.text, fontSize: 16, fontWeight: '700' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill },
   badgeText: { fontSize: 11, fontWeight: '700' },
   meta: { color: palette.textDim, fontSize: 12, marginTop: 4 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   linkText: { flex: 1, color: palette.primary, fontSize: 13 },
-  feedback: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: palette.fill },
+  feedback: { marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: palette.fill },
   feedbackLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
   feedbackText: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   feedbackDate: { color: palette.textGhost, fontSize: 11, marginTop: 4 },

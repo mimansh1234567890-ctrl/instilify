@@ -5,7 +5,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 
@@ -180,12 +180,12 @@ const s = StyleSheet.create({
   emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12, backgroundColor: palette.primary },
+  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
   emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  card: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, marginBottom: 12 },
+  card: { padding: 16, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: 12 },
   invitedRow: {
     flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
-    paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999,
+    paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill,
     backgroundColor: alpha(palette.primary, 0.12), marginBottom: 8,
   },
   invitedText: { color: palette.primary, fontSize: 11, fontWeight: '700' },

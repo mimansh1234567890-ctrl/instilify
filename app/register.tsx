@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -329,12 +329,12 @@ const s = StyleSheet.create({
   logoAccent: { color: palette.primary },
   tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: 4 },
 
-  card: { backgroundColor: palette.surface, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: palette.border },
+  card: { backgroundColor: palette.surface, borderRadius: radius.xxl, padding: 24, borderWidth: 1, borderColor: palette.border },
 
   roleToggle: { flexDirection: 'row', gap: 10, marginBottom: 20 },
   roleBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16,
+    paddingVertical: 14, paddingHorizontal: 14, borderRadius: radius.lg,
     backgroundColor: palette.fill, borderWidth: 1.5, borderColor: palette.border,
   },
   roleBtnActive: { backgroundColor: alpha(palette.primary, 0.08), borderColor: alpha(palette.primary, 0.25) },
@@ -345,7 +345,7 @@ const s = StyleSheet.create({
 
   googleBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: palette.fillRaised, borderRadius: 16, paddingVertical: 14,
+    backgroundColor: palette.fillRaised, borderRadius: radius.lg, paddingVertical: 14,
     borderWidth: 1, borderColor: palette.borderStrong,
   },
   googleText: { color: palette.text, fontSize: 15, fontWeight: '600' },
@@ -356,7 +356,7 @@ const s = StyleSheet.create({
 
   inputWrap: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
-    borderRadius: 16, paddingHorizontal: 14, marginBottom: 12,
+    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: 12,
     borderWidth: 1.5, borderColor: palette.border,
   },
   inputValid: { borderColor: alpha(palette.mint, 0.4) },
@@ -374,7 +374,7 @@ const s = StyleSheet.create({
 
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: alpha(palette.danger, 0.08), borderRadius: 12,
+    backgroundColor: alpha(palette.danger, 0.08), borderRadius: radius.md,
     paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
@@ -390,7 +390,7 @@ const s = StyleSheet.create({
 
   registerBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: 16, paddingVertical: 16, minHeight: 54,
+    borderRadius: radius.lg, paddingVertical: 16, minHeight: 54,
   },
   registerText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 

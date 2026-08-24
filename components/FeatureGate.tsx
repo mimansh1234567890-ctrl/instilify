@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 import { Feature, FEATURE_REASONS, isEnabled } from '@/lib/features';
 
 /**
@@ -54,7 +54,7 @@ const s = StyleSheet.create({
     gap: 8,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.borderStrong,
   },

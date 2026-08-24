@@ -121,7 +121,7 @@ const s = StyleSheet.create({
   tagCountText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
   segmentCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border },
   segTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  segIconWrap: { width: 32, height: 32, borderRadius: 8, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
+  segIconWrap: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
   segName: { fontSize: 14, fontWeight: '700', color: palette.text },
   segDesc: { fontSize: 12, color: palette.textDim, marginTop: 2 },
   segBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },

@@ -280,7 +280,7 @@ const s = StyleSheet.create({
     padding: spacing.lg, marginBottom: spacing.sm,
     borderWidth: 1, borderColor: palette.border,
   },
-  resultIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  resultIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   resultTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   resultSub: { fontSize: 12, color: palette.textDim, marginTop: 2 },
   typeBadge: { backgroundColor: alpha(palette.primary, 0.1), paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },

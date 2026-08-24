@@ -1003,7 +1003,7 @@ const s = StyleSheet.create({
   delivCard: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
     marginHorizontal: spacing.lg, marginBottom: 8, padding: 12,
-    borderRadius: 12, backgroundColor: palette.surface,
+    borderRadius: radius.md, backgroundColor: palette.surface,
   },
   delivQty: {
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
@@ -1049,7 +1049,7 @@ const s = StyleSheet.create({
     gap: 6,
     marginTop: 10,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: alpha(palette.mint, 0.1),
     borderWidth: 1,
     borderColor: alpha(palette.mint, 0.22),
@@ -1074,7 +1074,7 @@ const s = StyleSheet.create({
   applyCta: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     marginHorizontal: spacing.lg, marginTop: spacing.md,
-    paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary,
+    paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary,
   },
   applyCtaText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   rebookCta: {

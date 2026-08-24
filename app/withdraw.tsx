@@ -347,7 +347,7 @@ const s = StyleSheet.create({
     padding: spacing.lg, borderWidth: 1, borderColor: palette.border,
   },
   methodCardActive: { borderColor: palette.primary },
-  methodIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  methodIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   methodLabel: { fontSize: 14, fontWeight: '700', color: palette.text },
   methodSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: palette.textGhost, alignItems: 'center', justifyContent: 'center' },

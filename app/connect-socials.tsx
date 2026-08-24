@@ -276,7 +276,7 @@ const s = StyleSheet.create({
   platformCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   platformCardConnected: { borderColor: alpha(palette.mint, 0.15) },
   platformCardExpired: { borderColor: alpha(palette.amber, 0.3) },
-  platformIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  platformIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   platformName: { fontSize: 14, fontWeight: '700', color: palette.text },
   platformHandle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   connectedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },

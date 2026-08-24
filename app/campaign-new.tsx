@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { type CampaignStatus } from '@/constants/mockData';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useCampaigns, type CampaignDeliverable } from '@/lib/campaigns';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -331,7 +331,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 const s = StyleSheet.create({
   rebookBanner: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    marginHorizontal: 16, padding: 12, borderRadius: 12,
+    marginHorizontal: 16, padding: 12, borderRadius: radius.md,
     backgroundColor: alpha(palette.primary, 0.1),
   },
   rebookText: { flex: 1, color: palette.textMuted, fontSize: 12, lineHeight: 18 },
@@ -345,13 +345,13 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
   },
-  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: palette.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
 
   label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
   inputWrap: {
     backgroundColor: palette.fill,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: palette.border,
@@ -361,7 +361,7 @@ const s = StyleSheet.create({
 
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999,
+    paddingVertical: 9, paddingHorizontal: 14, borderRadius: radius.pill,
     backgroundColor: alpha(palette.textDim, 0.1),
   },
   chipOn: { backgroundColor: alpha(palette.primary, 0.18) },
@@ -389,7 +389,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 18,
@@ -401,7 +401,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingVertical: 16,
   },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },

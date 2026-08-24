@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -257,7 +257,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
   },
-  iconBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: palette.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
 
   avatarSection: { alignItems: 'center', marginBottom: 28, gap: 10 },
@@ -270,7 +270,7 @@ const s = StyleSheet.create({
   label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
   inputWrap: {
     backgroundColor: palette.fill,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: palette.border,
@@ -289,7 +289,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 14,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     backgroundColor: palette.fill,
     borderWidth: 1,
     borderColor: palette.border,
@@ -304,7 +304,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 18,
@@ -316,7 +316,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingVertical: 16,
     minHeight: 54,
   },

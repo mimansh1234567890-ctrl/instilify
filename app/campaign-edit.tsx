@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 
@@ -183,21 +183,21 @@ const s = StyleSheet.create({
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 20, marginBottom: 8 },
-  input: { padding: 14, borderRadius: 12, backgroundColor: palette.surface, color: palette.text, fontSize: 15 },
+  input: { padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, color: palette.text, fontSize: 15 },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
   hint: { color: palette.textGhost, fontSize: 12, marginTop: 6, lineHeight: 18 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface },
+  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: palette.surface },
   currency: { color: palette.textDim, fontSize: 20, fontWeight: '700' },
   amountInput: { flex: 1, color: palette.text, fontSize: 22, fontWeight: '700', paddingVertical: 12 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: palette.surface, marginBottom: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: 8 },
   optionPicked: { backgroundColor: alpha(palette.primary, 0.1) },
   optionLabel: { color: palette.text, fontSize: 15, fontWeight: '600' },
   optionHint: { color: palette.textDim, fontSize: 12, marginTop: 1 },
-  blocked: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 12, backgroundColor: alpha(palette.amber, 0.08), marginTop: 16 },
+  blocked: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: alpha(palette.amber, 0.08), marginTop: 16 },
   blockedTitle: { color: palette.amber, fontSize: 13, fontWeight: '700' },
   blockedText: { color: palette.textMuted, fontSize: 13, lineHeight: 20, marginTop: 4 },
   blockedNote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 6 },
-  btn: { marginTop: 24, paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  btn: { marginTop: 24, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

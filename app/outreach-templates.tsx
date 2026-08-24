@@ -105,7 +105,7 @@ const s = StyleSheet.create({
   addText: { fontSize: 12, color: palette.primary, fontWeight: '600' },
   templateCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   tempHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
-  tempIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
+  tempIcon: { width: 28, height: 28, borderRadius: radius.sm, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
   tempName: { flex: 1, fontSize: 14, fontWeight: '700', color: palette.text },
   tempBody: { backgroundColor: palette.surfaceHigh, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.md },
   subjLabel: { fontSize: 10, color: palette.textGhost, textTransform: 'uppercase', marginBottom: 4 },

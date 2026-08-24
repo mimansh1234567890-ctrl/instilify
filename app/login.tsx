@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -279,14 +279,14 @@ const s = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
 
   logoWrap: { alignItems: 'center', marginBottom: 36 },
-  logoGrad: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  logoGrad: { width: 68, height: 68, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   logoText: { color: palette.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
   logoAccent: { color: palette.primary },
   tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: 4 },
 
   card: {
     backgroundColor: palette.surface,
-    borderRadius: 24,
+    borderRadius: radius.xxl,
     padding: 24,
     borderWidth: 1,
     borderColor: palette.border,
@@ -300,7 +300,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
     backgroundColor: alpha(palette.primary, 0.06),
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingVertical: 14,
     borderWidth: 1,
     borderColor: alpha(palette.primary, 0.15),
@@ -309,7 +309,7 @@ const s = StyleSheet.create({
   biometricIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: alpha(palette.primary, 0.1),
     alignItems: 'center',
     justifyContent: 'center',
@@ -322,7 +322,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     backgroundColor: palette.fillRaised,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingVertical: 14,
     borderWidth: 1,
     borderColor: palette.borderStrong,
@@ -337,7 +337,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: palette.fill,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
     marginBottom: 12,
     borderWidth: 1.5,
@@ -353,7 +353,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 4,
@@ -368,7 +368,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingVertical: 16,
     minHeight: 54,
   },

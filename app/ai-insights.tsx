@@ -149,7 +149,7 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   insightCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   insightTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  insightIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  insightIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   insightTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   insightTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   priorityDot: { width: 6, height: 6, borderRadius: 3 },

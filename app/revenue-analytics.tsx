@@ -157,7 +157,7 @@ const s = StyleSheet.create({
   toggleTextActive: { color: palette.primary },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
   kpiCard: { width: (width - spacing.lg * 2 - spacing.sm) / 2, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
-  kpiIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
+  kpiIcon: { width: 28, height: 28, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   kpiLabel: { fontSize: 9, color: palette.textDim, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   kpiValue: { fontSize: 20, fontWeight: '800', color: palette.text, marginTop: 2 },
   kpiChange: { fontSize: 10, fontWeight: '600', marginTop: 4 },

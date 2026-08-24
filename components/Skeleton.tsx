@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 
 /**
  * Shimmer placeholder that pulses while content loads.
@@ -81,7 +81,7 @@ export function SkeletonMetric({ style }: { style?: object }) {
 const s = StyleSheet.create({
   card: {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     padding: 16,
     borderWidth: 1,
     borderColor: palette.border,
@@ -93,7 +93,7 @@ const s = StyleSheet.create({
   },
   metric: {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     padding: 16,
     borderWidth: 1,
     borderColor: palette.border,

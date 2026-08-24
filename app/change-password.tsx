@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 
 /**
@@ -137,14 +137,14 @@ const s = StyleSheet.create({
 
   label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 20, marginBottom: 8 },
   input: {
-    paddingHorizontal: 14, paddingVertical: 13, borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 13, borderRadius: radius.md,
     backgroundColor: palette.surface, color: palette.text, fontSize: 15,
   },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 18 },
   note: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 18 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   errorText: { flex: 1, color: palette.danger, fontSize: 13, lineHeight: 19 },
-  btn: { marginTop: 24, paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  btn: { marginTop: 24, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

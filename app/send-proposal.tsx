@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { proposalPayload, validateProposal } from '@/lib/proposal';
@@ -236,25 +236,25 @@ const s = StyleSheet.create({
   emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12, backgroundColor: palette.primary },
+  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
   emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
   label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 22, marginBottom: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: palette.surface, marginBottom: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: 8 },
   optionPicked: { backgroundColor: alpha(palette.primary, 0.1) },
   optionLabel: { color: palette.text, fontSize: 15, fontWeight: '600' },
   optionHint: { color: palette.textDim, fontSize: 12, marginTop: 1 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface },
+  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: palette.surface },
   currency: { color: palette.textDim, fontSize: 20, fontWeight: '700' },
   amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: 12 },
   hint: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 6 },
   messageInput: {
-    padding: 14, minHeight: 110, borderRadius: 12, backgroundColor: palette.surface,
+    padding: 14, minHeight: 110, borderRadius: radius.md, backgroundColor: palette.surface,
     color: palette.text, fontSize: 14, textAlignVertical: 'top',
   },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   errorText: { flex: 1, color: palette.danger, fontSize: 13, lineHeight: 19 },
-  btn: { marginTop: 22, paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  btn: { marginTop: 22, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

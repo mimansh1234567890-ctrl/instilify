@@ -132,7 +132,7 @@ const s = StyleSheet.create({
   quarterLabel: { fontSize: 9, color: palette.textGhost, fontWeight: '600' },
   quarterValue: { fontSize: 14, fontWeight: '700', color: palette.text, marginTop: 2 },
   docCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
-  docIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  docIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   docName: { fontSize: 13, fontWeight: '600', color: palette.text },
   docDesc: { fontSize: 10, color: palette.textDim, marginTop: 2 },
 });

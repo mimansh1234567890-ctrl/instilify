@@ -281,7 +281,7 @@ const s = StyleSheet.create({
 
   identity: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', marginBottom: spacing.lg },
   avatar: {
-    width: 52, height: 52, borderRadius: 16, backgroundColor: palette.surfaceHigh,
+    width: 52, height: 52, borderRadius: radius.lg, backgroundColor: palette.surfaceHigh,
     alignItems: 'center', justifyContent: 'center',
   },
   avatarText: { color: palette.primaryLight, fontSize: 21, fontWeight: '700' },

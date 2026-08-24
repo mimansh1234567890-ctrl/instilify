@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { moneyShort as money } from '@/lib/money';
 
@@ -216,7 +216,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 14,
   },
-  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   demoTag: {
     backgroundColor: alpha(palette.amber, 0.14),
@@ -241,7 +241,7 @@ const s = StyleSheet.create({
     marginHorizontal: 20,
     marginBottom: 14,
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: palette.borderStrong,
     overflow: 'hidden',
@@ -259,7 +259,7 @@ const s = StyleSheet.create({
   kpiCard: {
     flex: 1,
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     padding: 18,
     borderWidth: 1,
     borderColor: palette.border,
@@ -271,7 +271,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     alignSelf: 'flex-start',
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 4,
     marginTop: 8,
@@ -283,7 +283,7 @@ const s = StyleSheet.create({
 
   chartCard: {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     padding: 20,
     borderWidth: 1,
     borderColor: palette.border,
@@ -312,7 +312,7 @@ const s = StyleSheet.create({
 
   platformCard: {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     padding: 18,
     borderWidth: 1,
     borderColor: palette.border,
@@ -325,7 +325,7 @@ const s = StyleSheet.create({
 
   topCard: {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: palette.border,

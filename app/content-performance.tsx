@@ -114,7 +114,7 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginBottom: spacing.md, marginTop: spacing.md },
   highlightCard: { marginHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: alpha(palette.primary, 0.3), padding: spacing.lg, overflow: 'hidden' },
   hlHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
-  hlIconWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: alpha(palette.danger, 0.1), alignItems: 'center', justifyContent: 'center' },
+  hlIconWrap: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: alpha(palette.danger, 0.1), alignItems: 'center', justifyContent: 'center' },
   hlTitle: { fontSize: 16, fontWeight: '700', color: palette.text },
   hlSubtitle: { fontSize: 11, color: palette.textDim, marginTop: 4 },
   hlStats: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.md },

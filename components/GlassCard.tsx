@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 
 type Props = {
   children: ReactNode;
@@ -25,7 +25,7 @@ export function GlassCard({ children, style, flat = false }: Props) {
 const s = StyleSheet.create({
   card: {
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 24,
+    borderRadius: radius.xxl,
     padding: 20,
     borderWidth: 1,
     borderColor: palette.border,

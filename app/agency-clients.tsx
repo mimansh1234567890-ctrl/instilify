@@ -132,7 +132,7 @@ const s = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: 2 },
   cardSub: { fontSize: 13, color: palette.textDim },
   
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.md },
   badgeActive: { backgroundColor: alpha(palette.mint, 0.1) },
   badgePaused: { backgroundColor: alpha(palette.amber, 0.1) },
   badgeText: { fontSize: 10, fontWeight: '700' },

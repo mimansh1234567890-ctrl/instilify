@@ -143,7 +143,7 @@ const s = StyleSheet.create({
   summaryChipLabel: { fontSize: 8, color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.5 },
   savedCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   savedCardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  savedIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  savedIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   savedTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   savedSubtitle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   savedMeta: { fontSize: 10, color: palette.textGhost, marginTop: 3 },

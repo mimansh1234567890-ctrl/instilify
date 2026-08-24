@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
 
@@ -352,16 +352,16 @@ const s = StyleSheet.create({
   backBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, marginBottom: 24 },
 
   header: { alignItems: 'center', marginBottom: 30 },
-  iconCircle: { width: 72, height: 72, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  iconCircle: { width: 72, height: 72, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center' },
 
-  card: { backgroundColor: palette.surface, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: palette.border },
+  card: { backgroundColor: palette.surface, borderRadius: radius.xxl, padding: 24, borderWidth: 1, borderColor: palette.border },
 
   title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, marginBottom: 8 },
   desc: { color: palette.textFaint, fontSize: 14, lineHeight: 21, marginBottom: 24 },
 
   inputWrap: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
-    borderRadius: 16, paddingHorizontal: 14, marginBottom: 12,
+    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: 12,
     borderWidth: 1, borderColor: palette.border,
   },
   inputIcon: { marginRight: 10 },
@@ -382,14 +382,14 @@ const s = StyleSheet.create({
 
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: alpha(palette.danger, 0.08), borderRadius: 12,
+    backgroundColor: alpha(palette.danger, 0.08), borderRadius: radius.md,
     paddingHorizontal: 12, paddingVertical: 10, marginBottom: 16,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
 
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: 16, paddingVertical: 16, minHeight: 54,
+    borderRadius: radius.lg, paddingVertical: 16, minHeight: 54,
   },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 

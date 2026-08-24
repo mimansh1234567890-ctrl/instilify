@@ -11,7 +11,7 @@ import { showToast } from '@/components/Toast';
 import { creatorCategories, initials, type Creator } from '@/constants/mockData';
 import { api } from '@/lib/api';
 import { toMinor } from '@/lib/money';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
 import { SkeletonCard } from '@/components/Skeleton';
 
@@ -461,7 +461,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 14,
   },
-  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   aiBtn: {
     width: 40,
@@ -478,7 +478,7 @@ const s = StyleSheet.create({
     marginHorizontal: 20,
     gap: 10,
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
@@ -498,7 +498,7 @@ const s = StyleSheet.create({
   filterLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filterChip: {
-    paddingVertical: 8, paddingHorizontal: 13, borderRadius: 999,
+    paddingVertical: 8, paddingHorizontal: 13, borderRadius: radius.pill,
     backgroundColor: alpha(palette.textDim, 0.12),
   },
   filterChipOn: { backgroundColor: alpha(palette.primary, 0.2) },
@@ -523,7 +523,7 @@ const s = StyleSheet.create({
   budgetCurrency: { color: palette.textDim, fontSize: 15 },
   budgetInput: { color: palette.text, fontSize: 15, paddingVertical: 8, minWidth: 70 },
   catRow: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
-  catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: palette.surface },
+  catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.md, backgroundColor: palette.surface },
   catChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderWidth: 1, borderColor: alpha(palette.primary, 0.25) },
   catText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
   catTextActive: { color: palette.primarySoft },
@@ -559,7 +559,7 @@ const s = StyleSheet.create({
     borderColor: palette.border,
   },
   avatarWrap: { position: 'relative', marginBottom: 10 },
-  creatorAvatar: { width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  creatorAvatar: { width: 56, height: 56, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
   creatorInit: { color: '#fff', fontSize: 18, fontWeight: '700' },
   verifiedBadge: {
     position: 'absolute',
@@ -578,7 +578,7 @@ const s = StyleSheet.create({
 
   nicheBadge: {
     backgroundColor: alpha(palette.primary, 0.1),
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 4,
     marginTop: 10,
@@ -592,7 +592,7 @@ const s = StyleSheet.create({
   emptyBtn: {
     marginTop: 14,
     backgroundColor: alpha(palette.primary, 0.12),
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingHorizontal: 18,
     paddingVertical: 10,
   },

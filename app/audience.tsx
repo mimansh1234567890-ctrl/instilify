@@ -148,7 +148,7 @@ const s = StyleSheet.create({
   summaryNote: { fontSize: 12, color: palette.textGhost, marginTop: 4 },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   platformCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
-  platformIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  platformIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   platformName: { fontSize: 13, fontWeight: '700', color: palette.text },
   platformHandle: { fontSize: 11, color: palette.textDim },
   platformFollowers: { fontSize: 15, fontWeight: '700', color: palette.mint },

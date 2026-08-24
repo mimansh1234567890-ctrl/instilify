@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -599,7 +599,7 @@ const s = StyleSheet.create({
 
   card: {
     backgroundColor: palette.surface,
-    borderRadius: 24,
+    borderRadius: radius.xxl,
     padding: 24,
     borderWidth: 1,
     borderColor: palette.border,
@@ -612,7 +612,7 @@ const s = StyleSheet.create({
 
   inputWrap: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
-    borderRadius: 16, paddingHorizontal: 14, marginBottom: 14,
+    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: 14,
     borderWidth: 1.5, borderColor: palette.border,
   },
   inputValid: { borderColor: alpha(palette.mint, 0.4) },
@@ -640,7 +640,7 @@ const s = StyleSheet.create({
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.xl,
     backgroundColor: palette.fill, borderWidth: 1.5, borderColor: palette.border,
   },
   chipActive: { backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.3) },
@@ -651,7 +651,7 @@ const s = StyleSheet.create({
   platformGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   platformCard: {
     width: '30.5%', alignItems: 'center', paddingVertical: 16,
-    borderRadius: 16, backgroundColor: palette.fill,
+    borderRadius: radius.lg, backgroundColor: palette.fill,
     borderWidth: 1.5, borderColor: palette.border,
   },
   platformActive: { backgroundColor: alpha(palette.primary, 0.08), borderColor: alpha(palette.primary, 0.25) },
@@ -665,7 +665,7 @@ const s = StyleSheet.create({
 
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: alpha(palette.danger, 0.08), borderRadius: 12,
+    backgroundColor: alpha(palette.danger, 0.08), borderRadius: radius.md,
     paddingHorizontal: 12, paddingVertical: 10, marginTop: 16,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
@@ -675,7 +675,7 @@ const s = StyleSheet.create({
   backText: { color: palette.textFaint, fontSize: 15, fontWeight: '600' },
   nextBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: 16, paddingVertical: 16, minHeight: 54,
+    borderRadius: radius.lg, paddingVertical: 16, minHeight: 54,
   },
   nextText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

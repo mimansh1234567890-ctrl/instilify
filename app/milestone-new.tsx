@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 
@@ -197,19 +197,19 @@ const s = StyleSheet.create({
   budgetHint: { color: palette.textGhost, fontSize: 12, marginTop: 4 },
 
   label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 20, marginBottom: 8 },
-  input: { padding: 14, borderRadius: 12, backgroundColor: palette.surface, color: palette.text, fontSize: 15 },
+  input: { padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, color: palette.text, fontSize: 15 },
   hint: { color: palette.textGhost, fontSize: 12, marginTop: 6, lineHeight: 18 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface },
+  amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: palette.surface },
   currency: { color: palette.textDim, fontSize: 20, fontWeight: '700' },
   amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: 12 },
 
   empty: { color: palette.textGhost, fontSize: 13, lineHeight: 20 },
-  creator: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: palette.surface, marginBottom: 8 },
+  creator: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: 8 },
   creatorPicked: { backgroundColor: alpha(palette.primary, 0.1) },
   creatorName: { color: palette.text, fontSize: 15, fontWeight: '600' },
   creatorMeta: { color: palette.textDim, fontSize: 12, marginTop: 2 },
 
-  btn: { marginTop: 26, paddingVertical: 15, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  btn: { marginTop: 26, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

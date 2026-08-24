@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { showToast } from '@/components/Toast';
-import { palette } from '@/constants/theme';
+import { palette , radius} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 
 /**
@@ -226,7 +226,7 @@ const s = StyleSheet.create({
     maxWidth: 320,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
@@ -239,7 +239,7 @@ const s = StyleSheet.create({
     width: '100%',
     maxWidth: 320,
     backgroundColor: palette.blue,
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 20,

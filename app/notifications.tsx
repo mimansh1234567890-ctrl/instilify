@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
 import { useNotifications } from '@/lib/notifications';
 import { EmptyState } from '@/components/EmptyState';
@@ -159,11 +159,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 14,
   },
-  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   unreadBadge: {
     backgroundColor: palette.primary,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     minWidth: 22,
     height: 22,
     alignItems: 'center',

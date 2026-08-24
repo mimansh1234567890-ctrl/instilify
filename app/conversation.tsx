@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { initials, type Message } from '@/constants/mockData';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useChat } from '@/lib/chat';
 
 export default function ConversationScreen() {
@@ -179,7 +179,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
   },
-  backBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerAvatar: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   headerInit: { color: '#fff', fontSize: 14, fontWeight: '700' },
   headerName: { color: palette.text, fontSize: 16, fontWeight: '700' },
@@ -194,7 +194,7 @@ const s = StyleSheet.create({
   },
 
   emptyThread: { textAlign: 'center', color: palette.textDim, fontSize: 13, marginTop: 40 },
-  bubble: { maxWidth: '80%', borderRadius: 20, padding: 14, marginBottom: 8 },
+  bubble: { maxWidth: '80%', borderRadius: radius.xl, padding: 14, marginBottom: 8 },
   bubbleThem: { backgroundColor: palette.surface, alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
   bubbleMe: { backgroundColor: alpha(palette.primary, 0.15), alignSelf: 'flex-end', borderBottomRightRadius: 6 },
   bubbleText: { color: palette.text, fontSize: 15, lineHeight: 22 },
@@ -214,7 +214,7 @@ const s = StyleSheet.create({
   msgInput: {
     flex: 1,
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     paddingHorizontal: 16,
     paddingVertical: 12,
     color: palette.text,
@@ -223,5 +223,5 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
   },
-  sendBtn: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { width: 44, height: 44, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
 });

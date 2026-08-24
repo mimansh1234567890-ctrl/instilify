@@ -204,7 +204,7 @@ const s = StyleSheet.create({
   gridName: { fontSize: 10, fontWeight: '600', color: palette.text, marginTop: 4 },
   gridSize: { fontSize: 9, color: palette.textGhost },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
-  listIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  listIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   listName: { fontSize: 14, fontWeight: '600', color: palette.text },
   listMeta: { fontSize: 10, color: palette.textDim, marginTop: 3 },
   listStatus: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },

@@ -7,7 +7,7 @@ import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { initials } from '@/constants/mockData';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { Appear, PressableScale } from '@/components/motion';
 import { useNotifications } from '@/lib/notifications';
@@ -383,11 +383,11 @@ const s = StyleSheet.create({
   },
   bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
   avatarBtn: {},
-  avatarGrad: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatarGrad: { width: 46, height: 46, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   heroWrap: { paddingHorizontal: 20, marginBottom: 24 },
-  heroCard: { borderRadius: 24, padding: 24, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.12) },
+  heroCard: { borderRadius: radius.xxl, padding: 24, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.12) },
   heroGlow: {
     position: 'absolute', top: -40, right: -40,
     width: 160, height: 160, borderRadius: 80,
@@ -400,7 +400,7 @@ const s = StyleSheet.create({
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroLabel: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
-  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: alpha(palette.mint, 0.1), borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: alpha(palette.mint, 0.1), borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
   heroBadgeText: { color: palette.mint, fontSize: 11, fontWeight: '700' },
   heroValue: { color: palette.text, fontSize: 42, fontWeight: '800', letterSpacing: -1.5, marginTop: 8, marginBottom: 16 },
   heroBottomRow: { flexDirection: 'row', gap: 20 },
@@ -421,17 +421,17 @@ const s = StyleSheet.create({
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   metricCard: {
     width: CARD_W, backgroundColor: palette.surface,
-    borderRadius: 20, padding: 16,
+    borderRadius: radius.xl, padding: 16,
     borderWidth: 1, borderColor: palette.border,
   },
-  metricIconWrap: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  metricIconWrap: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   metricValue: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   metricBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   metricLabel: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
   metricChange: { fontSize: 11, fontWeight: '700' },
 
   activityCard: {
-    backgroundColor: palette.surface, borderRadius: 20, overflow: 'hidden',
+    backgroundColor: palette.surface, borderRadius: radius.xl, overflow: 'hidden',
     borderWidth: 1, borderColor: palette.border,
   },
   actEmpty: { padding: 16, fontSize: 13, color: palette.textDim },

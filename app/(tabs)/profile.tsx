@@ -7,7 +7,7 @@ import { Alert, Animated, Platform, ScrollView, StyleSheet, Switch, Text, View }
 
 import { Appear, PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { DEFAULT_BIO, useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
 import { showToast } from '@/components/Toast';
@@ -336,7 +336,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingVertical: 14,
   },
   editText: { color: '#fff', fontSize: 15, fontWeight: '700' },
@@ -362,7 +362,7 @@ const s = StyleSheet.create({
   menuLabel: { color: palette.textMuted, fontSize: 15, fontWeight: '500', flex: 1 },
   menuBadge: {
     backgroundColor: palette.primary,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     minWidth: 20,
     height: 20,
     alignItems: 'center',

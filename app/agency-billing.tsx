@@ -153,7 +153,7 @@ const s = StyleSheet.create({
   invRight: { alignItems: 'flex-end', gap: 6 },
   invAmount: { fontSize: 15, fontWeight: '700', color: palette.text },
   
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.md },
   badgePaid: { backgroundColor: alpha(palette.mint, 0.1) },
   badgeOverdue: { backgroundColor: alpha(palette.danger, 0.1) },
   badgePending: { backgroundColor: alpha(palette.amber, 0.1) },

@@ -203,7 +203,7 @@ const s = StyleSheet.create({
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   payoutCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   payoutHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  payoutIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  payoutIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   payoutAmount: { fontSize: 16, fontWeight: '800', color: palette.text },
   payoutMethod: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },

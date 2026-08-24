@@ -216,7 +216,7 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.text, marginBottom: spacing.md },
 
   platformRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: palette.border },
-  platformIconBg: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  platformIconBg: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   platformInfo: { flex: 1 },
   platformName: { fontSize: 14, fontWeight: '600', color: palette.text },
   platformHandle: { fontSize: 12, color: palette.textDim },
@@ -225,7 +225,7 @@ const s = StyleSheet.create({
   platformFollowersLabel: { fontSize: 10, color: palette.textDim },
 
   txRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: palette.border },
-  txIconBg: { width: 32, height: 32, borderRadius: 8, backgroundColor: alpha(palette.mint, 0.1), alignItems: 'center', justifyContent: 'center' },
+  txIconBg: { width: 32, height: 32, borderRadius: radius.sm, backgroundColor: alpha(palette.mint, 0.1), alignItems: 'center', justifyContent: 'center' },
   txInfo: { flex: 1 },
   txDesc: { fontSize: 14, fontWeight: '500', color: palette.text },
   txDate: { fontSize: 11, color: palette.textDim, marginTop: 2 },

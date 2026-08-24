@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
 
@@ -184,13 +184,13 @@ const s = StyleSheet.create({
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 
-  card: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, marginBottom: 12 },
+  card: { padding: 16, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: 12 },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   name: { color: palette.text, fontSize: 16, fontWeight: '700' },
   meta: { color: palette.textDim, fontSize: 12, marginTop: 2 },
   note: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: 10 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  tag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: palette.fill },
+  tag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: palette.fill },
   tagText: { color: palette.textMuted, fontSize: 11, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: 8 },
   profileBtn: {
@@ -210,6 +210,6 @@ const s = StyleSheet.create({
   sheetMilestone: { color: palette.textMuted, fontSize: 13, marginTop: 6 },
   sheetReview: { color: palette.amber, fontSize: 13, marginTop: 10 },
   sheetNote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 12 },
-  sheetBtn: { marginTop: 14, paddingVertical: 13, borderRadius: 12, backgroundColor: palette.primary, alignItems: 'center' },
+  sheetBtn: { marginTop: 14, paddingVertical: 13, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   sheetBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

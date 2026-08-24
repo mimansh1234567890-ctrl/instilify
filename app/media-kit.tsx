@@ -144,7 +144,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: palette.borderStrong, marginTop: spacing.xl,
   },
   cardIcon: {
-    width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+    width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
     backgroundColor: palette.surfaceHigh,
   },
   cardTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },

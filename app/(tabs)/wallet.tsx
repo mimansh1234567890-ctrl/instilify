@@ -8,7 +8,7 @@ import { Appear, PressableScale } from '@/components/motion';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showToast } from '@/components/Toast';
 
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, money, moneyShort } from '@/lib/money';
@@ -259,7 +259,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: alpha(palette.primary, 0.1),
   },
-  deco: { position: 'absolute', borderRadius: 999 },
+  deco: { position: 'absolute', borderRadius: radius.pill },
   demoTag: {
     backgroundColor: alpha(palette.amber, 0.14),
     borderRadius: 6,
@@ -305,7 +305,7 @@ const s = StyleSheet.create({
 
   rangeMenu: {
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: palette.borderStrong,
     marginBottom: 12,
@@ -322,7 +322,7 @@ const s = StyleSheet.create({
 
   txCard: {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: palette.border,

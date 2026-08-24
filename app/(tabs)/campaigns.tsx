@@ -10,7 +10,7 @@ import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-n
 import { showToast } from '@/components/Toast';
 
 import { type CampaignStatus } from '@/constants/mockData';
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useCampaigns } from '@/lib/campaigns';
 import { useRole } from '@/lib/useRole';
 
@@ -192,7 +192,7 @@ const s = StyleSheet.create({
 
   mineRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12,
+    marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: radius.md,
     backgroundColor: alpha(palette.primary, 0.08),
   },
   mineText: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
@@ -203,7 +203,7 @@ const s = StyleSheet.create({
     marginTop: 8,
     gap: 10,
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
@@ -213,14 +213,14 @@ const s = StyleSheet.create({
   filterBtn: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: radius.md,
     backgroundColor: alpha(palette.primary, 0.1),
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   chips: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
-  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: palette.surface },
+  chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.md, backgroundColor: palette.surface },
   chipActive: { backgroundColor: alpha(palette.primary, 0.15), borderWidth: 1, borderColor: alpha(palette.primary, 0.3) },
   chipText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
   chipTextActive: { color: palette.primarySoft },
@@ -245,7 +245,7 @@ const s = StyleSheet.create({
     borderColor: palette.border,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  statusBadge: { borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
   statusText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   budget: { color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
   cardTitle: { color: palette.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.2, marginBottom: 3 },
