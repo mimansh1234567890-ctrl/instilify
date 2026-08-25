@@ -184,9 +184,9 @@ Provide a JSON response with exactly this shape:
     {
       "priority": "high"|"medium"|"low",
       "title": "<short actionable title>",
-      "subtitle": "<one-line summary with a specific metric>",
-      "detail": "<2-3 sentence detailed recommendation with specific numbers>",
-      "impact": "<estimated impact, e.g. 'Est. +15K followers/month'>",
+      "subtitle": "<one line, why this matters>",
+      "detail": "<2-3 sentences. Cite only figures given above; never invent one>",
+      "impact": "<what changes if they do it, in words, not a projected number>",
       "category": "content"|"growth"|"monetization"|"engagement"|"platform"
     }
   ]
@@ -195,6 +195,13 @@ Provide a JSON response with exactly this shape:
 Rules:
 - Provide exactly 6 insights: 2 high, 2 medium, 2 low priority
 - Be specific — reference actual numbers from the profile
+- Use ONLY the figures listed above. Do not estimate, project or invent a
+  number, a multiplier, a percentage or a timeframe — no "3x more invites",
+  no "+15K followers/month", no "first deal in 2 weeks". This is shown to the
+  creator as insight about their own account, and a number they cannot check
+  is worse than no number.
+- If a figure above is zero or missing, say what is missing rather than
+  guessing what it would be
 - If engagement is above 5%, praise it. If below 2%, flag it.
 - If rate per post seems low for the follower count, suggest increasing rates
 - If deal completion rate is low, suggest improving reliability
@@ -226,12 +233,25 @@ Rules:
       score: 0,
       label: 'Getting Started',
       insights: [
-        { priority: 'high', title: 'Complete Your Profile', subtitle: 'Profiles with a niche and rate card get 3x more invites', detail: 'Fill in your niche, set your rate card, and add at least 3 portfolio pieces. Brands filter by these fields — a blank profile is invisible to discovery.', impact: 'Est. 3x more brand invites', category: 'growth' },
-        { priority: 'high', title: 'Connect Your Social Accounts', subtitle: 'Verified audience data builds brand trust', detail: 'Link your Instagram, YouTube, or TikTok accounts. Brands rely on verified follower counts and engagement metrics when shortlisting creators.', impact: 'Est. 2x higher acceptance rate', category: 'platform' },
-        { priority: 'medium', title: 'Apply to Campaigns', subtitle: 'Creators who apply to 5+ campaigns/week land deals faster', detail: 'Browse the campaign marketplace and apply to campaigns that match your niche. A strong application message mentioning why you fit the brand makes a difference.', impact: 'Est. first deal in 2 weeks', category: 'monetization' },
-        { priority: 'medium', title: 'Post Consistently', subtitle: 'Consistent creators grow 2.3x faster', detail: 'Aim for 4-5 posts per week across your primary platform. The algorithm rewards consistency, and brands look at recent posting frequency.', impact: 'Est. +8K followers/month', category: 'content' },
-        { priority: 'low', title: 'Engage With Your Audience', subtitle: 'Replying to comments boosts engagement by 18%', detail: 'Spend 15 minutes after each post replying to comments. This signals to the algorithm that your content is generating conversation.', impact: 'Est. +1.2% engagement', category: 'engagement' },
-        { priority: 'low', title: 'Track Your Growth', subtitle: 'Use the analytics dashboard to spot trends', detail: 'Check your Creator Performance dashboard weekly. Knowing which content types drive the most engagement helps you double down on what works.', impact: 'Data-driven decisions', category: 'growth' },
+        /**
+         * Advice, without the invented arithmetic.
+         *
+         * These carried multipliers presented as measurements — 3x more
+         * invites, 2x higher acceptance, 2.3x faster growth, +8K followers a
+         * month, an 18% engagement boost, a first deal in two weeks. Nothing
+         * measured any of them. They rendered under "Powered by Instilify AI",
+         * which is what made them read as derived from the reader's own
+         * account rather than as a slogan.
+         *
+         * The advice was always the useful part, and it survives being stated
+         * as a reason instead of a statistic.
+         */
+        { priority: 'high', title: 'Complete Your Profile', subtitle: 'Brands filter by niche, rate and portfolio', detail: 'Fill in your niche, set your rate card, and add at least 3 portfolio pieces. Brands filter by these fields — a blank profile is invisible to discovery.', impact: 'Discoverable in search', category: 'growth' },
+        { priority: 'high', title: 'Connect Your Social Accounts', subtitle: 'Verified numbers instead of stated ones', detail: 'Link your Instagram, YouTube, or TikTok accounts. Brands rely on verified follower counts and engagement metrics when shortlisting creators, and Instilify can only show what it can check.', impact: 'Your reach, verified', category: 'platform' },
+        { priority: 'medium', title: 'Apply to Campaigns', subtitle: 'Applications are how work starts here', detail: 'Browse the campaign marketplace and apply to campaigns that match your niche. A strong application message mentioning why you fit the brand makes a difference.', impact: 'Open campaigns are listed now', category: 'monetization' },
+        { priority: 'medium', title: 'Post Consistently', subtitle: 'Recent activity is what brands look at', detail: 'Aim for a steady rhythm on your primary platform. Brands look at recent posting frequency when they shortlist, and a quiet month is hard to read.', impact: 'Judged on your last month', category: 'content' },
+        { priority: 'low', title: 'Engage With Your Audience', subtitle: 'Replies are visible to brands too', detail: 'Spend a few minutes after each post replying to comments. A thread with conversation in it reads differently from one without.', impact: 'Shows an audience, not a number', category: 'engagement' },
+        { priority: 'low', title: 'Track Your Growth', subtitle: 'Growth needs at least two readings', detail: 'Check your growth screen once accounts are connected. Instilify records follower counts over time, and the difference between two of them is the only growth it can honestly show.', impact: 'Measured, not estimated', category: 'growth' },
       ],
       source: 'fallback',
       generatedAt: new Date().toISOString(),

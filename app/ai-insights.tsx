@@ -60,6 +60,25 @@ function AIInsightsScreenContent() {
 
   const priorityColors: Record<string, string> = { high: palette.danger, medium: palette.amber, low: palette.textDim };
 
+  /**
+   * Icon and colour come from `category`, which the endpoint actually sends.
+   *
+   * The card read `insight.color` and `insight.icon`. Neither is on
+   * `CreatorInsight` — both existed only on the hardcoded fallback objects
+   * that used to stand in for this data, and deleting those left the render
+   * reaching for fields nothing supplies. `alpha(undefined, 0.12)` throws on
+   * `hex.replace`, the screen crashed on open, and the error boundary sent
+   * every visit to the home tab. It never rendered once after that change.
+   */
+  const CATEGORY: Record<string, { icon: any; color: string }> = {
+    content: { icon: 'videocam-outline', color: palette.brand },
+    growth: { icon: 'trending-up-outline', color: palette.primaryLight },
+    monetization: { icon: 'cash-outline', color: palette.brandStrong },
+    engagement: { icon: 'heart-outline', color: palette.amber },
+    platform: { icon: 'apps-outline', color: palette.textMuted },
+  };
+  const look = (i: any) => CATEGORY[i?.category] ?? { icon: 'bulb-outline', color: palette.brand };
+
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
@@ -80,7 +99,12 @@ function AIInsightsScreenContent() {
             <View>
               {!!summary.label && <Text style={s.scoreLabel}>{summary.label}</Text>}
               {!!summary.change && <Text style={s.scoreChange}>{summary.change}</Text>}
-              <Text style={s.scorePowered}>Powered by Instilify AI</Text>
+              {/* The response says which it is. Calling generic best-practice advice
+                  "Powered by Instilify AI" is the same claim as a fabricated
+                  number: it tells the reader this was derived from them. */}
+              <Text style={s.scorePowered}>
+                {data?.source === 'ai' ? 'Generated for your account' : 'General guidance'}
+              </Text>
             </View>
           </LinearGradient>
         </View>
@@ -99,8 +123,8 @@ function AIInsightsScreenContent() {
           {insights.map((insight: any, i: number) => (
             <PressableScale scale={false} key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard}>
               <View style={s.insightTop}>
-                <View style={[s.insightIcon, { backgroundColor: alpha(insight.color, 0.12) }]}>
-                  <Ionicons name={insight.icon as any} size={18} color={insight.color} />
+                <View style={[s.insightIcon, { backgroundColor: alpha(look(insight).color, 0.12) }]}>
+                  <Ionicons name={look(insight).icon} size={18} color={look(insight).color} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={s.insightTitleRow}>
@@ -116,7 +140,7 @@ function AIInsightsScreenContent() {
                 <View style={s.insightExpanded}>
                   <Text style={s.insightDetail}>{insight.detail}</Text>
                   <View style={s.impactBadge}>
-                    <Ionicons name="flash" size={12} color={palette.mint} />
+                    <Ionicons name="flash" size={12} color={palette.textMuted} />
                     <Text style={s.impactText}>{insight.impact}</Text>
                   </View>
                   {/* "Apply This Insight" reported the insight had been added
@@ -172,7 +196,7 @@ const s = StyleSheet.create({
   insightExpanded: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
   insightDetail: { fontSize: 12, color: palette.textMuted, lineHeight: 19 },
   impactBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md, padding: spacing.sm, backgroundColor: alpha(palette.mint, 0.06), borderRadius: radius.md },
-  impactText: { fontSize: 11, color: palette.mint, fontWeight: '700' },
+  impactText: { fontSize: 11, color: palette.textMuted, fontWeight: '700' },
   actionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing.md, paddingVertical: 10, borderRadius: radius.md, backgroundColor: alpha(palette.primary, 0.08) },
   actionBtnText: { fontSize: 12, fontWeight: '700', color: palette.primary },
   chatCTA: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
