@@ -46,9 +46,15 @@ async function main() {
     create: {
       email: 'brand@instilify.com',
       passwordHash: password,
-      name: 'Nike Marketing',
-      handle: 'nike_team',
-      bio: 'Global sportswear brand connecting with top creators',
+      /* Was 'Nike Marketing' / @nike_team, with companyName 'Nike Inc.',
+         nike.com and "Just Do It." below — on a `verified: true` account, on a
+         platform where brand accounts hire creators and move money. Seed data
+         reaches whatever database it is pointed at, and a verified account
+         impersonating a real company is not something to leave one command
+         away from staging. Fictional, and obviously so. */
+      name: 'Northwind Sportswear',
+      handle: 'northwind_team',
+      bio: 'Sportswear brand working with creators across India',
       role: UserRole.BRAND,
       provider: AuthProvider.EMAIL,
       verified: true,
@@ -60,10 +66,10 @@ async function main() {
     update: {},
     create: {
       userId: brand.id,
-      companyName: 'Nike Inc.',
+      companyName: 'Northwind Sportswear Pvt Ltd',
       industry: 'Sportswear',
-      website: 'https://nike.com',
-      description: 'Just Do It.',
+      website: 'https://example.com',
+      description: 'Performance kit, made for Indian conditions.',
     },
   });
 
@@ -182,7 +188,7 @@ async function main() {
       data: {
         brandId: brand.id,
         title: c.title,
-        description: `${c.title} — a premium brand campaign by Nike`,
+        description: `${c.title} — a campaign by Northwind Sportswear`,
         brief: `Create engaging content around ${c.title.toLowerCase()}. Must include brand mentions and product shots.`,
         status: c.status,
         budgetTotal: c.budget,
@@ -238,7 +244,7 @@ async function main() {
               status: ContractStatus.ACTIVE,
               brandSignedAt: new Date(),
               creatorSignedAt: new Date(),
-              brandSignature: 'Nike Inc.',
+              brandSignature: 'Northwind Sportswear Pvt Ltd',
               creatorSignature: creatorsData[i].name,
             },
           });
@@ -384,7 +390,7 @@ async function main() {
   // ── Demo Notifications ──
   await prisma.notification.createMany({
     data: [
-      { userId: creators[0].id, type: NotificationType.PAYMENT, title: 'Escrow Released', body: 'Nike campaign — ₹2,375 has been credited to your wallet.' },
+      { userId: creators[0].id, type: NotificationType.PAYMENT, title: 'Escrow Released', body: 'Northwind campaign — ₹2,375 has been credited to your wallet.' },
       { userId: creators[0].id, type: NotificationType.CAMPAIGN, title: 'Milestone Completed', body: 'Summer Vibes — First Draft approved!' },
       { userId: brand.id, type: NotificationType.APPLICATION, title: 'New Application', body: 'Sarah Chen applied to Summer Vibes campaign.' },
       { userId: brand.id, type: NotificationType.SYSTEM, title: 'AI Match Found', body: '5 new creators match your Fitness Challenge criteria.' },

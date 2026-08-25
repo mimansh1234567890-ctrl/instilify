@@ -5,7 +5,7 @@
  * looks a thread up by id), so they live here rather than being duplicated
  * per screen.
  */
-import { gradients, type Gradient } from './theme';
+import { gradients, palette, type Gradient } from './theme';
 
 export type Conversation = {
   id: string;
@@ -54,10 +54,10 @@ export type CampaignStatus = 'Active' | 'Open' | 'Draft' | 'Done';
 
 export const conversations: Conversation[] = [
   { id: '1', name: 'Sarah Chen', msg: 'Sure, I can deliver by Friday! 🎬', time: '2m', unread: 2, online: true, colors: gradients.primary },
-  { id: '2', name: 'Nike Team', msg: 'Brief updated with new guidelines', time: '15m', unread: 0, online: true, colors: gradients.mint },
+  { id: '2', name: 'Northwind Team', msg: 'Brief updated with new guidelines', time: '15m', unread: 0, online: true, colors: gradients.mint },
   { id: '3', name: 'Alex Rivera', msg: 'Thanks for the feedback on the video!', time: '1h', unread: 0, online: false, colors: gradients.blush },
   { id: '4', name: 'Priya Sharma', msg: 'Let me check the contract details...', time: '3h', unread: 1, online: true, colors: gradients.gold },
-  { id: '5', name: 'Samsung Creative', msg: 'Approved! Great work on the edit 🎉', time: '5h', unread: 0, online: false, colors: gradients.ocean },
+  { id: '5', name: 'Lumen Devices', msg: 'Approved! Great work on the edit 🎉', time: '5h', unread: 0, online: false, colors: gradients.ocean },
   { id: '6', name: 'Marcus Johnson', msg: 'When is the next shoot scheduled?', time: '1d', unread: 0, online: false, colors: ['#30e8bd', '#7c5cfc'] },
 ];
 
@@ -100,11 +100,11 @@ export const creators: Creator[] = [
 ];
 
 export const campaigns: Campaign[] = [
-  { id: '1', title: 'Summer Vibes Collection', brand: 'Nike', status: 'Active', budget: '₹15K', creators: '12/20', progress: 0.75, accent: '#30e8bd' },
-  { id: '2', title: 'Tech Unboxing Series', brand: 'Samsung', status: 'Active', budget: '₹28K', creators: '8/10', progress: 0.42, accent: '#7c5cfc' },
-  { id: '3', title: 'Fitness Challenge 2026', brand: 'Adidas', status: 'Open', budget: '₹12.5K', creators: '0/20', progress: 0, accent: '#ffb347' },
-  { id: '4', title: 'Beauty Essentials Launch', brand: "L'Oréal", status: 'Draft', budget: '₹35K', creators: '0/15', progress: 0, accent: '#f0a8d0' },
-  { id: '5', title: 'Sustainable Fashion Week', brand: 'Patagonia', status: 'Done', budget: '₹18K', creators: '15/15', progress: 1, accent: '#30e8bd' },
+  { id: '1', title: 'Summer Vibes Collection', brand: 'Northwind', status: 'Active', budget: '₹15K', creators: '12/20', progress: 0.75, accent: palette.mint },
+  { id: '2', title: 'Tech Unboxing Series', brand: 'Lumen Devices', status: 'Active', budget: '₹28K', creators: '8/10', progress: 0.42, accent: palette.brand },
+  { id: '3', title: 'Fitness Challenge 2026', brand: 'Trailhead', status: 'Open', budget: '₹12.5K', creators: '0/20', progress: 0, accent: palette.amber },
+  { id: '4', title: 'Beauty Essentials Launch', brand: 'Verve Beauty', status: 'Draft', budget: '₹35K', creators: '0/15', progress: 0, accent: palette.brandStrong },
+  { id: '5', title: 'Sustainable Fashion Week', brand: 'Wildgrain', status: 'Done', budget: '₹18K', creators: '15/15', progress: 1, accent: palette.mint },
 ];
 
 export type NotifType = 'payment' | 'campaign' | 'social' | 'system' | 'ai';
@@ -141,11 +141,11 @@ export const notifFilters: Record<string, NotifType[] | null> = {
 };
 
 export const notifications: Notification[] = [
-  { id: '1', type: 'payment', title: 'Escrow Released', body: 'Nike campaign — ₹2,50,000 has been credited to your wallet.', time: '2 min ago', read: false },
+  { id: '1', type: 'payment', title: 'Escrow Released', body: 'Northwind campaign — ₹2,50,000 has been credited to your wallet.', time: '2 min ago', read: false },
   { id: '2', type: 'social', title: 'New Application', body: 'Sarah Chen applied to your Summer Vibes campaign.', time: '15 min ago', read: false },
-  { id: '3', type: 'ai', title: 'AI Match Found', body: '5 new creators match your Adidas Fitness campaign criteria.', time: '1 hour ago', read: false },
-  { id: '4', type: 'campaign', title: 'Milestone Completed', body: 'Alex Rivera submitted Reel #2 for Samsung Tech Series.', time: '3 hours ago', read: true },
-  { id: '5', type: 'payment', title: 'Invoice Paid', body: 'Samsung paid invoice #INV-2026-089 — ₹1,80,000.', time: '5 hours ago', read: true },
+  { id: '3', type: 'ai', title: 'AI Match Found', body: '5 new creators match your Trailhead Fitness campaign criteria.', time: '1 hour ago', read: false },
+  { id: '4', type: 'campaign', title: 'Milestone Completed', body: 'Alex Rivera submitted Reel #2 for the Lumen Tech Series.', time: '3 hours ago', read: true },
+  { id: '5', type: 'payment', title: 'Invoice Paid', body: 'Lumen Devices paid invoice #INV-2026-089 — ₹1,80,000.', time: '5 hours ago', read: true },
   { id: '6', type: 'system', title: 'Profile Verified', body: 'Your identity verification has been approved ✅', time: '1 day ago', read: true },
   { id: '7', type: 'campaign', title: 'Campaign Published', body: 'Fitness Challenge 2026 is now live and accepting applications.', time: '2 days ago', read: true },
   { id: '8', type: 'social', title: 'Contract Signed', body: 'Priya Sharma signed the contract for Beauty Essentials.', time: '3 days ago', read: true },

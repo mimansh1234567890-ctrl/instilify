@@ -69,7 +69,7 @@ function CaptionGeneratorScreenContent() {
         {/* Prompt */}
         <Text style={s.sectionTitle}>What's your post about?</Text>
         <View style={s.promptCard}>
-          <TextInput style={s.promptInput} placeholder="e.g., Summer workout reel with Nike gear, showing morning routine..." placeholderTextColor={palette.textGhost} value={prompt} onChangeText={setPrompt} multiline />
+          <TextInput style={s.promptInput} placeholder="e.g., Morning workout reel, showing the routine start to finish..." placeholderTextColor={palette.textGhost} value={prompt} onChangeText={setPrompt} multiline />
         </View>
 
         {/* Platform */}
