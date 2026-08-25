@@ -43,7 +43,7 @@ function SubscriptionScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Upgrade</Text>
+        <Text style={s.headerTitle}>Plans</Text>
         <View style={{ width: 36 }} />
       </View>
 

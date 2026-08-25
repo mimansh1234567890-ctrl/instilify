@@ -55,15 +55,12 @@ function CreatorWrappedScreenContent() {
     if (!data) return [];
     const year = data.year ?? new Date().getFullYear();
     const earned = fromMinor(Number(data.totalEarnings ?? 0));
-    const out: any[] = [
-      {
-        bg: [palette.bg, palette.surfaceRaised] as [string, string],
-        title: `Your ${year}`,
-        subtitle: 'WRAPPED',
-        content: 'Everything you did on Instilify this year.',
-        icon: 'sparkles-outline' as const,
-      },
-    ];
+    /* The intro is a cover, not a slide of its own: pushing it first meant
+       `slides` was never empty, so the "Nothing to wrap yet" state below could
+       never render. An account with no activity got a single card reading
+       "Everything you did on Instilify this year" over nothing, with a share
+       button on it. Found by opening the screen on a fresh account. */
+    const out: any[] = [];
 
     if (earned > 0) out.push({
       bg: [palette.surfaceRaised, SLIDE_DEEP] as [string, string],
@@ -107,7 +104,18 @@ function CreatorWrappedScreenContent() {
       icon: 'pricetag-outline' as const,
     });
 
-    return out;
+    if (out.length === 0) return [];
+
+    return [
+      {
+        bg: [palette.bg, palette.surfaceRaised] as [string, string],
+        title: `Your ${year}`,
+        subtitle: 'WRAPPED',
+        content: `${out.length} ${out.length === 1 ? 'thing' : 'things'} worth remembering.`,
+        icon: 'sparkles-outline' as const,
+      },
+      ...out,
+    ];
   }, [data]);
 
   /* `loading` was set on every fetch and never read: while the request was in
@@ -121,7 +129,10 @@ function CreatorWrappedScreenContent() {
             <Ionicons name="close" size={22} color="#fff" />
           </PressableScale>
           <View style={{ flex: 1 }} />
-          <View style={s.closeBtn} />
+          {/* A spacer, so the close button stays left-aligned — sized like the
+              button but without its fill, which rendered as an empty grey disc
+              where a control should be. */}
+          <View style={{ width: 36, height: 36 }} />
         </View>
         <View style={s.stateBody}>
           {loading ? (

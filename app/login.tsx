@@ -124,7 +124,7 @@ export default function LoginScreen() {
     <View style={s.container}>
       {/* Background orbs with pulse */}
       <Animated.View style={[s.orb, { top: -80, left: -60, backgroundColor: alpha(palette.primary, 0.08), opacity: logoOpacity }]} />
-      <Animated.View style={[s.orb, { bottom: 100, right: -80, width: 300, height: 300, backgroundColor: alpha(palette.mint, 0.05), opacity: logoOpacity }]} />
+      <Animated.View style={[s.orb, { bottom: 100, right: -80, width: 300, height: 300, backgroundColor: alpha(palette.brandStrong, 0.05), opacity: logoOpacity }]} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

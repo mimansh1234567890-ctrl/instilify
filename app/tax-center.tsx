@@ -77,8 +77,8 @@ function TaxCenterScreenContent() {
           <>
             <View style={s.overviewGrid}>
               {[
-                { label: 'Invoiced and paid', value: money(income), color: palette.text },
-                { label: 'GST charged', value: money(gstCharged ?? 0), color: palette.brand },
+                { label: 'Invoiced and paid', value: money(income), color: income ? palette.text : palette.textDim },
+                { label: 'GST charged', value: money(gstCharged ?? 0), color: gstCharged ? palette.brand : palette.textDim },
                 { label: 'Paid to others', value: money(paidOut ?? 0), color: palette.textDim },
                 { label: 'Paid invoices', value: String(invoiceCount), color: palette.text },
               ].map((item, i) => (

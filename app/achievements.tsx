@@ -211,7 +211,7 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   streakRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
   streakCard: { flex: 1, alignItems: 'center', padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, gap: 2 },
-  streakValue: { fontSize: 22, fontWeight: '900', color: palette.amber },
+  streakValue: { fontSize: 22, fontWeight: '900', color: palette.text },
   streakName: { fontSize: 9, color: palette.textDim, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   emptyWrap: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
   emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },

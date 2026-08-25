@@ -107,7 +107,7 @@ export default function ReferralScreen() {
 
               <PressableScale onPress={handleCopy} style={s.codeBox}>
                 <Text style={s.codeLabel}>TAP TO COPY</Text>
-                <Text style={s.codeText}>{code}</Text>
+                <Text style={s.codeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{code}</Text>
               </PressableScale>
 
               <PressableScale onPress={handleShare} style={s.shareBtn}>
@@ -124,7 +124,10 @@ export default function ReferralScreen() {
                 <Text style={s.refStatLabel}>Signed up</Text>
               </View>
               <View style={s.refStatCard}>
-                <Text style={[s.refStatValue, { color: palette.mint }]}>{stats.converted}</Text>
+                {/* Green is a claim; at zero there is nothing to claim. */}
+                <Text style={[s.refStatValue, { color: stats.converted > 0 ? palette.mint : palette.textDim }]}>
+                  {stats.converted}
+                </Text>
                 <Text style={s.refStatLabel}>Active</Text>
               </View>
               <View style={s.refStatCard}>
@@ -177,7 +180,7 @@ const s = StyleSheet.create({
     alignItems: 'center', marginTop: spacing.lg,
   },
   codeLabel: { fontSize: 10, color: 'rgba(255,255,255,0.6)', fontWeight: '600' },
-  codeText: { fontSize: 24, fontWeight: '900', color: palette.onPrimary, letterSpacing: 3, marginTop: spacing.xs },
+  codeText: { fontSize: 22, fontWeight: '900', color: palette.onPrimary, letterSpacing: 1.5, marginTop: spacing.xs, textAlign: 'center' },
   shareBtn: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     backgroundColor: palette.onPrimary, borderRadius: radius.pill,

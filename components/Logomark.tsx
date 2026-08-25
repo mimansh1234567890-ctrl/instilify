@@ -48,14 +48,15 @@ export function Logomark({
       accessibilityLabel="Instilify"
     >
       <View style={block(26, 4, monochrome ?? palette.brand)} />
-      <View
-        style={[
-          block(40, 52, monochrome ?? palette.brandStrong),
-          // On a single-colour mark the lower block needs to stay distinct
-          // from the upper one, which the two-tone version gets from hue.
-          monochrome ? { opacity: 0.72 } : null,
-        ]}
-      />
+      {/* Both blocks solid, including the monochrome mark.
+          The lower one carried opacity 0.72 so it would read as distinct on a
+          single-colour mark. Rendered at 44px on the login screen's orange
+          fill, that produced a translucent brown that looked like neither the
+          ink nor the fill — the mark read as one dark block with a smudge
+          under it. The blocks are already separated by a 4-unit gap; the gap
+          is what makes them two, and it survives at icon size where a
+          20%-opacity difference does not. */}
+      <View style={block(40, 52, monochrome ?? palette.brandStrong)} />
     </View>
   );
 }

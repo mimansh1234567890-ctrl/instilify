@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, Dimensions, TextInput, Modal, Alert,
+  View, Text, ScrollView, StyleSheet, TextInput, Modal, Alert, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -8,12 +8,28 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { dayCellSize } from '@/lib/calendarGrid';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 
-const { width } = Dimensions.get('window');
-const DAY_SIZE = (width - spacing.lg * 2 - 6 * 4) / 7;
+/**
+ * A week is seven cells, and each one has a margin on both sides.
+ *
+ * This subtracted `6 * 4` — six gaps — from the row before dividing by seven,
+ * but the margins belong to the cells, not to the gaps between them: seven
+ * cells at margin 2 is 28px, not 24. The row came out 4px wider than the
+ * space it had at every screen width, so the seventh cell wrapped and every
+ * week rendered as six days under a seven-day header. August 2026 opens on a
+ * Saturday, and the six leading blanks filled the whole first row, putting the
+ * 1st under "Sun" in the second one.
+ *
+ * Taken from `useWindowDimensions` rather than a module-scope
+ * `Dimensions.get('window')`, which on web is read once when the bundle
+ * evaluates and never again — so a resize, or a viewport that settles after
+ * first paint, leaves the grid sized for a window that is not there.
+ */
+
 
 type CalendarEvent = {
   id: string;
@@ -45,6 +61,8 @@ function getFirstDayOfMonth(year: number, month: number) {
 
 function CalendarScreenContent() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const DAY_SIZE = dayCellSize(width, spacing.lg);
   const today = new Date();
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
@@ -208,7 +226,7 @@ function CalendarScreenContent() {
         {/* Day Headers */}
         <View style={s.dayHeaderRow}>
           {DAYS.map(d => (
-            <View key={d} style={s.dayHeaderCell}>
+            <View key={d} style={[s.dayHeaderCell, { width: DAY_SIZE + 4 }]}>
               <Text style={s.dayHeaderText}>{d}</Text>
             </View>
           ))}
@@ -217,7 +235,7 @@ function CalendarScreenContent() {
         {/* Calendar Grid */}
         <View style={s.calGrid}>
           {calendarDays.map((day, i) => {
-            if (day === null) return <View key={`e-${i}`} style={s.dayCell} />;
+            if (day === null) return <View key={`e-${i}`} style={[s.dayCell, { width: DAY_SIZE, height: DAY_SIZE }]} />;
             const dateKey = getDateKey(day);
             const hasEvents = Boolean(eventsMap[dateKey]);
             const isSelected = dateKey === selectedDate;
@@ -225,7 +243,7 @@ function CalendarScreenContent() {
             return (
               <PressableScale
                 key={dateKey}
-                style={[s.dayCell, isSelected && s.dayCellSelected, isTodayDate && !isSelected && s.dayCellToday]}
+                style={[s.dayCell, { width: DAY_SIZE, height: DAY_SIZE }, isSelected && s.dayCellSelected, isTodayDate && !isSelected && s.dayCellToday]}
                 onPress={() => setSelectedDate(dateKey)}
               >
                 <Text style={[s.dayText, isSelected && s.dayTextSelected, isTodayDate && !isSelected && s.dayTextToday]}>
@@ -380,14 +398,14 @@ const s = StyleSheet.create({
   dayHeaderRow: {
     flexDirection: 'row', paddingHorizontal: spacing.lg, marginBottom: spacing.sm,
   },
-  dayHeaderCell: { width: DAY_SIZE + 4, alignItems: 'center' },
+  dayHeaderCell: { alignItems: 'center' },
   dayHeaderText: { fontSize: 11, fontWeight: '600', color: palette.textGhost },
   calGrid: {
     flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
   dayCell: {
-    width: DAY_SIZE, height: DAY_SIZE, margin: 2,
+    margin: 2,
     borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
   },
   dayCellSelected: { backgroundColor: palette.primary },

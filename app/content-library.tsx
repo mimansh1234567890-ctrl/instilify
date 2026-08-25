@@ -147,13 +147,11 @@ const typeIcons: Record<string, { icon: string; color: string }> = {
               <Text style={s.storageTitle}>{totalFiles} Files</Text>
               <Text style={s.storageSub}>{totalSize} stored</Text>
             </View>
-            <View style={s.storageBadge}>
-              <Text style={s.storageBadgeText}>9.5% used</Text>
-            </View>
           </View>
-          <View style={s.storageBar}>
-            <View style={[s.storageBarFill, { width: '9.5%' }]} />
-          </View>
+          {/* A "9.5% used" badge over a 9.5%-wide bar, both literals, sitting
+              above a count of zero files and zero bytes. There is no quota to
+              be a percentage of: nothing in the server tracks one, and the
+              only limit is 50MB per file. */}
         </View>
 
         {/* Search */}
@@ -164,7 +162,7 @@ const typeIcons: Record<string, { icon: string; color: string }> = {
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
-          {['all', 'image', 'video', 'reel', 'document', 'audio'].map(f => (
+          {['all', 'image', 'video', 'audio', 'document'].map(f => (
             <PressableScale key={f} onPress={() => setFilter(f)} style={[s.filterChip, filter === f && s.filterChipActive]}>
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>
                 {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1) + 's'}
@@ -233,10 +231,6 @@ const s = StyleSheet.create({
   storageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   storageTitle: { fontSize: 16, fontWeight: '700', color: palette.text },
   storageSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  storageBadge: { backgroundColor: alpha(palette.mint, 0.12), paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
-  storageBadgeText: { fontSize: 10, fontWeight: '700', color: palette.mint },
-  storageBar: { height: 6, backgroundColor: palette.surfaceHigh, borderRadius: 3, marginTop: spacing.md, overflow: 'hidden' },
-  storageBarFill: { height: 6, borderRadius: 3, backgroundColor: palette.primary },
   searchWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, paddingHorizontal: spacing.md, paddingVertical: 10, marginBottom: spacing.lg, borderWidth: 1, borderColor: palette.border },
   searchInput: { flex: 1, fontSize: 14, color: palette.text },
   filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
