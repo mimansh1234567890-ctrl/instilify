@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
+
+import { useReducedMotion } from '@/components/motion';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
@@ -17,6 +19,8 @@ export function LoadingScreen() {
   const dot2 = useRef(new Animated.Value(0.3)).current;
   const dot3 = useRef(new Animated.Value(0.3)).current;
 
+  const reduced = useReducedMotion();
+
   useEffect(() => {
     // Logo entrance
     Animated.parallel([
@@ -24,15 +28,17 @@ export function LoadingScreen() {
       Animated.timing(logoOpacity, { toValue: 1, duration: 600, useNativeDriver: true }),
     ]).start();
 
-    // Ring rotation
-    Animated.loop(
+    // Ring rotation. Held so it can be stopped; a spinning ring is exactly the
+    // kind of continuous movement reduce-motion is asking to stop.
+    const ring = Animated.loop(
       Animated.timing(ringRotate, {
         toValue: 1,
         duration: 3000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
+    if (!reduced) ring.start();
 
     // Dots pulse
     const pulseDot = (dot: Animated.Value, delay: number) =>
@@ -44,10 +50,21 @@ export function LoadingScreen() {
         ])
       );
 
-    pulseDot(dot1, 0).start();
-    pulseDot(dot2, 200).start();
-    pulseDot(dot3, 400).start();
-  }, []);
+    const loops = [pulseDot(dot1, 0), pulseDot(dot2, 200), pulseDot(dot3, 400)];
+    if (!reduced) loops.forEach((l) => l.start());
+
+    /**
+     * Four infinite loops, and nothing was stopping them.
+     *
+     * This is the startup screen: it mounts on launch and unmounts the moment
+     * the app is ready, so every cold start orphaned a ring rotation and three
+     * dot pulses. They are cheap individually and they never stop.
+     */
+    return () => {
+      ring.stop();
+      loops.forEach((l) => l.stop());
+    };
+  }, [reduced]);
 
   const spin = ringRotate.interpolate({
     inputRange: [0, 1],

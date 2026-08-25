@@ -62,7 +62,7 @@ function AIInsightsScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>AI Insights</Text>
-        <PressableScale onPress={handleRefresh} style={s.backBtn}><Ionicons name="refresh" size={18} color={palette.text} /></PressableScale>
+        <PressableScale onPress={handleRefresh} style={s.backBtn} hitSlop={4}><Ionicons name="refresh" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

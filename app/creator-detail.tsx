@@ -118,7 +118,7 @@ export default function CreatorDetailScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <PressableScale onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator">
+        <PressableScale onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator" hitSlop={4}>
           <Ionicons name="bookmark-outline" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -178,7 +178,7 @@ export default function CreatorDetailScreen() {
               </LinearGradient>
             </PressableScale>
           ) : null}
-          <PressableScale onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]}>
+          <PressableScale onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]} hitSlop={4}>
             <Ionicons name="chatbubble-outline" size={18} color={palette.primary} />
           </PressableScale>
         </View>
