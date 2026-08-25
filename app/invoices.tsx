@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
 import { api } from '@/lib/api';
+import { EmptyState } from '@/components/EmptyState';
 import { money, moneyShort } from '../lib/money';
 import { StatusBadge } from '@/components/StatusBadge';
 
@@ -130,7 +131,15 @@ export default function InvoicesScreen() {
       </View>
 
       {/* Filters */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+      {/* `flexGrow: 0` because this row is a direct child of a flex column:
+          without it the ScrollView takes the height left over, and its chips
+          stretch to fill it — five pills roughly 680px tall over an empty
+          list. `alignItems` keeps each chip its own content's height. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginBottom: spacing.md, flexGrow: 0 }}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, alignItems: 'center' }}>
         {['ALL', 'PAID', 'SENT', 'OVERDUE', 'DRAFT'].map(f => (
           <PressableScale
             key={f}
@@ -146,6 +155,20 @@ export default function InvoicesScreen() {
 
       {/* Invoice List */}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40 }}>
+        {filtered.length === 0 && (
+          <EmptyState
+            icon="receipt-outline"
+            title={filter === 'ALL' ? 'No invoices yet' : 'None in this filter'}
+            subtitle={
+              filter === 'ALL'
+                ? 'Invoices you raise or receive show up here.'
+                : 'Try another status, or clear the filter.'
+            }
+            {...(filter === 'ALL'
+              ? { actionLabel: 'Create an invoice', onAction: () => router.push('/invoice-create') }
+              : { actionLabel: 'Show all', onAction: () => setFilter('ALL') })}
+          />
+        )}
         {filtered.map(inv => {
           const config = statusConfig[inv.status];
           return (

@@ -41,7 +41,11 @@ const stageConfig: Record<Stage, { label: string; color: string; icon: string }>
 function Pipeline({ contacts }: { contacts: Contact[] }) {
   const stages: Stage[] = ['LEAD', 'CONTACTED', 'NEGOTIATION', 'CONTRACTED', 'COMPLETED'];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: 'flex-start' }}>
       {stages.map(stage => {
         const config = stageConfig[stage];
         const count = contacts.filter(c => c.stage === stage).length;

@@ -163,7 +163,7 @@ export default function ContractsScreen() {
       </View>
 
       {/* Filters */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterRow} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterRow} contentContainerStyle={{ paddingHorizontal: spacing.lg, alignItems: 'center' }}>
         {filters.map(f => (
           <PressableScale
             key={f}
@@ -238,7 +238,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: palette.border,
   },
   searchInput: { flex: 1, color: palette.text, fontSize: 14 },
-  filterRow: { marginBottom: spacing.md },
+  filterRow: { marginBottom: spacing.md, flexGrow: 0 },
   filterChip: {
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     borderRadius: radius.pill, marginRight: spacing.sm,
