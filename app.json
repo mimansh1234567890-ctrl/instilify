@@ -26,7 +26,7 @@
       "package": "com.instilify.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#12100F",
+        "backgroundColor": "#14100E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -53,7 +53,7 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#12100F"
+          "backgroundColor": "#14100E"
         }
       ],
       [

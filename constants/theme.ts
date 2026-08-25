@@ -33,8 +33,20 @@ export const palette = {
    * a deliberate open decision rather than an oversight. Until then this file
    * tells the truth about both.
    */
-  brand: '#E0402F',
-  brandInk: '#12100F',
+  /**
+   * Orange leads, red emphasises.
+   *
+   * The mark is built from both: an orange block stepped above a red one. In
+   * the interface orange carries primary action and the product's own states —
+   * escrow, selection, active navigation — and red is reserved for emphasis,
+   * so it keeps its weight.
+   *
+   * `brandInk` is a warm dark, not the app's current `bg`. That one is a cool
+   * navy and a warm brand fights it; this is the ground the mark is drawn for.
+   */
+  brand: '#F2762E',
+  brandStrong: '#E0402F',
+  brandInk: '#14100E',
 
   primary: '#7c5cfc',
   primaryLight: '#a78bfa',

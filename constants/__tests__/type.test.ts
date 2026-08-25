@@ -80,9 +80,23 @@ import { palette } from '../theme';
  * place to read from, and so nobody re-derives them by eye from a screenshot.
  */
 describe('brand identity', () => {
-  it('matches the mark the icon and website are drawn in', () => {
-    expect(palette.brand).toBe('#E0402F');
-    expect(palette.brandInk).toBe('#12100F');
+  it('matches the mark the icon and splash are drawn in', () => {
+    // These moved once, deliberately, when the mark was chosen: orange leads
+    // and red emphasises, so `brand` is the orange the icon's upper block uses
+    // and `brandStrong` is the red of its lower one. The ground went warm with
+    // them — a mark drawn for #14100E on the old cool navy shows a seam.
+    expect(palette.brand).toBe('#F2762E');
+    expect(palette.brandStrong).toBe('#E0402F');
+    expect(palette.brandInk).toBe('#14100E');
+  });
+
+  it('keeps the two brand colours far enough apart to read as two', () => {
+    // The mark depends on it: two blocks a shade apart read as one smudge at
+    // icon size, which is what the first draft of this mark did.
+    const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    const [a, b] = [hex(palette.brand), hex(palette.brandStrong)];
+    const distance = Math.hypot(...a.map((v, i) => v - b[i]));
+    expect(distance).toBeGreaterThan(40);
   });
 
   /**
