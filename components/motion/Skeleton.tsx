@@ -75,6 +75,14 @@ export function SkeletonText({ lines = 3, style }: { lines?: number; style?: Vie
 }
 
 const s = StyleSheet.create({
+  card: {
+    backgroundColor: palette.surface,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   base: {
     backgroundColor: alpha(palette.text, 0.07),
     borderRadius: radius.sm,
@@ -97,12 +105,22 @@ const s = StyleSheet.create({
  */
 export function SkeletonRow({
   avatar = 44,
+  /**
+   * Defaults to a circle, because most rows use one — but not all do.
+   *
+   * The notification row's icon is a 44pt box with a 15pt radius, and the first
+   * version of this hardcoded `avatar / 2`. A primitive stricter than the rows
+   * it stands in for is one that gets worked around instead of used, which is
+   * the third time that has come up today.
+   */
+  avatarRadius,
   lines = [14, 11],
   padding = spacing.lg,
   gap = spacing.md,
   style,
 }: {
   avatar?: number;
+  avatarRadius?: number;
   /** Heights of the text lines, in the order they appear. */
   lines?: number[];
   padding?: number;
@@ -111,7 +129,11 @@ export function SkeletonRow({
 }) {
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', padding, gap }, style]}>
-      <Skeleton width={avatar} height={avatar} style={{ borderRadius: avatar / 2 }} />
+      <Skeleton
+        width={avatar}
+        height={avatar}
+        style={{ borderRadius: avatarRadius ?? avatar / 2 }}
+      />
       <View style={{ flex: 1, gap: 6 }}>
         {lines.map((h, i) => (
           // The first line is a name and the rest are metadata, which is
@@ -130,6 +152,47 @@ export function SkeletonList({ rows = 6, ...row }: { rows?: number } & Parameter
       {Array.from({ length: rows }, (_, i) => (
         <SkeletonRow key={i} {...row} />
       ))}
+    </View>
+  );
+}
+
+/**
+ * A card placeholder: avatar, two lines, then two full-width lines beneath.
+ *
+ * Ported from `components/Skeleton.tsx`, which existed before the motion layer
+ * and which I duplicated without noticing — two skeleton systems, exactly the
+ * problem the dead Colors.ts turned out to be, and this one was mine.
+ *
+ * The shapes came from there because they are in use and correct. The animation
+ * comes from here because that version pulsed on the JS thread and did not read
+ * the reduce-motion setting.
+ */
+export function SkeletonCard({ style }: { style?: ViewStyle }) {
+  return (
+    <View style={[s.card, style]}>
+      <View style={s.row}>
+        <Skeleton width={44} height={44} style={{ borderRadius: 14 }} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Skeleton width="60%" height={14} />
+          <Skeleton width="40%" height={10} />
+        </View>
+      </View>
+      <Skeleton width="100%" height={12} style={{ marginTop: 12 }} />
+      <Skeleton width="80%" height={12} style={{ marginTop: 6 }} />
+    </View>
+  );
+}
+
+/** A metric tile: icon, figure, then a label and a change indicator. */
+export function SkeletonMetric({ style }: { style?: ViewStyle }) {
+  return (
+    <View style={[s.card, style]}>
+      <Skeleton width={36} height={36} style={{ borderRadius: 12 }} />
+      <Skeleton width="50%" height={22} style={{ marginTop: 12 }} />
+      <View style={[s.row, { marginTop: 6 }]}>
+        <Skeleton width="40%" height={10} />
+        <Skeleton width="25%" height={10} />
+      </View>
     </View>
   );
 }

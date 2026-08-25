@@ -5,13 +5,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Appear, PressableScale } from '@/components/motion';
+import { Appear, PressableScale, SkeletonCard } from '@/components/motion';
 import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
 import { alpha, palette , radius} from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
 import { useNotifications } from '@/lib/notifications';
 import { EmptyState } from '@/components/EmptyState';
-import { SkeletonCard } from '@/components/Skeleton';
 
 const typeConfig: Record<NotifType, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
   payment: { icon: 'cash-outline', color: palette.mint },

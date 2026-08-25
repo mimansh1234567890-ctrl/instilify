@@ -9,13 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { Appear, PressableScale } from '@/components/motion';
+import { Appear, PressableScale, SkeletonCard } from '@/components/motion';
 import { useNotifications } from '@/lib/notifications';
 import { useRole } from '@/lib/useRole';
 import { useServerData } from '@/lib/useServerData';
 import { api } from '@/lib/api';
 import { fromMinor, moneyShort } from '@/lib/money';
-import { SkeletonCard } from '@/components/Skeleton';
+
 import { GlassCard } from '@/components/GlassCard';
 
 const { width } = Dimensions.get('window');

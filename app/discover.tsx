@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Appear, PressableScale } from '@/components/motion';
+import { Appear, PressableScale, SkeletonCard } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 
 import { creatorCategories, initials, type Creator } from '@/constants/mockData';
@@ -13,7 +13,6 @@ import { api } from '@/lib/api';
 import { toMinor } from '@/lib/money';
 import { alpha, gradients, palette , radius} from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
-import { SkeletonCard } from '@/components/Skeleton';
 
 const { width } = Dimensions.get('window');
 
