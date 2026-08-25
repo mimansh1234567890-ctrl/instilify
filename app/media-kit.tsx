@@ -45,7 +45,9 @@ import { palette, radius, spacing } from '@/constants/theme';
 export default function MediaKitScreen() {
   const router = useRouter();
 
-  // media-kit-editor is ungated — its backend (/profile/media-kit) is live.
+  /* media-kit-editor is reachable, but `/profile/media-kit` is a GET returning
+     hardcoded zeros and there is no write route, so that screen states plainly
+     that nothing it does is saved. This one is the signpost either way. */
   const ready = true;
 
   return (

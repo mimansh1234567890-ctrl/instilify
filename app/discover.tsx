@@ -41,9 +41,12 @@ type ServerCreator = {
   ratePerPost?: number | null;
 };
 
+/* Four of these were `gradients` copied out by hand and two led with the
+   previous brand's purple, so a repaint reached every avatar in the app except
+   the ones on this screen. */
 const GRADIENTS: Creator['colors'][] = [
-  ['#7c5cfc', '#a78bfa'], ['#30e8bd', '#22d3ee'], ['#f0a8d0', '#fca5a5'],
-  ['#ffb347', '#fcd34d'], ['#7c5cfc', '#f0a8d0'], ['#3b82f6', '#818cf8'],
+  gradients.brand, gradients.mint, gradients.blush,
+  gradients.gold, gradients.primary, gradients.ocean,
 ];
 
 /** 2400000 -> "2.4M", 890000 -> "890K" */

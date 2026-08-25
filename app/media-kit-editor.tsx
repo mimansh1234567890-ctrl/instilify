@@ -14,6 +14,25 @@ const { width } = Dimensions.get('window');
 
 function MediaKitEditorScreenContent() {
   const router = useRouter();
+  /**
+   * Nothing here saves, and it no longer says it does.
+   *
+   * Seven controls — preview, the drag handles, block edit, add block, every
+   * colour swatch and Publish Changes — all fired the same toast: "Saved ·
+   * Media kit changes saved." None of them wrote anything. There is no write
+   * endpoint to write to: `GET /profile/media-kit` returns hardcoded zeros
+   * without touching the database, and no other route in profile.controller.ts
+   * mentions a media kit.
+   *
+   * A comment in media-kit.tsx said this editor was ungated because "its
+   * backend (/profile/media-kit) is live", which is how it stayed shipped.
+   *
+   * The layout is kept because it is what the editor will be once there is
+   * something behind it. What is gone is the claim.
+   */
+  const notLiveYet = () =>
+    showToast('info', 'Not saved', 'Media kit editing isn\'t live yet — nothing here is stored.');
+
   const [activeTab, setActiveTab] = useState('blocks');
 
   const [blocks, setBlocks] = useState<any[]>([
@@ -49,7 +68,7 @@ function MediaKitEditorScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Edit Media Kit</Text>
-        <PressableScale onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => notLiveYet()} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <View style={s.tabs}>
@@ -64,6 +83,13 @@ function MediaKitEditorScreenContent() {
         </PressableScale>
       </View>
 
+      <View style={s.notLiveBanner}>
+        <Ionicons name="construct-outline" size={16} color={palette.amber} />
+        <Text style={s.notLiveText}>
+          Preview only — changes aren't saved yet. Your verified record is on your profile.
+        </Text>
+      </View>
+
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {activeTab === 'blocks' && (
           <View style={{ paddingHorizontal: spacing.lg }}>
@@ -72,11 +98,11 @@ function MediaKitEditorScreenContent() {
             <View style={{ gap: spacing.md, marginTop: spacing.md }}>
               {blocks.map((b, i) => (
                 <View key={b.id} style={s.blockCard}>
-                  <PressableScale onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></PressableScale>
+                  <PressableScale onPress={() => notLiveYet()} style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></PressableScale>
                   <Text style={s.blockName}>{b.type}</Text>
                   <View style={s.blockActions}>
                     {!b.locked && (
-                      <PressableScale onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')}>
+                      <PressableScale onPress={() => notLiveYet()}>
                         <Ionicons name={b.visible ? "eye-outline" : "eye-off-outline"} size={20} color={b.visible ? palette.text : palette.textGhost} />
                       </PressableScale>
                     )}
@@ -86,7 +112,7 @@ function MediaKitEditorScreenContent() {
               ))}
             </View>
 
-            <PressableScale onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.addBlockBtn}>
+            <PressableScale onPress={() => notLiveYet()} style={s.addBlockBtn}>
               <Ionicons name="add" size={18} color={palette.primary} />
               <Text style={s.addBlockText}>Add Custom Block</Text>
             </PressableScale>
@@ -97,8 +123,8 @@ function MediaKitEditorScreenContent() {
           <View style={{ paddingHorizontal: spacing.lg }}>
             <Text style={s.sectionTitle}>Color Palette</Text>
             <View style={s.colorGrid}>
-              {['#000000', '#1C1C1E', '#FFFFFF', '#00d4ff', '#a855f7', '#E4405F'].map((c, i) => (
-                <PressableScale onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
+              {[palette.brandInk, palette.surfaceHigh, palette.text, palette.brand, palette.brandStrong, palette.mint].map((c, i) => (
+                <PressableScale onPress={() => notLiveYet()} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
               ))}
             </View>
 
@@ -112,7 +138,7 @@ function MediaKitEditorScreenContent() {
       </ScrollView>
 
       <View style={s.footer}>
-        <PressableScale onPress={() => showToast('success', 'Saved', 'Media kit changes saved.')} style={s.publishBtn}>
+        <PressableScale onPress={() => notLiveYet()} style={s.publishBtn}>
           <Text style={s.publishBtnText}>Publish Changes</Text>
         </PressableScale>
       </View>
@@ -143,6 +169,13 @@ const s = StyleSheet.create({
   colorSwatchActive: { borderWidth: 2, borderColor: '#fff' },
   fontSelector: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: palette.surfaceRaised, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border },
   fontName: { fontSize: 15, color: palette.text },
+  notLiveBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    marginHorizontal: spacing.lg, marginBottom: spacing.sm, padding: spacing.md,
+    backgroundColor: alpha(palette.amber, 0.10), borderRadius: radius.lg,
+    borderWidth: 1, borderColor: alpha(palette.amber, 0.22),
+  },
+  notLiveText: { flex: 1, color: palette.textMuted, fontSize: 12, lineHeight: 17 },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: spacing.lg, backgroundColor: palette.bg, borderTopWidth: 1, borderTopColor: palette.border },
   publishBtn: { backgroundColor: palette.primary, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center' },
   publishBtnText: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },

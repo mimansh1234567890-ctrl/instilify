@@ -41,3 +41,85 @@ describe('gradients', () => {
     }
   });
 });
+
+/**
+ * The palette's own contract, checked in numbers.
+ *
+ * This class of defect has landed twice. The repaint from a purple primary to
+ * an orange one changed which text colour works on a brand fill, and 122
+ * labels stayed white on orange at 2.84:1 — below 4.5 and, at that size,
+ * below 3. A later pass found five more: an unread pill, a bell badge on
+ * `danger`, and three security buttons whose white sat on `blue` at 3.68:1.
+ *
+ * Both times the ratio was never computed, only judged by eye on a screen
+ * where orange looks dark. So the ratios live here now: any future repaint
+ * that breaks a pairing fails before it reaches a screen.
+ */
+describe('contrast', () => {
+  const channel = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+
+  const luminance = (hex: string) => {
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+
+  const ratio = (fg: string, bg: string) => {
+    const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  it('computes a ratio the way WCAG does', () => {
+    // The two anchors of the scale, so a broken formula cannot pass silently.
+    expect(ratio('#000000', '#ffffff')).toBeCloseTo(21, 1);
+    expect(ratio('#777777', '#777777')).toBeCloseTo(1, 5);
+  });
+
+  it('puts readable body text on every surface', () => {
+    for (const surface of [palette.bg, palette.surface, palette.surfaceRaised, palette.surfaceHigh]) {
+      expect(ratio(palette.text, surface)).toBeGreaterThanOrEqual(4.5);
+      // Muted text is still text someone has to read.
+      expect(ratio(palette.textMuted, surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps secondary text above the large-text floor', () => {
+    // textDim and below are used for labels and hints, not body copy, so 3:1
+    // is the bar — but they must not fall under it.
+    for (const surface of [palette.bg, palette.surface, palette.surfaceRaised]) {
+      expect(ratio(palette.textDim, surface)).toBeGreaterThanOrEqual(3);
+      expect(ratio(palette.textFaint, surface)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('reads on a brand fill with the ink meant for it', () => {
+    expect(ratio(palette.onPrimary, palette.brand)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(palette.onPrimary, palette.primary)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('does not let white pass as a label on a brand fill', () => {
+    // The exact mistake, pinned: if a future palette makes this true, white
+    // labels become correct and this test should be the thing that says so.
+    expect(ratio('#ffffff', palette.brand)).toBeLessThan(4.5);
+  });
+
+  it('reads on a danger fill', () => {
+    // The bell badge sits on `danger`. White measured 2.78:1 there.
+    expect(ratio(palette.brandInk, palette.danger)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('gives every gradient a first stop the brand ink reads on', () => {
+    for (const [name, stops] of Object.entries(gradients)) {
+      const first = stops[0];
+      if (typeof first !== 'string' || !first.startsWith('#')) continue;
+      const onInk = ratio(palette.onPrimary, first);
+      const onText = ratio(palette.text, first);
+      // One of the two must work, or the gradient has no legible label colour.
+      expect(Math.max(onInk, onText)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

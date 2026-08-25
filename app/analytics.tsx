@@ -167,7 +167,7 @@ export default function AnalyticsScreen() {
               <View key={`${period}-${i}`} style={s.barCol}>
                 <LinearGradient
                   // Highlight the most recent buckets for the selected period.
-                  colors={i >= data.bars.length - data.live ? gradients.primary : (['#1e1e42', '#252550'] as const)}
+                  colors={i >= data.bars.length - data.live ? gradients.primary : gradients.card}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 0, y: 1 }}
                   style={[s.bar, { height: Math.max(6, (h / peak) * 100) }]}

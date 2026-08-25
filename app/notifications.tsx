@@ -171,7 +171,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  unreadText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  unreadText: { color: palette.onPrimary, fontSize: 11, fontWeight: '800' },
   markAll: { color: palette.primary, fontSize: 13, fontWeight: '600' },
 
   filters: { paddingHorizontal: spacing.xl, paddingBottom: 10, gap: spacing.sm },

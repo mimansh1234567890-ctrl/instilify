@@ -14,6 +14,9 @@ import { useFocusEffect } from 'expo-router';
 
 const { width, height: screenHeight } = Dimensions.get('window');
 
+/** One step warmer than `surfaceHigh`, for the slides that need a third depth. */
+const SLIDE_DEEP = '#3A2419';
+
 function CreatorWrappedScreenContent() {
   const router = useRouter();
   const [slide, setSlide] = useState(0);
@@ -54,7 +57,7 @@ function CreatorWrappedScreenContent() {
     const earned = fromMinor(Number(data.totalEarnings ?? 0));
     const out: any[] = [
       {
-        bg: ['#14100E', '#221B17'] as [string, string],
+        bg: [palette.bg, palette.surfaceRaised] as [string, string],
         title: `Your ${year}`,
         subtitle: 'WRAPPED',
         content: 'Everything you did on Instilify this year.',
@@ -63,7 +66,7 @@ function CreatorWrappedScreenContent() {
     ];
 
     if (earned > 0) out.push({
-      bg: ['#221B17', '#3A2419'] as [string, string],
+      bg: [palette.surfaceRaised, SLIDE_DEEP] as [string, string],
       title: moneyShort(earned),
       subtitle: 'RELEASED FROM ESCROW',
       content: `Across ${data.dealsCompleted} completed ${data.dealsCompleted === 1 ? 'deal' : 'deals'}.`,
@@ -71,7 +74,7 @@ function CreatorWrappedScreenContent() {
     });
 
     if (data.applicationsSubmitted > 0) out.push({
-      bg: ['#14100E', '#2A211C'] as [string, string],
+      bg: [palette.bg, palette.surfaceHigh] as [string, string],
       title: String(data.applicationsSubmitted),
       subtitle: data.applicationsSubmitted === 1 ? 'CAMPAIGN APPLIED TO' : 'CAMPAIGNS APPLIED TO',
       content: `${data.dealsCompleted} of them finished.`,
@@ -79,7 +82,7 @@ function CreatorWrappedScreenContent() {
     });
 
     if (data.contentCreated > 0) out.push({
-      bg: ['#1C1714', '#3A2419'] as [string, string],
+      bg: [palette.surface, SLIDE_DEEP] as [string, string],
       title: String(data.contentCreated),
       subtitle: data.contentCreated === 1 ? 'PIECE OF CONTENT' : 'PIECES OF CONTENT',
       content: `${data.milestonesDelivered} ${data.milestonesDelivered === 1 ? 'milestone' : 'milestones'} delivered.`,
@@ -87,7 +90,7 @@ function CreatorWrappedScreenContent() {
     });
 
     if (data.totalReviews > 0) out.push({
-      bg: ['#221B17', '#2A211C'] as [string, string],
+      bg: [palette.surfaceRaised, palette.surfaceHigh] as [string, string],
       title: `${data.avgRating}★`,
       subtitle: 'AVERAGE RATING',
       content: `From ${data.totalReviews} ${data.totalReviews === 1 ? 'review' : 'reviews'}.`,
@@ -95,7 +98,7 @@ function CreatorWrappedScreenContent() {
     });
 
     if (data.topNiches?.length) out.push({
-      bg: ['#14100E', '#3A2419'] as [string, string],
+      bg: [palette.bg, SLIDE_DEEP] as [string, string],
       title: data.topNiches[0]?.niche ?? data.topNiches[0],
       subtitle: 'YOUR TOP NICHE',
       content: data.topPlatforms?.length

@@ -141,8 +141,8 @@ export default function CreatorPerformanceScreen() {
             <Text style={s.sectionTitle}>Connected Platforms</Text>
             {d.platformBreakdown.map((p) => (
               <View key={p.platform} style={s.platformRow}>
-                <View style={[s.platformIconBg, { backgroundColor: alpha(PLATFORM_COLORS[p.platform] || '#888', 0.12) }]}>
-                  <Ionicons name={(PLATFORM_ICONS[p.platform] || 'globe') as any} size={20} color={PLATFORM_COLORS[p.platform] || '#888'} />
+                <View style={[s.platformIconBg, { backgroundColor: alpha(PLATFORM_COLORS[p.platform] || palette.textDim, 0.12) }]}>
+                  <Ionicons name={(PLATFORM_ICONS[p.platform] || 'globe') as any} size={20} color={PLATFORM_COLORS[p.platform] || palette.textDim} />
                 </View>
                 <View style={s.platformInfo}>
                   <Text style={s.platformName}>{p.platform}</Text>

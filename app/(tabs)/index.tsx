@@ -245,7 +245,7 @@ export default function HomeScreen() {
               style={s.avatarBtn}
               onPress={() => router.navigate('/(tabs)/profile')}
               activeOpacity={0.8}>
-              <LinearGradient colors={gradients.sunset} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarGrad}>
+              <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarGrad}>
                 <Text style={s.avatarText}>{initials(name)}</Text>
               </LinearGradient>
             </TouchableOpacity>
@@ -381,7 +381,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: spacing.xs, borderWidth: 2, borderColor: palette.bg,
   },
-  bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
+  bellBadgeText: { color: palette.brandInk, fontSize: 9, fontWeight: '800' },
   avatarBtn: {},
   avatarGrad: { width: 46, height: 46, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },

@@ -165,8 +165,8 @@ export default function ConnectSocialsScreen() {
 
                     return (
                       <View key={account.id} style={[s.platformCard, expired ? s.platformCardExpired : s.platformCardConnected]}>
-                        <View style={[s.platformIcon, { backgroundColor: alpha(meta?.color || '#888', 0.12) }]}>
-                          <Ionicons name={(meta?.icon || 'globe') as any} size={20} color={meta?.color || '#888'} />
+                        <View style={[s.platformIcon, { backgroundColor: alpha(meta?.color || palette.textDim, 0.12) }]}>
+                          <Ionicons name={(meta?.icon || 'globe') as any} size={20} color={meta?.color || palette.textDim} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={s.platformName}>{meta?.name || account.platform}</Text>

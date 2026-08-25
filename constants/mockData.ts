@@ -94,7 +94,7 @@ export const creators: Creator[] = [
   { id: '2', name: 'Alex Rivera', handle: '@alexrivera', followers: '890K', engagement: '6.2%', rate: '₹1.2K', niche: 'Tech', category: '🎙️ Podcast', colors: gradients.mint, verified: true },
   { id: '3', name: 'Priya Sharma', handle: '@priyastyle', followers: '1.8M', engagement: '5.1%', rate: '₹3K', niche: 'Fashion', category: '📸 Photo', colors: gradients.blush, verified: false },
   { id: '4', name: 'Marcus Johnson', handle: '@marcusfits', followers: '560K', engagement: '7.8%', rate: '₹800', niche: 'Fitness', category: '🎬 Video', colors: gradients.gold, verified: true },
-  { id: '5', name: 'Yuki Tanaka', handle: '@yukieats', followers: '1.2M', engagement: '5.5%', rate: '₹1.8K', niche: 'Food', category: '✍️ Blog', colors: gradients.sunset, verified: false },
+  { id: '5', name: 'Yuki Tanaka', handle: '@yukieats', followers: '1.2M', engagement: '5.5%', rate: '₹1.8K', niche: 'Food', category: '✍️ Blog', colors: gradients.brand, verified: false },
   { id: '6', name: 'David Kim', handle: '@davidfilms', followers: '3.1M', engagement: '3.9%', rate: '₹5K', niche: 'Film', category: '🎮 Gaming', colors: gradients.ocean, verified: true },
 ];
 

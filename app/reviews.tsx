@@ -76,7 +76,7 @@ function ReviewsScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Rating Summary */}
         <View style={s.ratingCard}>
-          <LinearGradient colors={['#1a1a3e', '#2d1b69']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ratingGrad}>
+          <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ratingGrad}>
             <Text style={s.ratingBig}>{avgRating}</Text>
             <View style={s.starsRow}>{renderStars(Math.round(parseFloat(avgRating)))}</View>
             <Text style={s.ratingCount}>{reviews.length} reviews</Text>

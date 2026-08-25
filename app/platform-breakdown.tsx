@@ -60,7 +60,7 @@ function PlatformBreakdownScreenContent() {
         <View style={s.shareRow}>
           {platforms.map((p: any, i: number) => {
             const flex = parseInt((p.followers || '').replace('M', '000').replace('K', '')) || 1;
-            return <View key={i} style={[s.shareSegment, { backgroundColor: p.color || '#ccc', flex }]} />;
+            return <View key={i} style={[s.shareSegment, { backgroundColor: p.color || palette.textGhost, flex }]} />;
           })}
         </View>
 

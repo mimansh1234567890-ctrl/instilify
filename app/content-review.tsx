@@ -118,7 +118,7 @@ function ContentReviewScreenBody() {
                         <Text style={s.reviseBtnText}>Request Changes</Text>
                       </PressableScale>
                       <PressableScale onPress={() => handleAction('approve')} style={{ flex: 1, borderRadius: radius.md, overflow: 'hidden' }}>
-                        <LinearGradient colors={[palette.mint, '#00b894']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.approveBtn}>
+                        <LinearGradient colors={gradients.mint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.approveBtn}>
                           <Ionicons name="checkmark" size={14} color="#fff" />
                           <Text style={s.approveBtnText}>Approve</Text>
                         </LinearGradient>

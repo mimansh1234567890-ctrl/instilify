@@ -84,7 +84,12 @@ export const gradients = {
   primary: ['#F2762E', '#F79553'] as const,
   /** The mark's own two colours, in its own order. */
   brand: ['#F2762E', '#E0402F'] as const,
-  sunset: ['#E0402F', '#F2762E'] as const,
+  /* `sunset` lived here: ['#E0402F', '#F2762E'], `brand` reversed. It led with
+     brandStrong, where the brand ink measures 4.45:1 and white 4.25:1 —
+     neither reaching 4.5, so a label on it could only ever be large text. Its
+     one consumer was a 46px avatar carrying 16px bold initials. Removed
+     rather than kept as a duplicate whose only distinguishing property was
+     that it had no legible label colour. */
   mint: ['#30e8bd', '#22d3ee'] as const,
   blush: ['#f0a8d0', '#fca5a5'] as const,
   gold: ['#ffb347', '#fcd34d'] as const,

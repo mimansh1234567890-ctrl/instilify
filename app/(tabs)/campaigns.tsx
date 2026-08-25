@@ -25,7 +25,7 @@ const statusStyle: Record<CampaignStatus, { bg: string; text: string }> = {
 
 export default function CampaignsScreen() {
   const router = useRouter();
-  const { campaigns } = useCampaigns();
+  const { campaigns, source } = useCampaigns();
   const { canRunCampaigns } = useRole();
   const [active, setActive] = useState<string>('All');
   const [query, setQuery] = useState('');
@@ -63,6 +63,17 @@ export default function CampaignsScreen() {
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
           </PressableScale>
         </>
+      )}
+
+      {/* The wallet already marks its seed balance when the API did not
+          answer. This tab renders the seed campaign list off the same flag and
+          said nothing, so an offline creator was reading four campaigns that
+          do not exist as though they were live listings. */}
+      {source === 'offline' && (
+        <View style={s.offlineRow}>
+          <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
+          <Text style={s.offlineText}>Couldn't reach the server — these are sample campaigns.</Text>
+        </View>
       )}
 
       {/* Search */}
@@ -196,6 +207,13 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.primary, 0.08),
   },
   mineText: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
+  offlineRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    marginHorizontal: spacing.lg, marginBottom: spacing.sm,
+  },
+  demoTag: { backgroundColor: alpha(palette.amber, 0.14), borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  demoTagText: { color: palette.amber, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
+  offlineText: { flex: 1, color: palette.textDim, fontSize: 11 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',

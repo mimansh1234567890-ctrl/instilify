@@ -66,7 +66,15 @@ export default function RegisterScreen() {
   };
 
   const passwordScore = PASSWORD_RULES.filter(r => r.test(form.password)).length;
-  const strengthColor = passwordScore === 0 ? palette.border : passwordScore <= 1 ? palette.danger : passwordScore <= 2 ? palette.amber : passwordScore <= 3 ? '#30e8bd' : '#30e8bd';
+  /* Both of the top two branches were the same hex, so "Good" and "Strong"
+     rendered in one colour — the meter had four labels and three states. The
+     hex was palette.mint written out. */
+  const strengthColor =
+    passwordScore === 0 ? palette.border
+    : passwordScore <= 1 ? palette.danger
+    : passwordScore <= 2 ? palette.amber
+    : passwordScore <= 3 ? palette.brand
+    : palette.mint;
   const strengthLabel = passwordScore === 0 ? '' : passwordScore <= 1 ? 'Weak' : passwordScore <= 2 ? 'Fair' : passwordScore <= 3 ? 'Good' : 'Strong';
 
   const handleRegister = async () => {

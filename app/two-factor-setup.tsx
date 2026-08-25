@@ -397,14 +397,14 @@ const s = StyleSheet.create({
   button: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: palette.blue,
+    backgroundColor: palette.brand,
     borderRadius: radius.md,
     paddingVertical: 15,
     alignItems: 'center',
     marginTop: spacing.lg,
   },
   buttonBusy: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  buttonText: { color: palette.onPrimary, fontSize: 15, fontWeight: '600' },
   secondary: {
     flexDirection: 'row',
     alignItems: 'center',
