@@ -115,11 +115,6 @@ const s = StyleSheet.create({
   statText: { fontSize: 11, color: palette.textDim },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function OutreachTemplatesScreen() {
   return (
           <OutreachTemplatesScreenContent />

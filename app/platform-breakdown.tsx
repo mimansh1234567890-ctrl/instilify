@@ -126,10 +126,6 @@ const s = StyleSheet.create({
   platStatLabel: { fontSize: 10, color: palette.textGhost, marginTop: spacing.xs, textTransform: 'uppercase' },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function PlatformBreakdownScreen() {
   return (
           <PlatformBreakdownScreenContent />

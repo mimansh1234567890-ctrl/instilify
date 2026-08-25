@@ -213,10 +213,6 @@ const s = StyleSheet.create({
   submitBtnText: { fontSize: 13, fontWeight: '700', color: palette.onPrimary },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function MilestonesScreen() {
   return (
           <MilestonesScreenContent />

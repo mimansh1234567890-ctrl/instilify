@@ -140,11 +140,6 @@ const s = StyleSheet.create({
   overviewValue: { fontSize: 18, fontWeight: '800', marginTop: spacing.xs },
 });
 
-/**
- * Gated: this feature has no server behind it, so it is switched off rather
- * than rendering numbers that would not be real. See `lib/features.ts`.
- */
-
 export default function TaxCenterScreen() {
   return (
           <TaxCenterScreenContent />

@@ -214,11 +214,6 @@ const s = StyleSheet.create({
   slideCounter: { fontSize: 12, color: 'rgba(255,255,255,0.4)', fontWeight: '600' },
 });
 
-/**
- * Gated: this feature has no server behind it, so it is switched off rather
- * than rendering numbers that would not be real. See `lib/features.ts`.
- */
-
 export default function CreatorWrappedScreen() {
   return (
           <CreatorWrappedScreenContent />

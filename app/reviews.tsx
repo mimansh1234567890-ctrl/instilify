@@ -196,10 +196,6 @@ const s = StyleSheet.create({
   helpfulText: { fontSize: 11, color: palette.textDim },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function ReviewsScreen() {
   return (
           <ReviewsScreenContent />

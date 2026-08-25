@@ -170,10 +170,6 @@ const s = StyleSheet.create({
   probBarFill: { height: 4, borderRadius: 2 },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function DealTrackerScreen() {
   return (
           <DealTrackerScreenContent />

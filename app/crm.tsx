@@ -285,9 +285,6 @@ const s = StyleSheet.create({
   emptyText: { fontSize: 14, color: palette.textGhost, marginTop: spacing.md },
 });
 
-/**
- * Gated: mock CRM data. `saved-creators` is the real one.
- */
 export default function CRMScreen() {
   return (
     <CRMScreenContent />

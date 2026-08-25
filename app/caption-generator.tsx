@@ -157,11 +157,6 @@ const s = StyleSheet.create({
   metaText: { fontSize: 10, color: palette.textGhost },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function CaptionGeneratorScreen() {
   return (
           <CaptionGeneratorScreenContent />

@@ -9,10 +9,16 @@ import { disabledFeatures, FEATURE_REASONS, isEnabled } from '../features';
  * a record of why each thing was withheld, and a record that has drifted is
  * worse than none, because it is still believed.
  *
- * `organizations` had drifted. It was false because nothing could create an
- * organisation, so every team endpoint answered 400 to everybody. That stopped
- * being true when POST /organizations shipped, and the entry still said
- * otherwise.
+ * This file was part of how it drifted. It asserted that `ai`, `aiAssistant`,
+ * `socialAnalytics` and `hashtagResearch` were off "because they have no
+ * server behind them", and by then all four did: POST /chat/ai,
+ * ai-assistant.service.ts, GET /discover/hashtags/:hashtag, and
+ * SocialSyncService writing the snapshots the growth endpoint reads. Pinning a
+ * claim keeps it from drifting quietly; it does not keep it true, and the
+ * assertion has to move when the codebase is what moved.
+ *
+ * So the checks below test the record's internal honesty — that a reason never
+ * contradicts its flag — rather than freezing any particular flag.
  */
 describe('feature record', () => {
   it('gives every feature a reason, enabled or not', () => {
@@ -26,11 +32,19 @@ describe('feature record', () => {
   it('does not describe an enabled feature as impossible', () => {
     for (const feature of Object.keys(FEATURE_REASONS) as (keyof typeof FEATURE_REASONS)[]) {
       if (!isEnabled(feature)) continue;
-      // The failure this catches: a feature ships and its reason still says the
-      // backend does not exist.
-      expect(FEATURE_REASONS[feature]).not.toMatch(
+      // The failure this catches: a feature ships and its reason still opens by
+      // saying the backend does not exist. Reasons that mention an absence
+      // later — as history, or as a caveat about data — read fine.
+      expect(FEATURE_REASONS[feature].slice(0, 40)).not.toMatch(
         /no (server|backend|ai|data source)|is not connected|not ingested|never wired/i,
       );
+    }
+  });
+
+  it('opens an available feature by saying so', () => {
+    for (const feature of Object.keys(FEATURE_REASONS) as (keyof typeof FEATURE_REASONS)[]) {
+      if (!isEnabled(feature)) continue;
+      expect(FEATURE_REASONS[feature]).toMatch(/^(Available|Ingestion is built)/);
     }
   });
 
@@ -39,11 +53,12 @@ describe('feature record', () => {
     expect(disabledFeatures()).not.toContain('organizations');
   });
 
-  it('still withholds everything that has no server behind it', () => {
-    // These are the ones whose reasons are load-bearing: turning any of them on
-    // would put invented output in front of somebody.
-    for (const feature of ['ai', 'aiAssistant', 'socialAnalytics', 'hashtagResearch'] as const) {
-      expect(isEnabled(feature)).toBe(false);
-    }
+  it('still withholds subscriptions, the one with no server', () => {
+    // Nothing in server/src touches the Subscription model, and the two routes
+    // the client used to call for it did not exist — see
+    // server/src/common/api-client-routes.spec.ts.
+    expect(isEnabled('subscriptions')).toBe(false);
+    expect(disabledFeatures()).toContain('subscriptions');
+    expect(FEATURE_REASONS.subscriptions).toMatch(/no paid plans/i);
   });
 });

@@ -324,10 +324,6 @@ const s = StyleSheet.create({
   sendBtnGrad: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
 
-/**
- * Gated: no backend behind it. See `lib/features.ts`.
- */
-
 export default function AIAssistantScreen() {
   return (
           <AIAssistantScreenContent />

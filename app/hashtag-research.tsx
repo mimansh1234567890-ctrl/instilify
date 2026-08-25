@@ -122,11 +122,6 @@ const s = StyleSheet.create({
   copyBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
 });
 
-/**
- * Gated: this feature has no server behind it, so it is switched off rather
- * than rendering numbers that would not be real. See `lib/features.ts`.
- */
-
 export default function HashtagResearchScreen() {
   return (
           <HashtagResearchScreenContent />

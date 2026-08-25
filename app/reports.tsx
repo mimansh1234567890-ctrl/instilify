@@ -230,11 +230,6 @@ const s = StyleSheet.create({
   reportSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function ReportsScreen() {
   return (
           <ReportsScreenContent />

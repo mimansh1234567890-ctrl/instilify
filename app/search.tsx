@@ -41,13 +41,16 @@ const typeLabels: Record<string, string> = {
 
 export default function SearchScreen() {
   /**
-   * Gated, because every result below is invented.
+   * Searches through `/search`, and returns an empty list for an empty result.
    *
-   * This shipped live with no network request behind it, listing campaigns and
+   * This once shipped with no network request behind it, listing campaigns and
    * companies that do not exist alongside rupee amounts that were never paid.
    * Real brand names attached to fabricated commercial activity is the most
    * damaging thing a trust platform can display, and it was doing it on a
    * screen any user could open.
+   *
+   * The note left in its place said the screen was gated. Nothing gated it —
+   * the export returned the body either way — and the search was live by then.
    */
   return (
     <SearchScreenBody />

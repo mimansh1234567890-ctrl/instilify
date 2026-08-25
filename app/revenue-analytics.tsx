@@ -185,10 +185,6 @@ const s = StyleSheet.create({
   streamPct: { fontSize: 11, fontWeight: '700', color: palette.textGhost, width: 32, textAlign: 'right' },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function RevenueAnalyticsScreen() {
   return (
           <RevenueAnalyticsScreenContent />

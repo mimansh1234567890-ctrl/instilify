@@ -129,11 +129,6 @@ const s = StyleSheet.create({
   segLastUsed: { fontSize: 10, color: palette.textGhost },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function TagsSegmentsScreen() {
   return (
           <TagsSegmentsScreenContent />

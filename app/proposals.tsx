@@ -224,10 +224,6 @@ const s = StyleSheet.create({
   actionBtnText: { fontSize: 12, fontWeight: '700' },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function ProposalsScreen() {
   return (
           <ProposalsScreenContent />

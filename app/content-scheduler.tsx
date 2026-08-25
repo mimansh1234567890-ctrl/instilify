@@ -125,11 +125,6 @@ const s = StyleSheet.create({
   brandText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function ContentSchedulerScreen() {
   return (
           <ContentSchedulerScreenContent />

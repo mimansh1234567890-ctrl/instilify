@@ -243,10 +243,6 @@ const s = StyleSheet.create({
   uploadSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 
-/**
- * Gated: no backend behind it. See `lib/features.ts`.
- */
-
 export default function DocumentsScreen() {
   return (
           <DocumentsScreenContent />

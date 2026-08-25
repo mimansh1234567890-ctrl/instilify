@@ -136,15 +136,18 @@ export default function ContractsScreen() {
         </PressableScale>
         <Text style={s.headerTitle}>Contracts</Text>
         {/**
-          * No add button, because drafting is not built.
+          * Drafting is built, so the button is here.
           *
-          * This routed to `contract-create`, which is FeatureGated off and
-          * saves nothing — so a live list of real contracts carried a
-          * prominent + that could only ever explain itself. An affordance that
-          * exists to apologise is worse than no affordance: the list is honest
-          * without it, and the button comes back with the flow that fills it.
+          * It was removed on the grounds that `contract-create` was
+          * FeatureGated off and saved nothing. That screen calls
+          * `createContract` and `sendContract`, both of which are live, and
+          * nothing gates it — the empty state has been routing to it all
+          * along. So a creator with no contracts could draft one and a
+          * creator with any contracts could not.
           */}
-        <View style={s.addBtn} />
+        <PressableScale onPress={() => router.push('/contract-create')} style={s.addBtn} hitSlop={8}>
+          <Ionicons name="add" size={22} color={palette.text} />
+        </PressableScale>
       </View>
 
       {/* Search */}
@@ -222,7 +225,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
-  addBtn: {},
+  addBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   addBtnGrad: {
     width: 36, height: 36, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center',

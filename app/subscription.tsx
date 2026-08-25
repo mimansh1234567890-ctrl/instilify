@@ -118,11 +118,6 @@ const s = StyleSheet.create({
   noteText: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 18 },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function SubscriptionScreen() {
   return (
           <SubscriptionScreenContent />

@@ -156,10 +156,6 @@ const s = StyleSheet.create({
   emptyText: { fontSize: 14, color: palette.textGhost },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function SavedScreen() {
   return (
           <SavedScreenContent />

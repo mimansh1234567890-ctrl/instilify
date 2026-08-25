@@ -127,11 +127,6 @@ const s = StyleSheet.create({
   actionText: { fontSize: 10, fontWeight: '600', color: palette.primary },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function FollowUpQueueScreen() {
   return (
           <FollowUpQueueScreenContent />

@@ -138,10 +138,6 @@ const s = StyleSheet.create({
   engagementValue: { fontSize: 14, fontWeight: '800', color: palette.primary },
 });
 
-/**
- * Gated: this screen renders invented figures. See `lib/features.ts`.
- */
-
 export default function ContentPerformanceScreen() {
   return (
           <ContentPerformanceScreenContent />

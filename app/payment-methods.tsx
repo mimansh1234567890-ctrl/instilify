@@ -145,11 +145,6 @@ const s = StyleSheet.create({
   securityText: { fontSize: 10, color: palette.textGhost, textAlign: 'center' },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function PaymentMethodsScreen() {
   return (
           <PaymentMethodsScreenContent />

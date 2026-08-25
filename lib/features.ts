@@ -1,20 +1,27 @@
 /**
- * What actually ships.
- *
- * A feature turns on when its backend exists and is tested. Not before.
+ * What was withheld, and why — kept as a record, read by nothing.
  *
  * ── The state of this file ─────────────────────────────────────────────
  *
- * No screen reads it any more: every FeatureGate was removed once the
- * endpoints behind those screens were shown to answer. What remains is a
- * record of why each thing was withheld, which is worth keeping — the
- * reasons are the argument, and they are the part that would otherwise be
- * relearned the hard way.
+ * No screen reads it. Every `FeatureGate` was removed once the endpoints
+ * behind those screens were shown to answer, and `components/FeatureGate.tsx`
+ * now has no consumers either. What remains is the reasoning, which is worth
+ * keeping: the reasons are the argument, and they are the part that would
+ * otherwise be relearned the hard way.
  *
- * It stays honest only if entries are corrected when they stop being true.
- * `organizations` was false because nothing could create one; that is no
- * longer the case, and leaving it would have made this file a description of
- * a product that no longer exists.
+ * It stays honest only if entries are corrected when they stop being true,
+ * and six of the eight had stopped. `ai` and `aiAssistant` said no AI backend
+ * existed while `POST /chat/ai` and `server/src/chat/ai-assistant.service.ts`
+ * were both live; `hashtagResearch` said the data source was not connected
+ * while `GET /discover/hashtags/:hashtag` answered; `socialAnalytics` said
+ * nothing was ingested while `SocialSyncService` was writing snapshots that
+ * the growth endpoint reads; `creatorWrapped` and `dealTracker` were behind
+ * working endpoints too.
+ *
+ * The drift was not an oversight — features.test.ts asserted four of those
+ * were off, on the same premise, and so locked the record to a state the
+ * codebase had left. A test that pins a claim has to be revisited when the
+ * claim is what changed.
  */
 
 export type Feature =
@@ -28,35 +35,43 @@ export type Feature =
   | 'subscriptions';
 
 /**
- * Everything here is off because none of it has a server behind it.
- * Verified with `npm run verify:screens` and curl — these endpoints return 404.
+ * Availability as of the last time each was checked against the server.
+ *
+ * "Available" here means the endpoint exists and answers — not that the
+ * feature is good, and not that it has data. `socialAnalytics` is the clearest
+ * case of the difference: the ingestion is built and scheduled, and it returns
+ * nothing at all until a creator has connected an account through OAuth,
+ * which needs platform app credentials this deployment may not have.
  */
 const ENABLED: Record<Feature, boolean> = {
-  ai: false,
-  aiAssistant: false,
-  creatorWrapped: false,
-  dealTracker: false,
-  hashtagResearch: false,
-  // Organisations can be created now, and everything behind them — team
-  // membership, roles, the agency views — is wired and tested.
+  ai: true,
+  aiAssistant: true,
+  creatorWrapped: true,
+  dealTracker: true,
+  hashtagResearch: true,
   organizations: true,
-  socialAnalytics: false,
+  socialAnalytics: true,
+  // The only one still genuinely absent. Nothing in the server touches the
+  // Subscription model, and no route answers on /account/subscription.
   subscriptions: false,
 };
 
-/** Why each one is off, shown to the user rather than hidden in a comment. */
+/** Why each one stands where it does. */
 export const FEATURE_REASONS: Record<Feature, string> = {
-  ai: 'No AI backend exists. Rather than generate plausible-looking output, this is off.',
+  ai: 'Available. Caption and contract drafting run against a live model endpoint; results are suggestions and are not checked by anything.',
   aiAssistant:
-    'There is no AI behind this. It would produce convincing text with nothing checking it, on a platform where a wrong number costs somebody money.',
-  creatorWrapped: 'This needs a full year of real activity to summarise.',
-  dealTracker: 'Your live deals are on the campaign screen; this duplicate was never wired up.',
-  hashtagResearch: 'This needs a social data source that is not connected.',
+    'Available through POST /chat/ai. It was withheld because it would produce convincing text with nothing checking it, on a platform where a wrong number costs somebody money — that caution still applies to what it says.',
+  creatorWrapped:
+    'Available. Built from the counts the year actually produced, and shows nothing for a year with no completed deals.',
+  dealTracker:
+    'Available through /crm/deals. It duplicates what the campaign screen shows, which is why it was withheld rather than because it was broken.',
+  hashtagResearch: 'Available through GET /discover/hashtags/:hashtag.',
   organizations:
     'Available. Left in this list so the reason is on record: it was off because nothing could create an organisation, so every team endpoint answered 400 to everybody.',
-  socialAnalytics: 'Social platform data is not ingested yet.',
+  socialAnalytics:
+    'Ingestion is built and scheduled — SocialSyncService writes the snapshots the growth endpoint reads. It shows nothing until an account is connected, and connecting needs platform app credentials.',
   subscriptions:
-    'There are no paid plans. Instilify takes a percentage of completed deals, and nothing else.',
+    'There are no paid plans. Nothing in the server touches the Subscription model, and the platform takes a percentage of completed deals instead.',
 };
 
 export function isEnabled(feature: Feature): boolean {

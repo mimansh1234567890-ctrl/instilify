@@ -215,11 +215,6 @@ const s = StyleSheet.create({
   uploadCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function ContentLibraryScreen() {
   return (
           <ContentLibraryScreenContent />

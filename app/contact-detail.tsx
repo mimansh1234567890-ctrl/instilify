@@ -187,11 +187,6 @@ const s = StyleSheet.create({
   histTime: { fontSize: 9, color: palette.textGhost, marginTop: spacing.xs },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function ContactDetailScreen() {
   return (
           <ContactDetailScreenContent />

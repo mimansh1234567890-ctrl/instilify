@@ -12,17 +12,18 @@ import { showToast } from '@/components/Toast';
 
 export default function AuditLogsScreen() {
   /**
-   * Gated, because every entry below is invented.
+   * Reads `/audit-logs`, and shows nothing when there is nothing.
    *
-   * This shipped live listing sign-ins with IP addresses, device names, cities
+   * This once shipped listing sign-ins with IP addresses, device names, cities
    * and a payment-method change naming a bank and the last four digits of an
    * account — none of it from any request. A fabricated security log is
    * uniquely harmful: a user reading it cannot tell that their account has
    * *not* been reviewed, and would have no reason to look for a real breach.
    *
-   * `AuditLog` exists server-side and records money and deal events, but
-   * nothing exposes a user-facing session history, so this cannot be made real
-   * by wiring it up.
+   * The comment that replaced those entries said the screen was gated. It was
+   * not: the export rendered the body unconditionally, and by then the
+   * endpoint existed and was being called. Keeping the history is worth it;
+   * keeping the false present tense was not.
    */
   return (
     <AuditLogsScreenBody />

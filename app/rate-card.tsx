@@ -214,11 +214,6 @@ const s = StyleSheet.create({
   noteText: { flex: 1, fontSize: 11, color: palette.textDim, lineHeight: 16 },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function RateCardScreen() {
   return (
           <RateCardScreenContent />

@@ -220,11 +220,6 @@ const s = StyleSheet.create({
   actionBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function ContactsScreen() {
   return (
           <ContactsScreenContent />

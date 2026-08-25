@@ -148,11 +148,6 @@ const s = StyleSheet.create({
   publishBtnText: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
 });
 
-/**
- * Gated: this screen renders invented data and makes no API call at all.
- * See `lib/features.ts`.
- */
-
 export default function MediaKitEditorScreen() {
   return (
           <MediaKitEditorScreenContent />
