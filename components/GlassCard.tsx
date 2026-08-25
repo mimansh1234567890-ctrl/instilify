@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { palette , radius} from '@/constants/theme';
+import { palette , radius, spacing} from '@/constants/theme';
 
 type Props = {
   children: ReactNode;
@@ -26,7 +26,7 @@ const s = StyleSheet.create({
   card: {
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
     borderRadius: radius.xxl,
-    padding: 20,
+    padding: spacing.xl,
     borderWidth: 1,
     borderColor: palette.border,
     overflow: 'hidden',

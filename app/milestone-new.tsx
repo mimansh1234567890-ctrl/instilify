@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 
@@ -105,7 +105,7 @@ export default function NewMilestoneScreen() {
         <View style={s.iconBtn} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 32 }}>
         {remaining !== null && (
           <View style={s.budget}>
             <Text style={s.budgetLabel}>Unallocated budget</Text>
@@ -187,24 +187,24 @@ export default function NewMilestoneScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
 
-  budget: { padding: 14, borderRadius: 14, backgroundColor: alpha(palette.primary, 0.08), marginBottom: 20 },
+  budget: { padding: 14, borderRadius: 14, backgroundColor: alpha(palette.primary, 0.08), marginBottom: spacing.xl },
   budgetLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
   budgetValue: { color: palette.text, fontSize: 22, fontWeight: '800', marginTop: 2 },
-  budgetHint: { color: palette.textGhost, fontSize: 12, marginTop: 4 },
+  budgetHint: { color: palette.textGhost, fontSize: 12, marginTop: spacing.xs },
 
-  label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 20, marginBottom: 8 },
+  label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: spacing.xl, marginBottom: spacing.sm },
   input: { padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, color: palette.text, fontSize: 15 },
   hint: { color: palette.textGhost, fontSize: 12, marginTop: 6, lineHeight: 18 },
   amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: palette.surface },
   currency: { color: palette.textDim, fontSize: 20, fontWeight: '700' },
-  amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: 12 },
+  amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: spacing.md },
 
   empty: { color: palette.textGhost, fontSize: 13, lineHeight: 20 },
-  creator: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: 8 },
+  creator: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: spacing.sm },
   creatorPicked: { backgroundColor: alpha(palette.primary, 0.1) },
   creatorName: { color: palette.text, fontSize: 15, fontWeight: '600' },
   creatorMeta: { color: palette.textDim, fontSize: 12, marginTop: 2 },

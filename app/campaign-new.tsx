@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { type CampaignStatus } from '@/constants/mockData';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useCampaigns, type CampaignDeliverable } from '@/lib/campaigns';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -158,7 +158,7 @@ export default function NewCampaignScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}
+        contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 30 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         {/* A brief a brand can start from.
@@ -166,7 +166,7 @@ export default function NewCampaignScreen() {
             nothing had ever asked for them. */}
         {templates.length > 0 && (
           <Field label="Start from a brief">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
               {templates.map((t) => (
                 <PressableScale
                   key={t.id}
@@ -308,7 +308,7 @@ export default function NewCampaignScreen() {
           </View>
         )}
 
-        <PressableScale onPress={submit} style={{ marginTop: 24 }}>
+        <PressableScale onPress={submit} style={{ marginTop: spacing.xxl }}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.submitBtn}>
             <Ionicons name="rocket-outline" size={19} color="#fff" />
             <Text style={s.submitText}>Create Campaign</Text>
@@ -321,7 +321,7 @@ export default function NewCampaignScreen() {
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View style={{ marginBottom: 16 }}>
+    <View style={{ marginBottom: spacing.lg }}>
       <Text style={s.label}>{label}</Text>
       <View style={s.inputWrap}>{children}</View>
     </View>
@@ -330,8 +330,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const s = StyleSheet.create({
   rebookBanner: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    marginHorizontal: 16, padding: 12, borderRadius: radius.md,
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
+    marginHorizontal: spacing.lg, padding: spacing.md, borderRadius: radius.md,
     backgroundColor: alpha(palette.primary, 0.1),
   },
   rebookText: { flex: 1, color: palette.textMuted, fontSize: 12, lineHeight: 18 },
@@ -340,7 +340,7 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
@@ -348,7 +348,7 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: palette.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
 
-  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
+  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: spacing.sm, letterSpacing: 0.2 },
   inputWrap: {
     backgroundColor: palette.fill,
     borderRadius: radius.lg,
@@ -357,9 +357,9 @@ const s = StyleSheet.create({
     borderColor: palette.border,
   },
   input: { color: palette.text, fontSize: 15, paddingVertical: 14 },
-  row: { flexDirection: 'row', gap: 12 },
+  row: { flexDirection: 'row', gap: spacing.md },
 
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     paddingVertical: 9, paddingHorizontal: 14, borderRadius: radius.pill,
     backgroundColor: alpha(palette.textDim, 0.1),
@@ -367,14 +367,14 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: alpha(palette.primary, 0.18) },
   chipText: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
   chipTextOn: { color: palette.primary },
-  delivRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  addDeliv: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
+  delivRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  addDeliv: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.sm },
   addDelivText: { color: palette.primary, fontSize: 14, fontWeight: '600' },
   statusRow: { flexDirection: 'row', gap: 10 },
   statusChip: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     borderRadius: 14,
     backgroundColor: palette.fill,
     borderWidth: 1,
@@ -390,7 +390,7 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
     borderRadius: radius.md,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 10,
     marginTop: 18,
   },
@@ -400,9 +400,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
   },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

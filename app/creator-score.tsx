@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette } from '@/constants/theme';
+import { alpha, palette , spacing} from '@/constants/theme';
 import { api, Reputation } from '@/lib/api';
 
 /**
@@ -54,7 +54,7 @@ export default function CreatorScoreScreen() {
   }
 
   return (
-    <ScrollView style={s.container} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
+    <ScrollView style={s.container} contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
       <PressableScale onPress={() => router.back()} hitSlop={8} style={s.back} accessibilityLabel="Back">
         <Ionicons name="chevron-back" size={24} color={palette.text} />
       </PressableScale>
@@ -132,24 +132,24 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
   back: { width: 40, height: 40, justifyContent: 'center' },
-  errorText: { color: palette.textMuted, fontSize: 15, marginTop: 20 },
+  errorText: { color: palette.textMuted, fontSize: 15, marginTop: spacing.xl },
 
-  unratedCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, marginTop: 20, gap: 8 },
+  unratedCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, marginTop: spacing.xl, gap: spacing.sm },
   unratedTitle: { color: palette.text, fontSize: 20, fontWeight: '700' },
   unratedBody: { color: palette.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 21 },
   unratedNote: { color: palette.textGhost, fontSize: 12, textAlign: 'center', lineHeight: 18, marginTop: 6 },
 
-  scoreCard: { alignItems: 'center', paddingVertical: 30, borderRadius: 18, backgroundColor: alpha(palette.primary, 0.1), marginTop: 12 },
+  scoreCard: { alignItems: 'center', paddingVertical: 30, borderRadius: 18, backgroundColor: alpha(palette.primary, 0.1), marginTop: spacing.md },
   scoreValue: { color: palette.text, fontSize: 64, fontWeight: '800' },
   scoreLabel: { color: palette.textDim, fontSize: 13, fontWeight: '600', marginTop: 2 },
 
-  sectionTitle: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 28, marginBottom: 12 },
-  factor: { marginBottom: 20 },
+  sectionTitle: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 28, marginBottom: spacing.md },
+  factor: { marginBottom: spacing.xl },
   factorHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   factorTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
   factorValue: { color: palette.text, fontSize: 15, fontWeight: '700' },
   factorMuted: { color: palette.textGhost, fontSize: 12, fontWeight: '500' },
-  track: { height: 6, borderRadius: 3, backgroundColor: palette.fill, marginTop: 8, overflow: 'hidden' },
+  track: { height: 6, borderRadius: 3, backgroundColor: palette.fill, marginTop: spacing.sm, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: palette.primary },
   factorDetail: { color: palette.textMuted, fontSize: 13, marginTop: 6 },
   factorWeight: { color: palette.textGhost, fontSize: 11, marginTop: 2 },

@@ -134,7 +134,7 @@ const s = StyleSheet.create({
   avatarFallback: { backgroundColor: alpha(palette.primary, 0.15), alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { color: palette.primary, fontWeight: '700', fontSize: 16 },
   managedBy: { color: palette.textDim, fontSize: 11, marginTop: 2 },
-  pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
+  pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: spacing.xs },
   pillActive: { backgroundColor: alpha(palette.mint, 0.14) },
   pillWaiting: { backgroundColor: alpha(palette.amber, 0.14) },
   pillText: { fontSize: 10, fontWeight: '700' },
@@ -148,7 +148,7 @@ const s = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: palette.surface, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border },
   cardLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.bg },
-  creatorName: { fontSize: 15, fontWeight: '600', color: palette.text, marginBottom: 4 },
+  creatorName: { fontSize: 15, fontWeight: '600', color: palette.text, marginBottom: spacing.xs },
   creatorNiche: { fontSize: 13, color: palette.textDim },
   
   cardRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

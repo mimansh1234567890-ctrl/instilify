@@ -5,7 +5,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 
@@ -95,7 +95,7 @@ export default function MyApplicationsScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={palette.textDim} />}>
         {error ? (
           <Text style={s.error}>{error}</Text>
@@ -173,24 +173,24 @@ export default function MyApplicationsScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   error: { color: palette.textMuted, fontSize: 15 },
-  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
+  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: spacing.sm },
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
+  emptyBtn: { marginTop: spacing.md, paddingVertical: spacing.md, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
   emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  card: { padding: 16, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: 12 },
+  card: { padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: spacing.md },
   invitedRow: {
     flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
-    paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill,
-    backgroundColor: alpha(palette.primary, 0.12), marginBottom: 8,
+    paddingVertical: spacing.xs, paddingHorizontal: 9, borderRadius: radius.pill,
+    backgroundColor: alpha(palette.primary, 0.12), marginBottom: spacing.sm,
   },
   invitedText: { color: palette.primary, fontSize: 11, fontWeight: '700' },
   title: { color: palette.text, fontSize: 16, fontWeight: '700' },
   status: { fontSize: 12, fontWeight: '600', marginTop: 3 },
-  offer: { color: palette.text, fontSize: 15, fontWeight: '700', marginTop: 8 },
-  agreed: { color: palette.mint, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  offer: { color: palette.text, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
+  agreed: { color: palette.mint, fontSize: 13, fontWeight: '600', marginTop: spacing.xs },
 });

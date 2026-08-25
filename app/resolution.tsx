@@ -344,14 +344,14 @@ const s = StyleSheet.create({
   headerTitle: { color: palette.text, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
   body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
 
-  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: spacing.xl },
+  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
   loadingText: { color: palette.textDim, fontSize: 13 },
   errorText: { color: palette.textMuted, fontSize: 14, textAlign: 'center' },
   retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   retry: { color: palette.primaryLight, fontSize: 14, fontWeight: '600' },
 
   deal: { color: palette.text, fontSize: 21, fontWeight: '700', letterSpacing: -0.4 },
-  dealMeta: { color: palette.textDim, fontSize: 13, marginTop: 4, marginBottom: spacing.lg },
+  dealMeta: { color: palette.textDim, fontSize: 13, marginTop: spacing.xs, marginBottom: spacing.lg },
 
   calm: {
     flexDirection: 'row', gap: 10, alignItems: 'flex-start',
@@ -371,9 +371,9 @@ const s = StyleSheet.create({
   },
   moneyHeadline: {
     color: palette.text, fontSize: 24, fontWeight: '700',
-    letterSpacing: -0.5, marginTop: 8,
+    letterSpacing: -0.5, marginTop: spacing.sm,
   },
-  moneyBody: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 8 },
+  moneyBody: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },
 
   card: {
     backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg,

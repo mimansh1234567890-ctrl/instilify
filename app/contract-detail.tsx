@@ -286,7 +286,7 @@ const s = StyleSheet.create({
   clauseContent: { fontSize: 12, color: palette.textDim, lineHeight: 19, marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
   signatureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   signatureIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  acceptanceNote: { fontSize: 11, color: palette.textDim, marginTop: 12, lineHeight: 16 },
+  acceptanceNote: { fontSize: 11, color: palette.textDim, marginTop: spacing.md, lineHeight: 16 },
   signatureName: { fontSize: 14, fontWeight: '600', color: palette.text },
   signatureDate: { fontSize: 10, color: palette.textDim, marginTop: 2 },
   bottomBar: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: palette.border, backgroundColor: palette.bg },

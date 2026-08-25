@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { proposalPayload, validateProposal } from '@/lib/proposal';
@@ -126,7 +126,7 @@ export default function SendProposalScreen() {
         <View style={s.iconBtn} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 32 }}>
         {campaigns.length === 0 ? (
           <View style={s.emptyCard}>
             <Ionicons name="megaphone-outline" size={28} color={palette.textDim} />
@@ -229,24 +229,24 @@ export default function SendProposalScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
 
-  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
+  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: spacing.sm },
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { marginTop: 12, paddingVertical: 12, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
+  emptyBtn: { marginTop: spacing.md, paddingVertical: spacing.md, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
   emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
-  label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 22, marginBottom: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: 8 },
+  label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginTop: 22, marginBottom: spacing.sm },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: palette.surface, marginBottom: spacing.sm },
   optionPicked: { backgroundColor: alpha(palette.primary, 0.1) },
   optionLabel: { color: palette.text, fontSize: 15, fontWeight: '600' },
   optionHint: { color: palette.textDim, fontSize: 12, marginTop: 1 },
   amountRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: palette.surface },
   currency: { color: palette.textDim, fontSize: 20, fontWeight: '700' },
-  amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: 12 },
+  amountInput: { flex: 1, color: palette.text, fontSize: 24, fontWeight: '700', paddingVertical: spacing.md },
   hint: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 6 },
   messageInput: {
     padding: 14, minHeight: 110, borderRadius: radius.md, backgroundColor: palette.surface,

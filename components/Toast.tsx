@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -123,14 +123,14 @@ const s = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 9999,
-    gap: 8,
+    gap: spacing.sm,
   },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: palette.surface,
     borderRadius: radius.lg,
-    padding: 12,
+    padding: spacing.md,
     paddingLeft: 0,
     overflow: 'hidden',
     borderWidth: 1,
@@ -146,7 +146,7 @@ const s = StyleSheet.create({
     width: 4,
     borderRadius: 2,
     alignSelf: 'stretch',
-    marginRight: 12,
+    marginRight: spacing.md,
     marginLeft: 2,
   },
   toastIcon: {
@@ -160,5 +160,5 @@ const s = StyleSheet.create({
   toastContent: { flex: 1 },
   toastTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
   toastMsg: { color: palette.textFaint, fontSize: 12, marginTop: 2, lineHeight: 16 },
-  toastClose: { padding: 8 },
+  toastClose: { padding: spacing.sm },
 });

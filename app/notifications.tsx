@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, PressableScale, SkeletonCard } from '@/components/motion';
 import { notifFilters, type NotifType, type Notification } from '@/constants/mockData';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
 import { useNotifications } from '@/lib/notifications';
 import { EmptyState } from '@/components/EmptyState';
@@ -157,7 +157,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.xl,
     paddingBottom: 14,
   },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
@@ -174,22 +174,22 @@ const s = StyleSheet.create({
   unreadText: { color: '#fff', fontSize: 11, fontWeight: '800' },
   markAll: { color: palette.primary, fontSize: 13, fontWeight: '600' },
 
-  filters: { paddingHorizontal: 20, paddingBottom: 10, gap: 8 },
+  filters: { paddingHorizontal: spacing.xl, paddingBottom: 10, gap: spacing.sm },
   filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: palette.surface },
   filterActive: { backgroundColor: alpha(palette.primary, 0.15) },
   filterText: { color: palette.textFaint, fontSize: 12, fontWeight: '600' },
   filterTextActive: { color: palette.primarySoft },
 
-  notif: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 16, gap: 14 },
+  notif: { flexDirection: 'row', paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, gap: 14 },
   notifUnread: { backgroundColor: alpha(palette.primary, 0.04) },
   notifIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  notifTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notifTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   notifTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700' },
   unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.primary },
   notifBody: { color: palette.textFaint, fontSize: 13, lineHeight: 19, marginTop: 3 },
   notifTime: { color: palette.textGhost, fontSize: 11, fontWeight: '500', marginTop: 6 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, gap: 6 },
-  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: 8 },
+  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
   emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
 });

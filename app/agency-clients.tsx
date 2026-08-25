@@ -132,7 +132,7 @@ const s = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: 2 },
   cardSub: { fontSize: 13, color: palette.textDim },
   
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.md },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md },
   badgeActive: { backgroundColor: alpha(palette.mint, 0.1) },
   badgePaused: { backgroundColor: alpha(palette.amber, 0.1) },
   badgeText: { fontSize: 10, fontWeight: '700' },
@@ -141,11 +141,11 @@ const s = StyleSheet.create({
   
   cardMetrics: { flexDirection: 'row', padding: spacing.md },
   metric: { flex: 1 },
-  metricLabel: { fontSize: 12, color: palette.textDim, marginBottom: 4 },
+  metricLabel: { fontSize: 12, color: palette.textDim, marginBottom: spacing.xs },
   metricVal: { fontSize: 16, fontWeight: '600', color: palette.text },
   
   cardActions: { padding: spacing.md, paddingTop: 0 },
-  switchBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: alpha(palette.primary, 0.1), paddingVertical: 12, borderRadius: radius.md },
+  switchBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: alpha(palette.primary, 0.1), paddingVertical: spacing.md, borderRadius: radius.md },
   switchBtnText: { color: palette.primary, fontSize: 14, fontWeight: '600' },
 });
 

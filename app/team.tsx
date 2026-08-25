@@ -145,7 +145,7 @@ function TeamScreenContent() {
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />
-          <Text style={{ color: palette.textDim, marginTop: 12, textAlign: 'center', paddingHorizontal: 20 }}>{error}</Text>
+          <Text style={{ color: palette.textDim, marginTop: spacing.md, textAlign: 'center', paddingHorizontal: spacing.xl }}>{error}</Text>
         </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -265,7 +265,7 @@ const s = StyleSheet.create({
   inviteTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: spacing.md },
   inviteInputRow: { flexDirection: 'row', gap: spacing.sm },
   inviteInput: { flex: 1, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: 14, color: '#fff' },
-  inviteBtn: { backgroundColor: '#fff', borderRadius: radius.lg, paddingHorizontal: 20, justifyContent: 'center' },
+  inviteBtn: { backgroundColor: '#fff', borderRadius: radius.lg, paddingHorizontal: spacing.xl, justifyContent: 'center' },
   inviteBtnText: { fontSize: 14, fontWeight: '700', color: palette.primary },
   memberCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   memberLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
@@ -273,8 +273,8 @@ const s = StyleSheet.create({
   memberAvatarText: { fontSize: 16, fontWeight: '700' },
   memberName: { fontSize: 14, fontWeight: '700', color: palette.text },
   memberEmail: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  memberRight: { alignItems: 'flex-end', gap: 4 },
-  roleBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  memberRight: { alignItems: 'flex-end', gap: spacing.xs },
+  roleBadge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   roleBadgeText: { fontSize: 10, fontWeight: '700', textTransform: 'capitalize' },
 });
 

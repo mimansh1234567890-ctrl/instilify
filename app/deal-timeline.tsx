@@ -5,7 +5,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { palette } from '@/constants/theme';
+import { palette , spacing} from '@/constants/theme';
 import { api, TimelineEvent } from '@/lib/api';
 
 /**
@@ -67,7 +67,7 @@ export default function DealTimelineScreen() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 24 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={palette.textDim} />}>
           {data?.scope === 'your-deal' && (
             <Text style={s.scopeNote}>Showing your part of this campaign.</Text>
@@ -99,16 +99,16 @@ export default function DealTimelineScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: 12 },
-  scopeNote: { color: palette.textDim, fontSize: 12, marginBottom: 16 },
+  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: spacing.md },
+  scopeNote: { color: palette.textDim, fontSize: 12, marginBottom: spacing.lg },
   empty: { color: palette.textGhost, fontSize: 14 },
   event: { flexDirection: 'row', gap: 14 },
   rail: { alignItems: 'center', width: 12 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.primary, marginTop: 5 },
-  line: { flex: 1, width: StyleSheet.hairlineWidth, backgroundColor: palette.borderStrong, marginVertical: 4 },
+  line: { flex: 1, width: StyleSheet.hairlineWidth, backgroundColor: palette.borderStrong, marginVertical: spacing.xs },
   body: { flex: 1, paddingBottom: 22 },
   label: { color: palette.text, fontSize: 15, fontWeight: '600' },
   meta: { color: palette.textDim, fontSize: 12, marginTop: 3 },

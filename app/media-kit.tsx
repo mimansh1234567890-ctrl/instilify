@@ -148,7 +148,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceHigh,
   },
   cardTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
-  cardBody: { color: palette.textDim, fontSize: 13, marginTop: 4, lineHeight: 19 },
+  cardBody: { color: palette.textDim, fontSize: 13, marginTop: spacing.xs, lineHeight: 19 },
 
   secondary: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

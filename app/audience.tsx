@@ -73,7 +73,7 @@ function AudienceScreenContent() {
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />
-          <Text style={{ color: palette.textDim, marginTop: 12 }}>{error}</Text>
+          <Text style={{ color: palette.textDim, marginTop: spacing.md }}>{error}</Text>
         </View>
       ) : accounts.length === 0 ? (
         <EmptyState
@@ -144,8 +144,8 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   summaryCard: { marginHorizontal: spacing.lg, padding: spacing.xl, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, borderWidth: 1, borderColor: palette.border, alignItems: 'center', marginBottom: spacing.lg },
   summaryLabel: { fontSize: 12, fontWeight: '600', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8 },
-  summaryValue: { fontSize: 36, fontWeight: '800', color: palette.text, marginTop: 4 },
-  summaryNote: { fontSize: 12, color: palette.textGhost, marginTop: 4 },
+  summaryValue: { fontSize: 36, fontWeight: '800', color: palette.text, marginTop: spacing.xs },
+  summaryNote: { fontSize: 12, color: palette.textGhost, marginTop: spacing.xs },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   platformCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   platformIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

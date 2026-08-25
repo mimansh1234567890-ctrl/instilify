@@ -154,7 +154,7 @@ function DocumentsScreenContent() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.docName}>{doc.name}</Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                  <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs }}>
                     <Text style={s.docMeta}>{type.label}</Text>
                     {doc.date ? <Text style={s.docMeta}>{doc.date}</Text> : null}
                     {doc.size ? <Text style={s.docMeta}>{doc.size}</Text> : null}
@@ -197,12 +197,12 @@ const s = StyleSheet.create({
   },
   statusHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   statusTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
   statusBadgeText: { fontSize: 11, fontWeight: '700' },
   statusBar: { height: 6, backgroundColor: palette.surfaceHigh, borderRadius: 3, marginTop: spacing.md, overflow: 'hidden' },
   statusBarFill: { height: 6, borderRadius: 3 },
   statusStats: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
-  statusStatItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statusStatItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusStatText: { fontSize: 11, color: palette.textDim },
   sectionTitle: {
@@ -216,7 +216,7 @@ const s = StyleSheet.create({
     padding: spacing.md, borderWidth: 1, borderColor: palette.border,
   },
   taxLabel: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
-  taxValue: { fontSize: 15, fontWeight: '800', marginTop: 4 },
+  taxValue: { fontSize: 15, fontWeight: '800', marginTop: spacing.xs },
   filterScroll: { marginBottom: spacing.md },
   filterChip: {
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
@@ -235,12 +235,12 @@ const s = StyleSheet.create({
   docIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   docName: { fontSize: 14, fontWeight: '700', color: palette.text },
   docMeta: { fontSize: 10, color: palette.textGhost },
-  docStatus: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
+  docStatus: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
   docStatusText: { fontSize: 10, fontWeight: '700' },
   uploadCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginTop: spacing.xl },
   uploadGrad: { padding: spacing.xl, alignItems: 'center' },
   uploadTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
-  uploadSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
+  uploadSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 
 /**

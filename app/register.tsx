@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -321,17 +321,17 @@ export default function RegisterScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   orb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xxl, paddingVertical: 40 },
 
   logoWrap: { alignItems: 'center', marginBottom: 30 },
-  logoGrad: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  logoGrad: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg },
   logoText: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
   logoAccent: { color: palette.primary },
-  tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: 4 },
+  tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: spacing.xs },
 
-  card: { backgroundColor: palette.surface, borderRadius: radius.xxl, padding: 24, borderWidth: 1, borderColor: palette.border },
+  card: { backgroundColor: palette.surface, borderRadius: radius.xxl, padding: spacing.xxl, borderWidth: 1, borderColor: palette.border },
 
-  roleToggle: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  roleToggle: { flexDirection: 'row', gap: 10, marginBottom: spacing.xl },
   roleBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingVertical: 14, paddingHorizontal: 14, borderRadius: radius.lg,
@@ -350,32 +350,32 @@ const s = StyleSheet.create({
   },
   googleText: { color: palette.text, fontSize: 15, fontWeight: '600' },
 
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 18, gap: 12 },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 18, gap: spacing.md },
   divLine: { flex: 1, height: 1, backgroundColor: palette.border },
   divText: { color: palette.textGhost, fontSize: 12, fontWeight: '600' },
 
   inputWrap: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
-    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: 12,
+    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: spacing.md,
     borderWidth: 1.5, borderColor: palette.border,
   },
   inputValid: { borderColor: alpha(palette.mint, 0.4) },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, color: palette.text, fontSize: 15, paddingVertical: 14 },
-  eyeBtn: { padding: 4 },
+  eyeBtn: { padding: spacing.xs },
 
-  strengthSection: { marginBottom: 16, marginTop: -4 },
-  strengthBars: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
+  strengthSection: { marginBottom: spacing.lg, marginTop: -4 },
+  strengthBars: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
   strengthBar: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: palette.border },
-  strengthLabel: { fontSize: 11, fontWeight: '700', marginLeft: 8, minWidth: 36 },
-  rulesList: { gap: 4 },
+  strengthLabel: { fontSize: 11, fontWeight: '700', marginLeft: spacing.sm, minWidth: 36 },
+  rulesList: { gap: spacing.xs },
   ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ruleText: { color: palette.textGhost, fontSize: 11.5 },
 
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: alpha(palette.danger, 0.08), borderRadius: radius.md,
-    paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8,
+    paddingHorizontal: spacing.md, paddingVertical: 10, marginBottom: spacing.sm,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
 
@@ -389,12 +389,12 @@ const s = StyleSheet.create({
   termsLink: { color: palette.primary, fontWeight: '600' },
 
   registerBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: radius.lg, paddingVertical: 16, minHeight: 54,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    borderRadius: radius.lg, paddingVertical: spacing.lg, minHeight: 54,
   },
   registerText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
-  bottomRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
+  bottomRow: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxl },
   bottomText: { color: palette.textFaint, fontSize: 14 },
   bottomLink: { color: palette.primary, fontSize: 14, fontWeight: '700' },
 });

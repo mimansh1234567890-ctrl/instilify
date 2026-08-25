@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
 
@@ -71,7 +71,7 @@ export default function SavedCreatorsScreen() {
   return (
     <ScrollView
       style={s.container}
-      contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
+      contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={palette.textDim} />}>
       <Text style={s.title}>Saved creators</Text>
 
@@ -180,19 +180,19 @@ const s = StyleSheet.create({
   centre: { alignItems: 'center', justifyContent: 'center' },
   title: { color: palette.text, fontSize: 28, fontWeight: '800', marginBottom: 18 },
   errorText: { color: palette.textMuted, fontSize: 15 },
-  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: 8 },
+  emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: spacing.sm },
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
 
-  card: { padding: 16, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: 12 },
+  card: { padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: spacing.md },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   name: { color: palette.text, fontSize: 16, fontWeight: '700' },
   meta: { color: palette.textDim, fontSize: 12, marginTop: 2 },
   note: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: 10 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  tag: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: palette.fill },
+  tag: { paddingVertical: spacing.xs, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: palette.fill },
   tagText: { color: palette.textMuted, fontSize: 11, fontWeight: '600' },
-  actions: { flexDirection: 'row', gap: 8 },
+  actions: { flexDirection: 'row', gap: spacing.sm },
   profileBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10,
@@ -202,14 +202,14 @@ const s = StyleSheet.create({
   rebookBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   rebookText: { color: palette.primary, fontSize: 14, fontWeight: '700' },
 
-  sheet: { marginTop: 20, padding: 18, borderRadius: 18, backgroundColor: palette.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.borderStrong },
+  sheet: { marginTop: spacing.xl, padding: 18, borderRadius: 18, backgroundColor: palette.surfaceRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.borderStrong },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
-  sheetCampaign: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 8 },
+  sheetCampaign: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: spacing.sm },
   sheetPrice: { color: palette.text, fontSize: 26, fontWeight: '800', marginTop: 2 },
   sheetMilestone: { color: palette.textMuted, fontSize: 13, marginTop: 6 },
   sheetReview: { color: palette.amber, fontSize: 13, marginTop: 10 },
-  sheetNote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 12 },
+  sheetNote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: spacing.md },
   sheetBtn: { marginTop: 14, paddingVertical: 13, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   sheetBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

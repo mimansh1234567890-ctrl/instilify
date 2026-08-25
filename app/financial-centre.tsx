@@ -14,7 +14,7 @@ import { Share } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { palette } from '@/constants/theme';
+import { palette , spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
 
@@ -85,7 +85,7 @@ export default function FinancialCentreScreen() {
   return (
     <ScrollView
       style={s.container}
-      contentContainerStyle={{ padding: 16, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
+      contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -306,26 +306,26 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
   title: { color: palette.text, fontSize: 28, fontWeight: '800', marginBottom: 18 },
-  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: 12 },
-  ghostBtn: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 18 },
+  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: spacing.md },
+  ghostBtn: { marginTop: spacing.lg, paddingVertical: 10, paddingHorizontal: 18 },
   ghostBtnText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
 
   hero: {
-    padding: 20,
+    padding: spacing.xl,
     borderRadius: 18,
     backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.borderStrong,
   },
   heroLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
-  heroAmount: { color: palette.text, fontSize: 38, fontWeight: '800', marginTop: 4 },
-  warnRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  heroAmount: { color: palette.text, fontSize: 38, fontWeight: '800', marginTop: spacing.xs },
+  warnRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md },
   warnText: { color: palette.amber, fontSize: 13 },
 
   statRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   stat: { flex: 1, padding: 14, borderRadius: 14, backgroundColor: palette.surface },
   statLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
-  statValue: { color: palette.text, fontSize: 19, fontWeight: '800', marginTop: 4 },
+  statValue: { color: palette.text, fontSize: 19, fontWeight: '800', marginTop: spacing.xs },
   statHint: { color: palette.textGhost, fontSize: 11, marginTop: 2 },
 
   sectionTitle: {
@@ -333,13 +333,13 @@ const s = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.4,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: palette.border,
   },

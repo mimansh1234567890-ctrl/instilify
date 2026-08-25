@@ -69,7 +69,7 @@ function CampaignAnalyticsScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <View style={{ flex: 1, marginHorizontal: 12 }}>
+        <View style={{ flex: 1, marginHorizontal: spacing.md }}>
           <Text style={s.headerTitle} numberOfLines={1}>
             {name ?? stats?.title ?? 'Campaign Analytics'}
           </Text>
@@ -82,7 +82,7 @@ function CampaignAnalyticsScreenContent() {
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />
-          <Text style={{ color: palette.textDim, marginTop: 12, textAlign: 'center' }}>{error}</Text>
+          <Text style={{ color: palette.textDim, marginTop: spacing.md, textAlign: 'center' }}>{error}</Text>
         </View>
       ) : !stats ? (
         <EmptyState icon="analytics-outline" title="No data" subtitle="Analytics will appear once the campaign has activity" />

@@ -93,13 +93,13 @@ const s = StyleSheet.create({
   matchAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: alpha(palette.primary, 0.2), alignItems: 'center', justifyContent: 'center' },
   matchAvatarText: { fontSize: 20, fontWeight: '800', color: palette.primary },
   matchName: { fontSize: 16, fontWeight: '700', color: palette.text },
-  matchNiche: { fontSize: 12, color: palette.textDim, marginTop: 4 },
-  matchScore: { backgroundColor: alpha(palette.mint, 0.15), paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
+  matchNiche: { fontSize: 12, color: palette.textDim, marginTop: spacing.xs },
+  matchScore: { backgroundColor: alpha(palette.mint, 0.15), paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
   matchScoreText: { fontSize: 11, fontWeight: '800', color: palette.mint },
   ideaCard: { margin: spacing.lg, padding: spacing.lg, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.2) },
   ideaTitle: { fontSize: 16, fontWeight: '700', color: palette.text, marginTop: spacing.sm },
   ideaText: { fontSize: 13, color: palette.textDim, marginTop: spacing.sm, lineHeight: 20 },
-  pitchBtn: { backgroundColor: palette.primary, paddingVertical: 12, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
+  pitchBtn: { backgroundColor: palette.primary, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
   pitchBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });
 

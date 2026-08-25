@@ -247,7 +247,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: palette.border, alignItems: 'center',
   },
   pipeIndicator: { width: 6, height: 6, borderRadius: 3, marginBottom: 6 },
-  pipeLabel: { fontSize: 10, fontWeight: '700', marginBottom: 4 },
+  pipeLabel: { fontSize: 10, fontWeight: '700', marginBottom: spacing.xs },
   pipeCount: { fontSize: 22, fontWeight: '800', color: palette.text },
   pipeValue: { fontSize: 10, color: palette.textDim, marginTop: 2 },
   searchWrap: {
@@ -273,7 +273,7 @@ const s = StyleSheet.create({
   contactHandle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   stageBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill },
   stageBadgeText: { fontSize: 9, fontWeight: '700' },
-  tagRow: { flexDirection: 'row', gap: 4, marginTop: 6 },
+  tagRow: { flexDirection: 'row', gap: spacing.xs, marginTop: 6 },
   tag: {
     paddingHorizontal: 6, paddingVertical: 2,
     backgroundColor: alpha(palette.primary, 0.08), borderRadius: radius.sm,

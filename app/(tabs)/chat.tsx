@@ -7,7 +7,7 @@ import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { initials, type Conversation } from '@/constants/mockData';
-import { palette , radius} from '@/constants/theme';
+import { palette , radius, spacing} from '@/constants/theme';
 import { useChat } from '@/lib/chat';
 
 export default function ChatScreen() {
@@ -123,20 +123,20 @@ const s = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 20,
-    marginTop: 8,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
     gap: 10,
     backgroundColor: palette.surface,
     borderRadius: radius.lg,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     borderWidth: 1,
     borderColor: palette.border,
   },
   searchInput: { flex: 1, color: palette.text, fontSize: 15 },
 
-  onlineSection: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 6 },
-  onlineTitle: { color: palette.textGhost, fontSize: 10, fontWeight: '800', letterSpacing: 1.5, marginBottom: 12 },
+  onlineSection: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: 6 },
+  onlineTitle: { color: palette.textGhost, fontSize: 10, fontWeight: '800', letterSpacing: 1.5, marginBottom: spacing.md },
   onlineRow: { flexDirection: 'row', gap: 18 },
   onlineItem: { alignItems: 'center', position: 'relative' },
   onlineAvatar: { width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
@@ -154,7 +154,7 @@ const s = StyleSheet.create({
   },
   onlineName: { color: palette.textFaint, fontSize: 11, fontWeight: '600', marginTop: 6, maxWidth: 60 },
 
-  convo: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, gap: 14 },
+  convo: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xl, paddingVertical: 14, gap: 14 },
   avatarWrap: { position: 'relative' },
   avatar: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   avatarInit: { color: '#fff', fontSize: 16, fontWeight: '700' },
@@ -169,7 +169,7 @@ const s = StyleSheet.create({
     borderWidth: 3,
     borderColor: palette.bg,
   },
-  convoTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  convoTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   convoName: { color: palette.textMuted, fontSize: 15, fontWeight: '600', letterSpacing: -0.2, flex: 1 },
   convoTime: { color: palette.textGhost, fontSize: 11, fontWeight: '600' },
   convoMsg: { color: palette.textGhost, fontSize: 13, marginTop: 3 },
@@ -185,6 +185,6 @@ const s = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60, paddingHorizontal: 40, gap: 6 },
-  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: 8 },
+  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
   emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
 });

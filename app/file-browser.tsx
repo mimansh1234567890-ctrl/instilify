@@ -78,7 +78,7 @@ function FileBrowserScreenContent() {
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />
-          <Text style={{ color: palette.textDim, marginTop: 12 }}>{error}</Text>
+          <Text style={{ color: palette.textDim, marginTop: spacing.md }}>{error}</Text>
         </View>
       ) : filtered.length === 0 ? (
         <EmptyState icon="folder-open-outline" title="No files yet" subtitle="Uploaded files will appear here" />
@@ -138,11 +138,11 @@ const s = StyleSheet.create({
   foldersGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.lg, gap: spacing.md, justifyContent: 'space-between' },
   folderCard: { width: '47%', backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   folderIconWrap: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  folderName: { fontSize: 14, fontWeight: '600', color: palette.text, marginBottom: 4 },
+  folderName: { fontSize: 14, fontWeight: '600', color: palette.text, marginBottom: spacing.xs },
   folderMeta: { fontSize: 11, color: palette.textDim },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border },
   fileIconWrap: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  fileName: { fontSize: 14, fontWeight: '600', color: palette.text, marginBottom: 4 },
+  fileName: { fontSize: 14, fontWeight: '600', color: palette.text, marginBottom: spacing.xs },
   fileMeta: { fontSize: 11, color: palette.textDim },
 });
 

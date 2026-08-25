@@ -104,9 +104,9 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   calendarStrip: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
-  dayBox: { alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.lg },
+  dayBox: { alignItems: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.lg },
   dayBoxActive: { backgroundColor: palette.primary },
-  dayName: { fontSize: 11, color: palette.textDim, marginBottom: 4 },
+  dayName: { fontSize: 11, color: palette.textDim, marginBottom: spacing.xs },
   dayDate: { fontSize: 16, fontWeight: '700', color: palette.text },
   dayTextActive: { color: '#fff' },
   dateHeading: { fontSize: 16, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginVertical: spacing.lg },
@@ -120,8 +120,8 @@ const s = StyleSheet.create({
   contentType: { fontSize: 10, color: palette.textGhost, marginLeft: 6, fontWeight: '700', flex: 1 },
   statusBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
   statusText: { fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
-  contentTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: 8 },
-  brandTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: palette.surfaceHigh, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
+  contentTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: spacing.sm },
+  brandTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start', backgroundColor: palette.surfaceHigh, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
   brandText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
 });
 

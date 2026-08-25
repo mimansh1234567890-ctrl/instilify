@@ -273,7 +273,7 @@ const s = StyleSheet.create({
   headerTitle: { color: palette.text, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
   body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
 
-  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: spacing.xl },
+  centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
   loadingText: { color: palette.textDim, fontSize: 13 },
   errorText: { color: palette.textMuted, fontSize: 14, textAlign: 'center' },
   retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
@@ -340,7 +340,7 @@ const s = StyleSheet.create({
     borderRadius: radius.md, padding: spacing.md, marginTop: spacing.sm,
     borderWidth: 1, borderColor: palette.borderSoft, borderStyle: 'dashed',
   },
-  withheldTitle: { color: palette.textDim, fontSize: 12, fontWeight: '600', marginBottom: 4 },
+  withheldTitle: { color: palette.textDim, fontSize: 12, fontWeight: '600', marginBottom: spacing.xs },
   withheldBody: { color: palette.textFaint, fontSize: 12, lineHeight: 18 },
 
   footer: {

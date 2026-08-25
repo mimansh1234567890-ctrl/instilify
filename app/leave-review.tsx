@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { palette , radius} from '@/constants/theme';
+import { palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 
 /**
@@ -90,7 +90,7 @@ export default function LeaveReviewScreen() {
 
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 }}>
         <Text style={s.title}>How did it go?</Text>
         {!!title && <Text style={s.subtitle}>{title}</Text>}
 
@@ -139,18 +139,18 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
   title: { color: palette.text, fontSize: 26, fontWeight: '800' },
-  subtitle: { color: palette.textDim, fontSize: 14, marginTop: 4 },
+  subtitle: { color: palette.textDim, fontSize: 14, marginTop: spacing.xs },
   stars: { flexDirection: 'row', gap: 10, justifyContent: 'center', marginVertical: 28 },
   sectionTitle: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, marginBottom: 10 },
   factorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
   factorLabel: { color: palette.text, fontSize: 15 },
-  miniStars: { flexDirection: 'row', gap: 4 },
+  miniStars: { flexDirection: 'row', gap: spacing.xs },
   comment: { marginTop: 18, padding: 14, minHeight: 110, borderRadius: radius.md, backgroundColor: palette.surface, color: palette.text, fontSize: 14, textAlignVertical: 'top' },
-  btn: { marginTop: 20, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
+  btn: { marginTop: spacing.xl, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  footnote: { color: palette.textGhost, fontSize: 12, textAlign: 'center', marginTop: 12 },
-  blockedTitle: { color: palette.text, fontSize: 19, fontWeight: '700', marginTop: 12 },
+  footnote: { color: palette.textGhost, fontSize: 12, textAlign: 'center', marginTop: spacing.md },
+  blockedTitle: { color: palette.text, fontSize: 19, fontWeight: '700', marginTop: spacing.md },
   blockedBody: { color: palette.textMuted, fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 21 },
   blockedNote: { color: palette.textGhost, fontSize: 12, textAlign: 'center', marginTop: 10, lineHeight: 18 },
   ghostBtn: { marginTop: 18, paddingVertical: 10, paddingHorizontal: 18 },

@@ -215,7 +215,7 @@ const s = StyleSheet.create({
     borderLeftWidth: 3,
   },
   summaryLabel: { fontSize: 11, color: palette.textDim, fontWeight: '600' },
-  summaryValue: { fontSize: 20, fontWeight: '800', marginTop: 4 },
+  summaryValue: { fontSize: 20, fontWeight: '800', marginTop: spacing.xs },
   filterChip: {
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     borderRadius: radius.pill, marginRight: spacing.sm,
@@ -232,10 +232,10 @@ const s = StyleSheet.create({
   invoiceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   invoiceNumber: { fontSize: 14, fontWeight: '700', color: palette.text },
   invoiceTo: { fontSize: 12, color: palette.textDim, marginTop: 2 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   badgeText: { fontSize: 10, fontWeight: '700' },
   invoiceMeta: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   metaText: { fontSize: 11, color: palette.textDim },
   invoiceFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

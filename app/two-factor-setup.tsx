@@ -412,7 +412,7 @@ const s = StyleSheet.create({
     marginTop: spacing.md,
   },
   secondaryText: { color: palette.blue, fontSize: 14, fontWeight: '500' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   codeGrid: {
     width: '100%',
     maxWidth: 340,

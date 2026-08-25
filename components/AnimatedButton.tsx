@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 
-import { alpha, gradients, palette } from '@/constants/theme';
+import { alpha, gradients, palette , spacing} from '@/constants/theme';
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
@@ -135,7 +135,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   label: { fontWeight: '700' },
   labelWhite: { color: '#fff' },

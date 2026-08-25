@@ -6,7 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, DeliverableVersion } from '@/lib/api';
 
 /**
@@ -63,7 +63,7 @@ export default function DeliverableHistoryScreen() {
         <View style={s.iconBtn} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 24 }}>
         {error ? (
           <Text style={s.errorText}>{error}</Text>
         ) : versions.length === 0 ? (
@@ -117,23 +117,23 @@ export default function DeliverableHistoryScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   errorText: { color: palette.textMuted, fontSize: 15 },
   empty: { color: palette.textGhost, fontSize: 14 },
 
-  card: { padding: 16, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: 12 },
+  card: { padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: spacing.md },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   version: { color: palette.text, fontSize: 16, fontWeight: '700' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: spacing.xs, paddingHorizontal: 9, borderRadius: radius.pill },
   badgeText: { fontSize: 11, fontWeight: '700' },
-  meta: { color: palette.textDim, fontSize: 12, marginTop: 4 },
+  meta: { color: palette.textDim, fontSize: 12, marginTop: spacing.xs },
   link: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   linkText: { flex: 1, color: palette.primary, fontSize: 13 },
-  feedback: { marginTop: 12, padding: 12, borderRadius: radius.md, backgroundColor: palette.fill },
+  feedback: { marginTop: spacing.md, padding: spacing.md, borderRadius: radius.md, backgroundColor: palette.fill },
   feedbackLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
-  feedbackText: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  feedbackDate: { color: palette.textGhost, fontSize: 11, marginTop: 4 },
-  footnote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 16, textAlign: 'center' },
+  feedbackText: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: spacing.xs },
+  feedbackDate: { color: palette.textGhost, fontSize: 11, marginTop: spacing.xs },
+  footnote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: spacing.lg, textAlign: 'center' },
 });

@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { showToast } from '@/components/Toast';
-import { palette , radius} from '@/constants/theme';
+import { palette , radius, spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 
 /**
@@ -202,7 +202,7 @@ export default function TwoFactorChallengeScreen() {
 
 const s = StyleSheet.create({
   flex: { flex: 1, backgroundColor: palette.bg },
-  body: { paddingHorizontal: 24, alignItems: 'center' },
+  body: { paddingHorizontal: spacing.xxl, alignItems: 'center' },
   badge: {
     width: 56,
     height: 56,
@@ -210,9 +210,9 @@ const s = StyleSheet.create({
     backgroundColor: palette.blue + '18',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
-  title: { fontSize: 24, fontWeight: '700', color: palette.text, marginBottom: 8 },
+  title: { fontSize: 24, fontWeight: '700', color: palette.text, marginBottom: spacing.sm },
   subtitle: {
     fontSize: 15,
     color: palette.textMuted,
@@ -227,27 +227,27 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
     borderRadius: radius.md,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     paddingVertical: 14,
     fontSize: 16,
     color: palette.text,
     backgroundColor: palette.surfaceRaised,
   },
   codeInput: { textAlign: 'center', letterSpacing: 8, fontSize: 24, fontWeight: '600' },
-  error: { color: palette.danger, fontSize: 14, marginTop: 12, textAlign: 'center', maxWidth: 320 },
+  error: { color: palette.danger, fontSize: 14, marginTop: spacing.md, textAlign: 'center', maxWidth: 320 },
   button: {
     width: '100%',
     maxWidth: 320,
     backgroundColor: palette.blue,
     borderRadius: radius.md,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: spacing.xl,
   },
   buttonDisabled: { opacity: 0.5 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   link: { color: palette.blue, fontSize: 14, marginTop: 22, fontWeight: '500' },
   linkMuted: { color: palette.textMuted, fontSize: 14, marginTop: 14 },
-  note: { color: palette.textMuted, fontSize: 12, marginTop: 24, textAlign: 'center' },
+  note: { color: palette.textMuted, fontSize: 12, marginTop: spacing.xxl, textAlign: 'center' },
 });

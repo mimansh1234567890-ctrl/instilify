@@ -86,12 +86,12 @@ function LeaderboardScreenContent() {
         ) : error ? (
           <View style={{ alignItems: 'center', padding: 40 }}>
             <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />
-            <Text style={{ color: palette.textDim, marginTop: 12 }}>{error}</Text>
+            <Text style={{ color: palette.textDim, marginTop: spacing.md }}>{error}</Text>
           </View>
         ) : entries.length === 0 ? (
           <View style={{ alignItems: 'center', padding: 40 }}>
             <Ionicons name="trophy-outline" size={40} color={palette.textGhost} />
-            <Text style={{ color: palette.textDim, marginTop: 12 }}>No rankings yet</Text>
+            <Text style={{ color: palette.textDim, marginTop: spacing.md }}>No rankings yet</Text>
           </View>
         ) : (
           <>
@@ -152,7 +152,7 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
-  catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border, marginRight: spacing.sm },
+  catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border, marginRight: spacing.sm },
   catChipActive: { borderColor: palette.primary, backgroundColor: alpha(palette.primary, 0.08) },
   catText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
   podiumRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: spacing.xl, marginBottom: spacing.xl },
@@ -162,7 +162,7 @@ const s = StyleSheet.create({
   crown: { position: 'absolute', top: -16, fontSize: 18 },
   podiumName: { fontSize: 11, fontWeight: '700', color: palette.text },
   podiumHandle: { fontSize: 9, color: palette.textGhost },
-  podiumValue: { fontSize: 14, fontWeight: '800', marginTop: 4 },
+  podiumValue: { fontSize: 14, fontWeight: '800', marginTop: spacing.xs },
   podiumBar: { width: '80%', borderTopLeftRadius: 8, borderTopRightRadius: 8, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: spacing.sm },
   podiumRank: { fontSize: 16, fontWeight: '900' },
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },

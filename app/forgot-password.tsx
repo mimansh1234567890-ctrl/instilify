@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
 
@@ -347,28 +347,28 @@ export default function ForgotPasswordScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   orb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
-  scroll: { flexGrow: 1, paddingHorizontal: 24 },
+  scroll: { flexGrow: 1, paddingHorizontal: spacing.xxl },
 
-  backBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, marginBottom: 24 },
+  backBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, marginBottom: spacing.xxl },
 
   header: { alignItems: 'center', marginBottom: 30 },
   iconCircle: { width: 72, height: 72, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center' },
 
-  card: { backgroundColor: palette.surface, borderRadius: radius.xxl, padding: 24, borderWidth: 1, borderColor: palette.border },
+  card: { backgroundColor: palette.surface, borderRadius: radius.xxl, padding: spacing.xxl, borderWidth: 1, borderColor: palette.border },
 
-  title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, marginBottom: 8 },
-  desc: { color: palette.textFaint, fontSize: 14, lineHeight: 21, marginBottom: 24 },
+  title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, marginBottom: spacing.sm },
+  desc: { color: palette.textFaint, fontSize: 14, lineHeight: 21, marginBottom: spacing.xxl },
 
   inputWrap: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
-    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: 12,
+    borderRadius: radius.lg, paddingHorizontal: 14, marginBottom: spacing.md,
     borderWidth: 1, borderColor: palette.border,
   },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, color: palette.text, fontSize: 15, paddingVertical: 14 },
-  eyeBtn: { padding: 4 },
+  eyeBtn: { padding: spacing.xs },
 
-  otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 24 },
+  otpRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, marginBottom: spacing.xxl },
   otpBox: {
     width: 48, height: 56, borderRadius: 14, backgroundColor: palette.fill,
     borderWidth: 1.5, borderColor: palette.border, color: palette.text,
@@ -376,29 +376,29 @@ const s = StyleSheet.create({
   },
   otpBoxFilled: { borderColor: palette.primary, backgroundColor: alpha(palette.primary, 0.06) },
 
-  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 20, marginTop: 4 },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl, marginTop: spacing.xs },
   strengthBar: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: palette.border },
-  strengthText: { color: palette.textGhost, fontSize: 11, fontWeight: '600', marginLeft: 8, minWidth: 40 },
+  strengthText: { color: palette.textGhost, fontSize: 11, fontWeight: '600', marginLeft: spacing.sm, minWidth: 40 },
 
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: alpha(palette.danger, 0.08), borderRadius: radius.md,
-    paddingHorizontal: 12, paddingVertical: 10, marginBottom: 16,
+    paddingHorizontal: spacing.md, paddingVertical: 10, marginBottom: spacing.lg,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
 
   btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: radius.lg, paddingVertical: 16, minHeight: 54,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    borderRadius: radius.lg, paddingVertical: spacing.lg, minHeight: 54,
   },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
-  resendBtn: { alignItems: 'center', marginTop: 16 },
+  resendBtn: { alignItems: 'center', marginTop: spacing.lg },
   resendText: { color: palette.textFaint, fontSize: 13 },
 
-  doneWrap: { alignItems: 'center', marginBottom: 24 },
+  doneWrap: { alignItems: 'center', marginBottom: spacing.xxl },
   doneCircle: {
     width: 80, height: 80, borderRadius: 40,
-    backgroundColor: alpha(palette.mint, 0.1), alignItems: 'center', justifyContent: 'center', marginBottom: 20,
+    backgroundColor: alpha(palette.mint, 0.1), alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xl,
   },
 });

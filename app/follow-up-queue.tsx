@@ -116,14 +116,14 @@ const s = StyleSheet.create({
   taskCardDone: { backgroundColor: palette.bg, borderColor: 'transparent' },
   checkbox: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: palette.textDim, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   checkboxDone: { backgroundColor: palette.primary, borderColor: palette.primary },
-  taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: spacing.xs },
   brandName: { fontSize: 14, fontWeight: '700', color: palette.text },
   contactName: { fontSize: 12, fontWeight: '400', color: palette.textDim },
   priorityBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
   priorityText: { fontSize: 9, fontWeight: '700' },
   contextText: { fontSize: 12, color: palette.textDim, lineHeight: 18 },
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.surfaceHigh, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: palette.surfaceHigh, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
   actionText: { fontSize: 10, fontWeight: '600', color: palette.primary },
 });
 

@@ -267,7 +267,7 @@ const s = StyleSheet.create({
   headerIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 16, fontWeight: '700', color: palette.text },
   headerSub: { fontSize: 11, color: palette.mint },
-  messageList: { padding: spacing.lg, paddingBottom: 20 },
+  messageList: { padding: spacing.lg, paddingBottom: spacing.xl },
   msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, marginBottom: spacing.md },
   msgRowUser: { flexDirection: 'row-reverse' },
   aiAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
@@ -283,7 +283,7 @@ const s = StyleSheet.create({
   bubbleTextUser: { color: '#fff' },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   actionChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     paddingHorizontal: 10, paddingVertical: 6,
     backgroundColor: alpha(palette.primary, 0.1), borderRadius: radius.pill,
     borderWidth: 1, borderColor: alpha(palette.primary, 0.2),
@@ -311,7 +311,7 @@ const s = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: palette.border,
     backgroundColor: palette.bg,
   },
-  attachBtn: { paddingBottom: 4 },
+  attachBtn: { paddingBottom: spacing.xs },
   inputWrap: {
     flex: 1, backgroundColor: palette.surfaceRaised,
     borderRadius: radius.xl, paddingHorizontal: spacing.lg,

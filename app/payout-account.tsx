@@ -245,7 +245,7 @@ const s = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '600', color: palette.textDim, marginBottom: 6, marginTop: spacing.md },
   input: {
     backgroundColor: palette.surface, borderRadius: radius.md,
-    paddingHorizontal: spacing.md, paddingVertical: 12,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     fontSize: 15, color: palette.text,
   },
   error: { fontSize: 13, color: palette.danger, marginTop: spacing.md },

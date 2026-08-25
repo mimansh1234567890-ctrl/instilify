@@ -167,7 +167,7 @@ const s = StyleSheet.create({
   actContent: { flex: 1 },
   actText: { fontSize: 13, color: palette.text, lineHeight: 18 },
   bold: { fontWeight: '600', color: '#fff' },
-  actTime: { fontSize: 11, color: palette.textDim, marginTop: 4 },
+  actTime: { fontSize: 11, color: palette.textDim, marginTop: spacing.xs },
   emptyText: { color: palette.textDim, fontStyle: 'italic' },
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },

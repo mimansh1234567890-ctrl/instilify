@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
@@ -324,7 +324,7 @@ export default function ProfileSetupScreen() {
             </View>
 
             <Text style={s.label}>Bio</Text>
-            <View style={[s.inputWrap, { minHeight: 90, alignItems: 'flex-start', paddingTop: 12 }]}>
+            <View style={[s.inputWrap, { minHeight: 90, alignItems: 'flex-start', paddingTop: spacing.md }]}>
               <TextInput
                 value={bio}
                 onChangeText={v => { setBio(v); setError(null); }}
@@ -361,7 +361,7 @@ export default function ProfileSetupScreen() {
               ))}
             </View>
 
-            <Text style={[s.label, { marginTop: 20 }]}>Content Type</Text>
+            <Text style={[s.label, { marginTop: spacing.xl }]}>Content Type</Text>
             <View style={s.chipGrid}>
               {CATEGORIES.map(c => (
                 <PressableScale
@@ -404,7 +404,7 @@ export default function ProfileSetupScreen() {
               })}
             </View>
 
-            <Text style={[s.label, { marginTop: 20 }]}>Rate per post (optional)</Text>
+            <Text style={[s.label, { marginTop: spacing.xl }]}>Rate per post (optional)</Text>
             <View style={s.inputWrap}>
               <Text style={s.atSign}>{SYMBOL}</Text>
               <TextInput
@@ -480,7 +480,7 @@ export default function ProfileSetupScreen() {
             </View>
 
             <Text style={s.label}>Bio</Text>
-            <View style={[s.inputWrap, { minHeight: 90, alignItems: 'flex-start', paddingTop: 12 }]}>
+            <View style={[s.inputWrap, { minHeight: 90, alignItems: 'flex-start', paddingTop: spacing.md }]}>
               <TextInput
                 value={bio}
                 onChangeText={setBio}
@@ -585,14 +585,14 @@ export default function ProfileSetupScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   orb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
-  scroll: { flexGrow: 1, paddingHorizontal: 24 },
+  scroll: { flexGrow: 1, paddingHorizontal: spacing.xxl },
 
-  progressWrap: { marginBottom: 24 },
+  progressWrap: { marginBottom: spacing.xxl },
   progressTrack: { height: 5, backgroundColor: palette.fill, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
-  progressText: { color: palette.textGhost, fontSize: 12, fontWeight: '600', marginTop: 8, textAlign: 'right' },
+  progressText: { color: palette.textGhost, fontSize: 12, fontWeight: '600', marginTop: spacing.sm, textAlign: 'right' },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: spacing.xxl },
   welcomeEmoji: { fontSize: 40 },
   welcomeName: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   welcomeSub: { color: palette.textFaint, fontSize: 13, marginTop: 2 },
@@ -600,15 +600,15 @@ const s = StyleSheet.create({
   card: {
     backgroundColor: palette.surface,
     borderRadius: radius.xxl,
-    padding: 24,
+    padding: spacing.xxl,
     borderWidth: 1,
     borderColor: palette.border,
   },
 
   stepTitle: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, marginBottom: 6 },
-  stepDesc: { color: palette.textFaint, fontSize: 14, lineHeight: 20, marginBottom: 24 },
+  stepDesc: { color: palette.textFaint, fontSize: 14, lineHeight: 20, marginBottom: spacing.xxl },
 
-  label: { color: palette.textFaint, fontSize: 13, fontWeight: '600', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  label: { color: palette.textFaint, fontSize: 13, fontWeight: '600', marginBottom: spacing.sm, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   inputWrap: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fill,
@@ -616,15 +616,15 @@ const s = StyleSheet.create({
     borderWidth: 1.5, borderColor: palette.border,
   },
   inputValid: { borderColor: alpha(palette.mint, 0.4) },
-  atSign: { color: palette.textGhost, fontSize: 16, fontWeight: '600', marginRight: 4 },
+  atSign: { color: palette.textGhost, fontSize: 16, fontWeight: '600', marginRight: spacing.xs },
   input: { flex: 1, color: palette.text, fontSize: 15, paddingVertical: 14 },
   rateSuffix: { color: palette.textGhost, fontSize: 12, fontWeight: '600' },
 
-  charCountRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -8, marginBottom: 16 },
+  charCountRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: -8, marginBottom: spacing.lg },
   charBar: { height: 2, borderRadius: 1, backgroundColor: palette.primary },
   charCount: { color: palette.textGhost, fontSize: 11, fontWeight: '600' },
 
-  avatarPicker: { alignItems: 'center', marginBottom: 16, marginTop: 8 },
+  avatarPicker: { alignItems: 'center', marginBottom: spacing.lg, marginTop: spacing.sm },
   avatarPlaceholder: { width: 120, height: 120, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
   avatarImage: { width: 120, height: 120, borderRadius: 40 },
   avatarBadge: {
@@ -633,11 +633,11 @@ const s = StyleSheet.create({
     backgroundColor: palette.primary, alignItems: 'center', justifyContent: 'center',
     borderWidth: 3, borderColor: palette.surface,
   },
-  avatarHint: { color: palette.textGhost, fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: 12 },
-  skipBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12 },
+  avatarHint: { color: palette.textGhost, fontSize: 13, fontWeight: '500', textAlign: 'center', marginBottom: spacing.md },
+  skipBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: spacing.md },
   skipText: { color: palette.textGhost, fontSize: 14, fontWeight: '600' },
 
-  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.xl,
@@ -650,7 +650,7 @@ const s = StyleSheet.create({
 
   platformGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   platformCard: {
-    width: '30.5%', alignItems: 'center', paddingVertical: 16,
+    width: '30.5%', alignItems: 'center', paddingVertical: spacing.lg,
     borderRadius: radius.lg, backgroundColor: palette.fill,
     borderWidth: 1.5, borderColor: palette.border,
   },
@@ -666,16 +666,16 @@ const s = StyleSheet.create({
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: alpha(palette.danger, 0.08), borderRadius: radius.md,
-    paddingHorizontal: 12, paddingVertical: 10, marginTop: 16,
+    paddingHorizontal: spacing.md, paddingVertical: 10, marginTop: spacing.lg,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
 
-  btnRow: { flexDirection: 'row', alignItems: 'center', marginTop: 24 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 16, paddingHorizontal: 12 },
+  btnRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xxl },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.lg, paddingHorizontal: spacing.md },
   backText: { color: palette.textFaint, fontSize: 15, fontWeight: '600' },
   nextBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: radius.lg, paddingVertical: 16, minHeight: 54,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    borderRadius: radius.lg, paddingVertical: spacing.lg, minHeight: 54,
   },
   nextText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

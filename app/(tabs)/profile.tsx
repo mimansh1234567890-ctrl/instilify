@@ -7,7 +7,7 @@ import { Alert, Animated, Platform, ScrollView, StyleSheet, Switch, Text, View }
 
 import { Appear, PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { DEFAULT_BIO, useAuth } from '@/lib/auth';
 import { useNotifications } from '@/lib/notifications';
 import { showToast } from '@/components/Toast';
@@ -230,7 +230,7 @@ export default function ProfileScreen() {
 
         {/* Edit Profile Button */}
         <PressableScale
-          style={{ width: '100%', marginTop: 20 }}
+          style={{ width: '100%', marginTop: spacing.xl }}
           onPress={() => router.push('/edit-profile')}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.editBtn}>
             <Ionicons name="create-outline" size={18} color="#fff" />
@@ -309,22 +309,22 @@ export default function ProfileScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
 
-  header: { alignItems: 'center', paddingTop: 20, paddingHorizontal: 30, paddingBottom: 10 },
-  avatarOuter: { marginBottom: 16 },
+  header: { alignItems: 'center', paddingTop: spacing.xl, paddingHorizontal: 30, paddingBottom: 10 },
+  avatarOuter: { marginBottom: spacing.lg },
   avatarGrad: { width: 92, height: 92, borderRadius: 30, padding: 3 },
   avatarInner: { flex: 1, borderRadius: 27, backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: palette.text, fontSize: 30, fontWeight: '800' },
   name: { color: palette.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, textAlign: 'center' },
   handle: { color: palette.primary, fontSize: 14, fontWeight: '600', marginTop: 2 },
-  bio: { color: palette.textFaint, fontSize: 13, marginTop: 8, textAlign: 'center', lineHeight: 20 },
+  bio: { color: palette.textFaint, fontSize: 13, marginTop: spacing.sm, textAlign: 'center', lineHeight: 20 },
 
-  statsRow: { flexDirection: 'row', marginTop: 20, gap: 10, width: '100%' },
+  statsRow: { flexDirection: 'row', marginTop: spacing.xl, gap: 10, width: '100%' },
   statCard: {
     flex: 1,
     alignItems: 'center',
     backgroundColor: palette.surface,
     borderRadius: 18,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
     borderWidth: 1,
     borderColor: palette.border,
   },
@@ -335,15 +335,15 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
     paddingVertical: 14,
   },
   editText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
   menuCard: {
-    marginHorizontal: 20,
-    marginTop: 24,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.xxl,
     backgroundColor: palette.surface,
     borderRadius: 22,
     borderWidth: 1,
@@ -354,7 +354,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: palette.borderSoft,
   },
@@ -373,18 +373,18 @@ const s = StyleSheet.create({
   menuBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 
   logoutBtn: {
-    marginHorizontal: 20,
-    marginTop: 20,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     backgroundColor: alpha(palette.danger, 0.08),
     borderWidth: 1,
     borderColor: alpha(palette.danger, 0.12),
     borderRadius: 18,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
   },
   logoutText: { color: palette.danger, fontSize: 15, fontWeight: '600' },
-  version: { textAlign: 'center', color: palette.textDisabled, fontSize: 12, marginTop: 24, fontWeight: '500' },
+  version: { textAlign: 'center', color: palette.textDisabled, fontSize: 12, marginTop: spacing.xxl, fontWeight: '500' },
 });

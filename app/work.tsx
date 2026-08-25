@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 
@@ -94,7 +94,7 @@ export default function WorkScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + 32 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -189,25 +189,25 @@ export default function WorkScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
 
   card: { padding: 14, borderRadius: 14, backgroundColor: palette.surface, marginBottom: 10 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   campaign: { flex: 1, color: palette.textDim, fontSize: 12, fontWeight: '600' },
   due: { color: palette.textDim, fontSize: 12, fontWeight: '700' },
-  title: { color: palette.text, fontSize: 15, fontWeight: '700', marginTop: 4, lineHeight: 21 },
+  title: { color: palette.text, fontSize: 15, fontWeight: '700', marginTop: spacing.xs, lineHeight: 21 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 9, borderRadius: radius.pill },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs, paddingHorizontal: 9, borderRadius: radius.pill },
   pillText: { fontSize: 11, fontWeight: '700' },
-  amount: { color: palette.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
+  amount: { color: palette.text, fontSize: 14, fontWeight: '700', marginTop: spacing.sm },
 
-  empty: { alignItems: 'center', padding: 30, gap: 8 },
+  empty: { alignItems: 'center', padding: 30, gap: spacing.sm },
   emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  emptyBtn: { marginTop: 12, paddingVertical: 11, paddingHorizontal: 20, borderRadius: radius.md, backgroundColor: palette.primary },
+  emptyBtn: { marginTop: spacing.md, paddingVertical: 11, paddingHorizontal: spacing.xl, borderRadius: radius.md, backgroundColor: palette.primary },
   emptyBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.md },
   errorText: { flex: 1, color: palette.danger, fontSize: 13 },
 });

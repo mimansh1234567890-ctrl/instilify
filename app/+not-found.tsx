@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 
 export default function NotFoundScreen() {
   const router = useRouter();
@@ -42,15 +42,15 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.primary, 0.12),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
   title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  sub: { color: palette.textFaint, fontSize: 14.5, marginTop: 8, textAlign: 'center', lineHeight: 21 },
+  sub: { color: palette.textFaint, fontSize: 14.5, marginTop: spacing.sm, textAlign: 'center', lineHeight: 21 },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
     paddingVertical: 15,
     paddingHorizontal: 34,

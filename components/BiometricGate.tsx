@@ -83,7 +83,7 @@ const s = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700', color: palette.text },
   sub: { fontSize: 14, color: palette.textDim, marginTop: 6, textAlign: 'center' },
   btn: {
-    marginTop: spacing.xl, paddingHorizontal: 28, paddingVertical: 12,
+    marginTop: spacing.xl, paddingHorizontal: 28, paddingVertical: spacing.md,
     borderRadius: radius.md, backgroundColor: alpha(palette.primary, 0.14),
   },
   btnText: { fontSize: 15, fontWeight: '700', color: palette.primary },

@@ -84,7 +84,7 @@ export function Skeleton({
 /** A stack of lines, for text that has not arrived. The last is short, as text is. */
 export function SkeletonText({ lines = 3, style, silent }: { lines?: number; style?: ViewStyle; silent?: boolean }) {
   return (
-    <View {...group(silent)} style={[{ gap: 8 }, style]}>
+    <View {...group(silent)} style={[{ gap: spacing.sm }, style]}>
       {Array.from({ length: lines }, (_, i) => (
         <Skeleton key={i} width={i === lines - 1 ? '60%' : '100%'} height={12} />
       ))}
@@ -201,7 +201,7 @@ export function SkeletonCard({ style, silent }: { style?: ViewStyle; silent?: bo
           <Skeleton width="40%" height={10} />
         </View>
       </View>
-      <Skeleton width="100%" height={12} style={{ marginTop: 12 }} />
+      <Skeleton width="100%" height={12} style={{ marginTop: spacing.md }} />
       <Skeleton width="80%" height={12} style={{ marginTop: 6 }} />
     </View>
   );
@@ -212,7 +212,7 @@ export function SkeletonMetric({ style, silent }: { style?: ViewStyle; silent?: 
   return (
     <View {...group(silent)} style={[s.card, style]}>
       <Skeleton width={36} height={36} style={{ borderRadius: 12 }} />
-      <Skeleton width="50%" height={22} style={{ marginTop: 12 }} />
+      <Skeleton width="50%" height={22} style={{ marginTop: spacing.md }} />
       <View style={[s.row, { marginTop: 6 }]}>
         <Skeleton width="40%" height={10} />
         <Skeleton width="25%" height={10} />

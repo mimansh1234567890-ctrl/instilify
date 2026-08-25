@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 
 /**
  * Generic themed detail sheet.
@@ -57,7 +57,7 @@ const s = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: palette.textDisabled,
   },
-  iconWrap: { width: 68, height: 68, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  iconWrap: { width: 68, height: 68, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xl },
   title: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
   message: { color: palette.textFaint, fontSize: 14.5, lineHeight: 22, textAlign: 'center', marginTop: 10 },
   closeBtn: {

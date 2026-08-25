@@ -127,7 +127,7 @@ function ContractCreateScreenContent() {
             <View style={s.draftCard}>
               <View style={s.draftHeader}><Text style={s.draftTitle}>Contract</Text></View>
               <Text style={s.draftText}>Title: {title || '(untitled)'}</Text>
-              <Text style={[s.draftText, { marginTop: 4 }]}>Value: ₹{parseInt(totalAmount || '0').toLocaleString('en-IN')}</Text>
+              <Text style={[s.draftText, { marginTop: spacing.xs }]}>Value: ₹{parseInt(totalAmount || '0').toLocaleString('en-IN')}</Text>
             </View>
             <View style={s.draftCard}>
               <View style={s.draftHeader}><Text style={s.draftTitle}>Terms</Text><Ionicons name="create-outline" size={16} color={palette.textDim} /></View>
@@ -163,12 +163,12 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
-  progressRow: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
+  progressRow: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
   progressStep: { flex: 1, height: 4, borderRadius: 2 },
   stepContent: { paddingHorizontal: spacing.lg },
   stepTitle: { fontSize: 24, fontWeight: '800', color: palette.text, marginBottom: spacing.xl },
   inputGroup: { marginBottom: spacing.lg },
-  label: { fontSize: 12, fontWeight: '600', color: palette.textDim, marginBottom: 8 },
+  label: { fontSize: 12, fontWeight: '600', color: palette.textDim, marginBottom: spacing.sm },
   input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, fontSize: 15, color: palette.text, borderWidth: 1, borderColor: palette.border },
   textArea: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, fontSize: 15, color: palette.text, borderWidth: 1, borderColor: palette.border, minHeight: 200, textAlignVertical: 'top' },
   draftCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
@@ -176,9 +176,9 @@ const s = StyleSheet.create({
   draftTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   draftText: { fontSize: 13, color: palette.textDim, lineHeight: 22 },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: spacing.md, padding: spacing.lg, backgroundColor: palette.bg, borderTopWidth: 1, borderTopColor: palette.border },
-  footerBtn: { backgroundColor: palette.primary, paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center' },
+  footerBtn: { backgroundColor: palette.primary, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center' },
   footerBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  footerBtnOutline: { flex: 1, backgroundColor: 'transparent', paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
+  footerBtnOutline: { flex: 1, backgroundColor: 'transparent', paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
   footerBtnOutlineText: { fontSize: 16, fontWeight: '700', color: palette.text },
 });
 

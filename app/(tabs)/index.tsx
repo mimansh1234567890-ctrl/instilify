@@ -7,7 +7,7 @@ import { Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { initials } from '@/constants/mockData';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { Appear, PressableScale, SkeletonCard } from '@/components/motion';
 import { useNotifications } from '@/lib/notifications';
@@ -367,27 +367,27 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.xl,
   },
   greeting: { color: palette.textFaint, fontSize: 14, fontWeight: '500' },
   name: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bellBtn: { position: 'relative', padding: 4 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bellBtn: { position: 'relative', padding: spacing.xs },
   bellBadge: {
     position: 'absolute', top: 0, right: 0,
     minWidth: 16, height: 16, borderRadius: 8,
     backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 4, borderWidth: 2, borderColor: palette.bg,
+    paddingHorizontal: spacing.xs, borderWidth: 2, borderColor: palette.bg,
   },
   bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
   avatarBtn: {},
   avatarGrad: { width: 46, height: 46, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
-  heroWrap: { paddingHorizontal: 20, marginBottom: 24 },
-  heroCard: { borderRadius: radius.xxl, padding: 24, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.12) },
+  heroWrap: { paddingHorizontal: spacing.xl, marginBottom: spacing.xxl },
+  heroCard: { borderRadius: radius.xxl, padding: spacing.xxl, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.12) },
   heroGlow: {
     position: 'absolute', top: -40, right: -40,
     width: 160, height: 160, borderRadius: 80,
@@ -400,20 +400,20 @@ const s = StyleSheet.create({
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroLabel: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
-  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: alpha(palette.mint, 0.1), borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
+  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: alpha(palette.mint, 0.1), borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: spacing.xs },
   heroBadgeText: { color: palette.mint, fontSize: 11, fontWeight: '700' },
-  heroValue: { color: palette.text, fontSize: 42, fontWeight: '800', letterSpacing: -1.5, marginTop: 8, marginBottom: 16 },
-  heroBottomRow: { flexDirection: 'row', gap: 20 },
+  heroValue: { color: palette.text, fontSize: 42, fontWeight: '800', letterSpacing: -1.5, marginTop: spacing.sm, marginBottom: spacing.lg },
+  heroBottomRow: { flexDirection: 'row', gap: spacing.xl },
   heroStat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   heroDot: { width: 6, height: 6, borderRadius: 3 },
   heroStatText: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
 
-  quickRow: { flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 28, gap: 14 },
-  quickBtn: { width: 64, alignItems: 'center', gap: 8 },
+  quickRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, paddingBottom: 28, gap: 14 },
+  quickBtn: { width: 64, alignItems: 'center', gap: spacing.sm },
   quickIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { color: palette.textDim, fontSize: 11, fontWeight: '600', textAlign: 'center' },
 
-  section: { paddingHorizontal: 20, marginBottom: 24 },
+  section: { paddingHorizontal: spacing.xl, marginBottom: spacing.xxl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   sectionTitle: { color: palette.text, fontSize: 18, fontWeight: '700', letterSpacing: -0.3, marginBottom: 14 },
   seeAll: { color: palette.primary, fontSize: 13, fontWeight: '600' },
@@ -421,10 +421,10 @@ const s = StyleSheet.create({
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   metricCard: {
     width: CARD_W, backgroundColor: palette.surface,
-    borderRadius: radius.xl, padding: 16,
+    borderRadius: radius.xl, padding: spacing.lg,
     borderWidth: 1, borderColor: palette.border,
   },
-  metricIconWrap: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  metricIconWrap: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
   metricValue: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   metricBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   metricLabel: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
@@ -434,10 +434,10 @@ const s = StyleSheet.create({
     backgroundColor: palette.surface, borderRadius: radius.xl, overflow: 'hidden',
     borderWidth: 1, borderColor: palette.border,
   },
-  actEmpty: { padding: 16, fontSize: 13, color: palette.textDim },
+  actEmpty: { padding: spacing.lg, fontSize: 13, color: palette.textDim },
   actItem: {
-    flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16,
-    gap: 12, borderBottomWidth: 1, borderBottomColor: palette.borderSoft,
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: spacing.lg,
+    gap: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.borderSoft,
   },
   actIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   actText: { color: palette.text, fontSize: 14, fontWeight: '600' },

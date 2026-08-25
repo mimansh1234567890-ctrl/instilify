@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, DeliverableVersion, Milestone, MilestoneStatus } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, fromMinor } from '@/lib/money';
@@ -195,7 +195,7 @@ export default function MilestoneScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 32 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -352,11 +352,11 @@ function Meta({ icon, text }: { icon: any; text: string }) {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.md },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: 12 },
-  ghostBtn: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 18 },
+  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: spacing.md },
+  ghostBtn: { marginTop: spacing.lg, paddingVertical: 10, paddingHorizontal: 18 },
   ghostBtnText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
 
   badge: {
@@ -369,15 +369,15 @@ const s = StyleSheet.create({
     borderRadius: radius.pill,
   },
   badgeText: { fontSize: 12, fontWeight: '700' },
-  title: { color: palette.text, fontSize: 24, fontWeight: '800', marginTop: 12 },
-  amount: { color: palette.text, fontSize: 30, fontWeight: '800', marginTop: 4 },
+  title: { color: palette.text, fontSize: 24, fontWeight: '800', marginTop: spacing.md },
+  amount: { color: palette.text, fontSize: 30, fontWeight: '800', marginTop: spacing.xs },
   description: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 10 },
 
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 14 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaText: { color: palette.textDim, fontSize: 12 },
 
-  callout: { marginTop: 20, padding: 14, borderRadius: 14, backgroundColor: alpha(palette.amber, 0.08) },
+  callout: { marginTop: spacing.xl, padding: 14, borderRadius: 14, backgroundColor: alpha(palette.amber, 0.08) },
   calloutLabel: { color: palette.amber, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   calloutText: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 5 },
 
@@ -390,7 +390,7 @@ const s = StyleSheet.create({
   notesBox: { marginTop: 18 },
   notesLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
   notesInput: {
-    marginTop: 8,
+    marginTop: spacing.sm,
     padding: 14,
     minHeight: 100,
     borderRadius: radius.md,

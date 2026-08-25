@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -118,7 +118,7 @@ export default function EditProfileScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}
+        contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 30 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <View style={s.avatarSection}>
@@ -225,7 +225,7 @@ export default function EditProfileScreen() {
           </View>
         )}
 
-        <PressableScale onPress={save} disabled={saving} style={{ marginTop: 24 }}>
+        <PressableScale onPress={save} disabled={saving} style={{ marginTop: spacing.xxl }}>
           <LinearGradient
             colors={gradients.primary}
             start={{ x: 0, y: 0 }}
@@ -252,7 +252,7 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
@@ -266,8 +266,8 @@ const s = StyleSheet.create({
   avatarText: { color: palette.text, fontSize: 28, fontWeight: '800' },
   avatarHint: { color: palette.textGhost, fontSize: 12 },
 
-  hint: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: -4, marginBottom: 4 },
-  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
+  hint: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: -4, marginBottom: spacing.xs },
+  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: spacing.sm, letterSpacing: 0.2 },
   inputWrap: {
     backgroundColor: palette.fill,
     borderRadius: radius.lg,
@@ -278,7 +278,7 @@ const s = StyleSheet.create({
   },
   input: { color: palette.text, fontSize: 15, paddingVertical: 14 },
 
-  bioLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  bioLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
   counter: { color: palette.textGhost, fontSize: 11.5, fontWeight: '600' },
 
   roleRow: { flexDirection: 'row', gap: 10 },
@@ -287,7 +287,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     paddingVertical: 14,
     borderRadius: radius.lg,
     backgroundColor: palette.fill,
@@ -305,7 +305,7 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
     borderRadius: radius.md,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 10,
     marginTop: 18,
   },
@@ -315,9 +315,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
     minHeight: 54,
   },
   saveText: { color: '#fff', fontSize: 16, fontWeight: '700' },

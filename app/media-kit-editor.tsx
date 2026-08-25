@@ -144,7 +144,7 @@ const s = StyleSheet.create({
   fontSelector: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: palette.surfaceRaised, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border },
   fontName: { fontSize: 15, color: palette.text },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: spacing.lg, backgroundColor: palette.bg, borderTopWidth: 1, borderTopColor: palette.border },
-  publishBtn: { backgroundColor: palette.primary, paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center' },
+  publishBtn: { backgroundColor: palette.primary, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center' },
   publishBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
 });
 

@@ -132,7 +132,7 @@ function PortfolioScreenContent() {
                 </View>
                 <View style={s.gridInfo}>
                   <Text style={s.gridTitle} numberOfLines={1}>{item.title}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                     <Ionicons name={item.icon as any} size={12} color={palette.textDim} />
                     <Text style={s.gridSub}>{item.brand}</Text>
                   </View>
@@ -196,7 +196,7 @@ const s = StyleSheet.create({
   gridInfo: { padding: spacing.sm },
   gridTitle: { fontSize: 12, fontWeight: '700', color: palette.text },
   gridSub: { fontSize: 10, color: palette.textDim },
-  gridMetric: { fontSize: 10, color: palette.mint, fontWeight: '600', marginTop: 4 },
+  gridMetric: { fontSize: 10, color: palette.mint, fontWeight: '600', marginTop: spacing.xs },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   listThumb: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   listTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
@@ -206,7 +206,7 @@ const s = StyleSheet.create({
   addCta: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
   addCtaGrad: { padding: spacing.xl, alignItems: 'center' },
   addCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
-  addCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
+  addCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 
 /**

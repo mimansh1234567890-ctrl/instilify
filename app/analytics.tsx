@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { moneyShort as money } from '@/lib/money';
 
@@ -212,8 +212,8 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
     paddingBottom: 14,
   },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
@@ -223,22 +223,22 @@ const s = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    marginRight: 8,
+    marginRight: spacing.sm,
   },
   demoTagText: { color: palette.amber, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
   periodBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: alpha(palette.primary, 0.1),
     borderRadius: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
   periodText: { color: palette.primary, fontSize: 12, fontWeight: '600' },
 
   periodMenu: {
-    marginHorizontal: 20,
+    marginHorizontal: spacing.xl,
     marginBottom: 14,
     backgroundColor: palette.surface,
     borderRadius: radius.lg,
@@ -250,12 +250,12 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     paddingVertical: 13,
   },
   periodItemText: { color: palette.textMuted, fontSize: 14, fontWeight: '500' },
 
-  kpiRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 24 },
+  kpiRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, gap: 10, marginBottom: spacing.xxl },
   kpiCard: {
     flex: 1,
     backgroundColor: palette.surface,
@@ -265,34 +265,34 @@ const s = StyleSheet.create({
     borderColor: palette.border,
   },
   kpiLabel: { color: palette.textFaint, fontSize: 12, fontWeight: '600' },
-  kpiValue: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 4 },
+  kpiValue: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: spacing.xs },
   kpiBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
     alignSelf: 'flex-start',
     borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginTop: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginTop: spacing.sm,
   },
   kpiChange: { fontSize: 12, fontWeight: '700' },
 
-  section: { paddingHorizontal: 20, marginBottom: 24 },
-  sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12 },
+  section: { paddingHorizontal: spacing.xl, marginBottom: spacing.xxl },
+  sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', letterSpacing: -0.3, marginBottom: spacing.md },
 
   chartCard: {
     backgroundColor: palette.surface,
     borderRadius: radius.xl,
-    padding: 20,
+    padding: spacing.xl,
     borderWidth: 1,
     borderColor: palette.border,
   },
-  chartBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 124, marginBottom: 12 },
+  chartBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 124, marginBottom: spacing.md },
   barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   bar: { width: '100%', borderRadius: 4 },
   barLabel: { color: palette.textGhost, fontSize: 9, fontWeight: '600', marginTop: 6 },
-  chartLegend: { flexDirection: 'row', gap: 16 },
+  chartLegend: { flexDirection: 'row', gap: spacing.lg },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: palette.textFaint, fontSize: 11, fontWeight: '500' },
@@ -302,13 +302,13 @@ const s = StyleSheet.create({
     flex: 1,
     backgroundColor: palette.surface,
     borderRadius: 18,
-    padding: 16,
+    padding: spacing.lg,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: palette.border,
   },
   engValue: { color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
-  engLabel: { color: palette.textFaint, fontSize: 10, fontWeight: '600', marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
+  engLabel: { color: palette.textFaint, fontSize: 10, fontWeight: '600', marginTop: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   platformCard: {
     backgroundColor: palette.surface,
@@ -317,9 +317,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
   },
-  platformBar: { flexDirection: 'row', height: 10, borderRadius: 6, overflow: 'hidden', marginBottom: 16, gap: 2 },
+  platformBar: { flexDirection: 'row', height: 10, borderRadius: 6, overflow: 'hidden', marginBottom: spacing.lg, gap: 2 },
   platformSeg: { height: '100%' },
-  platformRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  platformRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: spacing.sm },
   platformName: { color: palette.textMuted, fontSize: 14, fontWeight: '500' },
   platformPct: { color: palette.text, fontSize: 15, fontWeight: '700' },
 
@@ -334,8 +334,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
-    paddingVertical: 16,
-    gap: 12,
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: palette.borderSoft,
   },

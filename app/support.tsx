@@ -145,7 +145,7 @@ const s = StyleSheet.create({
   contactBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: '#fff', borderRadius: radius.pill,
-    paddingHorizontal: 20, paddingVertical: 10,
+    paddingHorizontal: spacing.xl, paddingVertical: 10,
   },
   contactBtnText: { fontSize: 13, fontWeight: '700', color: palette.primary },
   sectionTitle: {
@@ -175,7 +175,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.md,
   },
   submitBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingVertical: 14, borderRadius: radius.lg,
   },
   submitBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },

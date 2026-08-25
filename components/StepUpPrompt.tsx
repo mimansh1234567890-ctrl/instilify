@@ -287,7 +287,7 @@ const s = StyleSheet.create({
   },
   disabled: { opacity: 0.5 },
   confirmText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   link: { color: palette.blue, fontSize: 13, marginTop: spacing.md, fontWeight: '500' },
   cancel: { color: palette.textMuted, fontSize: 13, marginTop: spacing.md },
   footnote: {

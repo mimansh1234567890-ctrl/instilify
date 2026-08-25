@@ -11,7 +11,7 @@ import { showToast } from '@/components/Toast';
 import { creatorCategories, initials, type Creator } from '@/constants/mockData';
 import { api } from '@/lib/api';
 import { toMinor } from '@/lib/money';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
 
 const { width } = Dimensions.get('window');
@@ -367,7 +367,7 @@ export default function DiscoverScreen() {
 
       {/* Creator Grid */}
       {source === 'loading' ? (
-        <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 10, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1, paddingHorizontal: spacing.xl }} contentContainerStyle={{ gap: 10, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <SkeletonCard style={{ flex: 1, height: 220 }} />
             <SkeletonCard style={{ flex: 1, height: 220 }} />
@@ -386,7 +386,7 @@ export default function DiscoverScreen() {
         data={results}
         numColumns={2}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 30, gap: 10, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + 30, gap: 10, flexGrow: 1 }}
         columnWrapperStyle={{ gap: 10 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -458,8 +458,8 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
     paddingBottom: 14,
   },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
@@ -476,12 +476,12 @@ const s = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 20,
+    marginHorizontal: spacing.xl,
     gap: 10,
     backgroundColor: palette.surface,
     borderRadius: radius.lg,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     borderWidth: 1,
     borderColor: palette.border,
   },
@@ -489,53 +489,53 @@ const s = StyleSheet.create({
 
   moreFilters: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 20, paddingBottom: 10,
+    paddingHorizontal: spacing.xl, paddingBottom: 10,
   },
   moreFiltersText: { flex: 1, color: palette.textDim, fontSize: 13, fontWeight: '600' },
   filterPanel: {
-    marginHorizontal: 20, marginBottom: 12, padding: 14,
+    marginHorizontal: spacing.xl, marginBottom: spacing.md, padding: 14,
     borderRadius: 14, backgroundColor: palette.surface, gap: 10,
   },
   filterLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   filterChip: {
-    paddingVertical: 8, paddingHorizontal: 13, borderRadius: radius.pill,
+    paddingVertical: spacing.sm, paddingHorizontal: 13, borderRadius: radius.pill,
     backgroundColor: alpha(palette.textDim, 0.12),
   },
   filterChipOn: { backgroundColor: alpha(palette.primary, 0.2) },
   filterChipText: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
   filterChipTextOn: { color: palette.primary },
   filterInput: {
-    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10,
+    paddingHorizontal: spacing.md, paddingVertical: 10, borderRadius: 10,
     backgroundColor: palette.bg, color: palette.text, fontSize: 14,
   },
-  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
   verifiedText: { color: palette.text, fontSize: 14 },
-  clearAll: { color: palette.primary, fontSize: 13, fontWeight: '600', paddingTop: 4 },
+  clearAll: { color: palette.primary, fontSize: 13, fontWeight: '600', paddingTop: spacing.xs },
   budgetRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: 16, marginTop: 10,
+    paddingHorizontal: spacing.lg, marginTop: 10,
   },
   budgetLabel: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
   budgetInputWrap: {
     flexDirection: 'row', alignItems: 'center', gap: 2,
-    paddingHorizontal: 12, borderRadius: 10, backgroundColor: palette.surface,
+    paddingHorizontal: spacing.md, borderRadius: 10, backgroundColor: palette.surface,
   },
   budgetCurrency: { color: palette.textDim, fontSize: 15 },
-  budgetInput: { color: palette.text, fontSize: 15, paddingVertical: 8, minWidth: 70 },
-  catRow: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
-  catChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.md, backgroundColor: palette.surface },
+  budgetInput: { color: palette.text, fontSize: 15, paddingVertical: spacing.sm, minWidth: 70 },
+  catRow: { paddingHorizontal: spacing.xl, paddingVertical: 14, gap: spacing.sm },
+  catChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: palette.surface },
   catChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderWidth: 1, borderColor: alpha(palette.primary, 0.25) },
   catText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
   catTextActive: { color: palette.primarySoft },
 
-  aiBanner: { marginHorizontal: 20, marginBottom: 16 },
+  aiBanner: { marginHorizontal: spacing.xl, marginBottom: spacing.lg },
   aiBannerInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
     borderRadius: 18,
-    padding: 16,
+    padding: spacing.lg,
     borderWidth: 1,
     borderColor: alpha(palette.amber, 0.12),
   },
@@ -554,7 +554,7 @@ const s = StyleSheet.create({
     width: CARD_W,
     backgroundColor: palette.surface,
     borderRadius: 22,
-    padding: 16,
+    padding: spacing.lg,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: palette.border,
@@ -572,8 +572,8 @@ const s = StyleSheet.create({
   creatorName: { color: palette.text, fontSize: 14, fontWeight: '700', marginBottom: 2 },
   creatorHandle: { color: palette.textGhost, fontSize: 11, fontWeight: '500' },
 
-  creatorStats: { flexDirection: 'row', marginTop: 12, width: '100%' },
-  creatorStat: { flex: 1, alignItems: 'center', paddingVertical: 8 },
+  creatorStats: { flexDirection: 'row', marginTop: spacing.md, width: '100%' },
+  creatorStat: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm },
   statVal: { color: palette.text, fontSize: 14, fontWeight: '800' },
   statLbl: { color: palette.textGhost, fontSize: 9, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 },
 
@@ -581,14 +581,14 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.primary, 0.1),
     borderRadius: radius.sm,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     marginTop: 10,
   },
   nicheText: { color: palette.primarySoft, fontSize: 11, fontWeight: '600' },
-  rate: { color: palette.textFaint, fontSize: 12, fontWeight: '600', marginTop: 8 },
+  rate: { color: palette.textFaint, fontSize: 12, fontWeight: '600', marginTop: spacing.sm },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30, gap: 6 },
-  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: 8 },
+  emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
   emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
   emptyBtn: {
     marginTop: 14,

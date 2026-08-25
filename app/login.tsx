@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -276,29 +276,29 @@ export default function LoginScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   orb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xxl, paddingVertical: 40 },
 
   logoWrap: { alignItems: 'center', marginBottom: 36 },
-  logoGrad: { width: 68, height: 68, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  logoGrad: { width: 68, height: 68, borderRadius: radius.xxl, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg },
   logoText: { color: palette.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
   logoAccent: { color: palette.primary },
-  tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: 4 },
+  tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: spacing.xs },
 
   card: {
     backgroundColor: palette.surface,
     borderRadius: radius.xxl,
-    padding: 24,
+    padding: spacing.xxl,
     borderWidth: 1,
     borderColor: palette.border,
   },
   cardTitle: { color: palette.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
-  cardSub: { color: palette.textFaint, fontSize: 14, marginTop: 4, marginBottom: 20 },
+  cardSub: { color: palette.textFaint, fontSize: 14, marginTop: spacing.xs, marginBottom: spacing.xl },
 
   biometricBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: alpha(palette.primary, 0.06),
     borderRadius: radius.lg,
     paddingVertical: 14,
@@ -329,7 +329,7 @@ const s = StyleSheet.create({
   },
   googleText: { color: palette.text, fontSize: 15, fontWeight: '600' },
 
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 20, gap: 12 },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.xl, gap: spacing.md },
   divLine: { flex: 1, height: 1, backgroundColor: palette.border },
   divText: { color: palette.textGhost, fontSize: 12, fontWeight: '600' },
 
@@ -339,14 +339,14 @@ const s = StyleSheet.create({
     backgroundColor: palette.fill,
     borderRadius: radius.lg,
     paddingHorizontal: 14,
-    marginBottom: 12,
+    marginBottom: spacing.md,
     borderWidth: 1.5,
     borderColor: palette.border,
   },
   inputValid: { borderColor: alpha(palette.mint, 0.4) },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, color: palette.text, fontSize: 15, paddingVertical: 14 },
-  eyeBtn: { padding: 4 },
+  eyeBtn: { padding: spacing.xs },
 
   errorRow: {
     flexDirection: 'row',
@@ -354,27 +354,27 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
     borderRadius: radius.md,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   errorText: { color: palette.danger, fontSize: 12.5, flex: 1, lineHeight: 17 },
 
-  forgotBtn: { alignSelf: 'flex-end', marginTop: 8, marginBottom: 20 },
+  forgotBtn: { alignSelf: 'flex-end', marginTop: spacing.sm, marginBottom: spacing.xl },
   forgotText: { color: palette.primary, fontSize: 13, fontWeight: '600' },
 
   signInBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
     minHeight: 54,
   },
   signInText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
-  bottomRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
+  bottomRow: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxl },
   bottomText: { color: palette.textFaint, fontSize: 14 },
   bottomLink: { color: palette.primary, fontSize: 14, fontWeight: '700' },
 });

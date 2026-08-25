@@ -108,10 +108,10 @@ const s = StyleSheet.create({
   tempIcon: { width: 28, height: 28, borderRadius: radius.sm, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
   tempName: { flex: 1, fontSize: 14, fontWeight: '700', color: palette.text },
   tempBody: { backgroundColor: palette.surfaceHigh, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.md },
-  subjLabel: { fontSize: 10, color: palette.textGhost, textTransform: 'uppercase', marginBottom: 4 },
+  subjLabel: { fontSize: 10, color: palette.textGhost, textTransform: 'uppercase', marginBottom: spacing.xs },
   subjText: { fontSize: 13, color: palette.text, fontWeight: '500' },
   tempFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.sm },
-  statItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   statText: { fontSize: 11, color: palette.textDim },
 });
 

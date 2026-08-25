@@ -306,7 +306,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg,
     borderWidth: 1, borderColor: palette.borderStrong, marginBottom: spacing.md,
   },
-  claimTitle: { color: palette.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.4, marginBottom: 8 },
+  claimTitle: { color: palette.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.4, marginBottom: spacing.sm },
   claimBody: { color: palette.textMuted, fontSize: 14, lineHeight: 21 },
   claimExcludes: { marginTop: spacing.md, gap: 6 },
   excludeRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -350,12 +350,12 @@ const s = StyleSheet.create({
   proofPeriod: { color: palette.textMuted, fontSize: 13, fontWeight: '500' },
   dim: { color: palette.textFaint },
   verifiedTag: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: palette.surfaceHigh, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    backgroundColor: palette.surfaceHigh, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill,
   },
   verifiedTagText: { color: palette.primaryLight, fontSize: 11, fontWeight: '600' },
   revokedTag: {
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill,
     borderWidth: 1, borderColor: palette.borderStrong,
   },
   revokedTagText: { color: palette.textFaint, fontSize: 11, fontWeight: '600' },
@@ -364,7 +364,7 @@ const s = StyleSheet.create({
     color: palette.text, fontSize: 32, fontWeight: '700',
     letterSpacing: -1, marginTop: 10, fontVariant: ['tabular-nums'],
   },
-  proofBasis: { color: palette.textDim, fontSize: 13, marginTop: 4 },
+  proofBasis: { color: palette.textDim, fontSize: 13, marginTop: spacing.xs },
 
   proofActions: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -372,7 +372,7 @@ const s = StyleSheet.create({
   revokedNote: { color: palette.textFaint, fontSize: 12, marginTop: 10, lineHeight: 17 },
 
   issue: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     backgroundColor: palette.primary, borderRadius: radius.lg,
     paddingVertical: 15, marginTop: spacing.lg,
   },

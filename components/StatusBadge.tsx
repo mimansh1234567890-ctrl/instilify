@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 
 type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
@@ -42,8 +42,8 @@ const s = StyleSheet.create({
     gap: 5,
     borderRadius: radius.sm,
   },
-  badgeSm: { paddingHorizontal: 8, paddingVertical: 3 },
-  badgeMd: { paddingHorizontal: 12, paddingVertical: 5 },
+  badgeSm: { paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  badgeMd: { paddingHorizontal: spacing.md, paddingVertical: 5 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   label: { fontSize: 12, fontWeight: '700' },
   labelSm: { fontSize: 10 },

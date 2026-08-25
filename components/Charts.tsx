@@ -141,7 +141,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: spacing.xs,
   },
   barCol: {
     flex: 1,
@@ -161,7 +161,7 @@ const s = StyleSheet.create({
   barLabel: {
     fontSize: 9,
     color: palette.textGhost,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   sparkContainer: {
     position: 'relative',
@@ -193,14 +193,14 @@ const s = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontWeight: '800',
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   changeBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   changeText: {
     fontSize: 10,

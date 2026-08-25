@@ -286,9 +286,9 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 13, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.sm },
   sectionGroup: { backgroundColor: palette.surfaceRaised, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.border },
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: palette.border },
-  settingTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: 4 },
+  settingTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: spacing.xs },
   settingDesc: { fontSize: 12, color: palette.textDim, lineHeight: 18 },
-  dangerBtn: { marginHorizontal: spacing.lg, marginTop: spacing.xl, paddingVertical: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, alignItems: 'center' },
+  dangerBtn: { marginHorizontal: spacing.lg, marginTop: spacing.xl, paddingVertical: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, alignItems: 'center' },
   dangerNote: {
     color: palette.textGhost, fontSize: 12, lineHeight: 18,
     marginTop: spacing.md, paddingHorizontal: spacing.xs,

@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette , radius} from '@/constants/theme';
+import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, ApiError, Offer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
@@ -166,7 +166,7 @@ export default function NegotiateScreen() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: insets.bottom + 24 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -346,20 +346,20 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingBottom: 12,
-    gap: 8,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
   },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: 12 },
-  ghostBtn: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 18 },
+  errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: spacing.md },
+  ghostBtn: { marginTop: spacing.lg, paddingVertical: 10, paddingHorizontal: 18 },
   ghostBtnText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
 
   agreed: {
     flexDirection: 'row',
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: spacing.lg,
     borderRadius: radius.lg,
     backgroundColor: alpha(palette.mint, 0.08),
     borderWidth: StyleSheet.hairlineWidth,
@@ -368,40 +368,40 @@ const s = StyleSheet.create({
   agreedLabel: { color: palette.mint, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
   agreedAmount: { color: palette.text, fontSize: 28, fontWeight: '800', marginTop: 2 },
   nextBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     marginTop: 14, paddingVertical: 14, borderRadius: radius.md, backgroundColor: palette.primary,
   },
   nextBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   agreedNote: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 6 },
 
   liveCard: {
-    padding: 16,
+    padding: spacing.lg,
     borderRadius: radius.lg,
     backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.borderStrong,
   },
   liveLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
-  liveAmount: { color: palette.text, fontSize: 32, fontWeight: '800', marginTop: 4 },
-  liveMessage: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 8 },
-  expiry: { color: palette.amber, fontSize: 12, marginTop: 8 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  liveAmount: { color: palette.text, fontSize: 32, fontWeight: '800', marginTop: spacing.xs },
+  liveMessage: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },
+  expiry: { color: palette.amber, fontSize: 12, marginTop: spacing.sm },
+  actions: { flexDirection: 'row', gap: 10, marginTop: spacing.lg },
 
   emptyCard: {
-    padding: 20,
+    padding: spacing.xl,
     borderRadius: radius.lg,
     backgroundColor: palette.surface,
     alignItems: 'center',
   },
   emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
-  emptyBody: { color: palette.textDim, fontSize: 13, marginTop: 4 },
+  emptyBody: { color: palette.textDim, fontSize: 13, marginTop: spacing.xs },
 
-  composer: { marginTop: 20 },
+  composer: { marginTop: spacing.xl },
   composerLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
   amountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: spacing.sm,
     paddingHorizontal: 14,
     borderRadius: radius.md,
     backgroundColor: palette.surface,
@@ -420,7 +420,7 @@ const s = StyleSheet.create({
   },
   supersedeNote: { color: palette.textDim, fontSize: 12, textAlign: 'center', marginTop: 10 },
 
-  btn: { flex: 1, paddingVertical: 14, borderRadius: radius.md, alignItems: 'center', marginTop: 12 },
+  btn: { flex: 1, paddingVertical: 14, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
   btnPrimary: { backgroundColor: palette.primary },
   btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   btnGhost: { backgroundColor: palette.fill },
@@ -435,7 +435,7 @@ const s = StyleSheet.create({
     marginTop: 28,
     marginBottom: 10,
   },
-  historyRow: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
+  historyRow: { flexDirection: 'row', gap: spacing.md, paddingVertical: 10 },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   historyAmount: { color: palette.text, fontSize: 15, fontWeight: '700' },
   historyWho: { color: palette.textDim, fontSize: 13, fontWeight: '500' },

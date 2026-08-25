@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { palette , radius} from '@/constants/theme';
+import { palette , radius, spacing} from '@/constants/theme';
 import { Feature, FEATURE_REASONS, isEnabled } from '@/lib/features';
 
 /**
@@ -45,22 +45,22 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
-    gap: 12,
+    gap: spacing.md,
     backgroundColor: palette.bg,
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
     paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.borderStrong,
   },
   badgeText: { color: palette.textDim, fontSize: 13, fontWeight: '600' },
-  reason: { color: palette.text, fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: 8 },
+  reason: { color: palette.text, fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: spacing.sm },
   note: { color: palette.textDim, fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  back: { marginTop: 16, paddingVertical: 10, paddingHorizontal: 20 },
+  back: { marginTop: spacing.lg, paddingVertical: 10, paddingHorizontal: spacing.xl },
   backText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
 });

@@ -149,7 +149,7 @@ const s = StyleSheet.create({
   savedMeta: { fontSize: 10, color: palette.textGhost, marginTop: 3 },
   removeBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: alpha(palette.primary, 0.1), alignItems: 'center', justifyContent: 'center' },
   savedFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
-  typeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  typeBadge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   typeBadgeText: { fontSize: 9, fontWeight: '700' },
   savedTime: { fontSize: 10, color: palette.textGhost },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: spacing.md },

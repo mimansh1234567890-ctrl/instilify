@@ -161,7 +161,7 @@ const s = StyleSheet.create({
   },
   disabled: { opacity: 0.5 },
   submitText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   footnote: {
     color: palette.textDim, fontSize: 12, lineHeight: 18,
     textAlign: 'center', marginTop: spacing.lg,

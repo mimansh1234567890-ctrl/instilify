@@ -720,7 +720,7 @@ export default function CampaignDetailScreen() {
                   </View>
                   <View style={s.milestoneContent}>
                     <Text style={s.milestoneTitle}>{e.status.replace(/_/g, ' ')}</Text>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.xs }}>
                       <Text style={s.milestoneMeta}>
                         {money(fromMinor(Number(e.releasedAmount ?? 0)))} released of {money(fromMinor(Number(e.creatorAmount)))}
                       </Text>
@@ -960,12 +960,12 @@ const s = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: radius.pill,
-    paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start', marginBottom: spacing.md,
+    paddingHorizontal: 10, paddingVertical: spacing.xs, alignSelf: 'flex-start', marginBottom: spacing.md,
   },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.mint },
   statusText: { fontSize: 11, fontWeight: '700', color: '#fff' },
-  heroTitle: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: 4 },
-  heroBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  heroTitle: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: spacing.xs },
+  heroBrandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   heroBrand: { fontSize: 14, color: 'rgba(255,255,255,0.7)' },
   heroStats: { flexDirection: 'row', marginTop: spacing.xl, gap: spacing.lg },
   heroStat: { flex: 1, alignItems: 'center' },
@@ -1002,11 +1002,11 @@ const s = StyleSheet.create({
   description: { fontSize: 14, color: palette.textMuted, lineHeight: 22 },
   delivCard: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    marginHorizontal: spacing.lg, marginBottom: 8, padding: 12,
+    marginHorizontal: spacing.lg, marginBottom: spacing.sm, padding: spacing.md,
     borderRadius: radius.md, backgroundColor: palette.surface,
   },
   delivQty: {
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
+    paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: 6,
     backgroundColor: alpha(palette.primary, 0.15),
   },
   delivQtyText: { color: palette.primary, fontSize: 13, fontWeight: '800' },
@@ -1023,7 +1023,7 @@ const s = StyleSheet.create({
   },
   detailRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.lg, paddingVertical: 12,
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
     borderBottomWidth: 1, borderBottomColor: palette.border,
   },
   detailLabel: { fontSize: 12, color: palette.textDim, width: 70 },
@@ -1033,7 +1033,7 @@ const s = StyleSheet.create({
   timelineDot: {
     width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
   },
-  timelineLine: { width: 2, flex: 1, backgroundColor: palette.border, marginVertical: 4 },
+  timelineLine: { width: 2, flex: 1, backgroundColor: palette.border, marginVertical: spacing.xs },
   milestoneContent: {
     flex: 1, marginLeft: spacing.sm, backgroundColor: palette.surfaceRaised,
     borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.sm,
@@ -1062,7 +1062,7 @@ const s = StyleSheet.create({
     flex: 1, paddingVertical: 10, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
-  saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: 4 },
+  saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: spacing.xs },
   pendingCard: {
     flexDirection: 'row', gap: 10, padding: 14, borderRadius: radius.lg,
     backgroundColor: alpha(palette.amber, 0.1), marginBottom: spacing.md,
@@ -1072,7 +1072,7 @@ const s = StyleSheet.create({
   pendingBtn: { marginTop: 10, alignSelf: 'flex-start' },
   pendingBtnText: { color: palette.primary, fontSize: 13, fontWeight: '700' },
   applyCta: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     marginHorizontal: spacing.lg, marginTop: spacing.md,
     paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary,
   },
@@ -1103,7 +1103,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: palette.border,
   },
@@ -1133,6 +1133,6 @@ const s = StyleSheet.create({
   creatorAvatarText: { fontSize: 16, fontWeight: '700', color: palette.primary },
   creatorName: { fontSize: 14, fontWeight: '700', color: palette.text },
   creatorHandle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  creatorBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
+  creatorBadge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
   creatorBadgeText: { fontSize: 10, fontWeight: '700' },
 });

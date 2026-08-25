@@ -106,9 +106,9 @@ const s = StyleSheet.create({
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   audienceCard: { alignItems: 'center', marginVertical: spacing.xl },
-  audienceLabel: { fontSize: 12, color: palette.textDim, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
+  audienceLabel: { fontSize: 12, color: palette.textDim, textTransform: 'uppercase', letterSpacing: 1, marginBottom: spacing.sm },
   audienceValue: { fontSize: 48, fontWeight: '900', color: palette.text },
-  growthBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: alpha(palette.mint, 0.1), paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, marginTop: spacing.md },
+  growthBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: alpha(palette.mint, 0.1), paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, marginTop: spacing.md },
   growthText: { fontSize: 12, fontWeight: '700', color: palette.mint },
   shareRow: { flexDirection: 'row', height: 12, marginHorizontal: spacing.lg, borderRadius: 6, overflow: 'hidden', marginBottom: spacing.xl },
   shareSegment: { height: '100%' },
@@ -117,13 +117,13 @@ const s = StyleSheet.create({
   platHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg },
   platIconWrap: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: spacing.sm },
   platName: { flex: 1, fontSize: 16, fontWeight: '700', color: palette.text },
-  platGrowth: { backgroundColor: alpha(palette.mint, 0.1), paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
+  platGrowth: { backgroundColor: alpha(palette.mint, 0.1), paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
   platGrowthText: { fontSize: 11, fontWeight: '700', color: palette.mint },
   platStats: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   platStatCol: { flex: 1, alignItems: 'center' },
   platStatDivider: { width: 1, height: 30, backgroundColor: palette.border },
   platStatValue: { fontSize: 16, fontWeight: '800', color: palette.text },
-  platStatLabel: { fontSize: 10, color: palette.textGhost, marginTop: 4, textTransform: 'uppercase' },
+  platStatLabel: { fontSize: 10, color: palette.textGhost, marginTop: spacing.xs, textTransform: 'uppercase' },
 });
 
 /**

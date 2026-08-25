@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 
-import { alpha, gradients, palette, type Gradient } from '@/constants/theme';
+import { alpha, gradients, palette, type Gradient , spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 
 const { width, height } = Dimensions.get('window');
@@ -145,7 +145,7 @@ export default function OnboardingScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
 
-  skipBtn: { position: 'absolute', right: 24, zIndex: 10, paddingVertical: 8, paddingHorizontal: 16 },
+  skipBtn: { position: 'absolute', right: 24, zIndex: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
   skipText: { color: palette.textFaint, fontSize: 15, fontWeight: '600' },
 
   slide: { width, paddingHorizontal: 40, justifyContent: 'center', alignItems: 'center' },
@@ -155,10 +155,10 @@ const s = StyleSheet.create({
   iconCircle: { width: 110, height: 110, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
 
   title: { color: palette.text, fontSize: 34, fontWeight: '800', textAlign: 'center', letterSpacing: -0.8, lineHeight: 42 },
-  desc: { color: palette.textFaint, fontSize: 16, textAlign: 'center', lineHeight: 24, marginTop: 16, paddingHorizontal: 10 },
+  desc: { color: palette.textFaint, fontSize: 16, textAlign: 'center', lineHeight: 24, marginTop: spacing.lg, paddingHorizontal: 10 },
 
   bottom: {
-    paddingHorizontal: 24,
+    paddingHorizontal: spacing.xxl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -166,6 +166,6 @@ const s = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#2a2a4a' },
 
-  nextBtn: { borderRadius: 18, paddingHorizontal: 28, paddingVertical: 16, minWidth: 60, alignItems: 'center' },
+  nextBtn: { borderRadius: 18, paddingHorizontal: 28, paddingVertical: spacing.lg, minWidth: 60, alignItems: 'center' },
   nextText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });

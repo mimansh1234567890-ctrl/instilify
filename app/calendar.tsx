@@ -260,8 +260,8 @@ const s = StyleSheet.create({
   emptyEvents: { alignItems: 'center', paddingVertical: spacing.xl },
   emptyEventsText: { fontSize: 14, color: palette.textGhost, marginTop: spacing.md },
   addEventBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    marginTop: spacing.md, paddingHorizontal: 14, paddingVertical: 8,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    marginTop: spacing.md, paddingHorizontal: 14, paddingVertical: spacing.sm,
     backgroundColor: alpha(palette.primary, 0.1), borderRadius: radius.pill,
   },
   addEventText: { fontSize: 13, fontWeight: '600', color: palette.primary },

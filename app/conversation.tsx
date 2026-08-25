@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { initials, type Message } from '@/constants/mockData';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useChat } from '@/lib/chat';
 
 export default function ConversationScreen() {
@@ -106,7 +106,7 @@ export default function ConversationScreen() {
         ref={listRef}
         data={messages}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={{ padding: 20, paddingBottom: 10 }}
+        contentContainerStyle={{ padding: spacing.xl, paddingBottom: 10 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
@@ -173,8 +173,8 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
@@ -194,7 +194,7 @@ const s = StyleSheet.create({
   },
 
   emptyThread: { textAlign: 'center', color: palette.textDim, fontSize: 13, marginTop: 40 },
-  bubble: { maxWidth: '80%', borderRadius: radius.xl, padding: 14, marginBottom: 8 },
+  bubble: { maxWidth: '80%', borderRadius: radius.xl, padding: 14, marginBottom: spacing.sm },
   bubbleThem: { backgroundColor: palette.surface, alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
   bubbleMe: { backgroundColor: alpha(palette.primary, 0.15), alignSelf: 'flex-end', borderBottomRightRadius: 6 },
   bubbleText: { color: palette.text, fontSize: 15, lineHeight: 22 },
@@ -204,9 +204,9 @@ const s = StyleSheet.create({
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: palette.border,
   },
@@ -215,8 +215,8 @@ const s = StyleSheet.create({
     flex: 1,
     backgroundColor: palette.surface,
     borderRadius: radius.xl,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     color: palette.text,
     fontSize: 15,
     maxHeight: 100,

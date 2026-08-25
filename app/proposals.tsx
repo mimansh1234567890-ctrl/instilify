@@ -214,13 +214,13 @@ const s = StyleSheet.create({
   proposalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   proposalCampaign: { fontSize: 15, fontWeight: '700', color: palette.text },
   proposalBrand: { fontSize: 12, color: palette.textDim, marginTop: 3 },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
   statusText: { fontSize: 10, fontWeight: '700' },
   proposalDetails: { marginTop: spacing.md, gap: spacing.sm },
   proposalDetail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   proposalDetailText: { fontSize: 12, color: palette.textMuted },
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  actionBtn: { flex: 1, paddingVertical: 8, borderRadius: radius.md, alignItems: 'center' },
+  actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center' },
   actionBtnText: { fontSize: 12, fontWeight: '700' },
 });
 

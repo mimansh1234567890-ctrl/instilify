@@ -129,13 +129,13 @@ export default function CreatorDetailScreen() {
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarGrad}>
             <Text style={s.avatarText}>{creator.name[0]}</Text>
           </LinearGradient>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md }}>
             <Text style={s.profileName}>{creator.name}</Text>
             {creator.verified && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
           </View>
           <Text style={s.profileHandle}>{creator.handle}</Text>
           <Text style={s.profileBio}>{creator.bio}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 6 }}>
             <Ionicons name="location-outline" size={14} color={palette.textDim} />
             <Text style={s.profileLocation}>{creator.location}</Text>
           </View>
@@ -299,8 +299,8 @@ const s = StyleSheet.create({
   repHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   repScore: { color: palette.mint, fontSize: 22, fontWeight: '800' },
   repUnrated: { color: palette.textDim, fontSize: 13, lineHeight: 20, marginTop: 6 },
-  repGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  repFact: { width: '47%', padding: 12, borderRadius: radius.md, backgroundColor: palette.surfaceRaised },
+  repGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 10 },
+  repFact: { width: '47%', padding: spacing.md, borderRadius: radius.md, backgroundColor: palette.surfaceRaised },
   repFactValue: { color: palette.text, fontSize: 19, fontWeight: '800' },
   repFactLabel: { color: palette.textDim, fontSize: 11, marginTop: 2 },
   review: { padding: 14, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, marginTop: 10 },
@@ -345,7 +345,7 @@ const s = StyleSheet.create({
     marginHorizontal: spacing.lg, marginTop: spacing.lg,
   },
   primaryBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingVertical: 14, borderRadius: radius.lg,
   },
   primaryBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
@@ -371,7 +371,7 @@ const s = StyleSheet.create({
   platformFollowers: { fontSize: 14, fontWeight: '700', color: palette.text, marginTop: 2 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
   tag: {
-    paddingHorizontal: 12, paddingVertical: 6,
+    paddingHorizontal: spacing.md, paddingVertical: 6,
     backgroundColor: alpha(palette.primary, 0.1), borderRadius: radius.pill,
   },
   tagText: { fontSize: 12, fontWeight: '600', color: palette.primaryLight },
@@ -387,7 +387,7 @@ const s = StyleSheet.create({
   perfValue: { fontSize: 18, fontWeight: '800', color: palette.text, marginTop: spacing.sm },
   perfLabel: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   brandChip: {
-    paddingHorizontal: 14, paddingVertical: 8,
+    paddingHorizontal: 14, paddingVertical: spacing.sm,
     backgroundColor: palette.surfaceRaised, borderRadius: radius.pill,
     borderWidth: 1, borderColor: palette.border,
   },

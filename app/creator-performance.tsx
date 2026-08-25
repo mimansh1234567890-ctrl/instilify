@@ -198,7 +198,7 @@ const s = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: 100 },
 
   earningsCard: { borderRadius: radius.xl, padding: spacing.xl, marginBottom: spacing.lg },
-  earningsLabel: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginBottom: 4 },
+  earningsLabel: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginBottom: spacing.xs },
   earningsValue: { fontSize: 36, fontWeight: '800', color: '#fff', letterSpacing: -1 },
   earningsSubRow: { flexDirection: 'row', marginTop: spacing.lg, gap: spacing.md },
   earningsStat: { flex: 1, alignItems: 'center' },

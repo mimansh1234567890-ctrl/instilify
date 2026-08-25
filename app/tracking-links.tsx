@@ -185,7 +185,7 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   deactivateBtn: {
-    padding: 4,
+    padding: spacing.xs,
   },
   statsRow: {
     flexDirection: 'row',
@@ -201,7 +201,7 @@ const s = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     color: palette.textDim,
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   statValue: {
     fontSize: 18,
@@ -219,7 +219,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     backgroundColor: palette.primary,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     borderRadius: radius.md,
   },
   copyBtnText: {

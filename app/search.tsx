@@ -283,14 +283,14 @@ const s = StyleSheet.create({
   resultIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   resultTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   resultSub: { fontSize: 12, color: palette.textDim, marginTop: 2 },
-  typeBadge: { backgroundColor: alpha(palette.primary, 0.1), paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },
+  typeBadge: { backgroundColor: alpha(palette.primary, 0.1), paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   typeText: { fontSize: 10, fontWeight: '700', color: palette.primary },
   noResults: { alignItems: 'center', marginTop: 60 },
   noResultsTitle: { fontSize: 16, fontWeight: '700', color: palette.text, marginTop: spacing.lg },
   noResultsSub: { fontSize: 13, color: palette.textDim, marginTop: spacing.sm },
   aiSearchBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 20, paddingVertical: 12, borderRadius: radius.pill, marginTop: spacing.lg,
+    paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.pill, marginTop: spacing.lg,
   },
   aiSearchBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });

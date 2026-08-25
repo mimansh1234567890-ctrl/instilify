@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRef, useEffect } from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 
 type Props = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -73,7 +73,7 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.primary, 0.06),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   iconCircle: {
     width: 68,
@@ -88,21 +88,21 @@ const s = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.3,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   subtitle: {
     color: palette.textFaint,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 21,
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   actionWrap: { width: '100%', maxWidth: 220 },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
     paddingVertical: 14,
   },

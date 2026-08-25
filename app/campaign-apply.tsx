@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { moneyShort, parseMoney, toMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
@@ -119,7 +119,7 @@ export default function CampaignApplyScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}
+        contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 30 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <View style={s.campaignCard}>
@@ -183,7 +183,7 @@ export default function CampaignApplyScreen() {
           </View>
         )}
 
-        <PressableScale onPress={submit} disabled={sending} style={{ marginTop: 24 }}>
+        <PressableScale onPress={submit} disabled={sending} style={{ marginTop: spacing.xxl }}>
           <LinearGradient
             colors={gradients.primary}
             start={{ x: 0, y: 0 }}
@@ -211,7 +211,7 @@ const s = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: palette.border,
@@ -238,13 +238,13 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.mint, 0.1),
     borderRadius: radius.sm,
     paddingHorizontal: 9,
-    paddingVertical: 4,
-    marginTop: 12,
+    paddingVertical: spacing.xs,
+    marginTop: spacing.md,
   },
   budgetText: { color: palette.mint, fontSize: 12, fontWeight: '700' },
 
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: 8, letterSpacing: 0.2 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
+  label: { color: palette.textFaint, fontSize: 12.5, fontWeight: '700', marginBottom: spacing.sm, letterSpacing: 0.2 },
   counter: { color: palette.textGhost, fontSize: 11.5, fontWeight: '600' },
   inputWrap: {
     backgroundColor: palette.fill,
@@ -252,7 +252,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: palette.border,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   input: { color: palette.text, fontSize: 15, paddingVertical: 14 },
   hint: { color: palette.textGhost, fontSize: 12, marginBottom: 6, lineHeight: 17 },
@@ -263,7 +263,7 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: alpha(palette.danger, 0.08),
     borderRadius: radius.md,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 10,
     marginTop: 14,
   },
@@ -273,9 +273,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     borderRadius: radius.lg,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
     minHeight: 54,
   },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
@@ -292,7 +292,7 @@ const s = StyleSheet.create({
   blockedTitle: { color: palette.text, fontSize: 19, fontWeight: '800', textAlign: 'center' },
   blockedBody: { color: palette.textFaint, fontSize: 14, textAlign: 'center', lineHeight: 21, marginTop: 10 },
   blockedBtn: {
-    marginTop: 24,
+    marginTop: spacing.xxl,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.borderStrong,

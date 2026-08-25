@@ -8,7 +8,7 @@ import { Appear, PressableScale } from '@/components/motion';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showToast } from '@/components/Toast';
 
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, money, moneyShort } from '@/lib/money';
@@ -251,10 +251,10 @@ export default function WalletScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
 
-  balanceWrap: { paddingHorizontal: 20, marginTop: 8 },
+  balanceWrap: { paddingHorizontal: spacing.xl, marginTop: spacing.sm },
   balanceCard: {
     borderRadius: 26,
-    padding: 24,
+    padding: spacing.xxl,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: alpha(palette.primary, 0.1),
@@ -268,8 +268,8 @@ const s = StyleSheet.create({
   },
   demoTagText: { color: palette.amber, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
   balLabel: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
-  balValue: { color: palette.text, fontSize: 48, fontWeight: '800', letterSpacing: -2, marginVertical: 8 },
-  balRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 },
+  balValue: { color: palette.text, fontSize: 48, fontWeight: '800', letterSpacing: -2, marginVertical: spacing.sm },
+  balRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.md },
   balStat: {
     flex: 1,
     flexDirection: 'row',
@@ -284,21 +284,21 @@ const s = StyleSheet.create({
   balStatValue: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 1 },
   balDivider: { width: 1, height: 32, backgroundColor: palette.border },
 
-  actions: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 24, gap: 12 },
-  actionBtn: { flex: 1, alignItems: 'center', gap: 8 },
+  actions: { flexDirection: 'row', paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl, gap: spacing.md },
+  actionBtn: { flex: 1, alignItems: 'center', gap: spacing.sm },
   actionIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   actionLabel: { color: palette.textDim, fontSize: 12, fontWeight: '600' },
 
-  section: { paddingHorizontal: 20 },
+  section: { paddingHorizontal: spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   sectionTitle: { color: palette.text, fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
   monthBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: alpha(palette.primary, 0.1),
     borderRadius: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
   monthText: { color: palette.primary, fontSize: 12, fontWeight: '600' },
@@ -308,14 +308,14 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: palette.borderStrong,
-    marginBottom: 12,
+    marginBottom: spacing.md,
     overflow: 'hidden',
   },
   rangeItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     paddingVertical: 13,
   },
   rangeText: { color: palette.textMuted, fontSize: 14, fontWeight: '500' },
@@ -331,8 +331,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 15,
-    paddingHorizontal: 16,
-    gap: 12,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: palette.borderSoft,
   },

@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
-import { alpha, gradients, palette , radius} from '@/constants/theme';
+import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 
 /**
  * Premium animated loading screen shown during auth state resolution.
@@ -115,7 +115,7 @@ const s = StyleSheet.create({
     height: 100,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   ring: {
     position: 'absolute',
@@ -158,7 +158,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 16,
+    marginTop: spacing.lg,
   },
   dot: {
     width: 8,
