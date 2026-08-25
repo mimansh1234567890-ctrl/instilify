@@ -118,7 +118,7 @@ function CampaignAnalyticsScreenContent() {
           </View>
 
           {/* Platform Breakdown */}
-          {stats.platforms && stats.platforms.length > 0 && (
+          {!!stats.platforms && stats.platforms.length > 0 && (
             <>
               <Text style={s.sectionTitle}>Platform Breakdown</Text>
               <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
@@ -144,7 +144,7 @@ function CampaignAnalyticsScreenContent() {
           )}
 
           {/* Top Content */}
-          {stats.topContent && stats.topContent.length > 0 && (
+          {!!stats.topContent && stats.topContent.length > 0 && (
             <>
               <Text style={s.sectionTitle}>Top Content</Text>
               <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>

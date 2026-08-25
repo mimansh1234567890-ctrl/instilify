@@ -70,7 +70,7 @@ function AgencyRosterContent() {
           </View>
         ) : null}
 
-        {roster && roster.length === 0 && !noOrg ? (
+        {!!roster && roster.length === 0 && !noOrg ? (
           <View style={s.empty}>
             <Ionicons name="people-outline" size={40} color={palette.textDim} />
             <Text style={s.emptyTitle}>Nobody on your roster yet</Text>

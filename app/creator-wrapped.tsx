@@ -128,7 +128,7 @@ function CreatorWrappedScreenContent() {
         <Text style={s.slideTitle}>{current.title}</Text>
         <Text style={s.slideText}>{current.content}</Text>
 
-        {current.detail && (
+        {!!current.detail && (
           <View style={s.detailCard}>
             <Text style={s.detailLabel}>{current.detail.label}</Text>
             <Text style={s.detailValue}>{current.detail.value}</Text>

@@ -141,7 +141,7 @@ export default function MyApplicationsScreen() {
                         },
                   )
                 }>
-                {invited && (
+                {!!invited && (
                   <View style={s.invitedRow}>
                     <Ionicons name="mail-open-outline" size={13} color={palette.primary} />
                     <Text style={s.invitedText}>
@@ -151,7 +151,7 @@ export default function MyApplicationsScreen() {
                 )}
                 <Text style={s.title} numberOfLines={1}>{r.campaign?.title ?? 'Campaign'}</Text>
                 <Text style={[s.status, { color: status.colour }]}>{status.label}</Text>
-                {offer && (
+                {!!offer && (
                   <Text style={s.offer}>
                     {money(fromMinor(Number(offer.amount)))} on the table
                   </Text>

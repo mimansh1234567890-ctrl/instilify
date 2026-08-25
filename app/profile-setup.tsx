@@ -537,7 +537,7 @@ export default function ProfileSetupScreen() {
             {step === 0 && renderAvatarStep()}
             {step > 0 && (isCreator ? renderCreatorStep() : renderBrandStep())}
 
-            {error && (
+            {!!error && (
               <View style={s.errorRow}>
                 <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
                 <Text style={s.errorText}>{error}</Text>

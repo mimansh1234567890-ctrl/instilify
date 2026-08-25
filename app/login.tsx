@@ -195,7 +195,7 @@ export default function LoginScreen() {
                 editable={!loading}
                 style={s.input}
               />
-              {email && EMAIL_RE.test(email.trim()) && (
+              {!!email && EMAIL_RE.test(email.trim()) && (
                 <Ionicons name="checkmark-circle" size={18} color={palette.mint} />
               )}
             </View>
@@ -229,7 +229,7 @@ export default function LoginScreen() {
               </PressableScale>
             </View>
 
-            {error && (
+            {!!error && (
               <Animated.View style={s.errorRow}>
                 <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
                 <Text style={s.errorText}>{error}</Text>

@@ -123,7 +123,7 @@ export default function AnalyticsScreen() {
         </PressableScale>
       </View>
 
-      {pickerOpen && (
+      {!!pickerOpen && (
         <View style={s.periodMenu}>
           {PERIODS.map((p) => (
             <PressableScale

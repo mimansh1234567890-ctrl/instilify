@@ -273,7 +273,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* Biometric Toggle */}
-        {biometricType && (
+        {!!biometricType && (
           <View style={[s.menuItem, { borderBottomWidth: 0 }]}>
             <View style={[s.menuIcon, { backgroundColor: alpha(palette.mint, 0.09) }]}>
               <Ionicons name={biometricType === 'face' ? 'scan-outline' : 'finger-print-outline'} size={20} color={palette.mint} />

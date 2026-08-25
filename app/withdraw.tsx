@@ -116,13 +116,13 @@ export default function WithdrawScreen() {
               <Text style={s.successLabel}>Amount</Text>
               <Text style={s.successValue}>₹{numericAmount.toLocaleString('en-IN')}</Text>
             </View>
-            {destination && (
+            {!!destination && (
               <View style={s.successRow}>
                 <Text style={s.successLabel}>To</Text>
                 <Text style={s.successValue} numberOfLines={1}>{destination}</Text>
               </View>
             )}
-            {reference && (
+            {!!reference && (
               <View style={s.successRow}>
                 <Text style={s.successLabel}>Reference</Text>
                 <Text style={s.successValue} numberOfLines={1}>{reference}</Text>

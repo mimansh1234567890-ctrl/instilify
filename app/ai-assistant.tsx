@@ -213,7 +213,7 @@ function AIAssistantScreenContent() {
           {messages.map(msg => (
             <MessageBubble key={msg.id} message={msg} onAction={(label) => sendMessage(label)} />
           ))}
-          {typing && <TypingIndicator />}
+          {!!typing && <TypingIndicator />}
         </ScrollView>
 
         {/* Input */}

@@ -414,7 +414,7 @@ export default function DiscoverScreen() {
               <LinearGradient colors={item.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.creatorAvatar}>
                 <Text style={s.creatorInit}>{initials(item.name)}</Text>
               </LinearGradient>
-              {item.verified && (
+              {!!item.verified && (
                 <View style={s.verifiedBadge}>
                   <Ionicons name="checkmark-circle" size={16} color={palette.mint} />
                 </View>

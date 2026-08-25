@@ -190,7 +190,7 @@ export default function ForgotPasswordScreen() {
                   />
                 </View>
 
-                {error && (
+                {!!error && (
                   <View style={s.errorRow}>
                     <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
                     <Text style={s.errorText}>{error}</Text>
@@ -227,7 +227,7 @@ export default function ForgotPasswordScreen() {
                   ))}
                 </View>
 
-                {error && (
+                {!!error && (
                   <View style={s.errorRow}>
                     <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
                     <Text style={s.errorText}>{error}</Text>
@@ -304,7 +304,7 @@ export default function ForgotPasswordScreen() {
                   </Text>
                 </View>
 
-                {error && (
+                {!!error && (
                   <View style={s.errorRow}>
                     <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
                     <Text style={s.errorText}>{error}</Text>

@@ -80,7 +80,7 @@ function MediaKitEditorScreenContent() {
                         <Ionicons name={b.visible ? "eye-outline" : "eye-off-outline"} size={20} color={b.visible ? palette.text : palette.textGhost} />
                       </PressableScale>
                     )}
-                    {b.locked && <Ionicons name="lock-closed" size={16} color={palette.textGhost} />}
+                    {!!b.locked && <Ionicons name="lock-closed" size={16} color={palette.textGhost} />}
                   </View>
                 </View>
               ))}

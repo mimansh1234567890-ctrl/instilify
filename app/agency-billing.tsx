@@ -74,7 +74,7 @@ function AgencyBillingContent() {
           </>
         ) : null}
 
-        {data && invoices.length === 0 ? (
+        {!!data && invoices.length === 0 ? (
           <View style={s.empty}>
             <Ionicons name="receipt-outline" size={40} color={palette.textDim} />
             <Text style={s.emptyTitle}>No invoices yet</Text>

@@ -94,7 +94,7 @@ function RateCardScreenContent() {
                   <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
                     {items.map(item => (
                       <View key={item.id} style={[s.rateCard, item.popular && s.rateCardPopular]}>
-                        {item.popular && (
+                        {!!item.popular && (
                           <View style={s.popularBadge}>
                             <Text style={s.popularText}>Most Booked</Text>
                           </View>

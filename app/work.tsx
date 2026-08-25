@@ -105,7 +105,7 @@ export default function WorkScreen() {
             tintColor={palette.textDim}
           />
         }>
-        {error && (
+        {!!error && (
           <View style={s.errorRow}>
             <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
             <Text style={s.errorText}>{error}</Text>
@@ -144,7 +144,7 @@ export default function WorkScreen() {
                   <Text style={s.campaign} numberOfLines={1}>
                     {m.campaign?.title ?? 'Campaign'}
                   </Text>
-                  {when && (
+                  {!!when && (
                     <Text style={[s.due, when.urgent && { color: palette.danger }]}>{when.text}</Text>
                   )}
                 </View>

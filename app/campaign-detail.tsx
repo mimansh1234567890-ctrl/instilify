@@ -465,7 +465,7 @@ export default function CampaignDetailScreen() {
         </View>
 
         {/* Tab Content */}
-        {pendingEscrow && activeTab === 'overview' && (
+        {!!pendingEscrow && activeTab === 'overview' && (
           <View style={s.pendingCard}>
             <Ionicons
               name={pendingEscrow.failed ? 'alert-circle-outline' : 'hourglass-outline'}

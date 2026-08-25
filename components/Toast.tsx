@@ -87,7 +87,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
       </View>
       <View style={s.toastContent}>
         <Text style={s.toastTitle}>{toast.title}</Text>
-        {toast.message && <Text style={s.toastMsg}>{toast.message}</Text>}
+        {!!toast.message && <Text style={s.toastMsg}>{toast.message}</Text>}
       </View>
       <TouchableOpacity onPress={dismiss} style={s.toastClose}>
         <Ionicons name="close" size={16} color={palette.textGhost} />

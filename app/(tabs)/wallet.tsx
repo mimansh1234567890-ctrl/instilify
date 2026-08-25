@@ -195,7 +195,7 @@ export default function WalletScreen() {
         </View>
 
         {/* The range chip used to be a dead dropdown affordance. */}
-        {rangeOpen && (
+        {!!rangeOpen && (
           <View style={s.rangeMenu}>
             {RANGES.map((r) => (
               <PressableScale

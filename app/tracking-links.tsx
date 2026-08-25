@@ -91,7 +91,7 @@ export default function TrackingLinksScreen() {
                   <Text style={s.campaignName}>{link.campaign?.title || 'Unknown Campaign'}</Text>
                   {!link.active && <Text style={s.inactiveBadge}>INACTIVE</Text>}
                 </View>
-                {link.active && (
+                {!!link.active && (
                   <PressableScale onPress={() => handleDeactivate(link.id)} style={s.deactivateBtn}>
                     <Ionicons name="close-circle-outline" size={20} color={palette.textMuted} />
                   </PressableScale>

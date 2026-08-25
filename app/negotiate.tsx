@@ -200,7 +200,7 @@ export default function NegotiateScreen() {
                 * moment a deal was agreed was the moment the app stopped
                 * helping.
                 */}
-              {campaignId && (
+              {!!campaignId && (
                 <PressableScale
                   style={s.nextBtn}
                   onPress={() =>

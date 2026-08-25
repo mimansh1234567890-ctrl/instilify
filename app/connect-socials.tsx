@@ -182,7 +182,7 @@ export default function ConnectSocialsScreen() {
                           ) : (
                             <Text style={s.platformHandle}>{account.username || 'Syncing…'}</Text>
                           )}
-                          {expired && (
+                          {!!expired && (
                             <Text style={[s.platformHandle, { color: palette.danger }]}>
                               Token expired — tap to reconnect
                             </Text>

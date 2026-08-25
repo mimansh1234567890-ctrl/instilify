@@ -43,7 +43,7 @@ export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: Pro
       <Text style={s.title}>{title}</Text>
       <Text style={s.subtitle}>{subtitle}</Text>
 
-      {actionLabel && onAction && (
+      {!!actionLabel && onAction && (
         <TouchableOpacity onPress={onAction} activeOpacity={0.8} style={s.actionWrap}>
           <LinearGradient
             colors={gradients.primary}

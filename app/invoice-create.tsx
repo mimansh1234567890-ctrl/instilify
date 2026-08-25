@@ -144,7 +144,7 @@ function InvoiceCreateScreenContent() {
             <Text style={s.totalLabel}>Subtotal</Text>
             <Text style={s.totalValue}>₹{subtotal.toLocaleString('en-IN')}</Text>
           </View>
-          {gst && (
+          {!!gst && (
             <View style={s.totalRow}>
               <Text style={s.totalLabel}>GST (18%)</Text>
               <Text style={s.totalValue}>₹{gstAmount.toLocaleString('en-IN')}</Text>

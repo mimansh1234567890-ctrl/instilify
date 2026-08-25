@@ -69,7 +69,7 @@ function AgencyClientsContent() {
           </View>
         ) : null}
 
-        {clients && clients.length === 0 && !noOrg ? (
+        {!!clients && clients.length === 0 && !noOrg ? (
           <View style={s.empty}>
             <Ionicons name="business-outline" size={40} color={palette.textDim} />
             <Text style={s.emptyTitle}>No clients yet</Text>

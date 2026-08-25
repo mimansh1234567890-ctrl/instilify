@@ -114,7 +114,7 @@ export default function ChangePasswordScreen() {
           </Text>
         </View>
 
-        {error && (
+        {!!error && (
           <View style={s.errorRow}>
             <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
             <Text style={s.errorText}>{error}</Text>

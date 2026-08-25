@@ -220,7 +220,7 @@ export default function RegisterScreen() {
                 editable={!loading}
                 style={s.input}
               />
-              {form.email && EMAIL_RE.test(form.email.trim()) && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
+              {!!form.email && EMAIL_RE.test(form.email.trim()) && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
             </View>
 
             {/* Password */}
@@ -269,7 +269,7 @@ export default function RegisterScreen() {
               </View>
             )}
 
-            {error && (
+            {!!error && (
               <View style={s.errorRow}>
                 <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
                 <Text style={s.errorText}>{error}</Text>
@@ -279,7 +279,7 @@ export default function RegisterScreen() {
             {/* Terms */}
             <PressableScale style={s.termsRow} onPress={() => setAgreed(!agreed)}>
               <View style={[s.checkbox, agreed && s.checkboxActive]}>
-                {agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
+                {!!agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
               </View>
               <Text style={s.terms}>
                 I agree to the <Text style={s.termsLink}>Terms of Service</Text> and{' '}

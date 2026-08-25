@@ -171,7 +171,7 @@ export default function PayoutsScreen() {
                 </View>
                 <View style={s.payoutFooter}>
                   <Text style={s.payoutTxn}>ID: {payout.txnId}</Text>
-                  {payout.campaign && <Text style={s.payoutCampaign}>{payout.campaign}</Text>}
+                  {!!payout.campaign && <Text style={s.payoutCampaign}>{payout.campaign}</Text>}
                 </View>
                 {payout.status === 'failed' && (
                   <PressableScale onPress={load} style={s.retryBtn}>

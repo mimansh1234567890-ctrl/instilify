@@ -131,7 +131,7 @@ export default function CreatorDetailScreen() {
           </LinearGradient>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md }}>
             <Text style={s.profileName}>{creator.name}</Text>
-            {creator.verified && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
+            {!!creator.verified && <Ionicons name="checkmark-circle" size={18} color={palette.mint} />}
           </View>
           <Text style={s.profileHandle}>{creator.handle}</Text>
           <Text style={s.profileBio}>{creator.bio}</Text>
@@ -212,11 +212,11 @@ export default function CreatorDetailScreen() {
             they are computed from settled deals: every number below has a row
             behind it, and a creator with no history is shown as unrated
             rather than given a midpoint. */}
-        {rep && (
+        {!!rep && (
           <View style={s.repSection}>
             <View style={s.repHead}>
               <Text style={s.sectionTitle}>Track record</Text>
-              {rep.rated && (
+              {!!rep.rated && (
                 <PressableScale
                   onPress={() => router.push({ pathname: '/creator-score', params: { userId: creator.id } })}
                   hitSlop={6}>

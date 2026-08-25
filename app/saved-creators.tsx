@@ -130,7 +130,7 @@ export default function SavedCreatorsScreen() {
         ))
       )}
 
-      {rebook && (
+      {!!rebook && (
         <View style={s.sheet}>
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>Last time</Text>

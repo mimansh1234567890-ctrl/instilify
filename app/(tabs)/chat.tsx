@@ -92,7 +92,7 @@ export default function ChatScreen() {
               <LinearGradient colors={item.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatar}>
                 <Text style={s.avatarInit}>{initials(item.name)}</Text>
               </LinearGradient>
-              {item.online && <View style={s.convoOnline} />}
+              {!!item.online && <View style={s.convoOnline} />}
             </View>
             <View style={{ flex: 1 }}>
               <View style={s.convoTop}>

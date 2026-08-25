@@ -256,7 +256,7 @@ export default function EscrowScreen() {
                     were `notReady` stubs on a screen made of invented rows. */}
                 {canAct && !item.openDispute && (
                   <View style={s.actionRow}>
-                    {item.isBrand && (
+                    {!!item.isBrand && (
                       <PressableScale
                         onPress={() => release(item)}
                         disabled={busy}

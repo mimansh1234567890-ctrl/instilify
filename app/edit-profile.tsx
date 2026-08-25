@@ -218,7 +218,7 @@ export default function EditProfileScreen() {
           this screen can switch. Contact support if you need it changed.
         </Text>
 
-        {error && (
+        {!!error && (
           <View style={s.errorRow}>
             <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
             <Text style={s.errorText}>{error}</Text>

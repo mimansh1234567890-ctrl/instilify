@@ -136,7 +136,7 @@ export default function CreatorPerformanceScreen() {
         </View>
 
         {/* Platform Breakdown */}
-        {d && d.platformBreakdown.length > 0 && (
+        {!!d && d.platformBreakdown.length > 0 && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Connected Platforms</Text>
             {d.platformBreakdown.map((p) => (
@@ -158,7 +158,7 @@ export default function CreatorPerformanceScreen() {
         )}
 
         {/* Recent Earnings */}
-        {d && d.recentEarnings.length > 0 && (
+        {!!d && d.recentEarnings.length > 0 && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Recent Earnings</Text>
             {d.recentEarnings.map((tx, i) => (

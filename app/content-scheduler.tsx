@@ -82,7 +82,7 @@ function ContentSchedulerScreenContent() {
                   </View>
                 </View>
                 <Text style={s.contentTitle}>{item.title}</Text>
-                {item.brand && (
+                {!!item.brand && (
                   <View style={s.brandTag}>
                     <Ionicons name="briefcase-outline" size={10} color={palette.textDim} />
                     <Text style={s.brandText}>{item.brand}</Text>

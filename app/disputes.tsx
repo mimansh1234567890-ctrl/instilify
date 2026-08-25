@@ -133,7 +133,7 @@ export default function DisputesScreen() {
 
               <Text style={s.reason}>{d.reason}</Text>
 
-              {resolved && (
+              {!!resolved && (
                 <View style={s.outcome}>
                   <Text style={s.outcomeLine}>
                     {money(fromMinor(Number(d.amountCreator ?? 0)))} to the creator ·{' '}
@@ -168,7 +168,7 @@ export default function DisputesScreen() {
                 </View>
               )}
 
-              {iFiled && d.status === WITHDRAWABLE && (
+              {!!iFiled && d.status === WITHDRAWABLE && (
                 <PressableScale
                   onPress={() => withdraw(d)}
                   disabled={busyId === d.id}

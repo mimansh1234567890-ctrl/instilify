@@ -176,7 +176,7 @@ export default function SessionsScreen() {
           </View>
         ) : null}
 
-        {sessions && sessions.length === 0 ? (
+        {!!sessions && sessions.length === 0 ? (
           <View style={s.centre}>
             <Text style={s.muted}>No signed-in devices to show.</Text>
           </View>
@@ -248,7 +248,7 @@ export default function SessionsScreen() {
           </Pressable>
         ) : null}
 
-        {sessions && sessions.length > 0 ? (
+        {!!sessions && sessions.length > 0 ? (
           <Text style={s.footnote}>
             Signing a device out ends its session immediately. It will need your password — and your
             authenticator code, if two-factor is on — to sign in again.

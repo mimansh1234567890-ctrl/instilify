@@ -176,7 +176,7 @@ export default function CampaignApplyScreen() {
             : "Leave blank to accept the brand's budget."}
         </Text>
 
-        {error && (
+        {!!error && (
           <View style={s.errorRow}>
             <Ionicons name="alert-circle-outline" size={15} color={palette.danger} />
             <Text style={s.errorText}>{error}</Text>

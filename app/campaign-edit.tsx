@@ -154,7 +154,7 @@ export default function CampaignEditScreen() {
           );
         })}
 
-        {blockedReason && (
+        {!!blockedReason && (
           <View style={s.blocked}>
             <Ionicons name="lock-closed-outline" size={16} color={palette.amber} />
             <View style={{ flex: 1 }}>

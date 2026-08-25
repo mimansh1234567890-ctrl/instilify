@@ -68,7 +68,7 @@ function ReportsScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* KPI Cards */}
-        {reportData && (
+        {!!reportData && (
           <>
             <View style={s.kpiRow}>
               <StatCard label="Revenue" value={reportData.revenue?.value || "₹0"} change={reportData.revenue?.change || "0%"} changePositive sparkData={reportData.revenue?.sparkData || []} color={palette.mint} />
