@@ -84,7 +84,7 @@ function AgencyDashboardContent() {
         <View style={s.headerTitleRow}>
           <Text style={s.headerTitle}>Agency HQ</Text>
         </View>
-        <PressableScale
+        <PressableScale hitSlop={2}
           style={s.iconBtn}
           onPress={() => router.push('/organization' as any)}
           accessibilityRole="button"

@@ -71,11 +71,11 @@ function ContactsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale hitSlop={4} onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Contacts</Text>
-        <PressableScale style={s.backBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
+        <PressableScale hitSlop={4} style={s.backBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>
       </View>

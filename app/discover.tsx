@@ -201,7 +201,7 @@ export default function DiscoverScreen() {
           <Ionicons name="chevron-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Discover Creators</Text>
-        <PressableScale
+        <PressableScale hitSlop={2}
           style={[s.aiBtn, byEngagement && { backgroundColor: alpha(palette.amber, 0.22) }]}
           accessibilityRole="switch"
           accessibilityLabel="Sort by engagement"

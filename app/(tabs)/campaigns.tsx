@@ -83,7 +83,7 @@ export default function CampaignsScreen() {
             <Ionicons name="close-circle" size={18} color={palette.textGhost} />
           </PressableScale>
         ) : (
-          <PressableScale
+          <PressableScale hitSlop={4}
             style={s.filterBtn}
             accessibilityRole="button"
             accessibilityLabel="Advanced filters"

@@ -62,7 +62,7 @@ export default function TrackingLinksScreen() {
     <SafeAreaView style={s.safeArea} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale style={s.backBtn} onPress={() => router.back()}>
+        <PressableScale hitSlop={2} style={s.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>My Tracking Links</Text>

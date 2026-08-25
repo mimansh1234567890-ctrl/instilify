@@ -82,7 +82,7 @@ export default function ConversationScreen() {
             {isOnline ? 'Online now' : 'Offline'}
           </Text>
         </View>
-        <PressableScale
+        <PressableScale hitSlop={2}
           style={s.callBtn}
           accessibilityRole="button"
           accessibilityLabel={`Start a video call with ${name}`}
