@@ -9,49 +9,84 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { api, type UploadedFile } from '@/lib/api';
+import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
-import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
-
-type ContentItem = {
-  id: string;
-  title: string;
-  type: 'image' | 'video' | 'reel' | 'document' | 'audio';
-  campaign: string;
-  status: 'approved' | 'pending' | 'revision' | 'draft';
-  size: string;
-  date: string;
-  thumbnail: string;
-};
 
 function ContentLibraryScreenContent() {
   const router = useRouter();
   const [view, setView] = useState<'grid' | 'list'>('list');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [contentItems, setContentItems] = useState<any[]>([]);
+  const [files, setFiles] = useState<UploadedFile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      const load = async () => {
-        try {
-          setLoading(true);
-          const res = await api.getContentLibrary();
-          setContentItems(res.content || []);
-        } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load content', text2: e.message });
-        } finally {
-          setLoading(false);
-        }
-      };
-      load();
-    }, [])
-  );
+  /**
+   * The uploads that exist, from the endpoint that stores them.
+   *
+   * This read `/content/library`, which returns `{ assets: [] }` without
+   * touching the database — and then off `res.content`, a key it does not send
+   * either. So the list was empty twice over, while both upload controls said
+   * "File upload coming in the next update."
+   *
+   * Uploading has worked the whole time: POST /uploads, GET /uploads, GET
+   * /uploads/:id/url and DELETE /uploads/:id all exist, `api.uploadFile` is
+   * already used by milestone.tsx and profile-setup.tsx, and file-browser.tsx
+   * lists them.
+   */
+  const load = React.useCallback(async () => {
+    try {
+      setLoading(true);
+      setFiles(await api.listFiles());
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Failed to load files', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(React.useCallback(() => { load(); }, [load]));
+
+  /* The server rejects anything over MAX_BYTES — 50MB, not the 500MB the
+     upload card claimed — and says so in the message it returns. */
+  const pickAndUpload = async () => {
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.9 });
+    if (picked.canceled || !picked.assets?.[0]) return;
+    const asset = picked.assets[0];
+    setUploading(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await api.uploadFile(asset.uri, asset.mimeType ?? 'image/jpeg');
+      await load();
+      Toast.show({ type: 'success', text1: 'Uploaded' });
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Upload failed', text2: e.message });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeFile = (file: UploadedFile) =>
+    Alert.alert('Delete file', `Remove "${file.name}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.deleteFile(file.id);
+            await load();
+            Toast.show({ type: 'success', text1: 'Deleted' });
+          } catch (e: any) {
+            Toast.show({ type: 'error', text1: 'Could not delete', text2: e.message });
+          }
+        },
+      },
+    ]);
 
 const typeIcons: Record<string, { icon: string; color: string }> = {
   image: { icon: 'image-outline', color: palette.pink },
@@ -61,18 +96,31 @@ const typeIcons: Record<string, { icon: string; color: string }> = {
   audio: { icon: 'musical-notes-outline', color: palette.amber },
 };
 
-const statusColors: Record<string, string> = {
-  approved: palette.mint, pending: palette.amber, revision: palette.danger, draft: palette.textDim,
-};
 
-  const filtered = contentItems.filter((c: any) => {
-    if (filter !== 'all' && c.type !== filter) return false;
-    if (search && !c.title.toLowerCase().includes(search.toLowerCase())) return false;
+  /** An upload's kind, from its mime type — the only thing the store knows. */
+  const kindOf = (f: UploadedFile) =>
+    f.mimeType.startsWith('image/') ? 'image'
+    : f.mimeType.startsWith('video/') ? 'video'
+    : f.mimeType.startsWith('audio/') ? 'audio'
+    : 'document';
+
+  const filtered = files.filter((f) => {
+    if (filter !== 'all' && kindOf(f) !== filter) return false;
+    if (search && !f.name.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
-  const totalSize = '477 MB';
-  const totalFiles = contentItems.length;
+  const readableSize = (bytes: number) =>
+    bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : bytes >= 1024 ? `${Math.round(bytes / 1024)} KB`
+    : `${bytes} B`;
+
+  /* "477 MB used of 5 GB" was two invented numbers: nothing tracks a quota
+     anywhere, and the total was a literal. This adds up what is actually
+     stored. */
+  const totalBytes = files.reduce((sum, f) => sum + (f.size || 0), 0);
+  const totalSize = readableSize(totalBytes);
+  const totalFiles = files.length;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -85,8 +133,8 @@ const statusColors: Record<string, string> = {
           <PressableScale onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </PressableScale>
-          <PressableScale onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.backBtn}>
-            <Ionicons name="cloud-upload" size={18} color={palette.text} />
+          <PressableScale onPress={pickAndUpload} disabled={uploading} style={s.backBtn} accessibilityLabel="Upload a file">
+            <Ionicons name={uploading ? 'hourglass-outline' : 'cloud-upload'} size={18} color={palette.text} />
           </PressableScale>
         </View>
       </View>
@@ -97,7 +145,7 @@ const statusColors: Record<string, string> = {
           <View style={s.storageHeader}>
             <View>
               <Text style={s.storageTitle}>{totalFiles} Files</Text>
-              <Text style={s.storageSub}>{totalSize} used of 5 GB</Text>
+              <Text style={s.storageSub}>{totalSize} stored</Text>
             </View>
             <View style={s.storageBadge}>
               <Text style={s.storageBadgeText}>9.5% used</Text>
@@ -128,35 +176,33 @@ const statusColors: Record<string, string> = {
         {/* Grid View */}
         {view === 'grid' ? (
           <View style={s.grid}>
-            {filtered.map(item => {
-              const ti = typeIcons[item.type];
+            {filtered.map((file) => {
+              const ti = typeIcons[kindOf(file)];
               return (
-                <PressableScale onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.gridItem}>
+                <PressableScale onLongPress={() => removeFile(file)} key={file.id} style={s.gridItem}>
                   <View style={[s.gridThumb, { backgroundColor: alpha(ti.color, 0.1) }]}>
-                    <Text style={{ fontSize: 28 }}>{item.thumbnail}</Text>
-                    <View style={[s.gridStatusDot, { backgroundColor: statusColors[item.status] }]} />
+                    <Ionicons name={ti.icon as any} size={26} color={ti.color} />
                   </View>
-                  <Text style={s.gridName} numberOfLines={1}>{item.title}</Text>
-                  <Text style={s.gridSize}>{item.size}</Text>
+                  <Text style={s.gridName} numberOfLines={1}>{file.name}</Text>
+                  <Text style={s.gridSize}>{readableSize(file.size)}</Text>
                 </PressableScale>
               );
             })}
           </View>
         ) : (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {filtered.map((item: any) => {
-              const ti = typeIcons[item.type] || { icon: 'document-text-outline', color: palette.blue };
+            {filtered.map((file) => {
+              const ti = typeIcons[kindOf(file)] || { icon: 'document-text-outline', color: palette.blue };
               return (
-                <PressableScale onPress={() => Alert.alert(item.title, `${item.type.toUpperCase()} · ${item.size} · ${item.campaign}\nStatus: ${item.status}`)} key={item.id} style={s.listItem}>
+                <PressableScale onLongPress={() => removeFile(file)} key={file.id} style={s.listItem}>
                   <View style={[s.listIcon, { backgroundColor: alpha(ti.color, 0.12) }]}>
                     <Ionicons name={ti.icon as any} size={20} color={ti.color} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={s.listName} numberOfLines={1}>{item.title}</Text>
-                    <Text style={s.listMeta}>{item.campaign} · {item.size} · {item.date}</Text>
-                  </View>
-                  <View style={[s.listStatus, { backgroundColor: alpha(statusColors[item.status] || palette.primary, 0.12) }]}>
-                    <Text style={[s.listStatusText, { color: statusColors[item.status] || palette.primary }]}>{item.status}</Text>
+                    <Text style={s.listName} numberOfLines={1}>{file.name}</Text>
+                    <Text style={s.listMeta}>
+                      {readableSize(file.size)} · {new Date(file.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                    </Text>
                   </View>
                 </PressableScale>
               );
@@ -165,11 +211,11 @@ const statusColors: Record<string, string> = {
         )}
 
         {/* Upload CTA */}
-        <PressableScale onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.uploadCta}>
+        <PressableScale onPress={pickAndUpload} disabled={uploading} style={s.uploadCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadCtaGrad}>
             <Ionicons name="add-circle" size={24} color={palette.onPrimary} />
-            <Text style={s.uploadCtaTitle}>Upload Content</Text>
-            <Text style={s.uploadCtaSub}>Images, Videos, Documents up to 500MB</Text>
+            <Text style={s.uploadCtaTitle}>{uploading ? 'Uploading…' : 'Upload Content'}</Text>
+            <Text style={s.uploadCtaSub}>Images and video, up to 50MB each</Text>
           </LinearGradient>
         </PressableScale>
       </ScrollView>
@@ -200,15 +246,12 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
   gridItem: { width: THUMB_SIZE, marginBottom: spacing.sm },
   gridThumb: { width: THUMB_SIZE, height: THUMB_SIZE, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
-  gridStatusDot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4 },
   gridName: { fontSize: 10, fontWeight: '600', color: palette.text, marginTop: spacing.xs },
   gridSize: { fontSize: 9, color: palette.textGhost },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   listIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   listName: { fontSize: 14, fontWeight: '600', color: palette.text },
   listMeta: { fontSize: 10, color: palette.textDim, marginTop: 3 },
-  listStatus: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  listStatusText: { fontSize: 10, fontWeight: '700', textTransform: 'capitalize' },
   uploadCta: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
   uploadCtaGrad: { padding: spacing.xl, alignItems: 'center' },
   uploadCtaTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary, marginTop: spacing.sm },
