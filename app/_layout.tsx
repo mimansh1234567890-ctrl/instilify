@@ -77,6 +77,24 @@ function RootLayoutNav() {
   const segments = useSegments();
   const router = useRouter();
 
+  /**
+   * Navigation is the animation this app performs most — every screen change.
+   *
+   * It was `slide_from_right` unconditionally, so somebody who had asked their
+   * phone to reduce motion still got a full slide on every push. The entrances
+   * inside screens read that setting; the transitions between them did not.
+   *
+   * `fade` rather than `none`: a screen that simply appears is disorienting,
+   * and the setting asks for less movement, not for less feedback.
+   *
+   * Above the `if (!ready)` return, and that is the whole point. It was below
+   * it, so the first render — session still resolving — never called this hook
+   * and the next one did. React counts hooks per render and crashed the app on
+   * every launch: "Rendered more hooks than during the previous render."
+   */
+  const reducedMotion = useReducedMotion();
+  const transition = screenTransition(reducedMotion);
+
   // Hold the splash until fonts *and* the persisted session have both resolved,
   // otherwise the login screen flashes before the restored user lands.
   useEffect(() => {
@@ -115,20 +133,6 @@ function RootLayoutNav() {
   if (!ready) {
     return <LoadingScreen />;
   }
-
-  /**
-   * Navigation is the animation this app performs most — every screen change.
-   *
-   * It was `slide_from_right` unconditionally, so somebody who had asked their
-   * phone to reduce motion still got a full slide on every push. The entrances
-   * inside screens read that setting; the transitions between them did not,
-   * which is the larger of the two because it happens far more often.
-   *
-   * `fade` rather than `none`: a screen that simply appears is disorienting,
-   * and the setting asks for less movement, not for less feedback.
-   */
-  const reducedMotion = useReducedMotion();
-  const transition = screenTransition(reducedMotion);
 
   return (
     <BiometricGate>
