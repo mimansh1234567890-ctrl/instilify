@@ -159,7 +159,7 @@ export default function ConversationScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={[s.sendBtn, !canSend && { opacity: 0.4 }]}>
-            <Ionicons name="send" size={18} color="#fff" />
+            <Ionicons name="send" size={18} color={palette.onPrimary} />
           </LinearGradient>
         </PressableScale>
       </View>
@@ -181,7 +181,7 @@ const s = StyleSheet.create({
   },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerAvatar: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  headerInit: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  headerInit: { color: palette.onPrimary, fontSize: 14, fontWeight: '700' },
   headerName: { color: palette.text, fontSize: 16, fontWeight: '700' },
   headerStatus: { color: palette.mint, fontSize: 12, fontWeight: '500', marginTop: 1 },
   callBtn: {

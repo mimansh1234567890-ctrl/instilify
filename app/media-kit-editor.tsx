@@ -145,7 +145,7 @@ const s = StyleSheet.create({
   fontName: { fontSize: 15, color: palette.text },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: spacing.lg, backgroundColor: palette.bg, borderTopWidth: 1, borderTopColor: palette.border },
   publishBtn: { backgroundColor: palette.primary, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center' },
-  publishBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  publishBtnText: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
 });
 
 /**

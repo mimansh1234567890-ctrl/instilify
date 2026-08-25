@@ -101,7 +101,7 @@ export default function WithdrawScreen() {
       <SafeAreaView style={[s.container, { justifyContent: 'center', alignItems: 'center' }]} edges={['top']}>
         <View style={s.successWrap}>
           <LinearGradient colors={gradients.brand} style={s.successIcon}>
-            <Ionicons name="checkmark" size={40} color="#fff" />
+            <Ionicons name="checkmark" size={40} color={palette.onPrimary} />
           </LinearGradient>
           {/* "Requested", not "Sent". The transfer has been queued with the
               provider; it is confirmed by their webhook, and until that arrives
@@ -372,7 +372,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingVertical: spacing.lg, borderRadius: radius.lg,
   },
-  withdrawBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  withdrawBtnText: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
   successWrap: { alignItems: 'center', paddingHorizontal: spacing.xl },
   successIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xl },
   successTitle: { fontSize: 24, fontWeight: '800', color: palette.text },
@@ -387,5 +387,5 @@ const s = StyleSheet.create({
   successValue: { fontSize: 13, fontWeight: '700', color: palette.text },
   doneBtn: { paddingHorizontal: 40, paddingVertical: 14, borderRadius: radius.lg },
   addAccount: { color: palette.primary, fontSize: 13, fontWeight: '700' },
-  doneBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  doneBtnText: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
 });

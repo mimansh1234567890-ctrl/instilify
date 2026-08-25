@@ -160,7 +160,7 @@ const s = StyleSheet.create({
     paddingVertical: 15, alignItems: 'center', marginTop: spacing.sm,
   },
   disabled: { opacity: 0.5 },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  submitText: { color: palette.onPrimary, fontSize: 15, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   footnote: {
     color: palette.textDim, fontSize: 12, lineHeight: 18,

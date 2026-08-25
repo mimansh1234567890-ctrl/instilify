@@ -165,7 +165,7 @@ function CRMScreenContent() {
         <Text style={s.headerTitle}>CRM</Text>
         <PressableScale onPress={() => router.push('/deal-tracker')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
-            <Ionicons name="person-add" size={18} color="#fff" />
+            <Ionicons name="person-add" size={18} color={palette.onPrimary} />
           </LinearGradient>
         </PressableScale>
       </View>

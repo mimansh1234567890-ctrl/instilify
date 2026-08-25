@@ -146,7 +146,7 @@ function SearchScreenBody() {
             >
               <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCardGrad}>
                 <View style={s.aiCardContent}>
-                  <Ionicons name="sparkles" size={20} color="#fff" />
+                  <Ionicons name="sparkles" size={20} color={palette.onPrimary} />
                   <View style={{ flex: 1 }}>
                     <Text style={s.aiCardTitle}>AI Search</Text>
                     <Text style={s.aiCardSub}>Ask anything in natural language</Text>
@@ -211,7 +211,7 @@ function SearchScreenBody() {
                 <Text style={s.noResultsSub}>Try a different search term or use AI Search</Text>
                 <PressableScale onPress={() => router.push('/ai-assistant')}>
                   <LinearGradient colors={gradients.brand} style={s.aiSearchBtn}>
-                    <Ionicons name="sparkles" size={16} color="#fff" />
+                    <Ionicons name="sparkles" size={16} color={palette.onPrimary} />
                     <Text style={s.aiSearchBtnText}>Try AI Search</Text>
                   </LinearGradient>
                 </PressableScale>
@@ -250,7 +250,7 @@ const s = StyleSheet.create({
   aiCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.xl },
   aiCardGrad: { padding: spacing.lg },
   aiCardContent: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  aiCardTitle: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  aiCardTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
   aiCardSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)' },
   section: { paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
@@ -292,5 +292,5 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.pill, marginTop: spacing.lg,
   },
-  aiSearchBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  aiSearchBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
 });

@@ -89,7 +89,7 @@ const s = StyleSheet.create({
   csTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: spacing.xs },
   csDesc: { fontSize: 11, color: palette.textDim, lineHeight: 16 },
   csBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.primary, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md },
-  csBtnText: { fontSize: 12, fontWeight: '700', color: '#fff' },
+  csBtnText: { fontSize: 12, fontWeight: '700', color: palette.onPrimary },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.lg, gap: spacing.md, justifyContent: 'space-between', marginBottom: spacing.xl },
   gridItem: { width: '47%', backgroundColor: palette.surfaceRaised, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, alignItems: 'center' },

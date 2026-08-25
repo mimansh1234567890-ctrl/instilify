@@ -146,5 +146,5 @@ const s = StyleSheet.create({
   errorText: { flex: 1, color: palette.danger, fontSize: 13, lineHeight: 19 },
   btn: { marginTop: spacing.xxl, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 });

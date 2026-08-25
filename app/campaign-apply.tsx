@@ -190,10 +190,10 @@ export default function CampaignApplyScreen() {
             end={{ x: 1, y: 0 }}
             style={[s.submitBtn, sending && { opacity: 0.7 }]}>
             {sending ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={palette.onPrimary} />
             ) : (
               <>
-                <Ionicons name="paper-plane-outline" size={18} color="#fff" />
+                <Ionicons name="paper-plane-outline" size={18} color={palette.onPrimary} />
                 <Text style={s.submitText}>Send Application</Text>
               </>
             )}
@@ -278,7 +278,7 @@ const s = StyleSheet.create({
     paddingVertical: spacing.lg,
     minHeight: 54,
   },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  submitText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 
   blockedIcon: {
     width: 68,

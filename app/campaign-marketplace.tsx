@@ -219,7 +219,7 @@ export default function CampaignMarketplace() {
                   style={s.applyBtn}>
                   <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.applyBtnGrad}>
                     <Text style={s.applyBtnText}>Apply Now</Text>
-                    <Ionicons name="arrow-forward" size={14} color="#fff" />
+                    <Ionicons name="arrow-forward" size={14} color={palette.onPrimary} />
                   </LinearGradient>
                 </PressableScale>
                 <PressableScale onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.saveBtn}>
@@ -279,6 +279,6 @@ const s = StyleSheet.create({
   briefActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   applyBtn: { flex: 1, borderRadius: radius.lg, overflow: 'hidden' },
   applyBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: radius.lg },
-  applyBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  applyBtnText: { fontSize: 13, fontWeight: '700', color: palette.onPrimary },
   saveBtn: { width: 42, height: 42, borderRadius: radius.lg, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
 });

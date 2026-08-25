@@ -170,7 +170,7 @@ function InvoiceCreateScreenContent() {
         </PressableScale>
         <PressableScale onPress={handleSend} disabled={sending} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden', opacity: sending ? 0.6 : 1 }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sendBtnGrad}>
-            <Ionicons name="send" size={16} color="#fff" />
+            <Ionicons name="send" size={16} color={palette.onPrimary} />
             <Text style={s.sendBtnText}>{sending ? 'Sending…' : 'Send Invoice'}</Text>
           </LinearGradient>
         </PressableScale>
@@ -212,7 +212,7 @@ const s = StyleSheet.create({
   draftBtn: { flex: 1, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: palette.surfaceRaised, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
   draftBtnText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   sendBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg },
-  sendBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  sendBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
 });
 
 export default function InvoiceCreateScreen() {

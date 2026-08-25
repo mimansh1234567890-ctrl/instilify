@@ -148,7 +148,7 @@ const s = StyleSheet.create({
   comment: { marginTop: 18, padding: 14, minHeight: 110, borderRadius: radius.md, backgroundColor: palette.surface, color: palette.text, fontSize: 14, textAlignVertical: 'top' },
   btn: { marginTop: spacing.xl, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
   footnote: { color: palette.textGhost, fontSize: 12, textAlign: 'center', marginTop: spacing.md },
   blockedTitle: { color: palette.text, fontSize: 19, fontWeight: '700', marginTop: spacing.md },
   blockedBody: { color: palette.textMuted, fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 21 },

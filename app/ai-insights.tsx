@@ -120,12 +120,12 @@ function AIInsightsScreenContent() {
         {/* AI Chat CTA */}
         <PressableScale onPress={() => router.push('/ai-assistant')} style={s.chatCTA}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.chatCTAGrad}>
-            <Ionicons name="sparkles" size={20} color="#fff" />
+            <Ionicons name="sparkles" size={20} color={palette.onPrimary} />
             <View>
               <Text style={s.chatCTATitle}>Ask AI Anything</Text>
               <Text style={s.chatCTADesc}>Get personalized advice about your content strategy</Text>
             </View>
-            <Ionicons name="arrow-forward" size={16} color="#fff" />
+            <Ionicons name="arrow-forward" size={16} color={palette.onPrimary} />
           </LinearGradient>
         </PressableScale>
       </ScrollView>
@@ -162,7 +162,7 @@ const s = StyleSheet.create({
   actionBtnText: { fontSize: 12, fontWeight: '700', color: palette.primary },
   chatCTA: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
   chatCTAGrad: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.xl, borderRadius: radius.xl },
-  chatCTATitle: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  chatCTATitle: { fontSize: 15, fontWeight: '700', color: palette.onPrimary },
   chatCTADesc: { fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
 });
 

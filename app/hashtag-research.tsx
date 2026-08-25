@@ -119,7 +119,7 @@ const s = StyleSheet.create({
   fabTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   fabSubtitle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   copyBtn: { backgroundColor: palette.primary, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.pill },
-  copyBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  copyBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
 });
 
 /**

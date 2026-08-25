@@ -161,7 +161,7 @@ export default function EscrowScreen() {
         {/* Info Banner */}
         <View style={s.infoBanner}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.infoBannerGrad}>
-            <Ionicons name="shield-checkmark" size={22} color="#fff" />
+            <Ionicons name="shield-checkmark" size={22} color={palette.onPrimary} />
             <View style={{ flex: 1 }}>
               <Text style={s.infoTitle}>Secure Escrow Protection</Text>
               <Text style={s.infoSub}>Funds are held safely until both parties approve deliverables</Text>
@@ -312,7 +312,7 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
   infoBanner: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.lg },
   infoBannerGrad: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  infoTitle: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  infoTitle: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
   infoSub: { fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 2 },
   summaryRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg },
   summaryCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: palette.border },

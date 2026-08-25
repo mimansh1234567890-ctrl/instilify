@@ -227,7 +227,7 @@ const s = StyleSheet.create({
   },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   primary: { backgroundColor: palette.primary, borderRadius: radius.md, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, marginTop: spacing.sm },
-  primaryText: { color: '#fff', fontWeight: '600', fontSize: 15 },
+  primaryText: { color: palette.onPrimary, fontWeight: '600', fontSize: 15 },
   disabled: { opacity: 0.5 },
   rowLink: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,

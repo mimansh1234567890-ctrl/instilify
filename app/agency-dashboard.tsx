@@ -173,7 +173,7 @@ const s = StyleSheet.create({
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   emptyBody: { color: palette.textDim, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 300 },
   primaryBtn: { backgroundColor: palette.primary, borderRadius: radius.md, paddingHorizontal: spacing.xl, paddingVertical: 14, marginTop: spacing.sm },
-  primaryBtnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
+  primaryBtnText: { color: palette.onPrimary, fontWeight: '600', fontSize: 15 },
   scopeNote: { color: palette.textDim, fontSize: 12, lineHeight: 17, paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
 });
 

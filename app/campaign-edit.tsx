@@ -199,5 +199,5 @@ const s = StyleSheet.create({
   blockedNote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: 6 },
   btn: { marginTop: spacing.xxl, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 });

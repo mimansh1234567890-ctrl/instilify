@@ -181,7 +181,7 @@ const s = StyleSheet.create({
   emptyTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
   emptyBtn: { marginTop: spacing.md, paddingVertical: spacing.md, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: palette.primary },
-  emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  emptyBtnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
   card: { padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surface, marginBottom: spacing.md },
   invitedRow: {
     flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start',

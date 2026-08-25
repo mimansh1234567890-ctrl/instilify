@@ -133,13 +133,13 @@ const s = StyleSheet.create({
   proPrice: { fontSize: 32, fontWeight: '900', color: palette.primary },
   proPeriod: { fontSize: 14, color: palette.textDim, marginLeft: spacing.xs },
   badge: { backgroundColor: palette.primary, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
-  badgeText: { fontSize: 9, fontWeight: '800', color: '#fff' },
+  badgeText: { fontSize: 9, fontWeight: '800', color: palette.onPrimary },
   featuresList: { padding: spacing.xl, gap: spacing.md },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   featureText: { fontSize: 14, color: palette.text },
   upgradeBtn: { marginHorizontal: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' },
   upgradeBtnGrad: { paddingVertical: spacing.lg, alignItems: 'center' },
-  upgradeBtnText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  upgradeBtnText: { fontSize: 16, fontWeight: '800', color: palette.onPrimary },
   guarantee: { textAlign: 'center', fontSize: 11, color: palette.textDim, marginVertical: spacing.lg },
 });
 

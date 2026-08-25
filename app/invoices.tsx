@@ -108,7 +108,7 @@ export default function InvoicesScreen() {
         <Text style={s.headerTitle}>Invoices</Text>
         <PressableScale onPress={() => router.push('/invoice-create')}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
-            <Ionicons name="add" size={20} color="#fff" />
+            <Ionicons name="add" size={20} color={palette.onPrimary} />
           </LinearGradient>
         </PressableScale>
       </View>

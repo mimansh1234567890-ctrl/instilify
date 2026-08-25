@@ -46,12 +46,12 @@ function OutreachTemplatesScreenContent() {
         {/* AI Generator CTA */}
         <PressableScale onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')} style={s.aiCtaCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCtaGrad}>
-            <Ionicons name="sparkles" size={24} color="#fff" />
+            <Ionicons name="sparkles" size={24} color={palette.onPrimary} />
             <View style={{ flex: 1 }}>
               <Text style={s.aiCtaTitle}>Generate with AI</Text>
               <Text style={s.aiCtaDesc}>Describe your pitch and let AI write the perfect email.</Text>
             </View>
-            <Ionicons name="arrow-forward" size={20} color="#fff" />
+            <Ionicons name="arrow-forward" size={20} color={palette.onPrimary} />
           </LinearGradient>
         </PressableScale>
 
@@ -98,7 +98,7 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   aiCtaCard: { marginHorizontal: spacing.lg, marginBottom: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' },
   aiCtaGrad: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, gap: spacing.md },
-  aiCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  aiCtaTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
   aiCtaDesc: { fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text },

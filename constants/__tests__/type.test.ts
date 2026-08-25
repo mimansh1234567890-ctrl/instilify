@@ -100,11 +100,36 @@ describe('brand identity', () => {
   });
 
   /**
-   * Not an assertion that the app is painted correctly — an assertion that it
-   * is not yet, so nobody reads `primary` as the identity. When the repaint
-   * happens this test is the thing that has to change, deliberately.
+   * This asserted the opposite until the repaint.
+   *
+   * It read `expect(palette.primary).not.toBe(palette.brand)` and said so in
+   * its own comment: not a claim that the app was painted right, a marker that
+   * it was not, and the thing that would have to change on the day it was. It
+   * failed on that day, which is the only job it had.
    */
-  it('records that the app is still painted in something else', () => {
-    expect(palette.primary).not.toBe(palette.brand);
+  it('paints the app in the brand', () => {
+    expect(palette.primary).toBe(palette.brand);
+  });
+
+  /**
+   * The label on a filled primary control.
+   *
+   * The old primary was a purple dark enough for white text; orange is not.
+   * A light label on the fill measures 2.31:1, below even the large-text bar.
+   */
+  it('gives the primary fill a label that can be read on it', () => {
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const contrast = (a: string, b: string) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+
+    expect(contrast(palette.onPrimary, palette.primary)).toBeGreaterThanOrEqual(4.5);
+    // And the fill still has to separate from the page behind it.
+    expect(contrast(palette.primary, palette.bg)).toBeGreaterThanOrEqual(3);
   });
 });

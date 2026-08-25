@@ -127,7 +127,7 @@ export default function CampaignsScreen() {
           <PressableScale
             onPress={() => router.push(canRunCampaigns ? '/campaign-new' : '/campaign-marketplace')}>
             <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.createBtn}>
-              <Ionicons name={canRunCampaigns ? 'add' : 'search'} size={22} color="#fff" />
+              <Ionicons name={canRunCampaigns ? 'add' : 'search'} size={22} color={palette.onPrimary} />
               <Text style={s.createText}>{canRunCampaigns ? 'New Campaign' : 'Find Campaigns'}</Text>
             </LinearGradient>
           </PressableScale>
@@ -234,7 +234,7 @@ const s = StyleSheet.create({
     padding: spacing.lg,
     marginBottom: 14,
   },
-  createText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  createText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 
   card: {
     backgroundColor: palette.surface,

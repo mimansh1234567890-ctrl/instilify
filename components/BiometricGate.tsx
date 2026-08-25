@@ -62,7 +62,7 @@ export function BiometricGate({ children }: { children: React.ReactNode }) {
   return (
     <View style={s.wrap}>
       <LinearGradient colors={gradients.brand} style={s.icon}>
-        <Ionicons name="lock-closed" size={30} color="#fff" />
+        <Ionicons name="lock-closed" size={30} color={palette.onPrimary} />
       </LinearGradient>
       <Text style={s.title}>Instilify is locked</Text>
       <Text style={s.sub}>

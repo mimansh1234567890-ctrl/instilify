@@ -383,7 +383,7 @@ const s = StyleSheet.create({
 
   btn: { paddingVertical: 15, borderRadius: radius.md, alignItems: 'center', marginTop: 14 },
   btnPrimary: { backgroundColor: palette.primary },
-  btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnPrimaryText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
   btnGhost: { backgroundColor: palette.fill },
   btnGhostText: { color: palette.textMuted, fontSize: 15, fontWeight: '600' },
 

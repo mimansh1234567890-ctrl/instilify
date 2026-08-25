@@ -207,7 +207,7 @@ const s = StyleSheet.create({
   emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
   emptyBody: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 20 },
   emptyBtn: { marginTop: spacing.md, paddingVertical: 11, paddingHorizontal: spacing.xl, borderRadius: radius.md, backgroundColor: palette.primary },
-  emptyBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  emptyBtnText: { color: palette.onPrimary, fontSize: 14, fontWeight: '700' },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.md },
   errorText: { flex: 1, color: palette.danger, fontSize: 13 },
 });

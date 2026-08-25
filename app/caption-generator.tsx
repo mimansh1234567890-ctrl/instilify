@@ -96,7 +96,7 @@ function CaptionGeneratorScreenContent() {
         {/* Generate Button */}
         <PressableScale onPress={handleGenerate} style={{ marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.generateBtn}>
-            <Ionicons name="sparkles" size={18} color="#fff" />
+            <Ionicons name="sparkles" size={18} color={palette.onPrimary} />
             <Text style={s.generateBtnText}>{generating ? 'Generating...' : 'Generate Captions'}</Text>
           </LinearGradient>
         </PressableScale>
@@ -145,7 +145,7 @@ const s = StyleSheet.create({
   toneChip: { paddingHorizontal: 14, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   toneText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
   generateBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.lg, borderRadius: radius.lg },
-  generateBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  generateBtnText: { fontSize: 15, fontWeight: '700', color: palette.onPrimary },
   captionCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   captionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   captionNumber: { fontSize: 11, fontWeight: '700', color: palette.primary },

@@ -211,5 +211,5 @@ const s = StyleSheet.create({
   sheetReview: { color: palette.amber, fontSize: 13, marginTop: 10 },
   sheetNote: { color: palette.textGhost, fontSize: 12, lineHeight: 18, marginTop: spacing.md },
   sheetBtn: { marginTop: 14, paddingVertical: 13, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
-  sheetBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  sheetBtnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 });

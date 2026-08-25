@@ -164,7 +164,7 @@ function PortfolioScreenContent() {
         {/* Add Content CTA */}
         <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.addCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addCtaGrad}>
-            <Ionicons name="cloud-upload" size={22} color="#fff" />
+            <Ionicons name="cloud-upload" size={22} color={palette.onPrimary} />
             <Text style={s.addCtaTitle}>Add to Portfolio</Text>
             <Text style={s.addCtaSub}>Upload content or import from social accounts</Text>
           </LinearGradient>
@@ -205,7 +205,7 @@ const s = StyleSheet.create({
   listEng: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   addCta: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
   addCtaGrad: { padding: spacing.xl, alignItems: 'center' },
-  addCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
+  addCtaTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary, marginTop: spacing.sm },
   addCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 

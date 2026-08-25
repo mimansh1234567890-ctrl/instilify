@@ -43,7 +43,7 @@ export default function SupportScreen() {
         {/* Contact Card */}
         <View style={s.contactCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.contactGrad}>
-            <Ionicons name="headset" size={28} color="#fff" />
+            <Ionicons name="headset" size={28} color={palette.onPrimary} />
             <Text style={s.contactTitle}>Need Help?</Text>
             <Text style={s.contactSub}>Our support team typically responds within 2 hours</Text>
             <View style={s.contactBtns}>
@@ -139,12 +139,12 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
   contactCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.xl },
   contactGrad: { padding: spacing.xl, alignItems: 'center' },
-  contactTitle: { fontSize: 20, fontWeight: '800', color: '#fff', marginTop: spacing.md },
+  contactTitle: { fontSize: 20, fontWeight: '800', color: palette.onPrimary, marginTop: spacing.md },
   contactSub: { fontSize: 13, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginTop: spacing.sm },
   contactBtns: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
   contactBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#fff', borderRadius: radius.pill,
+    backgroundColor: palette.onPrimary, borderRadius: radius.pill,
     paddingHorizontal: spacing.xl, paddingVertical: 10,
   },
   contactBtnText: { fontSize: 13, fontWeight: '700', color: palette.primary },
@@ -178,5 +178,5 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingVertical: 14, borderRadius: radius.lg,
   },
-  submitBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  submitBtnText: { fontSize: 15, fontWeight: '700', color: palette.onPrimary },
 });

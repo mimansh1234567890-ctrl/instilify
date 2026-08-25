@@ -371,7 +371,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     marginTop: 14, paddingVertical: 14, borderRadius: radius.md, backgroundColor: palette.primary,
   },
-  nextBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  nextBtnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
   agreedNote: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: 6 },
 
   liveCard: {
@@ -422,7 +422,7 @@ const s = StyleSheet.create({
 
   btn: { flex: 1, paddingVertical: 14, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
   btnPrimary: { backgroundColor: palette.primary },
-  btnPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnPrimaryText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
   btnGhost: { backgroundColor: palette.fill },
   btnGhostText: { color: palette.textMuted, fontSize: 15, fontWeight: '600' },
   btnDisabled: { opacity: 0.6 },

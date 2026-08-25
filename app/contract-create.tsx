@@ -177,7 +177,7 @@ const s = StyleSheet.create({
   draftText: { fontSize: 13, color: palette.textDim, lineHeight: 22 },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: spacing.md, padding: spacing.lg, backgroundColor: palette.bg, borderTopWidth: 1, borderTopColor: palette.border },
   footerBtn: { backgroundColor: palette.primary, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center' },
-  footerBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  footerBtnText: { fontSize: 16, fontWeight: '700', color: palette.onPrimary },
   footerBtnOutline: { flex: 1, backgroundColor: 'transparent', paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
   footerBtnOutlineText: { fontSize: 16, fontWeight: '700', color: palette.text },
 });

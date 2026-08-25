@@ -36,7 +36,7 @@ export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: Pro
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={s.iconCircle}>
-          <Ionicons name={icon} size={32} color="#fff" />
+          <Ionicons name={icon} size={32} color={palette.onPrimary} />
         </LinearGradient>
       </View>
 
@@ -51,7 +51,7 @@ export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: Pro
             end={{ x: 1, y: 0 }}
             style={s.actionBtn}>
             <Text style={s.actionText}>{actionLabel}</Text>
-            <Ionicons name="arrow-forward" size={16} color="#fff" />
+            <Ionicons name="arrow-forward" size={16} color={palette.onPrimary} />
           </LinearGradient>
         </TouchableOpacity>
       )}
@@ -106,5 +106,5 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     paddingVertical: 14,
   },
-  actionText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  actionText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 });

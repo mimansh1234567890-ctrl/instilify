@@ -182,7 +182,7 @@ export default function AnalyticsScreen() {
               <Text style={s.legendText}>Current</Text>
             </View>
             <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: '#252550' }]} />
+              <View style={[s.legendDot, { backgroundColor: palette.surfaceRaised }]} />
               <Text style={s.legendText}>Previous</Text>
             </View>
           </View>

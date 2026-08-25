@@ -19,7 +19,7 @@ export default function NotFoundScreen() {
 
       <PressableScale onPress={() => router.replace('/(tabs)')} style={{ marginTop: 26 }}>
         <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.btn}>
-          <Ionicons name="home" size={18} color="#fff" />
+          <Ionicons name="home" size={18} color={palette.onPrimary} />
           <Text style={s.btnText}>Back to Home</Text>
         </LinearGradient>
       </PressableScale>
@@ -55,5 +55,5 @@ const s = StyleSheet.create({
     paddingVertical: 15,
     paddingHorizontal: 34,
   },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 });

@@ -79,7 +79,7 @@ function ReferralScreenBody() {
         {/* Referral Card */}
         <View style={s.referralCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.referralGrad}>
-            <Ionicons name="gift" size={32} color="#fff" />
+            <Ionicons name="gift" size={32} color={palette.onPrimary} />
             <Text style={s.referralTitle}>Refer & Earn</Text>
             <Text style={s.referralSub}>Invite friends and earn ₹500 for each signup</Text>
 
@@ -173,7 +173,7 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
   referralCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.lg },
   referralGrad: { padding: spacing.xl, alignItems: 'center' },
-  referralTitle: { fontSize: 22, fontWeight: '800', color: '#fff', marginTop: spacing.md },
+  referralTitle: { fontSize: 22, fontWeight: '800', color: palette.onPrimary, marginTop: spacing.md },
   referralSub: { fontSize: 13, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginTop: spacing.sm },
   codeBox: {
     backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: radius.lg,
@@ -181,10 +181,10 @@ const s = StyleSheet.create({
     alignItems: 'center', marginTop: spacing.lg,
   },
   codeLabel: { fontSize: 10, color: 'rgba(255,255,255,0.6)', fontWeight: '600' },
-  codeText: { fontSize: 24, fontWeight: '900', color: '#fff', letterSpacing: 3, marginTop: spacing.xs },
+  codeText: { fontSize: 24, fontWeight: '900', color: palette.onPrimary, letterSpacing: 3, marginTop: spacing.xs },
   shareBtn: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: '#fff', borderRadius: radius.pill,
+    backgroundColor: palette.onPrimary, borderRadius: radius.pill,
     paddingHorizontal: spacing.xxl, paddingVertical: spacing.md, marginTop: spacing.lg,
   },
   shareBtnText: { fontSize: 14, fontWeight: '700', color: palette.primary },

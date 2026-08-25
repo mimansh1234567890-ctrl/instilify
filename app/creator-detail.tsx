@@ -173,7 +173,7 @@ export default function CreatorDetailScreen() {
               }
               style={{ flex: 1 }}>
               <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtn}>
-                <Ionicons name="send" size={16} color="#fff" />
+                <Ionicons name="send" size={16} color={palette.onPrimary} />
                 <Text style={s.primaryBtnText}>Send Proposal</Text>
               </LinearGradient>
             </PressableScale>
@@ -324,7 +324,7 @@ const s = StyleSheet.create({
     width: 80, height: 80, borderRadius: 40,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { fontSize: 32, fontWeight: '800', color: '#fff' },
+  avatarText: { fontSize: 32, fontWeight: '800', color: palette.onPrimary },
   profileName: { fontSize: 22, fontWeight: '800', color: palette.text },
   profileHandle: { fontSize: 14, color: palette.textDim, marginTop: 2 },
   profileBio: { fontSize: 13, color: palette.textMuted, textAlign: 'center', lineHeight: 20, marginTop: spacing.sm, paddingHorizontal: spacing.xl },
@@ -348,7 +348,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingVertical: 14, borderRadius: radius.lg,
   },
-  primaryBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  primaryBtnText: { fontSize: 15, fontWeight: '700', color: palette.onPrimary },
   secondaryBtn: {
     width: 48, height: 48, borderRadius: radius.lg,
     backgroundColor: alpha(palette.primary, 0.12),

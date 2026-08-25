@@ -210,7 +210,7 @@ const s = StyleSheet.create({
   delTextDone: { textDecorationLine: 'line-through', color: palette.textGhost },
   submitBtn: { marginTop: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
   submitBtnGrad: { paddingVertical: 10, alignItems: 'center', borderRadius: radius.lg },
-  submitBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  submitBtnText: { fontSize: 13, fontWeight: '700', color: palette.onPrimary },
 });
 
 /**

@@ -280,7 +280,7 @@ export default function ProfileSetupScreen() {
           <Image source={{ uri: avatar }} style={s.avatarImage} />
         ) : (
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.avatarPlaceholder}>
-            <Ionicons name="camera-outline" size={32} color="#fff" />
+            <Ionicons name="camera-outline" size={32} color={palette.onPrimary} />
           </LinearGradient>
         )}
         <View style={s.avatarBadge}>
@@ -564,7 +564,7 @@ export default function ProfileSetupScreen() {
                 end={{ x: 1, y: 0 }}
                 style={[s.nextBtn, loading && { opacity: 0.7 }]}>
                 {loading ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={palette.onPrimary} />
                 ) : (
                   <>
                     <Text style={[s.nextText, !canProceed() && { color: palette.textGhost }]}>
@@ -677,5 +677,5 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     borderRadius: radius.lg, paddingVertical: spacing.lg, minHeight: 54,
   },
-  nextText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  nextText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });

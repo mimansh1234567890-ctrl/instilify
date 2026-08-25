@@ -56,7 +56,7 @@ function MessageBubble({ message, onAction }: MessageBubbleProps) {
     <View style={[s.msgRow, isUser && s.msgRowUser]}>
       {!isUser && (
         <LinearGradient colors={gradients.brand} style={s.aiAvatar}>
-          <Ionicons name="sparkles" size={14} color="#fff" />
+          <Ionicons name="sparkles" size={14} color={palette.onPrimary} />
         </LinearGradient>
       )}
       <View style={[s.bubble, isUser ? s.bubbleUser : s.bubbleAI]}>
@@ -100,7 +100,7 @@ function TypingIndicator() {
   return (
     <View style={[s.msgRow]}>
       <LinearGradient colors={gradients.brand} style={s.aiAvatar}>
-        <Ionicons name="sparkles" size={14} color="#fff" />
+        <Ionicons name="sparkles" size={14} color={palette.onPrimary} />
       </LinearGradient>
       <View style={[s.bubble, s.bubbleAI, { flexDirection: 'row', gap: 6, paddingVertical: 14 }]}>
         {[dot1, dot2, dot3].map((dot, i) => (
@@ -167,7 +167,7 @@ function AIAssistantScreenContent() {
         </PressableScale>
         <View style={s.headerCenter}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.headerIcon}>
-            <Ionicons name="sparkles" size={14} color="#fff" />
+            <Ionicons name="sparkles" size={14} color={palette.onPrimary} />
           </LinearGradient>
           <View>
             <Text style={s.headerTitle}>Instilify AI</Text>

@@ -384,7 +384,7 @@ const s = StyleSheet.create({
   bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
   avatarBtn: {},
   avatarGrad: { width: 46, height: 46, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  avatarText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 
   heroWrap: { paddingHorizontal: spacing.xl, marginBottom: spacing.xxl },
   heroCard: { borderRadius: radius.xxl, padding: spacing.xxl, overflow: 'hidden', borderWidth: 1, borderColor: alpha(palette.primary, 0.12) },

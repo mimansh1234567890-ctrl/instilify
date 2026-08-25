@@ -235,7 +235,7 @@ export default function ContractDetailScreen() {
         {isBrand && contract.status === 'DRAFT' && (
           <PressableScale onPress={send} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
-              <Ionicons name="paper-plane-outline" size={16} color="#fff" />
+              <Ionicons name="paper-plane-outline" size={16} color={palette.onPrimary} />
               <Text style={s.primaryBtnText}>{busy ? 'Sending…' : 'Send for acceptance'}</Text>
             </LinearGradient>
           </PressableScale>
@@ -243,7 +243,7 @@ export default function ContractDetailScreen() {
         {contract.status === 'PENDING_SIGNATURE' && !myAcceptance && (
           <PressableScale onPress={accept} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
-              <Ionicons name="checkmark-outline" size={16} color="#fff" />
+              <Ionicons name="checkmark-outline" size={16} color={palette.onPrimary} />
               <Text style={s.primaryBtnText}>{busy ? 'Recording…' : 'Accept as written'}</Text>
             </LinearGradient>
           </PressableScale>
@@ -293,5 +293,5 @@ const s = StyleSheet.create({
   downloadBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   downloadBtnText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   primaryBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg },
-  primaryBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  primaryBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
 });

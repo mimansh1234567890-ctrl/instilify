@@ -233,7 +233,7 @@ export default function ProfileScreen() {
           style={{ width: '100%', marginTop: spacing.xl }}
           onPress={() => router.push('/edit-profile')}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.editBtn}>
-            <Ionicons name="create-outline" size={18} color="#fff" />
+            <Ionicons name="create-outline" size={18} color={palette.onPrimary} />
             <Text style={s.editText}>Edit Profile</Text>
           </LinearGradient>
         </PressableScale>
@@ -266,9 +266,9 @@ export default function ProfileScreen() {
           <Switch
             value={reducedMotion}
             onValueChange={(v) => { setReducedMotion(v); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-            trackColor={{ false: '#2a2a4a', true: alpha(palette.primary, 0.6) }}
+            trackColor={{ false: palette.surfaceHigh, true: alpha(palette.primary, 0.6) }}
             thumbColor={reducedMotion ? palette.primary : '#f4f4f5'}
-            ios_backgroundColor="#2a2a4a"
+            ios_backgroundColor={palette.surfaceHigh}
           />
         </View>
 
@@ -287,9 +287,9 @@ export default function ProfileScreen() {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 showToast(v ? 'success' : 'info', v ? `${biometricType === 'face' ? 'Face ID' : 'Touch ID'} enabled` : 'Biometric disabled');
               }}
-              trackColor={{ false: '#2a2a4a', true: alpha(palette.mint, 0.6) }}
+              trackColor={{ false: palette.surfaceHigh, true: alpha(palette.mint, 0.6) }}
               thumbColor={biometricOn ? palette.mint : '#f4f4f5'}
-              ios_backgroundColor="#2a2a4a"
+              ios_backgroundColor={palette.surfaceHigh}
             />
           </View>
         )}
@@ -339,7 +339,7 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     paddingVertical: 14,
   },
-  editText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  editText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 
   menuCard: {
     marginHorizontal: spacing.xl,
@@ -370,7 +370,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 6,
     marginRight: 10,
   },
-  menuBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  menuBadgeText: { color: palette.onPrimary, fontSize: 10, fontWeight: '800' },
 
   logoutBtn: {
     marginHorizontal: spacing.xl,

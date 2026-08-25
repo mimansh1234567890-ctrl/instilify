@@ -100,7 +100,7 @@ const s = StyleSheet.create({
   ideaTitle: { fontSize: 16, fontWeight: '700', color: palette.text, marginTop: spacing.sm },
   ideaText: { fontSize: 13, color: palette.textDim, marginTop: spacing.sm, lineHeight: 20 },
   pitchBtn: { backgroundColor: palette.primary, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.md },
-  pitchBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  pitchBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
 });
 
 /**

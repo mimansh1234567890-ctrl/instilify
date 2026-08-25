@@ -310,7 +310,7 @@ export default function NewCampaignScreen() {
 
         <PressableScale onPress={submit} style={{ marginTop: spacing.xxl }}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.submitBtn}>
-            <Ionicons name="rocket-outline" size={19} color="#fff" />
+            <Ionicons name="rocket-outline" size={19} color={palette.onPrimary} />
             <Text style={s.submitText}>Create Campaign</Text>
           </LinearGradient>
         </PressableScale>
@@ -404,5 +404,5 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     paddingVertical: spacing.lg,
   },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  submitText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });

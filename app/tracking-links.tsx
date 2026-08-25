@@ -223,7 +223,7 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
   },
   copyBtnText: {
-    color: '#fff',
+    color: palette.onPrimary,
     fontSize: 15,
     fontWeight: '600',
   },

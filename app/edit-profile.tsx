@@ -232,10 +232,10 @@ export default function EditProfileScreen() {
             end={{ x: 1, y: 0 }}
             style={[s.saveBtn, saving && { opacity: 0.7 }]}>
             {saving ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={palette.onPrimary} />
             ) : (
               <>
-                <Ionicons name="checkmark" size={19} color="#fff" />
+                <Ionicons name="checkmark" size={19} color={palette.onPrimary} />
                 <Text style={s.saveText}>Save Changes</Text>
               </>
             )}
@@ -320,5 +320,5 @@ const s = StyleSheet.create({
     paddingVertical: spacing.lg,
     minHeight: 54,
   },
-  saveText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  saveText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });

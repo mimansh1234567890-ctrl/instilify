@@ -85,7 +85,7 @@ export function LoadingScreen() {
         {/* Logo */}
         <Animated.View style={[s.logoWrap, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.logoGrad}>
-            <Ionicons name="sparkles" size={32} color="#fff" />
+            <Ionicons name="sparkles" size={32} color={palette.onPrimary} />
           </LinearGradient>
         </Animated.View>
       </View>

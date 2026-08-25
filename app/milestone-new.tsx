@@ -211,5 +211,5 @@ const s = StyleSheet.create({
 
   btn: { marginTop: 26, paddingVertical: 15, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: 'center' },
   btnDisabled: { opacity: 0.6 },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
 });

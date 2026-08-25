@@ -209,7 +209,7 @@ const s = StyleSheet.create({
   packageItemText: { fontSize: 12, color: palette.textMuted },
   bookBtn: { marginTop: spacing.lg, borderRadius: radius.lg, overflow: 'hidden' },
   bookBtnGrad: { paddingVertical: spacing.md, alignItems: 'center', borderRadius: radius.lg },
-  bookBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  bookBtnText: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
   noteCard: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.xl, padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border },
   noteText: { flex: 1, fontSize: 11, color: palette.textDim, lineHeight: 16 },
 });

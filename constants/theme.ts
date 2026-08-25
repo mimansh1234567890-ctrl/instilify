@@ -7,18 +7,18 @@
 
 export const palette = {
   // Surfaces
-  bg: '#0c0c1d',
-  surface: '#131330',
-  surfaceRaised: '#161638',
-  surfaceHigh: '#1a1a3e',
+  bg: '#14100E',
+  surface: '#1C1714',
+  surfaceRaised: '#221B17',
+  surfaceHigh: '#2A211C',
 
   // Text
-  text: '#e8e8ed',
-  textMuted: '#b0b0c8',
-  textDim: '#8888a8',
-  textFaint: '#6b6b8d',
-  textGhost: '#4a4a6a',
-  textDisabled: '#3a3a5a',
+  text: '#EDE7E3',
+  textMuted: '#B5A9A1',
+  textDim: '#9A8F88',
+  textFaint: '#7D746E',
+  textGhost: '#5C5550',
+  textDisabled: '#453F3B',
 
   /**
    * The brand, and the colour the app is actually painted in.
@@ -48,9 +48,21 @@ export const palette = {
   brandStrong: '#E0402F',
   brandInk: '#14100E',
 
-  primary: '#7c5cfc',
-  primaryLight: '#a78bfa',
-  primarySoft: '#b4a0ff',
+  primary: '#F2762E',
+  primaryLight: '#F79553',
+  primarySoft: '#FAAE7B',
+
+  /**
+   * What a label must be when it sits ON the primary fill.
+   *
+   * The old primary was a purple dark enough for white text. Orange is not:
+   * #EDE7E3 on #F2762E is 2.31:1, which fails even the large-text bar, while
+   * the ink is 6.67:1. No orange gives good contrast with both — darkening it
+   * until white works drops it to 3.06:1 against the ground, where the button
+   * stops separating from the page. So filled primary controls take dark ink,
+   * which is what warm brands do.
+   */
+  onPrimary: '#14100E',
   mint: '#30e8bd',
   cyan: '#22d3ee',
   pink: '#f0a8d0',
@@ -69,16 +81,16 @@ export const palette = {
 
 /** Brand gradients. Tuples, so they satisfy LinearGradient's `readonly [c, c, ...c[]]`. */
 export const gradients = {
-  primary: ['#7c5cfc', '#a78bfa'] as const,
-  /** Named for the sweep, not the identity — see `palette.brand`. */
-  brand: ['#7c5cfc', '#30e8bd'] as const,
-  sunset: ['#7c5cfc', '#f0a8d0'] as const,
+  primary: ['#F2762E', '#F79553'] as const,
+  /** The mark's own two colours, in its own order. */
+  brand: ['#F2762E', '#E0402F'] as const,
+  sunset: ['#E0402F', '#F2762E'] as const,
   mint: ['#30e8bd', '#22d3ee'] as const,
   blush: ['#f0a8d0', '#fca5a5'] as const,
   gold: ['#ffb347', '#fcd34d'] as const,
   ocean: ['#3b82f6', '#818cf8'] as const,
-  card: ['#161638', '#1a1a3e'] as const,
-  balance: ['#1a1a3e', '#161638', '#131330'] as const,
+  card: ['#221B17', '#2A211C'] as const,
+  balance: ['#2A211C', '#221B17', '#1C1714'] as const,
 } as const;
 
 export type Gradient = readonly [string, string, ...string[]];

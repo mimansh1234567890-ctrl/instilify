@@ -167,7 +167,7 @@ const statusColors: Record<string, string> = {
         {/* Upload CTA */}
         <PressableScale onPress={() => showToast('info', 'Upload', 'File upload coming in the next update.')} style={s.uploadCta}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadCtaGrad}>
-            <Ionicons name="add-circle" size={24} color="#fff" />
+            <Ionicons name="add-circle" size={24} color={palette.onPrimary} />
             <Text style={s.uploadCtaTitle}>Upload Content</Text>
             <Text style={s.uploadCtaSub}>Images, Videos, Documents up to 500MB</Text>
           </LinearGradient>
@@ -211,7 +211,7 @@ const s = StyleSheet.create({
   listStatusText: { fontSize: 10, fontWeight: '700', textTransform: 'capitalize' },
   uploadCta: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
   uploadCtaGrad: { padding: spacing.xl, alignItems: 'center' },
-  uploadCtaTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
+  uploadCtaTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary, marginTop: spacing.sm },
   uploadCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 

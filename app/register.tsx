@@ -14,6 +14,7 @@ import {
   TextInput, View,
 } from 'react-native';
 
+import { Logomark } from '@/components/Logomark';
 import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
@@ -135,7 +136,7 @@ export default function RegisterScreen() {
           {/* Logo */}
           <Animated.View style={[s.logoWrap, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.logoGrad}>
-              <Ionicons name="sparkles" size={28} color="#fff" />
+              <Logomark size={44} monochrome={palette.onPrimary} />
             </LinearGradient>
             <Text style={s.logoText}>
               Join <Text style={s.logoAccent}>Instilify</Text>
@@ -294,11 +295,11 @@ export default function RegisterScreen() {
                 end={{ x: 1, y: 0 }}
                 style={[s.registerBtn, loading && { opacity: 0.7 }]}>
                 {loading ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={palette.onPrimary} />
                 ) : (
                   <>
                     <Text style={s.registerText}>Create Account</Text>
-                    <Ionicons name="arrow-forward" size={18} color="#fff" />
+                    <Ionicons name="arrow-forward" size={18} color={palette.onPrimary} />
                   </>
                 )}
               </LinearGradient>
@@ -392,7 +393,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     borderRadius: radius.lg, paddingVertical: spacing.lg, minHeight: 54,
   },
-  registerText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  registerText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 
   bottomRow: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xxl },
   bottomText: { color: palette.textFaint, fontSize: 14 },

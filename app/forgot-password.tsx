@@ -163,7 +163,7 @@ export default function ForgotPasswordScreen() {
               <Ionicons
                 name={step === 'done' ? 'checkmark' : step === 'otp' ? 'keypad' : step === 'password' ? 'lock-closed' : 'mail'}
                 size={28}
-                color="#fff"
+                color={palette.onPrimary}
               />
             </LinearGradient>
           </View>
@@ -199,7 +199,7 @@ export default function ForgotPasswordScreen() {
 
                 <PressableScale onPress={handleSendOtp} disabled={loading}>
                   <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[s.btn, loading && { opacity: 0.7 }]}>
-                    {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Send Code</Text>}
+                    {loading ? <ActivityIndicator color={palette.onPrimary} /> : <Text style={s.btnText}>Send Code</Text>}
                   </LinearGradient>
                 </PressableScale>
               </>
@@ -236,7 +236,7 @@ export default function ForgotPasswordScreen() {
 
                 <PressableScale onPress={handleVerifyOtp} disabled={loading}>
                   <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[s.btn, loading && { opacity: 0.7 }]}>
-                    {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Verify Code</Text>}
+                    {loading ? <ActivityIndicator color={palette.onPrimary} /> : <Text style={s.btnText}>Verify Code</Text>}
                   </LinearGradient>
                 </PressableScale>
 
@@ -391,7 +391,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     borderRadius: radius.lg, paddingVertical: spacing.lg, minHeight: 54,
   },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 
   resendBtn: { alignItems: 'center', marginTop: spacing.lg },
   resendText: { color: palette.textFaint, fontSize: 13 },

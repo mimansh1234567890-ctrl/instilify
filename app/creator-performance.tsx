@@ -199,10 +199,10 @@ const s = StyleSheet.create({
 
   earningsCard: { borderRadius: radius.xl, padding: spacing.xl, marginBottom: spacing.lg },
   earningsLabel: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginBottom: spacing.xs },
-  earningsValue: { fontSize: 36, fontWeight: '800', color: '#fff', letterSpacing: -1 },
+  earningsValue: { fontSize: 36, fontWeight: '800', color: palette.onPrimary, letterSpacing: -1 },
   earningsSubRow: { flexDirection: 'row', marginTop: spacing.lg, gap: spacing.md },
   earningsStat: { flex: 1, alignItems: 'center' },
-  earningsStatValue: { fontSize: 18, fontWeight: '700', color: '#fff' },
+  earningsStatValue: { fontSize: 18, fontWeight: '700', color: palette.onPrimary },
   earningsStatLabel: { fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
   earningsStatDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.2)' },
 

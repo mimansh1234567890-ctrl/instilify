@@ -172,7 +172,7 @@ function DocumentsScreenContent() {
         {/* Upload CTA */}
         <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.uploadCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadGrad}>
-            <Ionicons name="cloud-upload" size={24} color="#fff" />
+            <Ionicons name="cloud-upload" size={24} color={palette.onPrimary} />
             <Text style={s.uploadTitle}>Upload Document</Text>
             <Text style={s.uploadSub}>PDF, JPG, PNG up to 10MB</Text>
           </LinearGradient>
@@ -239,7 +239,7 @@ const s = StyleSheet.create({
   docStatusText: { fontSize: 10, fontWeight: '700' },
   uploadCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginTop: spacing.xl },
   uploadGrad: { padding: spacing.xl, alignItems: 'center' },
-  uploadTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginTop: spacing.sm },
+  uploadTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary, marginTop: spacing.sm },
   uploadSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
 });
 

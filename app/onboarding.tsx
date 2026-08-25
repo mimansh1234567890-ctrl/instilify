@@ -116,7 +116,7 @@ export default function OnboardingScreen() {
             {activeIdx === slides.length - 1 ? (
               <Text style={s.nextText}>Get Started</Text>
             ) : (
-              <Ionicons name="arrow-forward" size={22} color="#fff" />
+              <Ionicons name="arrow-forward" size={22} color={palette.onPrimary} />
             )}
           </LinearGradient>
         </PressableScale>
@@ -147,8 +147,8 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
   },
   dots: { flexDirection: 'row', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#2a2a4a' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.surfaceHigh },
 
   nextBtn: { borderRadius: 18, paddingHorizontal: 28, paddingVertical: spacing.lg, minWidth: 60, alignItems: 'center' },
-  nextText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  nextText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });

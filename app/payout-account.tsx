@@ -192,7 +192,7 @@ export default function PayoutAccountScreen() {
               end={{ x: 1, y: 0 }}
               style={s.submit}>
               {saving ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={palette.onPrimary} />
               ) : (
                 <Text style={[s.submitText, !valid && { color: palette.textDim }]}>Save payout account</Text>
               )}
@@ -250,5 +250,5 @@ const s = StyleSheet.create({
   },
   error: { fontSize: 13, color: palette.danger, marginTop: spacing.md },
   submit: { paddingVertical: 14, borderRadius: radius.lg, alignItems: 'center' },
-  submitText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  submitText: { fontSize: 15, fontWeight: '700', color: palette.onPrimary },
 });
