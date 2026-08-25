@@ -2,6 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+
+import { ONBOARDING_SLIDES } from '@/constants/onboardingSlides';
 import { useCallback, useRef, useState } from 'react';
 import { Dimensions, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,36 +23,17 @@ type Slide = {
   accent: string;
 };
 
-const slides: Slide[] = [
-  {
-    icon: 'sparkles',
-    gradient: gradients.primary,
-    title: 'AI-Powered\nCreator Discovery',
-    desc: 'Find the perfect creators for your brand using our intelligent matching engine. No more endless scrolling.',
-    accent: palette.primary,
-  },
-  {
-    icon: 'shield-checkmark',
-    gradient: gradients.mint,
-    title: 'Secure Escrow\nPayments',
-    desc: 'Smart contracts protect both creators and brands. Funds release automatically on milestone completion.',
-    accent: palette.mint,
-  },
-  {
-    icon: 'bar-chart',
-    gradient: gradients.blush,
-    title: 'Real-Time\nCampaign Analytics',
-    desc: 'Track ROI, engagement, and creator performance with beautiful dashboards updated in real-time.',
-    accent: palette.pink,
-  },
-  {
-    icon: 'chatbubbles',
-    gradient: gradients.gold,
-    title: 'Seamless\nCollaboration',
-    desc: 'Built-in chat, contract management, and content approval — everything in one place.',
-    accent: palette.amber,
-  },
-];
+/**
+ * The copy lives in constants/onboardingSlides.ts so its claims can be tested
+ * without rendering a navigator. Colours are resolved here, where the theme is.
+ */
+const slides: Slide[] = ONBOARDING_SLIDES.map((s) => ({
+  icon: s.icon as Slide['icon'],
+  title: s.title,
+  desc: s.desc,
+  gradient: gradients[s.gradientKey] as Slide['gradient'],
+  accent: palette[s.accentKey] as string,
+}));
 
 export default function OnboardingScreen() {
   const router = useRouter();
