@@ -119,10 +119,10 @@ function AIInsightsScreenContent() {
                     <Ionicons name="flash" size={12} color={palette.mint} />
                     <Text style={s.impactText}>{insight.impact}</Text>
                   </View>
-                  <PressableScale onPress={() => showToast('success', 'Applied', 'Insight added to your action items.')} style={s.actionBtn}>
-                    <Text style={s.actionBtnText}>Apply This Insight</Text>
-                    <Ionicons name="arrow-forward" size={14} color={palette.primary} />
-                  </PressableScale>
+                  {/* "Apply This Insight" reported the insight had been added
+                      to your action items. There are no action items anywhere
+                      in the product, and nothing was written. The detail above
+                      is the whole of what this can offer. */}
                 </View>
               )}
             </PressableScale>

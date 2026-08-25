@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -11,51 +11,80 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
-import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
+import { useAuth } from '@/lib/auth';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * What `/users/:id/reviews` returns, rather than what this screen invented.
+ *
+ * `api.getReviews()` pointed at `/content/reviews`, which is a stub returning
+ * `{ reviews: [] }` without touching the database — as is `/reviews` beside
+ * it, which a comment in api.ts described as "not a route". Both exist and
+ * both are empty by construction, so this screen could never show a review
+ * anyone had written.
+ *
+ * The real ones are `findForUser`: visible reviews of a user, with the
+ * reviewer and the campaign joined, and the reviewee's single `response`.
+ */
 type Review = {
   id: string;
-  reviewer: string;
-  role: 'brand' | 'creator';
-  campaign: string;
   rating: number;
   comment: string;
-  date: string;
-  helpful: number;
-  tags: string[];
+  response: string;
+  createdAt: string;
+  reviewer?: { id: string; name?: string | null; handle?: string | null } | null;
+  campaign?: { id: string; title?: string | null } | null;
 };
 
 
 
 function ReviewsScreenContent() {
   const router = useRouter();
-  const [filter, setFilter] = useState<'all' | 'brand' | 'creator'>('all');
+  const { user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [sending, setSending] = useState(false);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      const load = async () => {
-        try {
-          setLoading(true);
-          const res = await api.getReviews();
-          setReviews(res.reviews || []);
-        } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load reviews', text2: e.message });
-        } finally {
-          setLoading(false);
-        }
-      };
-      load();
-    }, [])
-  );
+  const load = React.useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setLoading(true);
+      const res = (await api.getReviewsForUser(user.id)) as unknown as Review[];
+      setReviews(Array.isArray(res) ? res : []);
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Failed to load reviews', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
 
-  const filtered = filter === 'all' ? reviews : reviews.filter(r => r.role === filter);
+  useFocusEffect(React.useCallback(() => { load(); }, [load]));
+
+  /* One reply, by the person reviewed — the endpoint enforces both, and the
+     screen had no way to write one at all. */
+  const sendReply = async (reviewId: string) => {
+    const body = replyText.trim();
+    if (!body) return;
+    setSending(true);
+    try {
+      await api.respondToReview(reviewId, body);
+      setReplyingTo(null);
+      setReplyText('');
+      await load();
+      Toast.show({ type: 'success', text1: 'Reply posted' });
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Could not reply', text2: e.message });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const filtered = reviews;
   const avgRating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : '0.0';
-  const fiveStars = reviews.filter(r => r.rating === 5).length;
 
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -98,54 +127,71 @@ function ReviewsScreenContent() {
           </LinearGradient>
         </View>
 
-        {/* Filters */}
-        <View style={s.filterRow}>
-          {[
-            { key: 'all' as const, label: 'All Reviews' },
-            { key: 'brand' as const, label: 'From Brands' },
-            { key: 'creator' as const, label: 'From Creators' },
-          ].map(f => (
-            <PressableScale key={f.key} onPress={() => setFilter(f.key)} style={[s.filterChip, filter === f.key && s.filterChipActive]}>
-              <Text style={[s.filterText, filter === f.key && s.filterTextActive]}>{f.label}</Text>
-            </PressableScale>
-          ))}
-        </View>
-
         {/* Reviews */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {filtered.map(review => (
+          {filtered.map(review => {
+            const who = review.reviewer?.name || review.reviewer?.handle || 'Someone';
+            return (
             <View key={review.id} style={s.reviewCard}>
               <View style={s.reviewHeader}>
-                <View style={[s.reviewAvatar, { backgroundColor: alpha(review.role === 'brand' ? palette.primary : palette.pink, 0.15) }]}>
-                  <Text style={[s.reviewAvatarText, { color: review.role === 'brand' ? palette.primary : palette.pink }]}>
-                    {review.reviewer[0]}
-                  </Text>
+                <View style={[s.reviewAvatar, { backgroundColor: alpha(palette.brand, 0.15) }]}>
+                  <Text style={[s.reviewAvatarText, { color: palette.brand }]}>{who.charAt(0).toUpperCase()}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.reviewerName}>{review.reviewer}</Text>
-                  <Text style={s.reviewCampaign}>{review.campaign}</Text>
+                  <Text style={s.reviewerName}>{who}</Text>
+                  {!!review.campaign?.title && <Text style={s.reviewCampaign}>{review.campaign.title}</Text>}
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <View style={s.starsRow}>{renderStars(review.rating)}</View>
-                  <Text style={s.reviewDate}>{review.date}</Text>
+                  <Text style={s.reviewDate}>
+                    {new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </Text>
                 </View>
               </View>
-              <Text style={s.reviewComment}>{review.comment}</Text>
-              <View style={s.reviewFooter}>
-                <View style={s.tagsRow}>
-                  {review.tags.map((tag, i) => (
-                    <View key={i} style={s.tag}>
-                      <Text style={s.tagText}>{tag}</Text>
-                    </View>
-                  ))}
+
+              {!!review.comment && <Text style={s.reviewComment}>{review.comment}</Text>}
+
+              {/* The reply the model has always had a column for. */}
+              {!!review.response && (
+                <View style={s.replyCard}>
+                  <Text style={s.replyLabel}>YOUR REPLY</Text>
+                  <Text style={s.replyText}>{review.response}</Text>
                 </View>
-                <PressableScale onPress={() => showToast('info', 'Reviews', 'Review actions coming in the next update.')} style={s.helpfulBtn}>
-                  <Ionicons name="thumbs-up-outline" size={12} color={palette.textDim} />
-                  <Text style={s.helpfulText}>{review.helpful}</Text>
+              )}
+
+              {!review.response && replyingTo !== review.id && (
+                <PressableScale onPress={() => { setReplyingTo(review.id); setReplyText(''); }} style={s.replyBtn}>
+                  <Ionicons name="arrow-undo-outline" size={13} color={palette.brand} />
+                  <Text style={s.replyBtnText}>Reply once</Text>
                 </PressableScale>
-              </View>
+              )}
+
+              {replyingTo === review.id && (
+                <View style={s.replyCompose}>
+                  <TextInput
+                    value={replyText}
+                    onChangeText={setReplyText}
+                    placeholder="You get one reply — make it count."
+                    placeholderTextColor={palette.textGhost}
+                    style={s.replyInput}
+                    multiline
+                    autoFocus
+                  />
+                  <View style={s.replyActions}>
+                    <PressableScale onPress={() => setReplyingTo(null)} hitSlop={8}>
+                      <Text style={s.replyCancel}>Cancel</Text>
+                    </PressableScale>
+                    <PressableScale onPress={() => sendReply(review.id)} disabled={!replyText.trim() || sending} hitSlop={8}>
+                      <Text style={[s.replySend, !replyText.trim() && { color: palette.textGhost }]}>
+                        {sending ? 'Posting…' : 'Post reply'}
+                      </Text>
+                    </PressableScale>
+                  </View>
+                </View>
+              )}
             </View>
-          ))}
+            );
+          })}
           {filtered.length === 0 && (
             <EmptyState
               icon="star-outline"
@@ -175,11 +221,24 @@ const s = StyleSheet.create({
   breakdownBar: { flex: 1, height: 6, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 3, overflow: 'hidden' },
   breakdownFill: { height: 6, backgroundColor: palette.amber, borderRadius: 3 },
   breakdownCount: { fontSize: 11, color: 'rgba(255,255,255,0.5)', width: 16, textAlign: 'right' },
-  filterRow: { flexDirection: 'row', paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.lg },
-  filterChip: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
-  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
-  filterText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
-  filterTextActive: { color: palette.primary },
+  replyCard: {
+    marginTop: spacing.sm, padding: spacing.md,
+    backgroundColor: palette.surface, borderRadius: radius.md,
+    borderLeftWidth: 2, borderLeftColor: palette.brand,
+  },
+  replyLabel: { color: palette.textDim, fontSize: 9, fontWeight: '800', letterSpacing: 0.7 },
+  replyText: { color: palette.textMuted, fontSize: 13, lineHeight: 19, marginTop: 3 },
+  replyBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: spacing.sm, alignSelf: 'flex-start' },
+  replyBtnText: { color: palette.brand, fontSize: 12, fontWeight: '700' },
+  replyCompose: { marginTop: spacing.sm, gap: spacing.sm },
+  replyInput: {
+    backgroundColor: palette.surface, borderRadius: radius.md, padding: spacing.md,
+    color: palette.text, fontSize: 14, minHeight: 70, textAlignVertical: 'top',
+    borderWidth: 1, borderColor: palette.border,
+  },
+  replyActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.xl },
+  replyCancel: { color: palette.textMuted, fontSize: 13, fontWeight: '600' },
+  replySend: { color: palette.brand, fontSize: 13, fontWeight: '700' },
   reviewCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   reviewAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
@@ -188,12 +247,6 @@ const s = StyleSheet.create({
   reviewCampaign: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   reviewDate: { fontSize: 10, color: palette.textGhost, marginTop: spacing.xs },
   reviewComment: { fontSize: 13, color: palette.textMuted, lineHeight: 20, marginTop: spacing.md },
-  reviewFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md },
-  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  tag: { backgroundColor: alpha(palette.primary, 0.08), paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  tagText: { fontSize: 9, fontWeight: '600', color: palette.primary },
-  helpfulBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  helpfulText: { fontSize: 11, color: palette.textDim },
 });
 
 export default function ReviewsScreen() {

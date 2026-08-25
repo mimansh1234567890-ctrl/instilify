@@ -152,11 +152,11 @@ function RateCardScreenContent() {
                     </View>
                   ))}
                 </View>
-                <PressableScale onPress={() => showToast('success', 'Saved', 'Rate card updated.')} style={s.bookBtn}>
-                  <LinearGradient colors={i === 1 ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bookBtnGrad}>
-                    <Text style={[s.bookBtnText, i !== 1 && { color: palette.textDim }]}>{pkg.price === 'Custom' ? 'Contact' : 'Book Now'}</Text>
-                  </LinearGradient>
-                </PressableScale>
+                {/* A "Book Now" that toasted "Rate card updated" — two
+                    different actions, neither of them performed. This screen
+                    reads GET /profile/rate-card, which returns [] without
+                    touching the database, and it is the viewer's OWN card, so
+                    there was nothing to book even if booking existed. */}
               </View>
             ))}
           </View>

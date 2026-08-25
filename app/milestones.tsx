@@ -13,7 +13,6 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
-import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
 
 const { width } = Dimensions.get('window');
@@ -60,6 +59,47 @@ function MilestonesScreenContent() {
       load();
     }, [])
   );
+
+  /**
+   * Submitting a milestone now submits it.
+   *
+   * The button confirmed with an Alert and then showed "Submitted · Milestone
+   * submitted for review." without calling anything. `POST
+   * /milestones/:id/submit` exists, has existed, and `api.submitMilestone`
+   * was already written for it — the screen simply never called it.
+   *
+   * On an escrow product this is the step that starts the brand's review and,
+   * after approval, the release. A creator who pressed it and was told it was
+   * submitted would have been waiting on a review that had not been asked for,
+   * and on money that could not move.
+   */
+  const [submitting, setSubmitting] = useState<string | null>(null);
+
+  const reload = React.useCallback(async () => {
+    try {
+      const res = await api.getMilestones();
+      setMilestones(res.milestones || []);
+    } catch { /* the list stays as it was; the toast below already reported */ }
+  }, []);
+
+  const submitMilestone = async (id: string) => {
+    setSubmitting(id);
+    try {
+      await api.submitMilestone(id);
+      Toast.show({ type: 'success', text1: 'Submitted', text2: 'The brand has been asked to review it.' });
+      await reload();
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Could not submit', text2: e.message });
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  const confirmSubmit = (id: string) =>
+    Alert.alert('Submit for review', 'Send this milestone to the brand for review?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Submit', style: 'default', onPress: () => submitMilestone(id) },
+    ]);
 
   const totalAmount = milestones.reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
   const completedAmount = milestones.filter(m => m.status === 'completed').reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
@@ -151,9 +191,14 @@ function MilestonesScreenContent() {
                         </View>
                       ))}
                       {milestone.status === 'active' && (
-                        <PressableScale onPress={() => Alert.alert('Submit for Review', 'Are you sure you want to submit this milestone?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Submit', style: 'default', onPress: () => showToast('success', 'Submitted', 'Milestone submitted for review.') }])} style={s.submitBtn}>
+                        <PressableScale
+                          onPress={() => confirmSubmit(milestone.id)}
+                          disabled={submitting === milestone.id}
+                          style={s.submitBtn}>
                           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
-                            <Text style={s.submitBtnText}>Submit for Review</Text>
+                            <Text style={s.submitBtnText}>
+                              {submitting === milestone.id ? 'Submitting…' : 'Submit for Review'}
+                            </Text>
                           </LinearGradient>
                         </PressableScale>
                       )}

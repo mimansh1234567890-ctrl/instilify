@@ -20,14 +20,39 @@ const FAQS: FAQ[] = [
   { q: 'How does escrow payment work?', a: 'When you hire a creator, funds are held in escrow. The creator receives payment only after you approve the deliverables. If there\'s a dispute, our team mediates.' },
   { q: 'How do I withdraw earnings?', a: 'Go to Wallet → Withdraw → enter amount → select bank account or UPI. Withdrawals are processed within 1-3 business days.' },
   { q: 'Can I cancel a campaign?', a: 'You can cancel a draft or open campaign anytime. Active campaigns require mutual agreement. Escrow funds are returned minus processing fees.' },
-  { q: 'How does AI matching work?', a: 'Our AI analyzes creator metrics, content quality, audience demographics, and past performance to recommend the best creators for your brand and campaign goals.' },
-  { q: 'Is my data secure?', a: 'Yes. We use bank-grade encryption, SSL pinning, and comply with DPDPA (India) and GDPR. Your financial data is processed by certified payment partners.' },
+  { q: 'How does creator matching work?', a: 'Search and filters run on what the platform can see: niche, platforms, stated rates, and the record of deals completed here. AI suggestions are drafting help, not a ranking anyone should treat as a verdict.' },
+  { q: 'How is my account protected?', a: 'Passwords are hashed with bcrypt and never stored in readable form. You can turn on two-factor authentication, and moving money asks you to re-authenticate even when you are already signed in. Card and bank details go to Cashfree, our payment provider, and are never held by Instilify. You can export or delete everything we hold from Settings.' },
 ];
 
 export default function SupportScreen() {
   const router = useRouter();
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
   const [message, setMessage] = useState('');
+
+  /**
+   * Support goes to email, because email is the only channel that exists.
+   *
+   * Three controls here — Live Chat, five Quick Help cards and this form —
+   * all fired the same toast: "Support ticket submitted. We'll respond within
+   * 24 hours." Nothing was sent anywhere. There is no support or ticket route
+   * on the server, no model, and no client method. A creator with a payment
+   * problem would have been waiting on a reply that was never going to come,
+   * having been told a time to expect it.
+   *
+   * The Email button beside it already opened a real mailto:, so the form
+   * composes into the same place rather than pretending to be a ticket queue.
+   */
+  const sendMessage = () => {
+    const body = message.trim();
+    if (!body) return;
+    const url =
+      'mailto:support@instilify.com'
+      + '?subject=' + encodeURIComponent('Support request')
+      + '&body=' + encodeURIComponent(body);
+    Linking.openURL(url).catch(() =>
+      showToast('error', 'Could not open mail', 'Write to support@instilify.com from your mail app.'),
+    );
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -45,16 +70,13 @@ export default function SupportScreen() {
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.contactGrad}>
             <Ionicons name="headset" size={28} color={palette.onPrimary} />
             <Text style={s.contactTitle}>Need Help?</Text>
-            <Text style={s.contactSub}>Our support team typically responds within 2 hours</Text>
+            <Text style={s.contactSub}>Email us and we'll get back to you.</Text>
             <View style={s.contactBtns}>
               <PressableScale style={s.contactBtn} onPress={() => Linking.openURL('mailto:support@instilify.com')}>
                 <Ionicons name="mail" size={16} color={palette.primary} />
                 <Text style={s.contactBtnText}>Email</Text>
               </PressableScale>
-              <PressableScale onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} style={s.contactBtn}>
-                <Ionicons name="chatbubble" size={16} color={palette.primary} />
-                <Text style={s.contactBtnText}>Live Chat</Text>
-              </PressableScale>
+
             </View>
           </LinearGradient>
         </View>
@@ -63,13 +85,14 @@ export default function SupportScreen() {
         <Text style={s.sectionTitle}>Quick Help</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {[
-            { icon: 'play-circle-outline', label: 'Getting Started', color: palette.primary },
-            { icon: 'card-outline', label: 'Payments', color: palette.mint },
-            { icon: 'rocket-outline', label: 'Campaigns', color: palette.amber },
-            { icon: 'shield-outline', label: 'Security', color: palette.blue },
-            { icon: 'people-outline', label: 'Account', color: palette.pink },
+            { icon: 'card-outline', label: 'Payments', color: palette.mint, faq: 1 },
+            { icon: 'wallet-outline', label: 'Withdrawals', color: palette.brand, faq: 2 },
+            { icon: 'rocket-outline', label: 'Campaigns', color: palette.amber, faq: 0 },
+            { icon: 'close-circle-outline', label: 'Cancelling', color: palette.textMuted, faq: 3 },
+            { icon: 'shield-outline', label: 'Security', color: palette.blue, faq: 5 },
           ].map((item, i) => (
-            <PressableScale onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')} key={i} style={s.helpCard}>
+            /* These filed a ticket each. They open the answer they name. */
+            <PressableScale onPress={() => setExpandedFaq(item.faq)} key={i} style={s.helpCard}>
               <Ionicons name={item.icon as any} size={22} color={item.color} />
               <Text style={s.helpLabel}>{item.label}</Text>
             </PressableScale>
@@ -113,13 +136,13 @@ export default function SupportScreen() {
             numberOfLines={4}
             textAlignVertical="top"
           />
-          <PressableScale onPress={() => showToast('success', 'Support', 'Support ticket submitted. We\'ll respond within 24 hours.')}>
+          <PressableScale onPress={sendMessage} disabled={!message.trim()}>
             <LinearGradient
               colors={message.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={s.submitBtn}
             >
-              <Ionicons name="send" size={16} color={message.trim() ? '#fff' : palette.textGhost} />
+              <Ionicons name="send" size={16} color={message.trim() ? palette.onPrimary : palette.textGhost} />
               <Text style={[s.submitBtnText, !message.trim() && { color: palette.textGhost }]}>Send Message</Text>
             </LinearGradient>
           </PressableScale>

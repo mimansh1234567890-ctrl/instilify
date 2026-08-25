@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions, TextInput, Modal, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -11,7 +11,6 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
-import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 const DAY_SIZE = (width - spacing.lg * 2 - 6 * 4) / 7;
@@ -88,6 +87,84 @@ function CalendarScreenContent() {
 
   const selectedEvents = eventsMap[selectedDate] || [];
 
+  /**
+   * Creating and deleting events, which the endpoints have always supported.
+   *
+   * Three controls here — the header's +, the empty state's "Add Event", and
+   * tapping an event — all showed "Calendar editing coming in the next
+   * update." POST /calendar, PUT /calendar/:id and DELETE /calendar/:id all
+   * exist, and `api.createCalendarEvent` / `updateCalendarEvent` /
+   * `deleteCalendarEvent` were already written against them. The screen read
+   * and never wrote.
+   *
+   * `startTime` is built from the day the user has selected plus the time they
+   * type, so an event lands on the square they were looking at.
+   */
+  const [composing, setComposing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftTime, setDraftTime] = useState('10:00');
+  const [saving, setSaving] = useState(false);
+
+  const reload = React.useCallback(async () => {
+    const firstDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
+    const lastDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${daysInMonth}`;
+    try {
+      const [eventsRes, upcomingRes] = await Promise.all([
+        api.getCalendarEvents(firstDateStr, lastDateStr),
+        api.getUpcomingEvents(),
+      ]);
+      setEventsMap(eventsRes.events || {});
+      setUpcomingEvents(upcomingRes.upcoming || []);
+    } catch { /* the error toast on the initial load already reported */ }
+  }, [currentMonth, currentYear, daysInMonth]);
+
+  const openCompose = () => {
+    setDraftTitle('');
+    setDraftTime('10:00');
+    setComposing(true);
+  };
+
+  const createEvent = async () => {
+    const title = draftTitle.trim();
+    if (!title) return;
+    // A time the DTO cannot parse is worse than a rejected form.
+    const match = /^(\d{1,2}):(\d{2})$/.exec(draftTime.trim());
+    const hh = match ? Math.min(23, Number(match[1])) : 10;
+    const mm = match ? Math.min(59, Number(match[2])) : 0;
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const startTime = new Date(y, m - 1, d, hh, mm).toISOString();
+
+    setSaving(true);
+    try {
+      await api.createCalendarEvent({ title, startTime });
+      setComposing(false);
+      await reload();
+      Toast.show({ type: 'success', text1: 'Event added' });
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Could not add event', text2: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeEvent = (ev: CalendarEvent) =>
+    Alert.alert('Delete event', `Remove "${ev.title}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.deleteCalendarEvent(ev.id);
+            await reload();
+            Toast.show({ type: 'success', text1: 'Event deleted' });
+          } catch (e: any) {
+            Toast.show({ type: 'error', text1: 'Could not delete', text2: e.message });
+          }
+        },
+      },
+    ]);
+
   const goMonth = (dir: number) => {
     let m = currentMonth + dir;
     let y = currentYear;
@@ -111,7 +188,7 @@ function CalendarScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Calendar</Text>
-        <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={openCompose} style={s.backBtn} accessibilityLabel="Add event">
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>
       </View>
@@ -176,14 +253,14 @@ function CalendarScreenContent() {
             <View style={s.emptyEvents}>
               <Ionicons name="calendar-outline" size={40} color={palette.textGhost} />
               <Text style={s.emptyEventsText}>No events scheduled</Text>
-              <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} style={s.addEventBtn}>
+              <PressableScale onPress={openCompose} style={s.addEventBtn}>
                 <Ionicons name="add" size={16} color={palette.primary} />
                 <Text style={s.addEventText}>Add Event</Text>
               </PressableScale>
             </View>
           ) : (
             selectedEvents.map((ev) => (
-              <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} key={ev.id} style={s.eventCard}>
+              <PressableScale onLongPress={() => removeEvent(ev)} key={ev.id} style={s.eventCard}>
                 <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
                 <View style={s.eventContent}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -202,7 +279,7 @@ function CalendarScreenContent() {
         <View style={s.eventsSection}>
           <Text style={s.eventsSectionTitle}>Upcoming This Week</Text>
           {upcomingEvents.map((ev, idx) => (
-            <PressableScale onPress={() => showToast('info', 'Calendar', 'Calendar editing coming in the next update.')} key={ev.id || idx} style={s.eventCard}>
+            <PressableScale onLongPress={() => ev.id && removeEvent(ev)} key={ev.id || idx} style={s.eventCard}>
               <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
               <View style={s.eventContent}>
                 <Text style={s.eventTime}>{ev.date} · {ev.time}</Text>
@@ -215,11 +292,78 @@ function CalendarScreenContent() {
           )}
         </View>
       </ScrollView>
+
+      <Modal visible={composing} transparent animationType="fade" onRequestClose={() => setComposing(false)}>
+        <View style={s.sheetBackdrop}>
+          <View style={s.sheet}>
+            <Text style={s.sheetTitle}>New event</Text>
+            <Text style={s.sheetDate}>{selectedDate}</Text>
+
+            <TextInput
+              value={draftTitle}
+              onChangeText={setDraftTitle}
+              placeholder="What is it?"
+              placeholderTextColor={palette.textGhost}
+              style={s.sheetInput}
+              autoFocus
+              maxLength={200}
+              returnKeyType="done"
+              onSubmitEditing={createEvent}
+            />
+            <TextInput
+              value={draftTime}
+              onChangeText={setDraftTime}
+              placeholder="10:00"
+              placeholderTextColor={palette.textGhost}
+              style={s.sheetInput}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+            />
+
+            <View style={s.sheetRow}>
+              <PressableScale onPress={() => setComposing(false)} style={s.sheetCancel}>
+                <Text style={s.sheetCancelText}>Cancel</Text>
+              </PressableScale>
+              <PressableScale onPress={createEvent} disabled={!draftTitle.trim() || saving} style={s.sheetSave}>
+                <LinearGradient
+                  colors={draftTitle.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sheetSaveGrad}>
+                  <Text style={[s.sheetSaveText, !draftTitle.trim() && { color: palette.textGhost }]}>
+                    {saving ? 'Adding…' : 'Add'}
+                  </Text>
+                </LinearGradient>
+              </PressableScale>
+            </View>
+
+            <Text style={s.sheetHint}>Long-press an event to delete it.</Text>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: spacing.xl },
+  sheet: {
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, padding: spacing.xl,
+    borderWidth: 1, borderColor: palette.border, gap: spacing.sm,
+  },
+  sheetTitle: { color: palette.text, fontSize: 18, fontWeight: '800' },
+  sheetDate: { color: palette.textDim, fontSize: 12, marginBottom: spacing.sm },
+  sheetInput: {
+    backgroundColor: palette.surface, borderRadius: radius.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+    color: palette.text, fontSize: 15,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  sheetRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  sheetCancel: { flex: 1, paddingVertical: spacing.md, alignItems: 'center' },
+  sheetCancelText: { color: palette.textMuted, fontSize: 15, fontWeight: '600' },
+  sheetSave: { flex: 1, borderRadius: radius.pill, overflow: 'hidden' },
+  sheetSaveGrad: { paddingVertical: spacing.md, alignItems: 'center' },
+  sheetSaveText: { color: palette.onPrimary, fontSize: 15, fontWeight: '700' },
+  sheetHint: { color: palette.textGhost, fontSize: 11, textAlign: 'center', marginTop: spacing.xs },
   container: { flex: 1, backgroundColor: palette.bg },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
