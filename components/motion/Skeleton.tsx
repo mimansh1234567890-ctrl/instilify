@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { type DimensionValue, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
-  useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
+  cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { duration } from '@/constants/motion';
 import { easing } from './easing';
+import { group } from './skeletonSemantics';
 import { useReducedMotion } from './useReducedMotion';
 
 /**
@@ -48,6 +49,15 @@ export function Skeleton({
       -1,
       false,
     );
+
+    /**
+     * An infinite repeat has to be cancelled.
+     *
+     * A skeleton unmounts the moment its content arrives, which on a list is
+     * every row at once. Without this the loop is left for the runtime to
+     * collect, and a screen opened and closed repeatedly accumulates them.
+     */
+    return () => cancelAnimation(pulse);
   }, [pulse, reduced]);
 
   const animated = useAnimatedStyle(() => ({ opacity: pulse.value }));
@@ -55,18 +65,26 @@ export function Skeleton({
   return (
     <Animated.View
       style={[s.base, { width, height }, style, animated]}
-      // Announced as one thing, so a screen reader says "loading" rather than
-      // reading out a dozen empty boxes.
-      accessibilityRole="progressbar"
-      accessibilityLabel="Loading"
+      /**
+       * Hidden from assistive technology, deliberately.
+       *
+       * Each of these was a `progressbar` labelled "Loading", so a six-row
+       * SkeletonList announced it nineteen times — once per bar, plus the
+       * container. A screen reader user heard the word nineteen times and
+       * learned it once.
+       *
+       * The container says it instead. These are decoration for that statement.
+       */
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
     />
   );
 }
 
 /** A stack of lines, for text that has not arrived. The last is short, as text is. */
-export function SkeletonText({ lines = 3, style }: { lines?: number; style?: ViewStyle }) {
+export function SkeletonText({ lines = 3, style, silent }: { lines?: number; style?: ViewStyle; silent?: boolean }) {
   return (
-    <View style={[{ gap: 8 }, style]}>
+    <View {...group(silent)} style={[{ gap: 8 }, style]}>
       {Array.from({ length: lines }, (_, i) => (
         <Skeleton key={i} width={i === lines - 1 ? '60%' : '100%'} height={12} />
       ))}
@@ -118,6 +136,7 @@ export function SkeletonRow({
   padding = spacing.lg,
   gap = spacing.md,
   style,
+  silent,
 }: {
   avatar?: number;
   avatarRadius?: number;
@@ -126,9 +145,14 @@ export function SkeletonRow({
   padding?: number;
   gap?: number;
   style?: ViewStyle;
+  /** Set by a parent that announces the wait on this row's behalf. */
+  silent?: boolean;
 }) {
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', padding, gap }, style]}>
+    <View
+      {...group(silent)}
+      style={[{ flexDirection: 'row', alignItems: 'center', padding, gap }, style]}
+    >
       <Skeleton
         width={avatar}
         height={avatar}
@@ -150,7 +174,7 @@ export function SkeletonList({ rows = 6, ...row }: { rows?: number } & Parameter
   return (
     <View accessibilityRole="progressbar" accessibilityLabel="Loading">
       {Array.from({ length: rows }, (_, i) => (
-        <SkeletonRow key={i} {...row} />
+        <SkeletonRow key={i} {...row} silent />
       ))}
     </View>
   );
@@ -167,9 +191,9 @@ export function SkeletonList({ rows = 6, ...row }: { rows?: number } & Parameter
  * comes from here because that version pulsed on the JS thread and did not read
  * the reduce-motion setting.
  */
-export function SkeletonCard({ style }: { style?: ViewStyle }) {
+export function SkeletonCard({ style, silent }: { style?: ViewStyle; silent?: boolean }) {
   return (
-    <View style={[s.card, style]}>
+    <View {...group(silent)} style={[s.card, style]}>
       <View style={s.row}>
         <Skeleton width={44} height={44} style={{ borderRadius: 14 }} />
         <View style={{ flex: 1, gap: 6 }}>
@@ -184,9 +208,9 @@ export function SkeletonCard({ style }: { style?: ViewStyle }) {
 }
 
 /** A metric tile: icon, figure, then a label and a change indicator. */
-export function SkeletonMetric({ style }: { style?: ViewStyle }) {
+export function SkeletonMetric({ style, silent }: { style?: ViewStyle; silent?: boolean }) {
   return (
-    <View style={[s.card, style]}>
+    <View {...group(silent)} style={[s.card, style]}>
       <Skeleton width={36} height={36} style={{ borderRadius: 12 }} />
       <Skeleton width="50%" height={22} style={{ marginTop: 12 }} />
       <View style={[s.row, { marginTop: 6 }]}>
