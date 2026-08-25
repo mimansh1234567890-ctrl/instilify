@@ -16,6 +16,21 @@ import { isBiometricAvailable, isBiometricEnabled, setBiometricEnabled, getBiome
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut } = useAuth();
+
+  const compact = (n: number) =>
+    n >= 10_000_000 ? `${(n / 10_000_000).toFixed(1).replace(/\.0$/, '')}Cr`
+    : n >= 100_000 ? `${(n / 100_000).toFixed(1).replace(/\.0$/, '')}L`
+    : n >= 1_000 ? `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`
+    : String(n);
+
+  const cp = user?.creatorProfile;
+  const stats = cp
+    ? [
+        { value: String(Math.round(cp.trustScore)), label: 'Trust', icon: 'shield-checkmark' as const, color: palette.mint },
+        { value: compact(cp.followers ?? 0), label: 'Reach', icon: 'eye' as const, color: palette.brand },
+        { value: `${(cp.engagement ?? 0).toFixed(1)}%`, label: 'Engage', icon: 'heart' as const, color: palette.brandStrong },
+      ]
+    : null;
   const { unreadCount } = useNotifications();
   const [reducedMotion, setReducedMotion] = useState(false);
   const [biometricOn, setBiometricOn] = useState(false);
@@ -82,35 +97,29 @@ export default function ProfileScreen() {
 
   const menu = [
     {
-      icon: 'person-outline' as const,
-      label: 'Edit Profile',
-      accent: palette.primary,
-      onPress: () => router.push('/edit-profile'),
-    },
-    {
       icon: 'notifications-outline' as const,
       label: 'Notifications',
-      accent: palette.mint,
+      accent: palette.brand,
       badge: unreadCount,
       onPress: () => router.push('/notifications'),
     },
     {
       icon: 'shield-checkmark-outline' as const,
       label: 'Privacy & Security',
-      accent: palette.blue,
-      onPress: () => sheet('Privacy & Security', 'Two-factor auth and session management land alongside the production backend.', 'shield-checkmark', palette.blue),
+      accent: palette.primaryLight,
+      onPress: () => router.push('/security-settings'),
     },
     {
       icon: 'card-outline' as const,
       label: 'Payment Methods',
-      accent: palette.amber,
-      onPress: () => sheet('Payment Methods', 'Add a card or bank account to fund escrow and receive payouts.', 'card', palette.amber),
+      accent: palette.brandStrong,
+      onPress: () => router.push('/payment-methods'),
     },
     {
       icon: 'link-outline' as const,
       label: 'Connected Accounts',
-      accent: palette.pink,
-      onPress: () => sheet('Connected Accounts', 'Link Instagram, YouTube and TikTok so Instilify can verify your reach automatically.', 'link', palette.pink),
+      accent: palette.brand,
+      onPress: () => router.push('/connect-socials'),
     },
     {
       /**
@@ -187,8 +196,8 @@ export default function ProfileScreen() {
     {
       icon: 'help-circle-outline' as const,
       label: 'Help & Support',
-      accent: palette.cyan,
-      onPress: () => sheet('Help & Support', 'Reach the team at support@instilify.com — in-app chat support is coming soon.', 'help-buoy', palette.cyan),
+      accent: palette.primaryLight,
+      onPress: () => router.push('/support'),
     },
     {
       icon: 'document-text-outline' as const,
@@ -213,20 +222,28 @@ export default function ProfileScreen() {
         <Text style={s.handle}>{handle}</Text>
         <Text style={s.bio}>{bio}</Text>
 
-        {/* Stats */}
-        <View style={s.statsRow}>
-          {[
-            { value: '92', label: 'Trust', icon: 'shield-checkmark' as const, color: palette.mint },
-            { value: '2.1M', label: 'Reach', icon: 'eye' as const, color: palette.primary },
-            { value: '4.8%', label: 'Engage', icon: 'heart' as const, color: palette.pink },
-          ].map((stat) => (
-            <View key={stat.label} style={s.statCard}>
-              <Ionicons name={stat.icon} size={16} color={stat.color} style={{ marginBottom: 6 }} />
-              <Text style={s.statValue}>{stat.value}</Text>
-              <Text style={s.statLabel}>{stat.label}</Text>
-            </View>
-          ))}
-        </View>
+        {/**
+          * The three numbers on a creator's own profile were literals: Trust
+          * 92, Reach 2.1M, Engage 4.8%. Every account saw the same ones, on
+          * the most personal screen in the app, and the platform has never
+          * seen a single follower of anyone's — reach and engagement come
+          * from connected social accounts, which is a separate flow.
+          *
+          * Trust is real and comes with the profile. The other two show what
+          * has actually been measured, which for an account with nothing
+          * connected is zero, and zero is the answer.
+          */}
+        {!!stats && (
+          <View style={s.statsRow}>
+            {stats.map((stat) => (
+              <View key={stat.label} style={s.statCard}>
+                <Ionicons name={stat.icon} size={16} color={stat.color} style={{ marginBottom: 6 }} />
+                <Text style={s.statValue}>{stat.value}</Text>
+                <Text style={s.statLabel}>{stat.label}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* Edit Profile Button */}
         <PressableScale

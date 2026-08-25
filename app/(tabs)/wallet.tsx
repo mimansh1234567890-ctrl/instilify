@@ -103,7 +103,7 @@ export default function WalletScreen() {
     {
       icon: 'arrow-up' as const,
       label: 'Withdraw',
-      color: palette.mint,
+      color: palette.brand,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/withdraw'); },
     },
     {
@@ -122,7 +122,7 @@ export default function WalletScreen() {
     {
       icon: 'receipt' as const,
       label: 'Invoices',
-      color: palette.pink,
+      color: palette.primaryLight,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/invoices'); },
     },
     {
@@ -130,7 +130,7 @@ export default function WalletScreen() {
       // than each screen computing its own answer.
       icon: 'stats-chart' as const,
       label: 'All money',
-      color: palette.cyan,
+      color: palette.brandStrong,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/financial-centre'); },
     },
   ];

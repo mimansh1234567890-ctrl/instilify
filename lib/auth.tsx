@@ -10,7 +10,7 @@ export type SignInResult =
 
 export type Role = 'CREATOR' | 'BRAND';
 
-export const DEFAULT_BIO = 'Building something great on Instilify ✨';
+export const DEFAULT_BIO = 'Building something great on Instilify.';
 
 export type User = {
   id: string;

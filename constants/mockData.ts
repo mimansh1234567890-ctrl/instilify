@@ -87,15 +87,16 @@ export const defaultThread: Message[] = [
   { id: '1', from: 'them', text: 'Hey! Great to connect on Instilify 👋', time: '9:00 AM' },
 ];
 
-export const creatorCategories = ['All', '🎬 Video', '📸 Photo', '✍️ Blog', '🎙️ Podcast', '🎮 Gaming'] as const;
+/** Rendered as chips on /discover, so these are labels and not decoration. */
+export const creatorCategories = ['All', 'Video', 'Photo', 'Blog', 'Podcast', 'Gaming'] as const;
 
 export const creators: Creator[] = [
-  { id: '1', name: 'Sarah Chen', handle: '@sarahcreates', followers: '2.4M', engagement: '4.8%', rate: '₹2.5K', niche: 'Lifestyle', category: '🎬 Video', colors: gradients.primary, verified: true },
-  { id: '2', name: 'Alex Rivera', handle: '@alexrivera', followers: '890K', engagement: '6.2%', rate: '₹1.2K', niche: 'Tech', category: '🎙️ Podcast', colors: gradients.mint, verified: true },
-  { id: '3', name: 'Priya Sharma', handle: '@priyastyle', followers: '1.8M', engagement: '5.1%', rate: '₹3K', niche: 'Fashion', category: '📸 Photo', colors: gradients.blush, verified: false },
-  { id: '4', name: 'Marcus Johnson', handle: '@marcusfits', followers: '560K', engagement: '7.8%', rate: '₹800', niche: 'Fitness', category: '🎬 Video', colors: gradients.gold, verified: true },
-  { id: '5', name: 'Yuki Tanaka', handle: '@yukieats', followers: '1.2M', engagement: '5.5%', rate: '₹1.8K', niche: 'Food', category: '✍️ Blog', colors: gradients.brand, verified: false },
-  { id: '6', name: 'David Kim', handle: '@davidfilms', followers: '3.1M', engagement: '3.9%', rate: '₹5K', niche: 'Film', category: '🎮 Gaming', colors: gradients.ocean, verified: true },
+  { id: '1', name: 'Sarah Chen', handle: '@sarahcreates', followers: '2.4M', engagement: '4.8%', rate: '₹2.5K', niche: 'Lifestyle', category: 'Video', colors: gradients.primary, verified: true },
+  { id: '2', name: 'Alex Rivera', handle: '@alexrivera', followers: '890K', engagement: '6.2%', rate: '₹1.2K', niche: 'Tech', category: 'Podcast', colors: gradients.mint, verified: true },
+  { id: '3', name: 'Priya Sharma', handle: '@priyastyle', followers: '1.8M', engagement: '5.1%', rate: '₹3K', niche: 'Fashion', category: 'Photo', colors: gradients.blush, verified: false },
+  { id: '4', name: 'Marcus Johnson', handle: '@marcusfits', followers: '560K', engagement: '7.8%', rate: '₹800', niche: 'Fitness', category: 'Video', colors: gradients.gold, verified: true },
+  { id: '5', name: 'Yuki Tanaka', handle: '@yukieats', followers: '1.2M', engagement: '5.5%', rate: '₹1.8K', niche: 'Food', category: 'Blog', colors: gradients.brand, verified: false },
+  { id: '6', name: 'David Kim', handle: '@davidfilms', followers: '3.1M', engagement: '3.9%', rate: '₹5K', niche: 'Film', category: 'Gaming', colors: gradients.ocean, verified: true },
 ];
 
 export const campaigns: Campaign[] = [

@@ -22,17 +22,31 @@ export default function TabLayout() {
           borderTopColor: palette.border,
           // Derived from the real inset instead of a hardcoded iOS/Android split,
           // so gesture-bar and notched Android devices both get correct spacing.
-          height: 60 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: insets.bottom > 0 ? insets.bottom : 10,
+          height: 64 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
           elevation: 0,
         },
+        /**
+         * `lineHeight` because the labels were being squashed, not clipped.
+         *
+         * Measured in a browser at 390x844, every tab label had a computed
+         * height of 3px under a 10px font: the icon took what it wanted and
+         * the label got the remainder. It read as a tab bar cut off by the
+         * bottom of the screen, which is a different bug with a different fix.
+         */
         tabBarLabelStyle: {
           fontSize: 10,
+          lineHeight: 13,
           fontWeight: '600',
           letterSpacing: 0.3,
           marginTop: 2,
+          // The label is the flex child that gets shrunk when the row is
+          // tight: measured, its box was 9px tall around a 13px line, with
+          // overflow hidden doing the cutting.
+          flexShrink: 0,
         },
+        tabBarIconStyle: { height: 26, flexShrink: 0 },
         headerStyle: {
           backgroundColor: palette.bg,
           elevation: 0,

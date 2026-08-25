@@ -79,7 +79,7 @@ export default function HomeScreen() {
 
   const metrics: Metric[] = [
     { label: 'Earnings', value: moneyShort(totalEarned), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
-    { label: 'Campaigns', value: String(campaignCount), change: `${moneyShort(inEscrow)} in escrow`, icon: 'rocket', color: palette.primary },
+    { label: 'Open campaigns', value: String(campaignCount), change: '', icon: 'rocket', color: palette.primary },
   ];
 
   const { data: txPage } = useServerData(
@@ -125,7 +125,7 @@ export default function HomeScreen() {
         router.push(canRunCampaigns ? '/campaign-new' : '/campaign-marketplace');
       },
     },
-    { icon: 'search' as const, label: 'Discover', color: palette.mint, onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
+    { icon: 'search' as const, label: 'Discover', color: palette.primaryLight, onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
     {
       // Was "AI Match", which opened Discover with a client-side engagement
       // sort switched on. No model was involved. The server has a real
@@ -139,31 +139,31 @@ export default function HomeScreen() {
     {
       icon: 'bar-chart' as const,
       label: 'Analytics',
-      color: palette.pink,
+      color: palette.brandStrong,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/analytics'); },
     },
     {
       icon: 'stats-chart' as const,
       label: 'Creator Perf',
-      color: palette.cyan,
+      color: palette.primarySoft,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/creator-performance'); },
     },
     {
       icon: 'people' as const,
       label: 'CRM',
-      color: palette.cyan,
+      color: palette.brand,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/crm'); },
     },
     {
       icon: 'document-text' as const,
       label: 'Contracts',
-      color: palette.indigo,
+      color: palette.primaryLight,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/contracts'); },
     },
     {
       icon: 'receipt' as const,
       label: 'Invoices',
-      color: palette.blue,
+      color: palette.brandStrong,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/invoices'); },
     },
     {
@@ -311,8 +311,10 @@ export default function HomeScreen() {
                 </View>
                 <Text style={s.metricValue}>{m.value}</Text>
                 <View style={s.metricBottom}>
-                  <Text style={s.metricLabel}>{m.label}</Text>
-                  <Text style={[s.metricChange, { color: m.color }]}>{m.change}</Text>
+                  <Text style={s.metricLabel} numberOfLines={1}>{m.label}</Text>
+                  {!!m.change && (
+                    <Text style={[s.metricChange, { color: m.color }]} numberOfLines={1}>{m.change}</Text>
+                  )}
                 </View>
               </TouchableOpacity>
             ))}
@@ -427,8 +429,8 @@ const s = StyleSheet.create({
   metricIconWrap: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
   metricValue: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   metricBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
-  metricLabel: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
-  metricChange: { fontSize: 11, fontWeight: '700' },
+  metricLabel: { color: palette.textFaint, fontSize: 12, fontWeight: '500', flexShrink: 1, marginRight: 6 },
+  metricChange: { fontSize: 11, fontWeight: '700', flexShrink: 0 },
 
   activityCard: {
     backgroundColor: palette.surface, borderRadius: radius.xl, overflow: 'hidden',
