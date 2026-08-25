@@ -5,6 +5,7 @@
  * Uses React Native Reanimated for 120fps animations.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   View, Text, TouchableOpacity, StyleSheet, Dimensions, Modal,
   Pressable, Animated, PanResponder, Platform,
@@ -88,7 +89,7 @@ export function BottomSheet({ visible, onClose, title, snapPoints = [0.5], child
             <View style={s.titleRow}>
               <Text style={s.title}>{title}</Text>
               <TouchableOpacity onPress={onClose} style={s.closeBtn}>
-                <Text style={s.closeBtnText}>✕</Text>
+                <Ionicons name="close" size={18} color={palette.textMuted} />
               </TouchableOpacity>
             </View>
           ) : null}
@@ -147,11 +148,6 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  closeBtnText: {
-    fontSize: 14,
-    color: palette.textDim,
-    fontWeight: '600',
   },
   content: {
     flex: 1,

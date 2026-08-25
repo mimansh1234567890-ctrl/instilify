@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
+import { fromMinor, moneyShort } from '@/lib/money';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -36,71 +37,109 @@ function CreatorWrappedScreenContent() {
     }, [])
   );
 
-  const slides = data?.slides || [
-    {
-      bg: ['#0f0f23', '#1a0a2e'] as [string, string],
-      title: 'Your 2026',
-      subtitle: 'WRAPPED',
-      content: 'A year of incredible growth.\nLet\'s relive your journey.',
-      icon: '✨',
-    },
-    {
-      bg: ['#0a1628', '#0d2b45'] as [string, string],
-      title: '₹18.4 Lakhs',
-      subtitle: 'TOTAL EARNINGS',
-      content: "That's 142% more than last year.\nYou're in the top 5% of creators in India.",
-      icon: '💰',
-      detail: { label: 'More than', value: '95%', sub: 'of creators' },
-    },
-    {
-      bg: ['#1a0a2e', '#2d1053'] as [string, string],
-      title: '1.24 Million',
-      subtitle: 'FOLLOWERS',
-      content: 'You gained 248K new followers this year.\nThat\'s 680 new fans every single day.',
-      icon: '👥',
-      detail: { label: 'Daily growth', value: '680', sub: 'new followers' },
-    },
-    {
-      bg: ['#0f2318', '#0a3d1f'] as [string, string],
-      title: '47 Campaigns',
-      subtitle: 'COMPLETED',
-      content: 'You worked with 23 different brands.\nYour completion rate was 98.2%.',
-      icon: '🎯',
-      detail: { label: 'Success rate', value: '98.2%', sub: 'completion' },
-    },
-    {
-      bg: ['#2d1a0a', '#4d2e0f'] as [string, string],
-      title: '892K Views',
-      subtitle: 'BEST REEL',
-      content: '"Summer Fitness Challenge" for Nike India\nwas your most viral content this year.',
-      icon: '🔥',
-      detail: { label: 'Engagement', value: '12.4%', sub: 'rate' },
-    },
-    {
-      bg: ['#1a0a28', '#3d0f4d'] as [string, string],
-      title: '8.2% Avg',
-      subtitle: 'ENGAGEMENT',
-      content: 'Your audience loves your content.\nIndustry average is only 3.1%.',
-      icon: '❤️',
-      detail: { label: 'vs Industry', value: '2.6x', sub: 'above average' },
-    },
-    {
-      bg: ['#0f0f23', '#1a1a2e'] as [string, string],
-      title: 'Top Niche',
-      subtitle: 'FASHION & FITNESS',
-      content: '62% of your content was in Fashion.\n28% was Fitness. You\'re a dual-niche expert.',
-      icon: '👗',
-    },
-    {
-      bg: ['#0a1e28', '#0d3545'] as [string, string],
-      title: '2027 Goals',
-      subtitle: 'SET BY AI',
-      content: 'Based on your trajectory:\n• ₹35L revenue target\n• 2M followers\n• YouTube expansion\n• Brand ambassador deals',
-      icon: '🚀',
-    },
-  ];
+  /**
+   * Built from what the server actually measured.
+   *
+   * `getCreatorWrapped` returns year, applicationsSubmitted, dealsCompleted,
+   * totalEarnings (paise), contentCreated, milestonesDelivered, avgRating,
+   * totalReviews, topNiches, topPlatforms. It has never returned `slides`, so
+   * the old `data?.slides || [...]` fallback was the only thing that ever
+   * rendered: ₹18.4 Lakhs, 1.24 million followers, a viral Reel for Nike
+   * India — none of it the viewer's, all of it on a screen with a share
+   * button. A slide now appears only when its number exists.
+   */
+  const slides = React.useMemo(() => {
+    if (!data) return [];
+    const year = data.year ?? new Date().getFullYear();
+    const earned = fromMinor(Number(data.totalEarnings ?? 0));
+    const out: any[] = [
+      {
+        bg: ['#14100E', '#221B17'] as [string, string],
+        title: `Your ${year}`,
+        subtitle: 'WRAPPED',
+        content: 'Everything you did on Instilify this year.',
+        icon: 'sparkles-outline' as const,
+      },
+    ];
 
-  if (!slides || slides.length === 0) return null;
+    if (earned > 0) out.push({
+      bg: ['#221B17', '#3A2419'] as [string, string],
+      title: moneyShort(earned),
+      subtitle: 'RELEASED FROM ESCROW',
+      content: `Across ${data.dealsCompleted} completed ${data.dealsCompleted === 1 ? 'deal' : 'deals'}.`,
+      icon: 'cash-outline' as const,
+    });
+
+    if (data.applicationsSubmitted > 0) out.push({
+      bg: ['#14100E', '#2A211C'] as [string, string],
+      title: String(data.applicationsSubmitted),
+      subtitle: data.applicationsSubmitted === 1 ? 'CAMPAIGN APPLIED TO' : 'CAMPAIGNS APPLIED TO',
+      content: `${data.dealsCompleted} of them finished.`,
+      icon: 'send-outline' as const,
+    });
+
+    if (data.contentCreated > 0) out.push({
+      bg: ['#1C1714', '#3A2419'] as [string, string],
+      title: String(data.contentCreated),
+      subtitle: data.contentCreated === 1 ? 'PIECE OF CONTENT' : 'PIECES OF CONTENT',
+      content: `${data.milestonesDelivered} ${data.milestonesDelivered === 1 ? 'milestone' : 'milestones'} delivered.`,
+      icon: 'videocam-outline' as const,
+    });
+
+    if (data.totalReviews > 0) out.push({
+      bg: ['#221B17', '#2A211C'] as [string, string],
+      title: `${data.avgRating}★`,
+      subtitle: 'AVERAGE RATING',
+      content: `From ${data.totalReviews} ${data.totalReviews === 1 ? 'review' : 'reviews'}.`,
+      icon: 'star-outline' as const,
+    });
+
+    if (data.topNiches?.length) out.push({
+      bg: ['#14100E', '#3A2419'] as [string, string],
+      title: data.topNiches[0]?.niche ?? data.topNiches[0],
+      subtitle: 'YOUR TOP NICHE',
+      content: data.topPlatforms?.length
+        ? `Mostly on ${data.topPlatforms[0]?.platform ?? data.topPlatforms[0]}.`
+        : 'Where most of your work landed.',
+      icon: 'pricetag-outline' as const,
+    });
+
+    return out;
+  }, [data]);
+
+  /* `loading` was set on every fetch and never read: while the request was in
+     flight, and after any failure, `slides` was empty and the screen returned
+     null — a black rectangle with no way to tell waiting from broken. */
+  if (loading || slides.length === 0) {
+    return (
+      <SafeAreaView style={s.stateWrap} edges={['top']}>
+        <View style={s.topBar}>
+          <PressableScale onPress={() => router.back()} style={s.closeBtn}>
+            <Ionicons name="close" size={22} color="#fff" />
+          </PressableScale>
+          <View style={{ flex: 1 }} />
+          <View style={s.closeBtn} />
+        </View>
+        <View style={s.stateBody}>
+          {loading ? (
+            <>
+              <ActivityIndicator color={palette.brand} />
+              <Text style={s.stateText}>Putting your year together…</Text>
+            </>
+          ) : (
+            <>
+              <Ionicons name="calendar-outline" size={40} color={palette.textGhost} />
+              <Text style={s.stateTitle}>Nothing to wrap yet</Text>
+              <Text style={s.stateText}>
+                Finish a campaign and your year starts filling in here.
+              </Text>
+            </>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
 
   const current = slides[slide];
 
@@ -123,7 +162,7 @@ function CreatorWrappedScreenContent() {
       </View>
 
       <View style={s.slideContent}>
-        <Text style={s.slideIcon}>{current.icon}</Text>
+        <Ionicons name={current.icon} size={44} color="#fff" style={s.slideIcon} />
         <Text style={s.slideSubtitle}>{current.subtitle}</Text>
         <Text style={s.slideTitle}>{current.title}</Text>
         <Text style={s.slideText}>{current.content}</Text>
@@ -158,7 +197,11 @@ const s = StyleSheet.create({
   progressDotActive: { backgroundColor: '#fff' },
   progressDotDone: { backgroundColor: 'rgba(255,255,255,0.5)' },
   slideContent: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.xl * 2 },
-  slideIcon: { fontSize: 48, marginBottom: spacing.lg },
+  slideIcon: { marginBottom: spacing.lg },
+  stateWrap: { flex: 1, backgroundColor: palette.bg },
+  stateBody: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
+  stateTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
+  stateText: { color: palette.textDim, fontSize: 14, textAlign: 'center', lineHeight: 20 },
   slideSubtitle: { fontSize: 11, fontWeight: '800', color: 'rgba(255,255,255,0.5)', letterSpacing: 4, marginBottom: spacing.sm },
   slideTitle: { fontSize: 36, fontWeight: '900', color: '#fff', textAlign: 'center', lineHeight: 42 },
   slideText: { fontSize: 14, color: 'rgba(255,255,255,0.6)', textAlign: 'center', lineHeight: 22, marginTop: spacing.lg },

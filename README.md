@@ -8,7 +8,7 @@
 
 ```
 instilify/
-├── server/          # NestJS REST API + WebSocket (Port 8080)
+├── server/          # NestJS REST API + WebSocket (Port 3001)
 ├── app/             # React Native + Expo Mobile App
 ├── web/             # Next.js Marketing Site + Admin Dashboard
 ├── render.yaml      # Render.com IaC Blueprint
@@ -17,8 +17,8 @@ instilify/
 
 | Component | Stack | Tests |
 |-----------|-------|-------|
-| **Backend** | NestJS, Prisma, PostgreSQL, Redis, Sentry | 1,187 E2E |
-| **Mobile** | React Native, Expo Router, Zustand | 222 Unit |
+| **Backend** | NestJS, Prisma, PostgreSQL, Redis, Sentry | 1,227 tests |
+| **Mobile** | React Native, Expo Router, Zustand | 270 tests |
 | **Web** | Next.js 16, Tailwind CSS, Framer Motion | Lint + Build |
 
 ---
@@ -39,10 +39,10 @@ cp .env.example .env       # Fill in your database URL, JWT secret, etc.
 npm install
 npx prisma migrate dev     # Create tables
 npm run db:seed             # Seed demo data
-npm run dev                 # Starts on http://localhost:8080
+npm run dev                 # Starts on http://localhost:3001
 ```
 
-API docs available at: **http://localhost:8080/api/docs**
+API docs available at: **http://localhost:3001/api/docs**
 
 ### 2. Mobile App
 
@@ -78,7 +78,7 @@ Or build standalone:
 
 ```bash
 docker build -t instilify-api ./server
-docker run -p 8080:8080 --env-file server/.env instilify-api
+docker run -p 3001:3001 --env-file server/.env instilify-api
 ```
 
 ---
@@ -86,7 +86,7 @@ docker run -p 8080:8080 --env-file server/.env instilify-api
 ## 🧪 Testing
 
 ```bash
-# Backend E2E tests (1,187 tests)
+# Backend tests (1,205 tests across 61 suites)
 cd server && npm run test:e2e
 
 # Backend unit tests
@@ -107,7 +107,7 @@ cd server && npx ts-node scripts/load-test.ts
 1. Push to GitHub
 2. Go to Render → Blueprints → New Blueprint Instance
 3. Connect your repo — `render.yaml` handles everything
-4. Add real API keys in the Render dashboard (Stripe, Cashfree, OpenAI, Sentry)
+4. Add real API keys in the Render dashboard (Cashfree, OpenAI, Sentry, etc.)
 
 ### Web → Vercel
 1. Go to Vercel → Add New Project
@@ -153,9 +153,9 @@ npx eas submit --platform all    # Push to App Store / Play Store
 
 ---
 
-## 📱 Mobile Screens (51)
+## 📱 Mobile Screens (111)
 
-Deal Tracker, Campaign Discovery, AI Assistant, Caption Generator, Content Calendar, Creator Wrapped, Agency Dashboard, Escrow Management, Contract Signing, Chat, Notifications, Settings, Profile, Achievements, Leaderboard, Reviews, Search, Wallet, Payouts, and more.
+Deal Tracker, Campaign Discovery, AI Assistant, Caption Generator, Content Calendar, Creator Wrapped, Agency Dashboard, Escrow Management, Contract Signing, Chat, Notifications, Settings, Profile, Achievements, Leaderboard, Reviews, Search, Wallet, Payouts, CRM, Contacts, Tags & Segments, Outreach Templates, Follow-up Queue, Content Library, Content Scheduler, File Browser, Hashtag Research, Collab Finder, Competitor Analysis, Media Kit Editor, Bio Link, Audit Logs, Privacy Settings, Subscription, Help Center, and many more.
 
 ---
 

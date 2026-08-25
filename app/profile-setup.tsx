@@ -27,18 +27,27 @@ import { setBiometricEnabled, isBiometricAvailable, getBiometricType } from '@/l
 import { SYMBOL, parseMoney, toMinor } from '../lib/money';
 
 const NICHES = [
-  { label: 'Lifestyle', icon: '✨' }, { label: 'Tech', icon: '💻' },
-  { label: 'Fashion', icon: '👗' }, { label: 'Fitness', icon: '💪' },
-  { label: 'Food', icon: '🍕' }, { label: 'Travel', icon: '✈️' },
-  { label: 'Gaming', icon: '🎮' }, { label: 'Beauty', icon: '💄' },
-  { label: 'Music', icon: '🎵' }, { label: 'Film', icon: '🎬' },
-  { label: 'Education', icon: '📚' }, { label: 'Comedy', icon: '😂' },
+  { label: 'Lifestyle', icon: 'sparkles-outline' as const },
+  { label: 'Tech', icon: 'laptop-outline' as const },
+  { label: 'Fashion', icon: 'shirt-outline' as const },
+  { label: 'Fitness', icon: 'barbell-outline' as const },
+  { label: 'Food', icon: 'restaurant-outline' as const },
+  { label: 'Travel', icon: 'airplane-outline' as const },
+  { label: 'Gaming', icon: 'game-controller-outline' as const },
+  { label: 'Beauty', icon: 'color-wand-outline' as const },
+  { label: 'Music', icon: 'musical-notes-outline' as const },
+  { label: 'Film', icon: 'film-outline' as const },
+  { label: 'Education', icon: 'book-outline' as const },
+  { label: 'Comedy', icon: 'happy-outline' as const },
 ];
 
 const CATEGORIES = [
-  { label: 'Video', icon: '🎬' }, { label: 'Photo', icon: '📸' },
-  { label: 'Blog', icon: '✍️' }, { label: 'Podcast', icon: '🎙️' },
-  { label: 'Streaming', icon: '🎮' }, { label: 'Music', icon: '🎵' },
+  { label: 'Video', icon: 'videocam-outline' as const },
+  { label: 'Photo', icon: 'camera-outline' as const },
+  { label: 'Blog', icon: 'create-outline' as const },
+  { label: 'Podcast', icon: 'mic-outline' as const },
+  { label: 'Streaming', icon: 'radio-outline' as const },
+  { label: 'Music', icon: 'musical-notes-outline' as const },
 ];
 
 /**
@@ -59,12 +68,18 @@ const PLATFORMS = [
 ];
 
 const INDUSTRIES = [
-  { label: 'Sportswear', icon: '👟' }, { label: 'Fashion', icon: '👔' },
-  { label: 'Tech', icon: '📱' }, { label: 'Beauty', icon: '💅' },
-  { label: 'Food & Beverage', icon: '🥤' }, { label: 'Health', icon: '🏥' },
-  { label: 'Finance', icon: '💰' }, { label: 'Entertainment', icon: '🎭' },
-  { label: 'Education', icon: '🎓' }, { label: 'Travel', icon: '🗺️' },
-  { label: 'Automotive', icon: '🚗' }, { label: 'Real Estate', icon: '🏠' },
+  { label: 'Sportswear', icon: 'football-outline' as const },
+  { label: 'Fashion', icon: 'shirt-outline' as const },
+  { label: 'Tech', icon: 'phone-portrait-outline' as const },
+  { label: 'Beauty', icon: 'color-wand-outline' as const },
+  { label: 'Food & Beverage', icon: 'fast-food-outline' as const },
+  { label: 'Health', icon: 'medkit-outline' as const },
+  { label: 'Finance', icon: 'cash-outline' as const },
+  { label: 'Entertainment', icon: 'ticket-outline' as const },
+  { label: 'Education', icon: 'school-outline' as const },
+  { label: 'Travel', icon: 'map-outline' as const },
+  { label: 'Automotive', icon: 'car-outline' as const },
+  { label: 'Real Estate', icon: 'home-outline' as const },
 ];
 
 export default function ProfileSetupScreen() {
@@ -355,7 +370,8 @@ export default function ProfileSetupScreen() {
                   key={n.label}
                   onPress={() => { setNiche(n.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[s.chip, niche === n.label && s.chipActive]}>
-                  <Text style={s.chipEmoji}>{n.icon}</Text>
+                  <Ionicons name={n.icon} size={15}
+                    color={niche === n.label ? palette.primarySoft : palette.textFaint} />
                   <Text style={[s.chipText, niche === n.label && s.chipTextActive]}>{n.label}</Text>
                 </PressableScale>
               ))}
@@ -368,7 +384,8 @@ export default function ProfileSetupScreen() {
                   key={c.label}
                   onPress={() => { setCategory(c.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[s.chip, category === c.label && s.chipActive]}>
-                  <Text style={s.chipEmoji}>{c.icon}</Text>
+                  <Ionicons name={c.icon} size={15}
+                    color={category === c.label ? palette.primarySoft : palette.textFaint} />
                   <Text style={[s.chipText, category === c.label && s.chipTextActive]}>{c.label}</Text>
                 </PressableScale>
               ))}
@@ -451,7 +468,8 @@ export default function ProfileSetupScreen() {
                   key={i.label}
                   onPress={() => { setIndustry(i.label); setError(null); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                   style={[s.chip, industry === i.label && s.chipActive]}>
-                  <Text style={s.chipEmoji}>{i.icon}</Text>
+                  <Ionicons name={i.icon} size={15}
+                    color={industry === i.label ? palette.primarySoft : palette.textFaint} />
                   <Text style={[s.chipText, industry === i.label && s.chipTextActive]}>{i.label}</Text>
                 </PressableScale>
               ))}
@@ -644,7 +662,6 @@ const s = StyleSheet.create({
     backgroundColor: palette.fill, borderWidth: 1.5, borderColor: palette.border,
   },
   chipActive: { backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.3) },
-  chipEmoji: { fontSize: 16 },
   chipText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
   chipTextActive: { color: palette.primarySoft },
 

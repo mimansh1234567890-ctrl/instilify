@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
-import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -17,14 +17,19 @@ function AchievementsScreenContent() {
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
+  const [progress, setProgress] = useState<any>(null);
 
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
-          const res = await api.getCreatorScore();
+          const [res, prog] = await Promise.all([
+            api.getCreatorScore(),
+            api.getBadgeProgress(),
+          ]);
           setData(res);
+          setProgress(prog);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load achievements', text2: e.message });
         } finally {
@@ -35,31 +40,41 @@ function AchievementsScreenContent() {
     }, [])
   );
 
-  const stats = data?.stats || { level: 14, title: 'Rising Star', xp: 7420, xpNext: 10000 };
+  /**
+   * Everything here now comes from something that was measured.
+   *
+   * `getCreatorScore` has never returned `stats`, `badges` or `streaks`, so
+   * the old `data?.x || [...]` fallbacks were the only thing that ever
+   * rendered: level 14, 7,420 XP, a 23-day login streak, and eight badges
+   * including "₹10 Lakh Club — earned Jul 2026". None of it belonged to
+   * whoever was looking. There is no XP or level in the schema at all; the
+   * composite score is the real standing, and the badges endpoint has always
+   * existed — the screen simply never called it.
+   */
+  const score: number | null = typeof data?.compositeScore === 'number' ? data.compositeScore : null;
+  const breakdown = data?.breakdown ?? null;
+  const measured = progress?.stats ?? null;
+  const allBadges: any[] = progress?.badges ?? [];
+  const earnedBadges = allBadges.filter((b) => b.earned);
+  const openBadges = allBadges.filter((b) => !b.earned);
 
-  const badges = [
-    { icon: '🔥', name: 'First Campaign', desc: 'Completed your first campaign', earned: true, date: 'Jan 2026' },
-    { icon: '💰', name: '₹1 Lakh Earned', desc: 'Earned ₹1,00,000 in total', earned: true, date: 'Mar 2026' },
-    { icon: '⭐', name: '5-Star Rating', desc: 'Maintained 5.0 from 5+ brands', earned: true, date: 'Apr 2026' },
-    { icon: '📈', name: '100K Followers', desc: 'Reached 100K followers', earned: true, date: 'Feb 2026' },
-    { icon: '🎯', name: '10 Campaigns', desc: 'Completed 10 campaigns', earned: true, date: 'May 2026' },
-    { icon: '🤝', name: 'Trusted Creator', desc: '100% completion rate (10+ campaigns)', earned: true, date: 'Jun 2026' },
-    { icon: '💎', name: '₹10 Lakh Club', desc: 'Earned ₹10,00,000 in total', earned: true, date: 'Jul 2026' },
-    { icon: '🚀', name: '1M Followers', desc: 'Reached 1 million followers', earned: true, date: 'Aug 2026' },
-    { icon: '👑', name: 'Top 1% Creator', desc: 'In the top 1% by engagement', earned: false, progress: 87 },
-    { icon: '🌍', name: 'Global Reach', desc: 'Audience from 10+ countries', earned: false, progress: 70 },
-    { icon: '🎬', name: 'Content Machine', desc: 'Post 365 pieces of content', earned: false, progress: 45 },
-    { icon: '💼', name: '₹1 Crore Club', desc: 'Earned ₹1,00,00,000 in total', earned: false, progress: 18 },
-  ];
+  /* The catalogue has no icon field; the category is what it does carry. */
+  const CATEGORY_ICON: Record<string, any> = {
+    campaigns: 'briefcase-outline',
+    earnings: 'cash-outline',
+    reviews: 'star-outline',
+    audience: 'people-outline',
+    trust: 'shield-checkmark-outline',
+    achievement: 'trophy-outline',
+  };
+  const iconFor = (b: any) => CATEGORY_ICON[b.category] ?? 'trophy-outline';
 
-  const streaks = [
-    { name: 'Daily Login', current: 23, best: 45, icon: 'flame' },
-    { name: 'Weekly Post', current: 8, best: 12, icon: 'calendar' },
-    { name: 'Campaign Win', current: 3, best: 5, icon: 'trophy' },
-  ];
-
-  const badgesToRender = data?.badges || badges;
-  const streaksToRender = data?.streaks || streaks;
+  const scoreLabel =
+    score === null ? null
+    : score >= 85 ? 'Excellent'
+    : score >= 70 ? 'Strong'
+    : score >= 50 ? 'Building'
+    : 'Getting started';
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -70,64 +85,109 @@ function AchievementsScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Level Card */}
-        <View style={s.levelCard}>
-          <LinearGradient colors={['rgba(0,212,255,0.08)', 'rgba(168,85,247,0.08)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.levelGrad}>
-            <View style={s.levelTop}>
-              <View>
-                <Text style={s.levelLabel}>Level {stats.level}</Text>
-                <Text style={s.levelTitle}>{stats.title}</Text>
+        {/* Creator score — the real composite, not a level. */}
+        {score !== null && (
+          <View style={s.levelCard}>
+            <LinearGradient
+              colors={[alpha(palette.brand, 0.10), alpha(palette.brandStrong, 0.08)]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.levelGrad}>
+              <View style={s.levelTop}>
+                <View>
+                  <Text style={s.levelLabel}>CREATOR SCORE</Text>
+                  <Text style={s.levelTitle}>{scoreLabel}</Text>
+                </View>
+                <View style={s.xpBadge}><Text style={s.xpText}>{score} / 100</Text></View>
               </View>
-              <View style={s.xpBadge}><Text style={s.xpText}>{stats.xp.toLocaleString()} XP</Text></View>
-            </View>
-            <View style={s.xpBar}>
-              <View style={[s.xpBarFill, { width: `${(stats.xp / stats.xpNext) * 100}%` }]} />
-            </View>
-            <Text style={s.xpRemaining}>{(stats.xpNext - stats.xp).toLocaleString()} XP to Level {stats.level + 1}</Text>
-          </LinearGradient>
-        </View>
-
-        {/* Streaks */}
-        <Text style={s.sectionTitle}>Active Streaks</Text>
-        <View style={s.streakRow}>
-          {streaksToRender.map((streak: any, i: number) => (
-            <View key={i} style={s.streakCard}>
-              <Ionicons name={streak.icon as any} size={20} color={palette.amber} />
-              <Text style={s.streakValue}>{streak.current}</Text>
-              <Text style={s.streakName}>{streak.name}</Text>
-              <Text style={s.streakBest}>Best: {streak.best}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Earned Badges */}
-        <Text style={s.sectionTitle}>Earned ({badgesToRender.filter((b: any) => b.earned).length})</Text>
-        <View style={s.badgeGrid}>
-          {badgesToRender.filter((b: any) => b.earned).map((badge: any, i: number) => (
-            <View key={i} style={s.badgeCard}>
-              <Text style={s.badgeIcon}>{badge.icon}</Text>
-              <Text style={s.badgeName}>{badge.name}</Text>
-              <Text style={s.badgeDesc}>{badge.desc}</Text>
-              <Text style={s.badgeDate}>{badge.date}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Locked Badges */}
-        <Text style={s.sectionTitle}>In Progress ({badgesToRender.filter((b: any) => !b.earned).length})</Text>
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {badgesToRender.filter((b: any) => !b.earned).map((badge: any, i: number) => (
-            <View key={i} style={s.lockedCard}>
-              <Text style={s.lockedIcon}>{badge.icon}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={s.lockedName}>{badge.name}</Text>
-                <Text style={s.lockedDesc}>{badge.desc}</Text>
-                <View style={s.progressBar}><View style={[s.progressFill, { width: `${badge.progress ?? 0}%` }]} /></View>
+              <View style={s.xpBar}>
+                <View style={[s.xpBarFill, { width: `${Math.max(0, Math.min(100, score))}%` }]} />
               </View>
-              <Text style={s.progressPct}>{badge.progress}%</Text>
+              {!!breakdown && (
+                <Text style={s.xpRemaining}>
+                  Trust {Math.round(breakdown.trust)} · Completion {Math.round(breakdown.completionRate)}%
+                  {breakdown.totalReviews > 0 ? ` · ${breakdown.avgRating.toFixed(1)}★ from ${breakdown.totalReviews}` : ' · no reviews yet'}
+                </Text>
+              )}
+            </LinearGradient>
+          </View>
+        )}
+
+        {/* What the badges are judged on — the same numbers, shown plainly. */}
+        {!!measured && (
+          <>
+            <Text style={s.sectionTitle}>Your Numbers</Text>
+            <View style={s.streakRow}>
+              <View style={s.streakCard}>
+                <Ionicons name="briefcase-outline" size={20} color={palette.brand} />
+                <Text style={s.streakValue}>{measured.completedCampaigns}</Text>
+                <Text style={s.streakName}>Campaigns</Text>
+              </View>
+              <View style={s.streakCard}>
+                <Ionicons name="cash-outline" size={20} color={palette.brand} />
+                <Text style={s.streakValue}>{measured.earnings}</Text>
+                <Text style={s.streakName}>Payouts</Text>
+              </View>
+              <View style={s.streakCard}>
+                <Ionicons name="star-outline" size={20} color={palette.brand} />
+                <Text style={s.streakValue}>{measured.reviews}</Text>
+                <Text style={s.streakName}>Reviews</Text>
+              </View>
             </View>
-          ))}
-        </View>
+          </>
+        )}
+
+        {/* Earned */}
+        {earnedBadges.length > 0 && (
+          <>
+            <Text style={s.sectionTitle}>Earned ({earnedBadges.length})</Text>
+            <View style={s.badgeGrid}>
+              {earnedBadges.map((badge: any) => (
+                <View key={badge.id} style={s.badgeCard}>
+                  <Ionicons name={iconFor(badge)} size={26} color={palette.brand} />
+                  <Text style={s.badgeName}>{badge.name}</Text>
+                  <Text style={s.badgeDesc}>{badge.description}</Text>
+                  {!!badge.awardedAt && (
+                    <Text style={s.badgeDate}>
+                      {new Date(badge.awardedAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                    </Text>
+                  )}
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {/* In progress */}
+        {openBadges.length > 0 && (
+          <>
+            <Text style={s.sectionTitle}>In Progress ({openBadges.length})</Text>
+            <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+              {openBadges.map((badge: any) => (
+                <View key={badge.id} style={s.lockedCard}>
+                  <Ionicons name={iconFor(badge)} size={22} color={palette.textGhost} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.lockedName}>{badge.name}</Text>
+                    <Text style={s.lockedDesc}>{badge.description}</Text>
+                    {badge.progress !== null && (
+                      <View style={s.progressBar}>
+                        <View style={[s.progressFill, { width: `${badge.progress}%` }]} />
+                      </View>
+                    )}
+                  </View>
+                  {badge.progress !== null && <Text style={s.progressPct}>{badge.progress}%</Text>}
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {!loading && allBadges.length === 0 && score === null && (
+          <View style={s.emptyWrap}>
+            <Ionicons name="trophy-outline" size={38} color={palette.textGhost} />
+            <Text style={s.emptyTitle}>Nothing to show yet</Text>
+            <Text style={s.emptyText}>Complete a campaign and your score and badges start here.</Text>
+          </View>
+        )}
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -153,15 +213,15 @@ const s = StyleSheet.create({
   streakCard: { flex: 1, alignItems: 'center', padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, gap: 2 },
   streakValue: { fontSize: 22, fontWeight: '900', color: palette.amber },
   streakName: { fontSize: 9, color: palette.textDim, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  streakBest: { fontSize: 9, color: palette.textGhost },
+  emptyWrap: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
+  emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  emptyText: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 19 },
   badgeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
   badgeCard: { width: (width - spacing.lg * 2 - spacing.sm) / 2, alignItems: 'center', padding: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border },
-  badgeIcon: { fontSize: 28 },
   badgeName: { fontSize: 11, fontWeight: '700', color: palette.text, marginTop: spacing.sm, textAlign: 'center' },
   badgeDesc: { fontSize: 9, color: palette.textDim, textAlign: 'center', marginTop: 2 },
   badgeDate: { fontSize: 8, color: palette.textGhost, marginTop: spacing.xs },
   lockedCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border, opacity: 0.7 },
-  lockedIcon: { fontSize: 24 },
   lockedName: { fontSize: 13, fontWeight: '600', color: palette.text },
   lockedDesc: { fontSize: 10, color: palette.textDim, marginTop: 2 },
   progressBar: { height: 4, backgroundColor: palette.surfaceHigh, borderRadius: 2, marginTop: spacing.sm, overflow: 'hidden' },

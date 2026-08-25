@@ -49,11 +49,14 @@ function AIInsightsScreenContent() {
     }, [])
   );
 
-  const summary = { score: data?.score || 87, label: data?.label || 'Excellent', change: data?.change || '+4 from last month' };
-  const insights = data?.insights || [
-    { priority: 'high', icon: 'trending-up', color: palette.mint, title: 'Double Down on Reels', subtitle: 'Your Reels get 3.2x more engagement than carousels', detail: 'Your last 10 Reels averaged 8.9% engagement vs 2.8% for carousel posts. Recommendation: Shift 70% of content to Reels format. Optimal length: 22-35 seconds based on your completion rates.', impact: 'Est. +15K followers/month' },
-    { priority: 'high', icon: 'time', color: palette.amber, title: 'Post at 7:30 PM IST', subtitle: 'Your audience is most active between 7-9 PM', detail: 'Analysis of your last 90 posts shows 7:30 PM IST gets 42% higher reach than your current average posting time of 2 PM. Your top 5 performing posts were all published between 6:45-8:15 PM.', impact: 'Est. +22% reach' },
-  ];
+  /* These read as the viewer's own score and last month's movement. The
+     endpoint supplies them or nothing does — 87/Excellent/+4 was invented. */
+  const summary = {
+    score: typeof data?.score === 'number' ? data.score : null,
+    label: data?.label ?? null,
+    change: data?.change ?? null,
+  };
+  const insights: any[] = data?.insights ?? [];
 
   const priorityColors: Record<string, string> = { high: palette.danger, medium: palette.amber, low: palette.textDim };
 
@@ -66,23 +69,32 @@ function AIInsightsScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* AI Score */}
+        {/* AI Score — only when the endpoint measured one. */}
+        {summary.score !== null && (
         <View style={s.scoreCard}>
-          <LinearGradient colors={['rgba(0,212,255,0.08)', 'rgba(168,85,247,0.08)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.scoreGrad}>
+          <LinearGradient colors={[alpha(palette.brand, 0.10), alpha(palette.brandStrong, 0.08)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.scoreGrad}>
             <View style={s.scoreCircle}>
               <Text style={s.scoreValue}>{summary.score}</Text>
               <Text style={s.scoreMax}>/100</Text>
             </View>
             <View>
-              <Text style={s.scoreLabel}>{summary.label}</Text>
-              <Text style={s.scoreChange}>{summary.change}</Text>
+              {!!summary.label && <Text style={s.scoreLabel}>{summary.label}</Text>}
+              {!!summary.change && <Text style={s.scoreChange}>{summary.change}</Text>}
               <Text style={s.scorePowered}>Powered by Instilify AI</Text>
             </View>
           </LinearGradient>
         </View>
+        )}
 
         {/* Insights */}
         <Text style={s.sectionTitle}>Personalized Recommendations</Text>
+        {insights.length === 0 && !loading && (
+          <View style={s.emptyWrap}>
+            <Ionicons name="bulb-outline" size={36} color={palette.textGhost} />
+            <Text style={s.emptyTitle}>No recommendations right now</Text>
+            <Text style={s.emptyText}>Pull to refresh, or check back once you have campaign activity.</Text>
+          </View>
+        )}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {insights.map((insight: any, i: number) => (
             <PressableScale scale={false} key={i} onPress={() => setExpandedInsight(expandedInsight === i ? null : i)} style={s.insightCard}>
@@ -147,6 +159,9 @@ const s = StyleSheet.create({
   scoreChange: { fontSize: 12, color: palette.mint, fontWeight: '600', marginTop: 2 },
   scorePowered: { fontSize: 9, color: palette.textGhost, marginTop: 6 },
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
+  emptyWrap: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
+  emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  emptyText: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 19 },
   insightCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   insightTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   insightIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

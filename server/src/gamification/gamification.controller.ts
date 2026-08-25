@@ -23,6 +23,14 @@ export class GamificationController {
     return this.gamification.getUserBadges(req.user.id);
   }
 
+  /* Declared above `badges/:userId`: Nest matches in declaration order, and
+     below it "progress" would be read as a user id and 404 forever. */
+  @Get('badges/progress')
+  @ApiOperation({ summary: 'Every badge with the current user\'s progress toward it' })
+  badgeProgress(@Req() req: any) {
+    return this.gamification.getBadgeProgress(req.user.id);
+  }
+
   @Get('badges/:userId')
   @ApiOperation({ summary: 'Badges earned by a user' })
   userBadges(@Param('userId') userId: string) {

@@ -1447,6 +1447,7 @@ class ApiClient {
   // ── Gamification ──
   getCreatorScore() { return this.request('/gamification/score'); }
   checkAndAwardBadges() { return this.request('/gamification/badges/check', { method: 'POST' }); }
+  getBadgeProgress() { return this.request('/gamification/badges/progress'); }
   getCreatorWrapped(year?: number) { return this.request(year ? `/gamification/wrapped?year=${year}` : `/gamification/wrapped`); }
   getGrowthMetrics() { return this.request('/gamification/growth'); }
 

@@ -129,7 +129,7 @@ export default function NewCampaignScreen() {
         ? deliverables.filter((d) => d.format.trim())
         : undefined,
     });
-    showToast('success', 'Campaign created! 🚀', `"${form.title}" is now ${status.toLowerCase()}`);
+    showToast('success', 'Campaign created', `"${form.title}" is now ${status.toLowerCase()}`);
     router.back();
   };
 

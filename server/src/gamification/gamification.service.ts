@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { BadgeStatKey } from './badge-catalogue';
 import { PrismaService } from '../common/prisma.service';
 
 /**
@@ -32,6 +33,71 @@ export class GamificationService {
    * Checks and awards badges the user has earned but not yet received.
    * Called after milestone completion, review submission, etc.
    */
+  /**
+   * The measurements every badge criterion is checked against.
+   *
+   * Extracted so awarding and progress read the same numbers: a badge that
+   * says 40% on the achievements screen and then does not award would be a
+   * bug the user could see, and two copies of this block is how that starts.
+   */
+  private async collectBadgeStats(userId: string): Promise<Record<BadgeStatKey, number>> {
+    const [campaignCount, reviewCount, escrowCount, profile] = await Promise.all([
+      this.prisma.campaignApplication.count({ where: { creatorId: userId, status: 'COMPLETED' } }),
+      this.prisma.review.count({ where: { revieweeId: userId } }),
+      this.prisma.escrow.count({ where: { creatorId: userId, status: 'RELEASED' } }),
+      this.prisma.creatorProfile.findUnique({ where: { userId }, select: { totalFollowers: true, trustScore: true } }),
+    ]);
+
+    return {
+      completedCampaigns: campaignCount,
+      reviews: reviewCount,
+      earnings: escrowCount,
+      followers: profile?.totalFollowers ?? 0,
+      trustScore: profile?.trustScore ?? 50,
+    };
+  }
+
+  /**
+   * Every badge, marked earned or not, with how far along the unearned ones
+   * are. The achievements screen rendered a hardcoded list because nothing
+   * served this; the badges, their thresholds and the user's real counts all
+   * existed already, they were simply never joined up.
+   */
+  async getBadgeProgress(userId: string) {
+    const [badges, mine, stats] = await Promise.all([
+      this.prisma.badge.findMany({ orderBy: { category: 'asc' } }),
+      this.prisma.userBadge.findMany({ where: { userId }, select: { badgeId: true, awardedAt: true } }),
+      this.collectBadgeStats(userId),
+    ]);
+    const awardedAt = new Map(mine.map((m) => [m.badgeId, m.awardedAt]));
+
+    return {
+      stats,
+      badges: badges.map((b) => {
+        const criteria = (b.criteria ?? {}) as Record<string, number>;
+        const keys = Object.entries(criteria).filter(([, t]) => typeof t === 'number' && t > 0);
+
+        // A badge's progress is its least-satisfied criterion: three of four
+        // thresholds met is not three quarters of the way to earning it.
+        const ratios = keys.map(([k, threshold]) => {
+          const val = (stats as any)[k];
+          return typeof val === 'number' ? Math.min(val / threshold, 1) : 0;
+        });
+
+        return {
+          id: b.id,
+          name: b.name,
+          description: b.description,
+          iconUrl: b.iconUrl,
+          category: b.category,
+          earned: awardedAt.has(b.id),
+          awardedAt: awardedAt.get(b.id) ?? null,
+          progress: ratios.length ? Math.round(Math.min(...ratios) * 100) : null,
+        };
+      }),
+    };
+  }
+
   async checkAndAward(userId: string) {
     const badges = await this.prisma.badge.findMany();
     const existing = await this.prisma.userBadge.findMany({
@@ -40,21 +106,7 @@ export class GamificationService {
     });
     const earned = new Set(existing.map((e) => e.badgeId));
 
-    // Gather stats
-    const [campaignCount, reviewCount, escrowCount, profile] = await Promise.all([
-      this.prisma.campaignApplication.count({ where: { creatorId: userId, status: 'COMPLETED' } }),
-      this.prisma.review.count({ where: { revieweeId: userId } }),
-      this.prisma.escrow.count({ where: { creatorId: userId, status: 'RELEASED' } }),
-      this.prisma.creatorProfile.findUnique({ where: { userId }, select: { totalFollowers: true, trustScore: true } }),
-    ]);
-
-    const stats = {
-      completedCampaigns: campaignCount,
-      reviews: reviewCount,
-      earnings: escrowCount,
-      followers: profile?.totalFollowers ?? 0,
-      trustScore: profile?.trustScore ?? 50,
-    };
+    const stats = await this.collectBadgeStats(userId);
 
     const awarded: string[] = [];
     for (const badge of badges) {

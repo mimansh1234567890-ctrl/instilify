@@ -110,7 +110,7 @@ export default function RegisterScreen() {
     try {
       await signUp(name, email, form.password, role === 'creator' ? 'CREATOR' : 'BRAND');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', 'Account created! 🎉', 'Let\'s set up your profile');
+      showToast('success', 'Account created', 'Let\'s set up your profile');
     } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const msg = err.message?.toLowerCase() || '';
@@ -128,7 +128,7 @@ export default function RegisterScreen() {
 
   return (
     <View style={s.container}>
-      <View style={[s.orb, { top: -100, right: -80, backgroundColor: alpha(palette.mint, 0.06) }]} />
+      <View style={[s.orb, { top: -100, right: -80, backgroundColor: alpha(palette.brandStrong, 0.05) }]} />
       <View style={[s.orb, { bottom: 50, left: -100, width: 350, height: 350, backgroundColor: alpha(palette.primary, 0.06) }]} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
@@ -158,7 +158,14 @@ export default function RegisterScreen() {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
                   style={[s.roleBtn, role === r && s.roleBtnActive]}>
-                  <Text style={s.roleEmoji}>{r === 'creator' ? '🎨' : '🏢'}</Text>
+                  {/* Drawn, not an emoji: every other icon in the app is a
+                      stroke glyph on the same grid, and two stock emoji beside
+                      them read as somebody else's artwork. */}
+                  <Ionicons
+                    name={r === 'creator' ? 'color-palette-outline' : 'business-outline'}
+                    size={22}
+                    color={role === r ? palette.brand : palette.textDim}
+                  />
                   <View>
                     <Text style={[s.roleText, role === r && s.roleTextActive]}>{r === 'creator' ? 'Creator' : 'Brand'}</Text>
                     <Text style={s.roleDesc}>{r === 'creator' ? 'I create content' : 'I run campaigns'}</Text>

@@ -47,7 +47,7 @@ export default function OnboardingScreen() {
   const finish = useCallback(async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await completeOnboarding();
-    showToast('success', 'Welcome to Instilify! 🌟', 'Let\'s get you set up');
+    showToast('success', 'Welcome to Instilify', 'Let\'s get you set up');
     router.replace('/login');
   }, [completeOnboarding, router]);
 

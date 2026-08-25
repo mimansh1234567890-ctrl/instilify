@@ -10,6 +10,7 @@ import {
   InvoiceStatus,
   DisputeStatus
 } from '@prisma/client';
+import { BADGE_CATALOGUE } from '../src/gamification/badge-catalogue';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -147,6 +148,16 @@ async function main() {
       category: 'trust',
     },
   });
+
+  /* Criteria keys are typed against the service's stat keys — see
+     src/gamification/badge-catalogue.ts for why that matters. */
+  for (const b of BADGE_CATALOGUE) {
+    await prisma.badge.upsert({
+      where: { name: b.name },
+      update: { description: b.description, category: b.category, criteria: b.criteria },
+      create: b,
+    });
+  }
 
   await prisma.userBadge.createMany({
     data: [

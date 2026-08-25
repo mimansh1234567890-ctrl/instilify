@@ -63,7 +63,7 @@ export default function ProfileScreen() {
     const doSignOut = async () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await signOut();
-      showToast('info', 'Signed out', 'See you next time! 👋');
+      showToast('info', 'Signed out', 'See you next time.');
       router.replace('/login');
     };
 
@@ -301,7 +301,7 @@ export default function ProfileScreen() {
         <Text style={s.logoutText}>Log Out</Text>
       </PressableScale>
 
-      <Text style={s.version}>Instilify v1.2.0 • Made with 💜</Text>
+      <Text style={s.version}>Instilify v1.2.0 · Made in India</Text>
     </ScrollView>
   );
 }

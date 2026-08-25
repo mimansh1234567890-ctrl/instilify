@@ -218,7 +218,7 @@ export default function HomeScreen() {
           <View style={{ flex: 1 }}>
             <Text style={s.greeting}>{greeting}</Text>
             <Text style={s.name} numberOfLines={1}>
-              {name} ✨
+              {name}
             </Text>
           </View>
           <View style={s.headerRight}>
