@@ -268,7 +268,7 @@ export default function ProfileSetupScreen() {
 
       await completeProfileSetup();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', 'Profile complete! 🎉', 'Welcome to Instilify');
+      showToast('success', 'Profile complete', 'Welcome to Instilify');
       router.replace('/(tabs)');
     } catch (err: any) {
       setError(err.message || 'Something went wrong. Please try again.');
@@ -543,7 +543,8 @@ export default function ProfileSetupScreen() {
 
           {/* Header */}
           <View style={s.header}>
-            <Text style={s.welcomeEmoji}>{isCreator ? '🎨' : '🏢'}</Text>
+            <Ionicons name={isCreator ? 'color-palette-outline' : 'business-outline'}
+              size={34} color={palette.brand} style={s.welcomeEmoji} />
             <View>
               <Text style={s.welcomeName}>Hey {user?.name?.split(' ')[0]}!</Text>
               <Text style={s.welcomeSub}>Let's make your profile stand out</Text>
@@ -586,7 +587,7 @@ export default function ProfileSetupScreen() {
                 ) : (
                   <>
                     <Text style={[s.nextText, !canProceed() && { color: palette.textGhost }]}>
-                      {step === totalSteps - 1 ? '🚀 Complete Setup' : 'Continue'}
+                      {step === totalSteps - 1 ? 'Complete Setup' : 'Continue'}
                     </Text>
                     <Ionicons name="arrow-forward" size={18} color={canProceed() ? '#fff' : palette.textGhost} />
                   </>
@@ -611,7 +612,7 @@ const s = StyleSheet.create({
   progressText: { color: palette.textGhost, fontSize: 12, fontWeight: '600', marginTop: spacing.sm, textAlign: 'right' },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: spacing.xxl },
-  welcomeEmoji: { fontSize: 40 },
+  welcomeEmoji: { marginRight: spacing.xs },
   welcomeName: { color: palette.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   welcomeSub: { color: palette.textFaint, fontSize: 13, marginTop: 2 },
 

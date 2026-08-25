@@ -4,59 +4,40 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
-import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
-import { api } from '@/lib/api';
-import Toast from 'react-native-toast-message';
-import { useFocusEffect } from 'expo-router';
 
 function SubscriptionScreenContent() {
   const router = useRouter();
-  const [loading, setLoading] = React.useState(true);
-  const [data, setData] = React.useState<any>(null);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      const load = async () => {
-        try {
-          setLoading(true);
-          const res = await api.getSubscriptionStatus();
-          setData(res);
-        } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load subscription', text2: e.message });
-        } finally {
-          setLoading(false);
-        }
-      };
-      load();
-    }, [])
-  );
 
-  const currentPlan = data?.currentPlan || 'Basic (Free)';
-  const feeLabel = data?.feeLabel || '10% Platform Fee on Deals';
-  const proFeatures = data?.proFeatures || [
-    '0% Platform Fees on all deals',
-    'Unlimited AI Caption & Contract Generation',
-    'Advanced Audience Demographics',
-    'Competitor Analysis & Benchmarking',
-    'Priority placement in Brand Search',
-    'Custom domain for your Bio Link'
+  /**
+   * PRO is described here, not sold here.
+   *
+   * This screen offered "Instilify PRO — ₹1,999/month · RECOMMENDED" with an
+   * Upgrade button wired to POST /account/subscription/upgrade. That route
+   * does not exist anywhere in the server, and neither does GET
+   * /account/subscription, so the screen always rendered its own fallback and
+   * the button always ended in "Upgrade failed". There is a Subscription
+   * model in the schema and no service, controller or endpoint touches it.
+   *
+   * The headline promise could not be kept even with a payment path: platform
+   * fee is `feeBps` stored per escrow and read from PLATFORM_FEE_BPS, and
+   * nothing in that calculation knows what tier anyone is on. "0% Platform
+   * Fees" would have charged the fee anyway.
+   *
+   * The stated rate was wrong too — the screen said 10%; the default is 500
+   * bps, which is 5%, and it is configurable per deployment. No endpoint
+   * exposes it, so this screen no longer states a number it cannot know.
+   */
+  const PRO_FEATURES = [
+    'Reduced platform fees on deals',
+    'Unlimited AI caption and contract drafting',
+    'Advanced audience demographics',
+    'Competitor analysis and benchmarking',
+    'Priority placement in brand search',
+    'Custom domain for your bio link',
   ];
-
-  const handleUpgrade = async () => {
-    try {
-      setLoading(true);
-      await api.upgradeSubscription('pro_monthly');
-      Toast.show({ type: 'success', text1: 'Upgraded successfully' });
-      // Reload status
-      const res = await api.getSubscriptionStatus();
-      setData(res);
-    } catch (e: any) {
-      Toast.show({ type: 'error', text1: 'Upgrade failed', text2: e.message });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -69,47 +50,43 @@ function SubscriptionScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         
         <View style={s.hero}>
-          <Text style={s.heroTitle}>Unlock Your Full Potential</Text>
-          <Text style={s.heroDesc}>Get advanced AI tools, zero platform fees, and priority brand matchmaking.</Text>
+          <Text style={s.heroTitle}>Instilify PRO</Text>
+          <Text style={s.heroDesc}>
+            A paid tier is being built. Here's what it's planned to include.
+          </Text>
         </View>
 
-        {/* Current Plan */}
-        <View style={s.currentPlan}>
-          <Text style={s.currentText}>Current Plan: <Text style={{ fontWeight: '800', color: palette.text }}>{currentPlan}</Text></Text>
-          <Text style={s.currentFee}>{feeLabel}</Text>
-        </View>
-
-        {/* Pro Plan Card */}
         <View style={s.proCard}>
-          <LinearGradient colors={[alpha(palette.primary, 0.15), alpha(palette.bg, 0)]} style={StyleSheet.absoluteFill} />
-          
+          <LinearGradient colors={[alpha(palette.brand, 0.12), alpha(palette.bg, 0)]} style={StyleSheet.absoluteFill} />
+
           <View style={s.proHeader}>
             <View>
-              <Text style={s.proTitle}>Instilify PRO</Text>
-              <View style={s.proPriceRow}>
-                <Text style={s.proPrice}>₹1,999</Text>
-                <Text style={s.proPeriod}>/month</Text>
-              </View>
+              <Text style={s.proTitle}>Planned for PRO</Text>
+              <Text style={s.proPeriod}>Pricing not set yet</Text>
             </View>
-            <View style={s.badge}><Text style={s.badgeText}>RECOMMENDED</Text></View>
+            <View style={s.badge}><Text style={s.badgeText}>COMING SOON</Text></View>
           </View>
 
           <View style={s.featuresList}>
-            {proFeatures.map((f: string, i: number) => (
+            {PRO_FEATURES.map((f: string, i: number) => (
               <View key={i} style={s.featureRow}>
-                <Ionicons name="checkmark-circle" size={18} color={palette.mint} />
+                <Ionicons name="ellipse-outline" size={16} color={palette.textDim} />
                 <Text style={s.featureText}>{f}</Text>
               </View>
             ))}
           </View>
 
-          <PressableScale onPress={handleUpgrade} style={s.upgradeBtn} disabled={loading}>
-            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.upgradeBtnGrad}>
-              <Text style={s.upgradeBtnText}>{loading ? 'Upgrading...' : 'Upgrade to PRO'}</Text>
-            </LinearGradient>
-          </PressableScale>
-          <Text style={s.guarantee}>Cancel anytime. No hidden fees.</Text>
+          {/* No purchase button: there is nothing behind it to charge, and the
+              old one ended in "Upgrade failed" every time it was pressed. */}
+          <View style={s.noteCard}>
+            <Ionicons name="information-circle-outline" size={18} color={palette.textDim} />
+            <Text style={s.noteText}>
+              You're on the free plan. Nothing to pay, and nothing changes until
+              we launch this properly.
+            </Text>
+          </View>
         </View>
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -123,24 +100,22 @@ const s = StyleSheet.create({
   hero: { padding: spacing.xl, alignItems: 'center' },
   heroTitle: { fontSize: 28, fontWeight: '900', color: palette.text, textAlign: 'center', marginBottom: spacing.sm },
   heroDesc: { fontSize: 14, color: palette.textDim, textAlign: 'center', lineHeight: 22 },
-  currentPlan: { marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.md, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
-  currentText: { fontSize: 14, color: palette.textDim },
-  currentFee: { fontSize: 12, color: palette.danger, marginTop: spacing.xs, fontWeight: '600' },
   proCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, borderWidth: 1, borderColor: palette.primary, overflow: 'hidden' },
   proHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: spacing.xl, borderBottomWidth: 1, borderBottomColor: alpha(palette.primary, 0.2) },
   proTitle: { fontSize: 20, fontWeight: '900', color: palette.text },
-  proPriceRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: spacing.sm },
-  proPrice: { fontSize: 32, fontWeight: '900', color: palette.primary },
   proPeriod: { fontSize: 14, color: palette.textDim, marginLeft: spacing.xs },
   badge: { backgroundColor: palette.primary, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
   badgeText: { fontSize: 9, fontWeight: '800', color: palette.onPrimary },
   featuresList: { padding: spacing.xl, gap: spacing.md },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   featureText: { fontSize: 14, color: palette.text },
-  upgradeBtn: { marginHorizontal: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' },
-  upgradeBtnGrad: { paddingVertical: spacing.lg, alignItems: 'center' },
-  upgradeBtnText: { fontSize: 16, fontWeight: '800', color: palette.onPrimary },
-  guarantee: { textAlign: 'center', fontSize: 11, color: palette.textDim, marginVertical: spacing.lg },
+  noteCard: {
+    flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start',
+    marginTop: spacing.lg, padding: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  noteText: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 18 },
 });
 
 /**

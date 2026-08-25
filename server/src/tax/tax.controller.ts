@@ -34,6 +34,10 @@ export class TaxController {
   @Get('summary')
   @ApiOperation({ summary: 'Get annual tax summary' })
   getTaxSummary(@Req() req: any, @Query('year') year?: number) {
-    return this.tax.getTaxSummary(req.user.id, year ?? new Date().getFullYear());
+    /* Before April, the financial year in progress started last calendar
+       year: February 2027 is still FY 2026-27. */
+    const now = new Date();
+    const currentFy = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    return this.tax.getTaxSummary(req.user.id, year ? Number(year) : currentFy);
   }
 }

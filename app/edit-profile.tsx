@@ -25,9 +25,9 @@ const BIO_LIMIT = 140;
 /** Role values are the server's enum (`CREATOR` / `BRAND`); the label is what
  *  the user reads. Keeping both in one table means no case-mapping at the
  *  call site — that mismatch is what broke this screen's types. */
-const ROLES: { value: Role; label: string; emoji: string }[] = [
-  { value: 'CREATOR', label: 'Creator', emoji: '🎨' },
-  { value: 'BRAND', label: 'Brand', emoji: '🏢' },
+const ROLES: { value: Role; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { value: 'CREATOR', label: 'Creator', icon: 'color-palette-outline' as const },
+  { value: 'BRAND', label: 'Brand', icon: 'business-outline' as const },
 ];
 
 export default function EditProfileScreen() {
@@ -208,7 +208,7 @@ export default function EditProfileScreen() {
         <View style={s.roleRow}>
           {ROLES.filter((r) => r.value === role).map((r) => (
             <View key={r.value} style={[s.roleBtn, s.roleBtnActive]}>
-              <Text style={s.roleEmoji}>{r.emoji}</Text>
+              <Ionicons name={r.icon} size={18} color={palette.brand} />
               <Text style={[s.roleText, s.roleTextActive]}>{r.label}</Text>
             </View>
           ))}
@@ -295,7 +295,6 @@ const s = StyleSheet.create({
     borderColor: palette.border,
   },
   roleBtnActive: { backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.25) },
-  roleEmoji: { fontSize: 18 },
   roleText: { color: palette.textFaint, fontSize: 14, fontWeight: '600' },
   roleTextActive: { color: palette.primarySoft },
 

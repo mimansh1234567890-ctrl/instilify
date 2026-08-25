@@ -1413,9 +1413,6 @@ class ApiClient {
   getGrowthTrackerData() { return this.request('/analytics/growth'); }
   getPaymentMethods() { return this.request('/wallet/payment-methods'); }
   getRevenueAnalytics(range?: string) { return this.request(`/analytics/revenue${range ? `?range=${range}` : ''}`); }
-  getSubscriptionStatus() { return this.request('/account/subscription'); }
-  upgradeSubscription(plan: string) { return this.request('/account/subscription/upgrade', { method: 'POST', body: { plan } }); }
-  getTaxDocuments() { return this.request('/tax/documents'); }
   getCreatorDetail(id: string) { return this.request(`/users/${id}`); }
 
   // ── Tracking ──
@@ -1440,8 +1437,8 @@ class ApiClient {
   }
 
   // ── Tax ──
-  getTaxInfo() { return this.request('/tax/info'); }
-  updateTaxInfo(data: any) { return this.request('/tax/info', { method: 'PUT', body: data }); }
+  getTaxInfo() { return this.request('/tax'); }
+  updateTaxInfo(data: any) { return this.request('/tax', { method: 'PUT', body: data }); }
   getTaxSummary(year: number) { return this.request(`/tax/summary?year=${year}`); }
 
   // ── Gamification ──
@@ -1471,8 +1468,11 @@ class ApiClient {
 
   // ── Referrals ──
   getMyReferralCode() { return this.request('/referrals/code'); }
-  getMyReferrals() { return this.request('/referrals/list'); }
-  applyReferralCode(code: string) { return this.request('/referrals/apply', { method: 'POST', body: { code } }); }
+  /* The controller lists on `@Get()` — `/referrals/list` was a 404, proven in
+     referrals.e2e-spec.ts, as was posting the code as a body field. */
+  getMyReferrals(status?: string) { return this.request(status ? `/referrals?status=${encodeURIComponent(status)}` : '/referrals'); }
+  getReferralStats() { return this.request('/referrals/stats'); }
+  applyReferralCode(code: string) { return this.request(`/referrals/apply/${encodeURIComponent(code)}`, { method: 'POST' }); }
 
   // ── Agency (Phase 9) ──
   // All four refuse with 400 when the caller belongs to no organisation, which

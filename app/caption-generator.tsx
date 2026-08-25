@@ -21,11 +21,11 @@ function CaptionGeneratorScreenContent() {
   const [captions, setCaptions] = useState<string[]>([]);
 
   const tones = [
-    { key: 'casual', label: '😊 Casual', color: palette.primary },
-    { key: 'professional', label: '💼 Professional', color: palette.blue },
-    { key: 'witty', label: '😄 Witty', color: palette.amber },
-    { key: 'inspiring', label: '✨ Inspiring', color: palette.mint },
-    { key: 'bold', label: '🔥 Bold', color: palette.danger },
+    { key: 'casual', label: 'Casual', icon: 'happy-outline' as const, color: palette.primary },
+    { key: 'professional', label: 'Professional', icon: 'briefcase-outline' as const, color: palette.blue },
+    { key: 'witty', label: 'Witty', icon: 'chatbubble-ellipses-outline' as const, color: palette.amber },
+    { key: 'inspiring', label: 'Inspiring', icon: 'sparkles-outline' as const, color: palette.mint },
+    { key: 'bold', label: 'Bold', icon: 'flame-outline' as const, color: palette.danger },
   ];
 
   const platforms = [
@@ -88,6 +88,7 @@ function CaptionGeneratorScreenContent() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {tones.map(t => (
             <PressableScale key={t.key} onPress={() => setTone(t.key)} style={[s.toneChip, tone === t.key && { borderColor: t.color, backgroundColor: alpha(t.color, 0.08) }]}>
+              <Ionicons name={t.icon} size={14} color={tone === t.key ? t.color : palette.textDim} />
               <Text style={[s.toneText, tone === t.key && { color: t.color }]}>{t.label}</Text>
             </PressableScale>
           ))}

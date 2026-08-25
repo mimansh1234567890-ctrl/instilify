@@ -1,68 +1,78 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, Dimensions, Share,
+  View, Text, ScrollView, StyleSheet, Share, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { palette, gradients, radius, spacing } from '@/constants/theme';
+import * as Clipboard from 'expo-clipboard';
+import Toast from 'react-native-toast-message';
+import { api } from '@/lib/api';
 
-const { width } = Dimensions.get('window');
-
-type Achievement = {
-  id: string;
-  icon: string;
-  title: string;
-  description: string;
-  progress: number;
-  total: number;
-  unlocked: boolean;
-  color: string;
-};
-
-const ACHIEVEMENTS: Achievement[] = [
-  { id: '1', icon: '🚀', title: 'First Campaign', description: 'Complete your first campaign', progress: 1, total: 1, unlocked: true, color: palette.mint },
-  { id: '2', icon: '⭐', title: 'Rising Star', description: 'Get rated 5 stars on 5 campaigns', progress: 3, total: 5, unlocked: false, color: palette.amber },
-  { id: '3', icon: '💎', title: 'Diamond Creator', description: 'Earn ₹50K in total revenue', progress: 28500, total: 50000, unlocked: false, color: palette.cyan },
-  { id: '4', icon: '🔥', title: 'Streak Master', description: 'Complete 10 campaigns in a row', progress: 7, total: 10, unlocked: false, color: palette.danger },
-  { id: '5', icon: '🏆', title: 'Top 1%', description: 'Reach top 1% engagement rate', progress: 1, total: 1, unlocked: true, color: palette.primary },
-  { id: '6', icon: '🤝', title: 'Networker', description: 'Refer 10 creators to Instilify', progress: 4, total: 10, unlocked: false, color: palette.pink },
-  { id: '7', icon: '📱', title: 'Multi-Platform', description: 'Connect 3+ social platforms', progress: 2, total: 3, unlocked: false, color: palette.indigo },
-  { id: '8', icon: '💰', title: 'First Payout', description: 'Receive your first payment', progress: 1, total: 1, unlocked: true, color: palette.mint },
-];
-
+/**
+ * Wired to the referral module that was here all along.
+ *
+ * This screen shipped rendering `PRIYA2026` — a code belonging to somebody
+ * else — in a share sheet, beside "4 Invited / 3 Joined / ₹1,500 Earned",
+ * "Gold Creator · Lv. 12 · 2,850/5,000 XP" and eight achievements with three
+ * marked unlocked. It made no network request. A comment above it claimed the
+ * screen was gated because no referral model or endpoint existed anywhere in
+ * the repository; the gate returned the body unconditionally, and the module,
+ * controller, service and two Prisma models all existed. Two of the three
+ * client methods pointed at routes that 404 — see referrals.e2e-spec.ts.
+ *
+ * There is no XP or level in the schema, and nothing anywhere credits a
+ * referral, so `earned` reads whatever the ledger says, which is zero. The
+ * screen no longer promises ₹500 a signup that the platform has no path to
+ * pay.
+ */
 export default function ReferralScreen() {
-  /**
-   * Gated, because none of it is real.
-   *
-   * This shipped live rendering a referral code belonging to somebody else,
-   * offered to share it with the user's contacts, and reported invited/joined
-   * counts, rupee earnings, an XP total, a level and a tier with three
-   * achievements marked unlocked. It made no network request, and there is no
-   * referral model, endpoint or API method anywhere in the repository — so
-   * none of it could be made real by wiring it up.
-   *
-   * Handing a user another person's referral code to distribute is the worst
-   * of it: the invented numbers only mislead the person reading them.
-   */
-  return (
-    <ReferralScreenBody />
-  );
-}
-
-function ReferralScreenBody() {
   const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<any>(null);
+  const [failed, setFailed] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      let live = true;
+      (async () => {
+        try {
+          setLoading(true);
+          setFailed(false);
+          const res = await api.getReferralStats();
+          if (live) setData(res);
+        } catch {
+          if (live) setFailed(true);
+        } finally {
+          if (live) setLoading(false);
+        }
+      })();
+      return () => { live = false; };
+    }, [])
+  );
+
+  const code: string | null = data?.code?.code ?? null;
+  const stats = data?.stats ?? null;
 
   const handleShare = async () => {
+    if (!code) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       await Share.share({
-        message: 'Join me on Instilify — the AI-powered creator commerce platform! Use my referral code PRIYA2026 and get ₹500 bonus. https://instilify.com/ref/priya2026',
+        message: `Join me on Instilify. Use my referral code ${code} when you sign up: https://instilify.com/ref/${encodeURIComponent(code.toLowerCase())}`,
       });
     } catch {}
+  };
+
+  const handleCopy = async () => {
+    if (!code) return;
+    await Clipboard.setStringAsync(code);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Toast.show({ type: 'success', text1: 'Code copied' });
   };
 
   return (
@@ -71,94 +81,80 @@ function ReferralScreenBody() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Rewards</Text>
+        <Text style={s.headerTitle}>Refer a creator</Text>
         <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Referral Card */}
-        <View style={s.referralCard}>
-          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.referralGrad}>
-            <Ionicons name="gift" size={32} color={palette.onPrimary} />
-            <Text style={s.referralTitle}>Refer & Earn</Text>
-            <Text style={s.referralSub}>Invite friends and earn ₹500 for each signup</Text>
-
-            <View style={s.codeBox}>
-              <Text style={s.codeLabel}>Your Referral Code</Text>
-              <Text style={s.codeText}>PRIYA2026</Text>
-            </View>
-
-            <PressableScale onPress={handleShare} style={s.shareBtn}>
-              <Ionicons name="share-social" size={18} color={palette.primary} />
-              <Text style={s.shareBtnText}>Share Invite Link</Text>
-            </PressableScale>
-          </LinearGradient>
+      {loading ? (
+        <View style={s.stateBody}>
+          <ActivityIndicator color={palette.brand} />
         </View>
-
-        {/* Referral Stats */}
-        <View style={s.refStatsRow}>
-          {[
-            { value: '4', label: 'Invited', color: palette.primary },
-            { value: '3', label: 'Joined', color: palette.mint },
-            { value: '₹1,500', label: 'Earned', color: palette.amber },
-          ].map((stat, i) => (
-            <View key={i} style={s.refStatCard}>
-              <Text style={[s.refStatValue, { color: stat.color }]}>{stat.value}</Text>
-              <Text style={s.refStatLabel}>{stat.label}</Text>
-            </View>
-          ))}
+      ) : failed || !code ? (
+        <View style={s.stateBody}>
+          <Ionicons name="cloud-offline-outline" size={38} color={palette.textGhost} />
+          <Text style={s.stateTitle}>Couldn't load your code</Text>
+          <Text style={s.stateText}>Check your connection and open this screen again.</Text>
         </View>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+          <View style={s.referralCard}>
+            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.referralGrad}>
+              <Ionicons name="gift-outline" size={30} color={palette.onPrimary} />
+              <Text style={s.referralTitle}>Your referral code</Text>
+              <Text style={s.referralSub}>
+                Share it with creators you'd vouch for. We'll link their signup to you.
+              </Text>
 
-        {/* Level Progress */}
-        <Text style={s.sectionTitle}>Creator Level</Text>
-        <View style={s.levelCard}>
-          <View style={s.levelHeader}>
-            <View>
-              <Text style={s.levelName}>Gold Creator</Text>
-              <Text style={s.levelSub}>2,850 / 5,000 XP to Platinum</Text>
-            </View>
-            <Text style={s.levelBadge}>Lv. 12</Text>
-          </View>
-          <View style={s.xpBar}>
-            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={[s.xpFill, { width: '57%' }]} />
-          </View>
-          <View style={s.levelPerks}>
-            <Text style={s.levelPerkTitle}>Perks:</Text>
-            <Text style={s.levelPerk}>✓ Priority discovery ranking</Text>
-            <Text style={s.levelPerk}>✓ Premium badge on profile</Text>
-            <Text style={s.levelPerk}>✓ Early access to campaigns</Text>
-          </View>
-        </View>
+              <PressableScale onPress={handleCopy} style={s.codeBox}>
+                <Text style={s.codeLabel}>TAP TO COPY</Text>
+                <Text style={s.codeText}>{code}</Text>
+              </PressableScale>
 
-        {/* Achievements */}
-        <Text style={s.sectionTitle}>Achievements ({ACHIEVEMENTS.filter(a => a.unlocked).length}/{ACHIEVEMENTS.length})</Text>
-        <View style={s.achieveGrid}>
-          {ACHIEVEMENTS.map(ach => {
-            const pct = Math.min((ach.progress / ach.total) * 100, 100);
-            return (
-              <View key={ach.id} style={[s.achieveCard, ach.unlocked && s.achieveCardUnlocked]}>
-                <Text style={s.achieveEmoji}>{ach.icon}</Text>
-                <Text style={[s.achieveTitle, !ach.unlocked && { color: palette.textDim }]}>{ach.title}</Text>
-                <Text style={s.achieveDesc}>{ach.description}</Text>
-                {!ach.unlocked ? (
-                  <View style={s.achieveProgressWrap}>
-                    <View style={s.achieveProgressBar}>
-                      <View style={[s.achieveProgressFill, { width: `${pct}%` as any, backgroundColor: ach.color }]} />
-                    </View>
-                    <Text style={s.achieveProgressText}>{ach.progress}/{ach.total}</Text>
-                  </View>
-                ) : (
-                  <View style={[s.unlockedBadge, { backgroundColor: alpha(ach.color, 0.12) }]}>
-                    <Ionicons name="checkmark" size={12} color={ach.color} />
-                    <Text style={[s.unlockedText, { color: ach.color }]}>Unlocked</Text>
-                  </View>
-                )}
+              <PressableScale onPress={handleShare} style={s.shareBtn}>
+                <Ionicons name="share-social-outline" size={18} color={palette.primary} />
+                <Text style={s.shareBtnText}>Share invite link</Text>
+              </PressableScale>
+            </LinearGradient>
+          </View>
+
+          {!!stats && (
+            <View style={s.refStatsRow}>
+              <View style={s.refStatCard}>
+                <Text style={[s.refStatValue, { color: palette.text }]}>{stats.totalInvited}</Text>
+                <Text style={s.refStatLabel}>Signed up</Text>
               </View>
-            );
-          })}
-        </View>
-      </ScrollView>
+              <View style={s.refStatCard}>
+                <Text style={[s.refStatValue, { color: palette.mint }]}>{stats.converted}</Text>
+                <Text style={s.refStatLabel}>Active</Text>
+              </View>
+              <View style={s.refStatCard}>
+                <Text style={[s.refStatValue, { color: palette.textDim }]}>{stats.pending}</Text>
+                <Text style={s.refStatLabel}>Pending</Text>
+              </View>
+            </View>
+          )}
+
+          {stats?.totalInvited === 0 && (
+            <View style={s.stateBody}>
+              <Ionicons name="people-outline" size={34} color={palette.textGhost} />
+              <Text style={s.stateTitle}>No referrals yet</Text>
+              <Text style={s.stateText}>
+                Anyone who signs up with your code shows up here.
+              </Text>
+            </View>
+          )}
+
+          {/* Rewards are not live: nothing in the platform credits a referral
+              yet, so the screen states that rather than implying a payout. */}
+          <View style={s.noteCard}>
+            <Ionicons name="information-circle-outline" size={18} color={palette.textDim} />
+            <Text style={s.noteText}>
+              Referral rewards aren't live yet. Your invites are being tracked, and
+              we'll tell you before anything is paid on them.
+            </Text>
+          </View>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
@@ -196,49 +192,14 @@ const s = StyleSheet.create({
   },
   refStatValue: { fontSize: 20, fontWeight: '800' },
   refStatLabel: { fontSize: 10, color: palette.textDim, marginTop: 2 },
-  sectionTitle: {
-    fontSize: 12, fontWeight: '700', color: palette.textDim,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.md,
-  },
-  levelCard: {
-    marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised,
-    borderRadius: radius.lg, padding: spacing.lg,
+  stateBody: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl, flexGrow: 1 },
+  stateTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  stateText: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  noteCard: {
+    flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start',
+    marginHorizontal: spacing.lg, padding: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
     borderWidth: 1, borderColor: palette.border,
   },
-  levelHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  levelName: { fontSize: 16, fontWeight: '700', color: palette.amber },
-  levelSub: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  levelBadge: { fontSize: 14, fontWeight: '800', color: palette.amber },
-  xpBar: {
-    height: 6, backgroundColor: palette.surfaceHigh, borderRadius: 3,
-    marginTop: spacing.md, overflow: 'hidden',
-  },
-  xpFill: { height: 6, borderRadius: 3 },
-  levelPerks: { marginTop: spacing.md },
-  levelPerkTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, marginBottom: spacing.xs },
-  levelPerk: { fontSize: 12, color: palette.textMuted, lineHeight: 20 },
-  achieveGrid: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  achieveCard: {
-    width: (width - spacing.lg * 2 - spacing.sm) / 2 - 1,
-    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
-    padding: spacing.lg, borderWidth: 1, borderColor: palette.border,
-  },
-  achieveCardUnlocked: { borderColor: alpha(palette.mint, 0.2) },
-  achieveEmoji: { fontSize: 28, marginBottom: spacing.sm },
-  achieveTitle: { fontSize: 13, fontWeight: '700', color: palette.text },
-  achieveDesc: { fontSize: 10, color: palette.textDim, marginTop: spacing.xs, lineHeight: 14 },
-  achieveProgressWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.sm },
-  achieveProgressBar: { flex: 1, height: 4, backgroundColor: palette.surfaceHigh, borderRadius: 2, overflow: 'hidden' },
-  achieveProgressFill: { height: 4, borderRadius: 2 },
-  achieveProgressText: { fontSize: 9, color: palette.textGhost, fontWeight: '700' },
-  unlockedBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill,
-    alignSelf: 'flex-start', marginTop: spacing.sm,
-  },
-  unlockedText: { fontSize: 10, fontWeight: '700' },
+  noteText: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 18 },
 });

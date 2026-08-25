@@ -105,7 +105,7 @@ function LeaderboardScreenContent() {
                     <View key={p.userId} style={[s.podiumCol, { marginTop: i === 1 ? 0 : 30 }]}>
                       <View style={[s.podiumAvatar, { borderColor: color }]}>
                         <Text style={s.podiumAvatarText}>{(p.name ?? '?').charAt(0)}</Text>
-                        {p.rank === 1 && <Text style={s.crown}>👑</Text>}
+                        {p.rank === 1 && <Ionicons name="trophy" size={16} color={palette.amber} style={s.crown} />}
                       </View>
                       <Text style={s.podiumName} numberOfLines={1}>{p.name}</Text>
                       <Text style={s.podiumHandle}>@{p.handle}</Text>
@@ -159,7 +159,7 @@ const s = StyleSheet.create({
   podiumCol: { alignItems: 'center', flex: 1 },
   podiumAvatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   podiumAvatarText: { fontSize: 18, fontWeight: '800', color: palette.text },
-  crown: { position: 'absolute', top: -16, fontSize: 18 },
+  crown: { position: 'absolute', top: -16 },
   podiumName: { fontSize: 11, fontWeight: '700', color: palette.text },
   podiumHandle: { fontSize: 9, color: palette.textGhost },
   podiumValue: { fontSize: 14, fontWeight: '800', marginTop: spacing.xs },
