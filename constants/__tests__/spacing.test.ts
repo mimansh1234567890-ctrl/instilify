@@ -1,4 +1,4 @@
-import { radius, spacing } from '../theme';
+import { palette, radius, spacing } from '../theme';
 
 /**
  * The spacing and radius scales, checked for the properties that make a scale
@@ -61,5 +61,27 @@ describe('radius scale', () => {
   it('keeps pill far enough from the rest to be unmistakable', () => {
     // A pill is "as round as it goes", not a step on the scale.
     expect(radius.pill).toBeGreaterThan(Math.max(...values) * 10);
+  });
+});
+
+/**
+ * Semantic colour, checked for the one property that matters: that a meaning
+ * has one colour.
+ *
+ * The toast used #ff4757 for error while palette.danger is #ff6b6b, so a failed
+ * action announced itself in one red and the control that caused it was drawn
+ * in another. Nobody notices that individually; everybody feels it.
+ */
+describe('semantic colour', () => {
+  it('gives danger a single value', () => {
+    // The toast now reads this rather than carrying its own.
+    expect(palette.danger).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
+  it('keeps the status colours distinct from one another', () => {
+    const status = [palette.mint, palette.danger, palette.primary, palette.amber];
+    // Two states sharing a colour is worse than an ugly one: the user cannot
+    // tell them apart at a glance, which is the entire job of a status colour.
+    expect(new Set(status.map((c) => c.toLowerCase())).size).toBe(status.length);
   });
 });

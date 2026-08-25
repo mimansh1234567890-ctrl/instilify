@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alpha, palette , radius, spacing} from '@/constants/theme';
+import { alpha, palette, radius, spacing } from '@/constants/theme';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -29,11 +29,20 @@ const ICONS: Record<ToastType, keyof typeof Ionicons.glyphMap> = {
   warning: 'warning',
 };
 
+/**
+ * The semantic colours, from the palette rather than written out again.
+ *
+ * Three of these were the palette's own values copied as hex. The fourth was
+ * not: error was #ff4757 while `palette.danger` is #ff6b6b, so a failed action
+ * announced itself in one red and the button that caused it was drawn in
+ * another. Two reds for one meaning is the kind of thing nobody notices
+ * individually and everybody feels.
+ */
 const COLORS: Record<ToastType, string> = {
-  success: '#30e8bd',
-  error: '#ff4757',
-  info: '#7c5cfc',
-  warning: '#ffb347',
+  success: palette.mint,
+  error: palette.danger,
+  info: palette.primary,
+  warning: palette.amber,
 };
 
 let globalShowToast: ((toast: Omit<Toast, 'id'>) => void) | null = null;
