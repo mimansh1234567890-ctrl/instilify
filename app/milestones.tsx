@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
 import Toast from 'react-native-toast-message';
@@ -133,11 +134,17 @@ function MilestonesScreenContent() {
     }
   };
 
-  const confirmSubmit = (id: string) =>
-    Alert.alert('Submit for review', 'Send this milestone to the brand for review?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Submit', style: 'default', onPress: () => submitMilestone(id) },
-    ]);
+  const confirmSubmit = async (id: string) => {
+    /* Was Alert.alert, which does nothing at all on web — the button opened no
+       dialog and ran no handler. See lib/confirm.ts. */
+    if (await confirm({
+      title: 'Submit for review',
+      message: 'Send this milestone to the brand for review?',
+      confirmLabel: 'Submit',
+    })) {
+      await submitMilestone(id);
+    }
+  };
 
   /* `amount` is BigInt paise. Running it through `.replace(/[^0-9]/g,'')` and
      parseInt read the paise as rupees, so every figure was 100x too large. */

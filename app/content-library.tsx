@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api, type UploadedFile } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import { shortDate } from '@/lib/dates';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
@@ -72,22 +73,21 @@ function ContentLibraryScreenContent() {
     }
   };
 
-  const removeFile = (file: UploadedFile) =>
-    Alert.alert('Delete file', `Remove "${file.name}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.deleteFile(file.id);
-            await load();
-            Toast.show({ type: 'success', text1: 'Deleted' });
-          } catch (e: any) {
-            Toast.show({ type: 'error', text1: 'Could not delete', text2: e.message });
-          }
-        },
-      },
-    ]);
+  const removeFile = async (file: UploadedFile) => {
+    if (!(await confirm({
+      title: 'Delete file',
+      message: `Remove "${file.name}"?`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    }))) return;
+    try {
+      await api.deleteFile(file.id);
+      await load();
+      Toast.show({ type: 'success', text1: 'Deleted' });
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Could not delete', text2: e.message });
+    }
+  };
 
 const typeIcons: Record<string, { icon: string; color: string }> = {
   image: { icon: 'image-outline', color: palette.pink },

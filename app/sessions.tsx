@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api, type AuthSession } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import {
   describeLocation,
   describeSession,
@@ -66,80 +67,68 @@ export default function SessionsScreen() {
   }, [load]);
 
   const revokeOne = useCallback(
-    (session: AuthSession) => {
+    async (session: AuthSession) => {
       // Guarded on the id rather than a boolean, so two rows cannot both be
       // mid-revoke and leave the list disagreeing with the server.
       if (revoking || revokingOthers) return;
 
-      Alert.alert(
-        'Sign out this device?',
-        `${describeSession(session)} will have to sign in again.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Sign out',
-            style: 'destructive',
-            onPress: async () => {
-              setRevoking(session.id);
-              try {
-                await api.revokeSession(session.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                // Refetched rather than spliced locally: the server is what
-                // decides which sessions are still live.
+      if (!(await confirm({
+        title: 'Sign out this device?',
+        message: `${describeSession(session)} will have to sign in again.`,
+        confirmLabel: 'Sign out',
+        destructive: true,
+      }))) return;
+
+            setRevoking(session.id);
+            try {
+              await api.revokeSession(session.id);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              // Refetched rather than spliced locally: the server is what
+              // decides which sessions are still live.
+              await load();
+              showToast('success', 'Signed out', 'That device has been signed out.');
+            } catch (err: any) {
+              const message = String(err?.message ?? '').toLowerCase();
+              if (message.includes('not found')) {
+                // Already gone. The outcome the person asked for is true, so
+                // this is not an error — just a stale list.
                 await load();
-                showToast('success', 'Signed out', 'That device has been signed out.');
-              } catch (err: any) {
-                const message = String(err?.message ?? '').toLowerCase();
-                if (message.includes('not found')) {
-                  // Already gone. The outcome the person asked for is true, so
-                  // this is not an error — just a stale list.
-                  await load();
-                } else {
-                  showToast('error', 'Could not sign out', 'Please try again.');
-                }
-              } finally {
-                setRevoking(null);
+              } else {
+                showToast('error', 'Could not sign out', 'Please try again.');
               }
-            },
-          },
-        ],
-      );
+            } finally {
+              setRevoking(null);
+            }
     },
     [load, revoking, revokingOthers],
   );
 
-  const revokeOthers = useCallback(() => {
+  const revokeOthers = useCallback(async () => {
     if (revoking || revokingOthers) return;
     const others = otherSessionCount(sessions ?? []);
 
-    Alert.alert(
-      'Sign out all other devices?',
-      `${others} other ${others === 1 ? 'device' : 'devices'} will have to sign in again. This device stays signed in.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign out others',
-          style: 'destructive',
-          onPress: async () => {
-            setRevokingOthers(true);
-            try {
-              const result = await api.revokeOtherSessions(api.currentRefreshToken() ?? undefined);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              await load();
-              showToast(
-                'success',
-                'Signed out',
-                `${result.revoked} ${result.revoked === 1 ? 'device' : 'devices'} signed out.`,
-              );
-            } catch {
-              showToast('error', 'Could not sign out', 'Please try again.');
-            } finally {
-              setRevokingOthers(false);
-            }
-          },
-        },
-      ],
-    );
+    if (!(await confirm({
+        title: 'Sign out all other devices?',
+        message: `${others} other ${others === 1 ? 'device' : 'devices'} will have to sign in again. This device stays signed in.`,
+        confirmLabel: 'Sign out others',
+        destructive: true,
+      }))) return;
+
+          setRevokingOthers(true);
+          try {
+            const result = await api.revokeOtherSessions(api.currentRefreshToken() ?? undefined);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            await load();
+            showToast(
+              'success',
+              'Signed out',
+              `${result.revoked} ${result.revoked === 1 ? 'device' : 'devices'} signed out.`,
+            );
+          } catch {
+            showToast('error', 'Could not sign out', 'Please try again.');
+          } finally {
+            setRevokingOthers(false);
+          }
   }, [load, revoking, revokingOthers, sessions]);
 
   const others = otherSessionCount(sessions ?? []);

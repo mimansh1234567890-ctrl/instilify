@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import { shortDate } from '@/lib/dates';
 
 const PLATFORM_META: Record<string, { name: string; icon: string; color: string; supported: boolean }> = {
@@ -95,27 +96,20 @@ export default function ConnectSocialsScreen() {
     }
   };
 
-  const handleDisconnect = (account: SocialAccount) => {
+  const handleDisconnect = async (account: SocialAccount) => {
     const meta = PLATFORM_META[account.platform];
-    Alert.alert(
-      `Disconnect ${meta?.name || account.platform}?`,
-      'Your verified audience history will be kept. You can reconnect at any time.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Disconnect',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.request(`/social-accounts/${account.id}`, { method: 'DELETE' });
-              fetchAccounts();
-            } catch {
-              Alert.alert('Error', 'Could not disconnect. Please try again.');
-            }
-          },
-        },
-      ],
-    );
+    if (!(await confirm({
+      title: `Disconnect ${meta?.name || account.platform}?`,
+      message: 'Your verified audience history will be kept. You can reconnect at any time.',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    }))) return;
+    try {
+      await api.request(`/social-accounts/${account.id}`, { method: 'DELETE' });
+      fetchAccounts();
+    } catch {
+      Alert.alert('Error', 'Could not disconnect. Please try again.');
+    }
   };
 
   const handleSync = async (accountId: string) => {

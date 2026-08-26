@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import { registerForPush } from '@/lib/push';
 import {
@@ -110,23 +111,28 @@ export default function SettingsScreen() {
   };
   const [darkMode, setDarkMode] = useState(true);
 
-  const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: () => signOut() },
-    ]);
+  const handleLogout = async () => {
+    if (await confirm({
+      title: 'Sign out',
+      message: 'Are you sure you want to sign out?',
+      confirmLabel: 'Sign out',
+      destructive: true,
+    })) {
+      await signOut();
+    }
   };
 
-  const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete Account',
-      'This action is permanent and cannot be undone. All your data will be lost.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => {} },
-      ]
-    );
-  };
+  /**
+   * The real deletion lives on Privacy & Security.
+   *
+   * This one confirmed "This action is permanent and cannot be undone" and
+   * then ran `onPress: () => {}` — nothing, on every platform. Somebody who
+   * meant to close their account would have believed they had. The flow that
+   * works asks for a step-up proof first and then calls
+   * `api.deleteAccount(stepUpToken)`, because deleting an account is not
+   * something a borrowed phone should be able to do.
+   */
+  const handleDeleteAccount = () => router.push('/privacy-settings');
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>

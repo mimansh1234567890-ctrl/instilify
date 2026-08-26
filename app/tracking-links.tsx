@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import { showToast } from '@/components/Toast';
 import * as Clipboard from 'expo-clipboard';
 
 export default function TrackingLinksScreen() {
@@ -33,29 +35,22 @@ export default function TrackingLinksScreen() {
     // Assuming the API domain handles the redirect
     const url = `https://api.instilify.com/t/${code}`;
     await Clipboard.setStringAsync(url);
-    Alert.alert('Copied', 'Tracking link copied to clipboard!');
+    showToast('success', 'Copied', 'Tracking link copied.');
   };
 
-  const handleDeactivate = (id: string) => {
-    Alert.alert(
-      'Deactivate Link?',
-      'Traffic to this link will no longer be tracked or redirected.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Deactivate', 
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.deactivateTrackingLink(id);
-              setLinks(links.map(l => l.id === id ? { ...l, active: false } : l));
-            } catch (err) {
-              Alert.alert('Error', 'Could not deactivate link.');
-            }
-          }
-        }
-      ]
-    );
+  const handleDeactivate = async (id: string) => {
+    if (!(await confirm({
+      title: 'Deactivate link?',
+      message: 'Traffic to this link will no longer be tracked or redirected.',
+      confirmLabel: 'Deactivate',
+      destructive: true,
+    }))) return;
+    try {
+      await api.deactivateTrackingLink(id);
+      setLinks(links.map((l) => (l.id === id ? { ...l, active: false } : l)));
+    } catch {
+      showToast('error', 'Could not deactivate', 'The link is still active.');
+    }
   };
 
   return (

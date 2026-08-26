@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, type PrivacySettings } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { StepUpPrompt } from '@/components/StepUpPrompt';
@@ -95,17 +96,18 @@ export default function PrivacySettingsScreen() {
 
   const exportData = () => setPrompt('EXPORT_DATA');
 
-  const confirmDelete = () => {
-    Alert.alert(
-      'Delete your account?',
-      'This removes your profile, campaigns and history. It cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        // Establishes intent only; the prompt that follows establishes that it
-        // is really them.
-        { text: 'Delete', style: 'destructive', onPress: () => setPrompt('DELETE_ACCOUNT') },
-      ],
-    );
+  const confirmDelete = async () => {
+    // Establishes intent only; the prompt that follows establishes that it is
+    // really them. Through `confirm` because Alert.alert does nothing on web,
+    // which left the only working deletion path unreachable there.
+    if (await confirm({
+      title: 'Delete your account?',
+      message: 'This removes your profile, campaigns and history. It cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    })) {
+      setPrompt('DELETE_ACCOUNT');
+    }
   };
   
   /**

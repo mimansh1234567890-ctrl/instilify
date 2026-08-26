@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { dayCellSize } from '@/lib/calendarGrid';
 import { api } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 
@@ -165,23 +166,21 @@ function CalendarScreenContent() {
     }
   };
 
-  const removeEvent = (ev: CalendarEvent) =>
-    Alert.alert('Delete event', `Remove "${ev.title}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.deleteCalendarEvent(ev.id);
-            await reload();
-            Toast.show({ type: 'success', text1: 'Event deleted' });
-          } catch (e: any) {
-            Toast.show({ type: 'error', text1: 'Could not delete', text2: e.message });
-          }
-        },
-      },
-    ]);
+  const removeEvent = async (ev: CalendarEvent) => {
+    if (!(await confirm({
+      title: 'Delete event',
+      message: `Remove "${ev.title}"?`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    }))) return;
+    try {
+      await api.deleteCalendarEvent(ev.id);
+      await reload();
+      Toast.show({ type: 'success', text1: 'Event deleted' });
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Could not delete', text2: e.message });
+    }
+  };
 
   const goMonth = (dir: number) => {
     let m = currentMonth + dir;

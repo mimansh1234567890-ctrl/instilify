@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
 import { setBiometricEnabled, isBiometricAvailable, getBiometricType } from '@/lib/biometric';
@@ -246,24 +247,16 @@ export default function ProfileSetupScreen() {
       if (await isBiometricAvailable()) {
         const type = await getBiometricType();
         const label = type === 'face' ? 'Face ID' : 'Touch ID';
-        await new Promise<void>((resolve) => {
-          Alert.alert(
-            `Use ${label} to sign in?`,
-            'You can change this any time in Settings.',
-            [
-              { text: 'Not now', style: 'cancel', onPress: () => resolve() },
-              {
-                text: `Use ${label}`,
-                onPress: async () => {
-                  await setBiometricEnabled(true);
-                  showToast('success', `${label} on`, 'You can sign in with it next time.');
-                  resolve();
-                },
-              },
-            ],
-            { onDismiss: () => resolve() },
-          );
-        });
+        /* Alert.alert resolves nothing on web, so this promise never
+           settled there and profile setup stopped at the last step. */
+        if (await confirm({
+          title: `Use ${label} to sign in?`,
+          message: 'You can change this any time in Settings.',
+          confirmLabel: `Use ${label}`,
+          cancelLabel: 'Not now',
+        })) {
+          await setBiometricEnabled(true);
+        }
       }
 
       await completeProfileSetup();

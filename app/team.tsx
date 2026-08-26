@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api, ApiError, type OrgMember } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import { canManageMembers, outranks } from '@/lib/orgRoles';
 import { EmptyState } from '@/components/EmptyState';
 import { showToast } from '@/components/Toast';
@@ -89,22 +90,20 @@ function TeamScreenContent() {
     }
   };
 
-  const handleRemove = (member: TeamMember) => {
-    Alert.alert('Remove member', `Remove ${member.user.name} from the team?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove', style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.removeTeamMember(member.id);
-            showToast('success', 'Removed', `${member.user.name} has been removed`);
-            load();
-          } catch (err: any) {
-            showToast('error', 'Failed', err.message);
-          }
-        },
-      },
-    ]);
+  const handleRemove = async (member: TeamMember) => {
+    if (!(await confirm({
+      title: 'Remove member',
+      message: `Remove ${member.user.name} from the team?`,
+      confirmLabel: 'Remove',
+      destructive: true,
+    }))) return;
+    try {
+      await api.removeTeamMember(member.id);
+      showToast('success', 'Removed', `${member.user.name} has been removed`);
+      load();
+    } catch (err: any) {
+      showToast('error', 'Failed', err.message);
+    }
   };
 
   const needle = search.toLowerCase();

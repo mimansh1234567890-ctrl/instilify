@@ -3,12 +3,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Appear, PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { DEFAULT_BIO, useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
 import { showToast } from '@/components/Toast';
 import { isBiometricAvailable, isBiometricEnabled, setBiometricEnabled, getBiometricType } from '@/lib/biometric';
@@ -74,7 +75,7 @@ export default function ProfileScreen() {
   const sheet = (title: string, message: string, icon: string, accent: string) =>
     router.push({ pathname: '/modal', params: { title, message, icon, accent } });
 
-  const confirmSignOut = () => {
+  const confirmSignOut = async () => {
     const doSignOut = async () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await signOut();
@@ -82,17 +83,21 @@ export default function ProfileScreen() {
       router.replace('/login');
     };
 
-    // Alert has no web implementation that returns a choice, so web signs out
-    // directly rather than silently doing nothing.
-    if (Platform.OS === 'web') {
-      doSignOut();
-      return;
+    /*
+     * This screen already knew Alert.alert has no web implementation, and
+     * worked around it by signing out immediately — so a web user was logged
+     * out with no confirmation at all. `confirm` asks on both platforms
+     * instead, and the other ten sites in the app had no workaround: on web
+     * they opened nothing and did nothing.
+     */
+    if (await confirm({
+      title: 'Log out',
+      message: `Sign out of ${handle}?`,
+      confirmLabel: 'Log out',
+      destructive: true,
+    })) {
+      await doSignOut();
     }
-
-    Alert.alert('Log out', `Sign out of ${handle}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: doSignOut },
-    ]);
   };
 
   const menu = [
