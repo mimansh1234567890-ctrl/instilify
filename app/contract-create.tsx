@@ -8,6 +8,7 @@ import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { toMinor } from '@/lib/money';
 
 function ContractCreateScreenContent() {
   const router = useRouter();
@@ -49,7 +50,9 @@ function ContractCreateScreenContent() {
         creatorId: creatorId.trim(),
         title: title.trim(),
         content: content.trim(),
-        totalAmount: amount * 100, // convert to paise
+        // Through toMinor, which rounds — `amount * 100` on 1234.565 gives a
+        // fractional paisa, and a contract total is not a place for one.
+        totalAmount: toMinor(amount),
         campaignId: campaignId.trim() || undefined,
       });
       showToast('success', 'Created', 'Contract draft created');

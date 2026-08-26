@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, gradients, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { moneyShort } from '@/lib/money';
+import { fromMinor, moneyShort  } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
 
@@ -98,7 +98,11 @@ export default function CreatorPerformanceScreen() {
         {/* Earnings Hero */}
         <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.earningsCard}>
           <Text style={s.earningsLabel}>Lifetime Earnings</Text>
-          <Text style={s.earningsValue}>{d ? moneyShort(d.earned) : '₹0'}</Text>
+          {/* `earned` is `totalEarned._sum.amount`, and Transaction.amount is BigInt
+                paise — so this hero printed lifetime earnings a hundred times
+                too large. It is the largest number on the screen and the one a
+                creator is most likely to believe. */}
+          <Text style={s.earningsValue}>{d ? moneyShort(fromMinor(Number(d.earned))) : '₹0'}</Text>
           <View style={s.earningsSubRow}>
             <View style={s.earningsStat}>
               <Text style={s.earningsStatValue}>{d?.totalDeals ?? 0}</Text>
@@ -170,7 +174,7 @@ export default function CreatorPerformanceScreen() {
                   <Text style={s.txDesc}>{tx.description || 'Campaign payment'}</Text>
                   <Text style={s.txDate}>{new Date(tx.createdAt).toLocaleDateString()}</Text>
                 </View>
-                <Text style={s.txAmount}>+{moneyShort(tx.amount)}</Text>
+                <Text style={s.txAmount}>+{moneyShort(fromMinor(Number(tx.amount)))}</Text>
               </View>
             ))}
           </View>

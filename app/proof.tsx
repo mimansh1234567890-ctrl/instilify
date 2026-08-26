@@ -11,6 +11,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 import { EmptyState } from '@/components/EmptyState';
 import { api, type EarningsProof } from '@/lib/api';
+import { fromMinor } from '@/lib/money';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 
@@ -243,7 +244,9 @@ function ProofRow({
   onRevoke: (p: EarningsProof) => void;
 }) {
   const revoked = Boolean(proof.revokedAt);
-  const gross = Number(proof.grossPaise) / 100;
+  /* Through the one conversion everything else uses, so a change to how
+     minor units are handled reaches this too. */
+  const gross = fromMinor(Number(proof.grossPaise));
 
   return (
     <View style={[s.proof, revoked && s.proofRevoked]}>

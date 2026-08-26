@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
-import { moneyShort as money } from '@/lib/money';
+import { fromMinor, moneyShort as money } from '@/lib/money';
 
 type Period = '7 days' | '30 days' | '12 months';
 
@@ -91,7 +91,10 @@ export default function AnalyticsScreen() {
     ...seeded,
     bars: bars ?? seeded.bars,
     labels: bars ? bars.map((_, i) => String(i + 1)) : seeded.labels,
-    spend: dash ? money(dash.spend) : seeded.spend,
+    /* `spend` is `absMinor(...)` on the server — paise, like every amount on
+       the wire. Passing it straight to money() printed it a hundred times too
+       large: ₹1,800 of spend rendered as ₹1,80,000. */
+    spend: dash ? money(fromMinor(Number(dash.spend))) : seeded.spend,
     roi: dash ? `${dash.roi}%` : seeded.roi,
   };
   const isLive = dash !== null;
