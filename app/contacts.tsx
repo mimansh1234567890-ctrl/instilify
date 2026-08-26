@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { Linking } from 'react-native';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -17,24 +18,33 @@ import { EmptyState } from '@/components/EmptyState';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * What `/crm/contacts` returns.
+ *
+ * The previous shape claimed `role`, `avatar`, `deals` and `value`; the
+ * endpoint has none of them, and the two numeric ones were being run through
+ * `.replace()` and `parseFloat`, which threw the moment a contact existed.
+ * Everything here is nullable because the DTO makes all of it optional except
+ * the name.
+ */
 type BrandContact = {
   id: string;
   name: string;
-  company: string;
-  email: string;
-  phone: string;
-  role: string;
-  avatar: string;
-  lastContacted: string;
-  deals: number;
-  value: string;
-  tags: string[];
+  email?: string | null;
+  phone?: string | null;
+  company?: string | null;
+  title?: string | null;
+  stage?: string | null;
+  tags?: string[];
+  notes?: string | null;
+  lastContacted?: string | null;
+  createdAt?: string | null;
 };
 
 function ContactsScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<'recent' | 'value' | 'deals'>('recent');
+  const [sortBy, setSortBy] = useState<'recent' | 'name'>('recent');
   const [contacts, setContacts] = useState<BrandContact[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -55,18 +65,34 @@ function ContactsScreenContent() {
     }, [])
   );
 
-  const filtered = contacts.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase()) ||
-    c.company.toLowerCase().includes(search.toLowerCase())
+  /**
+   * `/crm/contacts` returns name, email, phone, company, title, stage, tags,
+   * notes and lastContacted. It has never returned `value` or `deals`.
+   *
+   * This sorted on `b.value.replace(...)` and summed
+   * `parseFloat(c.value.replace(...))`, so the screen threw on the first
+   * contact anyone created. A sweep of every route missed it because an empty
+   * list never runs a reducer — creating one real record is what found it.
+   */
+  const q = search.trim().toLowerCase();
+  const filtered = contacts.filter((c: any) =>
+    !q ||
+    (c.name ?? '').toLowerCase().includes(q) ||
+    (c.company ?? '').toLowerCase().includes(q) ||
+    (c.email ?? '').toLowerCase().includes(q)
   );
 
-  const sorted = [...filtered].sort((a, b) => {
-    if (sortBy === 'value') return parseInt(b.value.replace(/[^0-9]/g, '')) - parseInt(a.value.replace(/[^0-9]/g, ''));
-    if (sortBy === 'deals') return b.deals - a.deals;
-    return 0;
-  });
+  const sorted = [...filtered].sort((a: any, b: any) =>
+    sortBy === 'recent'
+      ? new Date(b.lastContacted ?? b.createdAt ?? 0).getTime() - new Date(a.lastContacted ?? a.createdAt ?? 0).getTime()
+      : (a.name ?? '').localeCompare(b.name ?? ''),
+  );
 
-  const totalValue = contacts.reduce((s, c) => s + parseFloat(c.value.replace(/[^0-9.]/g, '')), 0);
+  const initialsOf = (n?: string) =>
+    (n ?? '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+
+  const when = (iso?: string | null) =>
+    iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Not yet';
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -87,13 +113,19 @@ function ContactsScreenContent() {
             <Text style={[s.summaryValue, { color: palette.primary }]}>{contacts.length}</Text>
             <Text style={s.summaryLabel}>Total</Text>
           </View>
+          {/* "Total Value" and "Deals" summed fields the endpoint does not
+              send. These count what a contact actually carries. */}
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.mint }]}>₹{totalValue.toFixed(1)}L</Text>
-            <Text style={s.summaryLabel}>Total Value</Text>
+            <Text style={[s.summaryValue, { color: palette.mint }]}>
+              {contacts.filter((c: any) => c.stage && c.stage !== 'LEAD' && c.stage !== 'LOST').length}
+            </Text>
+            <Text style={s.summaryLabel}>In progress</Text>
           </View>
           <View style={s.summaryCard}>
-            <Text style={[s.summaryValue, { color: palette.amber }]}>{contacts.reduce((s, c) => s + c.deals, 0)}</Text>
-            <Text style={s.summaryLabel}>Deals</Text>
+            <Text style={[s.summaryValue, { color: palette.amber }]}>
+              {contacts.filter((c: any) => !c.lastContacted).length}
+            </Text>
+            <Text style={s.summaryLabel}>Never contacted</Text>
           </View>
         </View>
 
@@ -113,10 +145,10 @@ function ContactsScreenContent() {
 
         {/* Sort */}
         <View style={s.sortRow}>
-          {(['recent', 'value', 'deals'] as const).map(s2 => (
+          {(['recent', 'name'] as const).map(s2 => (
             <PressableScale key={s2} onPress={() => setSortBy(s2)} style={[s.sortChip, sortBy === s2 && s.sortChipActive]}>
               <Text style={[s.sortText, sortBy === s2 && s.sortTextActive]}>
-                {s2 === 'recent' ? 'Recent' : s2 === 'value' ? 'Value' : 'Deals'}
+                {s2 === 'recent' ? 'Recently contacted' : 'Name'}
               </Text>
             </PressableScale>
           ))}
@@ -132,28 +164,32 @@ function ContactsScreenContent() {
               onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
               <View style={s.contactTop}>
                 <View style={[s.contactAvatar, { backgroundColor: alpha(palette.primary, 0.15) }]}>
-                  <Text style={s.contactAvatarText}>{contact.avatar}</Text>
+                  <Text style={s.contactAvatarText}>{initialsOf(contact.name)}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.contactName}>{contact.name}</Text>
-                  <Text style={s.contactRole}>{contact.role} · {contact.company}</Text>
+                  <Text style={s.contactRole} numberOfLines={1}>
+                    {[contact.title, contact.company].filter(Boolean).join(' · ') || 'No company'}
+                  </Text>
                 </View>
-                <Text style={s.contactTime}>{contact.lastContacted}</Text>
+                <Text style={s.contactTime}>{when(contact.lastContacted)}</Text>
               </View>
 
               <View style={s.contactMeta}>
                 <View style={s.contactMetaItem}>
-                  <Ionicons name="briefcase-outline" size={12} color={palette.textDim} />
-                  <Text style={s.contactMetaText}>{contact.deals} deals</Text>
+                  <Ionicons name="flag-outline" size={12} color={palette.textDim} />
+                  <Text style={s.contactMetaText}>{contact.stage ?? 'LEAD'}</Text>
                 </View>
-                <View style={s.contactMetaItem}>
-                  <Ionicons name="cash-outline" size={12} color={palette.mint} />
-                  <Text style={[s.contactMetaText, { color: palette.mint }]}>{contact.value}</Text>
-                </View>
+                {!!contact.email && (
+                  <View style={s.contactMetaItem}>
+                    <Ionicons name="mail-outline" size={12} color={palette.textDim} />
+                    <Text style={s.contactMetaText} numberOfLines={1}>{contact.email}</Text>
+                  </View>
+                )}
               </View>
 
               <View style={s.contactTags}>
-                {contact.tags.map((tag, i) => (
+                {(contact.tags ?? []).map((tag, i) => (
                   <View key={i} style={s.tag}>
                     <Text style={s.tagText}>{tag}</Text>
                   </View>
@@ -161,14 +197,25 @@ function ContactsScreenContent() {
               </View>
 
               <View style={s.contactActions}>
-                <PressableScale onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
-                  <Ionicons name="call-outline" size={14} color={palette.mint} />
-                </PressableScale>
-                <PressableScale onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
-                  <Ionicons name="mail-outline" size={14} color={palette.primary} />
-                </PressableScale>
-                <PressableScale onPress={() => showToast('info', 'Contacts', 'Contact details coming in the next update.')} style={s.actionBtn}>
-                  <Ionicons name="chatbubble-outline" size={14} color={palette.amber} />
+                {/* All three said "Contact details coming in the next update".
+                    A contact carries a phone and an email, and the OS can take
+                    either — so a button appears only when there is something
+                    behind it. The third was an in-app chat with a CRM contact,
+                    who is not a user of this platform. */}
+                {!!contact.phone && (
+                  <PressableScale onPress={() => Linking.openURL(`tel:${contact.phone}`)} style={s.actionBtn}>
+                    <Ionicons name="call-outline" size={14} color={palette.brand} />
+                  </PressableScale>
+                )}
+                {!!contact.email && (
+                  <PressableScale onPress={() => Linking.openURL(`mailto:${contact.email}`)} style={s.actionBtn}>
+                    <Ionicons name="mail-outline" size={14} color={palette.brand} />
+                  </PressableScale>
+                )}
+                <PressableScale
+                  onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}
+                  style={s.actionBtn}>
+                  <Ionicons name="open-outline" size={14} color={palette.textMuted} />
                 </PressableScale>
               </View>
             </PressableScale>

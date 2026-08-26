@@ -1377,7 +1377,24 @@ class ApiClient {
   // ── CRM (Phase 1) ──
   getContacts() { return this.request('/crm/contacts'); }
   getContactDetail(id: string) { return this.request(`/crm/contacts/${id}`); }
+  /* The CRM has had full contact and deal writes the whole time; only the
+     reads were ever wired, so every edit control said "coming soon". */
+  createContact(data: { name: string; email?: string; phone?: string; company?: string; title?: string; stage?: string; notes?: string }) {
+    return this.request('/crm/contacts', { method: 'POST', body: data });
+  }
+  updateContact(id: string, data: Record<string, unknown>) {
+    return this.request(`/crm/contacts/${id}`, { method: 'PUT', body: data });
+  }
+  deleteContact(id: string) {
+    return this.request(`/crm/contacts/${id}`, { method: 'DELETE' });
+  }
   getDeals() { return this.request('/crm/deals'); }
+  createDeal(data: Record<string, unknown>) {
+    return this.request('/crm/deals', { method: 'POST', body: data });
+  }
+  updateDeal(id: string, data: Record<string, unknown>) {
+    return this.request(`/crm/deals/${id}`, { method: 'PUT', body: data });
+  }
   getTagsAndSegments() { return this.request('/crm/tags'); }
   getFollowUps() { return this.request('/crm/follow-ups'); }
   getTemplates() { return this.request('/crm/templates'); }
