@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, gradients, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { fromMinor, moneyShort  } from '@/lib/money';
 
 const { width } = Dimensions.get('window');
@@ -172,7 +173,7 @@ export default function CreatorPerformanceScreen() {
                 </View>
                 <View style={s.txInfo}>
                   <Text style={s.txDesc}>{tx.description || 'Campaign payment'}</Text>
-                  <Text style={s.txDate}>{new Date(tx.createdAt).toLocaleDateString()}</Text>
+                  <Text style={s.txDate}>{shortDate(tx.createdAt)}</Text>
                 </View>
                 <Text style={s.txAmount}>+{moneyShort(fromMinor(Number(tx.amount)))}</Text>
               </View>

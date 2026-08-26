@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { monthYear } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 
@@ -147,7 +148,7 @@ function AchievementsScreenContent() {
                   <Text style={s.badgeDesc}>{badge.description}</Text>
                   {!!badge.awardedAt && (
                     <Text style={s.badgeDate}>
-                      {new Date(badge.awardedAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                      {monthYear(badge.awardedAt)}
                     </Text>
                   )}
                 </View>

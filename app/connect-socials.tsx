@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 
 const PLATFORM_META: Record<string, { name: string; icon: string; color: string; supported: boolean }> = {
   YOUTUBE: { name: 'YouTube', icon: 'logo-youtube', color: '#FF0000', supported: true },
@@ -44,7 +45,7 @@ function timeAgo(date: string): string {
   if (days === 0) return 'today';
   if (days === 1) return 'yesterday';
   if (days < 7) return `${days}d ago`;
-  return new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return shortDate(date);
 }
 
 function isStale(date?: string): boolean {

@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { Linking } from 'react-native';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
@@ -109,7 +110,7 @@ function ContactDetailScreenContent() {
           <View style={s.statCard}>
             <Text style={[s.statValue, { color: palette.textMuted }]}>
               {contact.lastContacted
-                ? new Date(contact.lastContacted).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                ? shortDate(contact.lastContacted)
                 : 'Never'}
             </Text>
             <Text style={s.statLabel}>Last contact</Text>

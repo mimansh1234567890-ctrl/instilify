@@ -19,6 +19,7 @@ import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, DeliverableVersion, Milestone, MilestoneStatus } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { money, fromMinor } from '@/lib/money';
 
@@ -217,7 +218,7 @@ export default function MilestoneScreen() {
 
         <View style={s.metaRow}>
           {!!milestone.dueDate && (
-            <Meta icon="calendar-outline" text={`Due ${new Date(milestone.dueDate).toLocaleDateString()}`} />
+            <Meta icon="calendar-outline" text={`Due ${shortDate(milestone.dueDate)}`} />
           )}
           {milestone.revisionCount > 0 && (
             <Meta icon="repeat" text={`${milestone.revisionCount} revision${milestone.revisionCount === 1 ? '' : 's'}`} />

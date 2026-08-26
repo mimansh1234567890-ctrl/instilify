@@ -11,6 +11,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { Linking } from 'react-native';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
@@ -100,7 +101,7 @@ function ContactsScreenContent() {
     (n ?? '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
   const when = (iso?: string | null) =>
-    iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Not yet';
+    iso ? shortDate(iso) : 'Not yet';
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>

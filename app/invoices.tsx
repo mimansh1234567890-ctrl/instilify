@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
+import { shortDate } from '@/lib/dates';
 import { api } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadFailed } from '@/components/LoadFailed';
@@ -39,7 +40,9 @@ type ServerInvoice = {
 
 /** Maps an API invoice onto the row shape this screen already renders. */
 function fromServer(i: ServerInvoice): Invoice {
-  const day = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '—');
+  /* Was `toISOString().slice(0, 10)`: ISO is the wire format, and it
+     converts to UTC — a due date at 00:30 IST showed the day before. */
+  const day = (d?: string | null) => shortDate(d);
   return {
     id: i.id,
     number: i.number,

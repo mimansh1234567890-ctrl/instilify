@@ -270,6 +270,81 @@ async function main() {
     },
   });
 
+  /**
+   * `--many` adds enough rows to exercise the MANY column of the state matrix.
+   *
+   * One record proves a screen reads its fields; several prove it sorts,
+   * filters, wraps and totals them. The invoice screen's Paid/Pending split
+   * and the deal tracker's stage filters cannot be wrong with a single row,
+   * because every filter either shows it or does not.
+   *
+   * The figures still refer to real work: each extra deal is a stage the
+   * pipeline can be in, and each extra invoice is a state an invoice reaches.
+   */
+  if (process.argv.includes('--many')) {
+    const stages = ['prospect', 'proposal', 'won', 'lost'] as const;
+    for (const [i, stage] of stages.entries()) {
+      await prisma.crmDeal.create({
+        data: {
+          ownerId: creator.id,
+          contactId: contact.id,
+          title: `${CAMPAIGN_TITLE} — phase ${i + 2}`,
+          value: DEAL_VALUE * BigInt(i + 2),
+          stage,
+          probability: 20 * (i + 1),
+        },
+      });
+      await prisma.crmContact.create({
+        data: {
+          ownerId: creator.id,
+          name: ['Arjun Rao', 'Meera Shah', 'Kabir Anand', 'Sana Qureshi'][i],
+          email: `contact${i + 2}@example.com`,
+          company: ['Northwind Sportswear', 'Lumen Devices', 'Trailhead', 'Verve Beauty'][i],
+          title: 'Marketing',
+          stage: ['LEAD', 'CONTACTED', 'CONTRACTED', 'LOST'][i],
+          source: 'manual',
+          // Half have been contacted, so "Never contacted" is not all or nothing.
+          lastContacted: i % 2 === 0 ? new Date(Date.now() - (i + 1) * 86400000) : null,
+        },
+      });
+    }
+
+    for (const [i, status] of [InvoiceStatus.PAID, InvoiceStatus.DRAFT, InvoiceStatus.OVERDUE].entries()) {
+      const subtotal = MILESTONE_AMOUNT * BigInt(i + 2);
+      await prisma.invoice.create({
+        data: {
+          number: `INV-DEMO-000${i + 2}`,
+          fromUserId: creator.id,
+          toUserId: brand.id,
+          campaignId: campaign.id,
+          status,
+          subtotal,
+          taxRate: 18,
+          taxAmount: (subtotal * 18n) / 100n,
+          total: subtotal + (subtotal * 18n) / 100n,
+          paidAt: status === InvoiceStatus.PAID ? new Date() : null,
+          dueDate: new Date(Date.now() + (i + 1) * 7 * 86400000),
+          lineItems: [{ description: `Reel ${i + 2}`, qty: 1, rate: Number(subtotal) }],
+        },
+      });
+    }
+
+    for (const [i, status] of [MilestoneStatus.SUBMITTED, MilestoneStatus.APPROVED, MilestoneStatus.PENDING].entries()) {
+      await prisma.milestone.create({
+        data: {
+          campaignId: campaign.id,
+          creatorId: creator.id,
+          title: `Reel ${i + 2}`,
+          description: `Reel ${i + 2} of the autumn set.`,
+          amount: MILESTONE_AMOUNT,
+          status,
+          dueDate: new Date(Date.now() + (i + 2) * 7 * 86400000),
+          submittedAt: status === MilestoneStatus.SUBMITTED ? new Date() : null,
+        },
+      });
+    }
+  }
+
   await prisma.notification.create({
     data: {
       userId: creator.id,

@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, money } from '@/lib/money';
@@ -162,7 +163,7 @@ export default function DisputesScreen() {
                       {actionLabels[h.action] ?? h.action}
                       {h.user?.name ? ` · ${h.user.name}` : ''}
                       {' · '}
-                      {new Date(h.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      {shortDate(h.createdAt)}
                     </Text>
                   ))}
                 </View>

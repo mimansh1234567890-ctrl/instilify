@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
 
 /**
@@ -47,7 +48,7 @@ function due(iso?: string | null): { text: string; urgent: boolean } | null {
   if (days === 0) return { text: 'Due today', urgent: true };
   if (days === 1) return { text: 'Due tomorrow', urgent: true };
   if (days <= 7) return { text: `Due in ${days} days`, urgent: false };
-  return { text: `Due ${new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`, urgent: false };
+  return { text: `Due ${shortDate(iso)}`, urgent: false };
 }
 
 export default function WorkScreen() {

@@ -18,6 +18,7 @@ import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, ApiError, Offer } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
@@ -221,7 +222,7 @@ export default function NegotiateScreen() {
               <Text style={s.liveAmount}>{money(fromMinor(Number(live.amount)))}</Text>
               {!!live.message && <Text style={s.liveMessage}>{live.message}</Text>}
               {!!live.expiresAt && (
-                <Text style={s.expiry}>Expires {new Date(live.expiresAt).toLocaleDateString()}</Text>
+                <Text style={s.expiry}>Expires {shortDate(live.expiresAt)}</Text>
               )}
 
               <View style={s.actions}>
@@ -313,7 +314,7 @@ export default function NegotiateScreen() {
                 </Text>
                 {!!o.message && <Text style={s.historyMessage}>{o.message}</Text>}
                 <Text style={s.historyStatus}>
-                  {STATUS_LABEL[o.status]} · {new Date(o.createdAt).toLocaleDateString()}
+                  {STATUS_LABEL[o.status]} · {shortDate(o.createdAt)}
                 </Text>
               </View>
             </View>

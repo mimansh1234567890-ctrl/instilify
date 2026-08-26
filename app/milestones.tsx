@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -227,7 +228,7 @@ function MilestonesScreenContent() {
                       <Text style={[s.milestoneAmount, { color: cfg.color }]}>{money(rupees(milestone))}</Text>
                       <Text style={s.milestoneDate}>
                         {milestone.dueDate
-                          ? `Due ${new Date(milestone.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+                          ? `Due ${shortDate(milestone.dueDate)}`
                           : 'No due date'}
                       </Text>
                     </View>

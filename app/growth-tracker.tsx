@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 
@@ -60,7 +61,7 @@ const compact = (n: number) => {
 };
 
 const day = (iso?: string) =>
-  iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+  iso ? shortDate(iso) : '';
 
 /**
  * A sparkline drawn from the real series.

@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { fullDate } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { EmptyState } from '@/components/EmptyState';
@@ -144,7 +145,7 @@ function ReviewsScreenContent() {
                 <View style={{ alignItems: 'flex-end' }}>
                   <View style={s.starsRow}>{renderStars(review.rating)}</View>
                   <Text style={s.reviewDate}>
-                    {new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {fullDate(review.createdAt)}
                   </Text>
                 </View>
               </View>

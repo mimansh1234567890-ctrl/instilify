@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, DeliverableVersion } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 
 /**
  * Every version of the work, and what was said about each one.
@@ -95,7 +96,7 @@ export default function DeliverableHistoryScreen() {
                     <Text style={s.feedbackLabel}>What the brand said</Text>
                     <Text style={s.feedbackText}>{v.reviewComments}</Text>
                     {!!v.reviewedAt && (
-                      <Text style={s.feedbackDate}>{new Date(v.reviewedAt).toLocaleDateString()}</Text>
+                      <Text style={s.feedbackDate}>{shortDate(v.reviewedAt)}</Text>
                     )}
                   </View>
                 )}

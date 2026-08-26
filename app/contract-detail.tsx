@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
+import { fullDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, money } from '@/lib/money';
@@ -63,7 +64,7 @@ export default function ContractDetailScreen() {
   const myAcceptance = isBrand ? remote?.brandSignedAt : remote?.creatorSignedAt;
   const theirAcceptance = isBrand ? remote?.creatorSignedAt : remote?.brandSignedAt;
 
-  const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+  const day = (d?: string | null) => (d ? fullDate(d) : null);
 
   const contract = {
     id: remote?.id ?? '',

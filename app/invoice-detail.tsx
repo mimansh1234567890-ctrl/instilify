@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, shareText } from '@/lib/actions';
+import { fullDate } from '@/lib/dates';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -34,7 +35,7 @@ export default function InvoiceDetailScreen() {
   );
 
   const day = (d?: string | null) =>
-    d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+    d ? fullDate(d) : '—';
 
   const invoice = {
     number: remote?.number ?? '',

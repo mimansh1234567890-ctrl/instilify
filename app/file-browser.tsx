@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, UploadedFile } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { EmptyState } from '@/components/EmptyState';
 
 function FileBrowserScreenContent() {
@@ -114,7 +115,7 @@ function FileBrowserScreenContent() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.fileName} numberOfLines={1}>{f.name}</Text>
-                    <Text style={s.fileMeta}>{formatSize(f.size)} · {new Date(f.createdAt).toLocaleDateString()}</Text>
+                    <Text style={s.fileMeta}>{formatSize(f.size)} · {shortDate(f.createdAt)}</Text>
                   </View>
                 </View>
               );

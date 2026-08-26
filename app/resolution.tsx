@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { fullDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { fromMinor } from '@/lib/money';
 import {
@@ -230,9 +231,7 @@ function Timeline({ steps }: { steps: Step[] }) {
           <View style={s.stepBody}>
             <Text style={[s.stepLabel, step.state === 'pending' && s.stepPending]}>{step.label}</Text>
             {/* A date only where one genuinely exists. */}
-            {step.at ? <Text style={s.stepAt}>{new Date(step.at).toLocaleDateString('en-IN', {
-              day: 'numeric', month: 'short', year: 'numeric',
-            })}</Text> : null}
+            {step.at ? <Text style={s.stepAt}>{fullDate(step.at)}</Text> : null}
           </View>
         </View>
       ))}

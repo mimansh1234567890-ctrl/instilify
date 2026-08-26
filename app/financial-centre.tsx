@@ -16,6 +16,7 @@ import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { palette , spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { money, fromMinor } from '@/lib/money';
 
 /**
@@ -154,7 +155,7 @@ function CreatorView({ data, router }: { data: any; router: ReturnType<typeof us
               key={w.id}
               left={money(rupees(w.amount))}
               sub={w.failedReason || w.status}
-              right={new Date(w.requestedAt).toLocaleDateString()}
+              right={shortDate(w.requestedAt)}
               danger={w.status === 'FAILED'}
             />
           ))
@@ -242,7 +243,7 @@ function Transactions({ items }: { items: any[] }) {
           <Row
             key={t.id}
             left={t.description || t.type}
-            sub={`${t.status} · ${new Date(t.createdAt).toLocaleDateString()}`}
+            sub={`${t.status} · ${shortDate(t.createdAt)}`}
             right={money(rupees(t.amount))}
           />
         ))

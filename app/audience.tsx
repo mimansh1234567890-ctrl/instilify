@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { EmptyState } from '@/components/EmptyState';
 
 type SocialAccount = {
@@ -126,7 +127,7 @@ function AudienceScreenContent() {
               <Ionicons name="time-outline" size={14} color={palette.textGhost} />
               <Text style={s.syncText}>
                 Last synced: {connected[0]?.lastSyncedAt
-                  ? new Date(connected[0].lastSyncedAt).toLocaleDateString()
+                  ? shortDate(connected[0].lastSyncedAt)
                   : 'Never'}
               </Text>
             </View>

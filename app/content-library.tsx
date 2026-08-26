@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api, type UploadedFile } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -199,7 +200,7 @@ const typeIcons: Record<string, { icon: string; color: string }> = {
                   <View style={{ flex: 1 }}>
                     <Text style={s.listName} numberOfLines={1}>{file.name}</Text>
                     <Text style={s.listMeta}>
-                      {readableSize(file.size)} · {new Date(file.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      {readableSize(file.size)} · {shortDate(file.createdAt)}
                     </Text>
                   </View>
                 </PressableScale>

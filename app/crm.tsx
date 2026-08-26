@@ -12,6 +12,7 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
 import Toast from 'react-native-toast-message';
@@ -110,7 +111,7 @@ function ContactRow({ contact }: { contact: Contact }) {
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={s.contactTime}>
           {contact.lastContact
-            ? new Date(contact.lastContact).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+            ? shortDate(contact.lastContact)
             : 'Not yet'}
         </Text>
       </View>

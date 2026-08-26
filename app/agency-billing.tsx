@@ -7,6 +7,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { StatCard } from '@/components/Charts';
 import { api, ApiError, type AgencyBilling } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -107,7 +108,7 @@ function AgencyBillingContent() {
                 <View>
                   <Text style={s.invClient}>{other?.name ?? 'Unknown'}</Text>
                   <Text style={s.invId}>
-                    {inv.number} • {new Date(inv.createdAt).toLocaleDateString('en-IN')}
+                    {inv.number} • {shortDate(inv.createdAt)}
                   </Text>
                 </View>
               </View>

@@ -1,0 +1,74 @@
+import { shortDate, fullDate, monthYear, dateTime, relativeDay, isOverdue, NO_DATE } from '../dates';
+
+/**
+ * Dates, at the values an API actually sends.
+ *
+ * The bug this replaces: `new Date(d).toISOString().slice(0, 10)` on the
+ * invoice list. It printed "2026-09-16" in a product that writes "16 Sept"
+ * everywhere else, and `toISOString` converts to UTC — a due date at 00:30 IST
+ * is 19:00 the day before in UTC, so it showed the wrong day.
+ */
+describe('dates', () => {
+  it('says nothing when there is nothing', () => {
+    for (const empty of [null, undefined, '']) {
+      expect(shortDate(empty)).toBe(NO_DATE);
+      expect(fullDate(empty)).toBe(NO_DATE);
+      expect(monthYear(empty)).toBe(NO_DATE);
+      expect(dateTime(empty)).toBe(NO_DATE);
+      expect(relativeDay(empty)).toBe(NO_DATE);
+    }
+  });
+
+  it('says nothing for a value it cannot parse', () => {
+    // An API can send anything; a screen must not render "Invalid Date".
+    for (const junk of ['not a date', 'null', '0000-00-00']) {
+      expect(shortDate(junk)).toBe(NO_DATE);
+      expect(fullDate(junk)).toBe(NO_DATE);
+    }
+  });
+
+  it('formats the day the caller means, not the UTC one', () => {
+    /*
+     * Half past midnight, local time. `toISOString().slice(0, 10)` gives the
+     * previous day anywhere east of UTC — which is everywhere this product
+     * ships.
+     */
+    const justAfterMidnight = new Date(2026, 8, 16, 0, 30);
+    expect(shortDate(justAfterMidnight)).toContain('16');
+    expect(fullDate(justAfterMidnight)).toContain('16');
+    expect(fullDate(justAfterMidnight)).toContain('2026');
+    expect(justAfterMidnight.toISOString().slice(0, 10)).not.toContain('-16');
+  });
+
+  it('keeps the year out of a short date and in a full one', () => {
+    const d = new Date(2026, 8, 16, 12, 0);
+    expect(shortDate(d)).not.toContain('2026');
+    expect(fullDate(d)).toContain('2026');
+    expect(monthYear(d)).toContain('2026');
+  });
+
+  it('counts days by calendar, not by elapsed time', () => {
+    const now = new Date(2026, 8, 16, 9, 0);
+    // Late tonight is still today, even though it is 14 hours away.
+    expect(relativeDay(new Date(2026, 8, 16, 23, 0), now)).toBe('today');
+    expect(relativeDay(new Date(2026, 8, 17, 1, 0), now)).toBe('tomorrow');
+    expect(relativeDay(new Date(2026, 8, 15, 23, 0), now)).toBe('yesterday');
+    expect(relativeDay(new Date(2026, 8, 20, 0, 0), now)).toBe('in 4 days');
+    expect(relativeDay(new Date(2026, 8, 10, 0, 0), now)).toBe('6 days ago');
+  });
+
+  it('treats a due date as overdue only after its day has passed', () => {
+    const now = new Date(2026, 8, 16, 9, 0);
+    // Due today at 8am: the day is not over, so it is not overdue yet.
+    expect(isOverdue(new Date(2026, 8, 16, 8, 0), now)).toBe(false);
+    expect(isOverdue(new Date(2026, 8, 15, 23, 59), now)).toBe(true);
+    expect(isOverdue(null, now)).toBe(false);
+  });
+
+  it('puts a time on a date only when asked', () => {
+    const d = new Date(2026, 8, 16, 16, 30);
+    expect(dateTime(d)).toContain('16');
+    expect(dateTime(d)).toMatch(/\d{1,2}:\d{2}/);
+    expect(shortDate(d)).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+});

@@ -293,6 +293,15 @@ function ProofRow({
   );
 }
 
+/**
+ * Deliberately UTC, and deliberately not through lib/dates.
+ *
+ * A proof covers a period the server defined in UTC, and the page it links to
+ * is public — so the month on it must read the same for the creator who issued
+ * it and the brand opening the link from another timezone. Everywhere else,
+ * local is right; here it would make two people disagree about which month a
+ * payment belongs to.
+ */
 const monthLabel = (d: Date) =>
   d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 

@@ -8,6 +8,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LoadFailed } from '@/components/LoadFailed';
 import { EmptyState } from '@/components/EmptyState';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/dates';
 import { fromMinor, moneyShort } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -140,7 +141,7 @@ function DealTrackerScreenContent() {
                   pathname: '/modal',
                   params: {
                     title: deal.title,
-                    message: `${moneyShort(rupees(deal))} · ${stageLabels[stageOf(deal)] ?? stageOf(deal)}\n${deal.probability ?? 0}% likely to close${deal.closeDate ? `\nExpected ${new Date(deal.closeDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}`,
+                    message: `${moneyShort(rupees(deal))} · ${stageLabels[stageOf(deal)] ?? stageOf(deal)}\n${deal.probability ?? 0}% likely to close${deal.closeDate ? `\nExpected ${shortDate(deal.closeDate)}` : ''}`,
                     icon: 'trending-up',
                     accent: palette.primary,
                   },
@@ -170,7 +171,7 @@ function DealTrackerScreenContent() {
                 </View>
                 <Text style={s.dateText}>
                   {deal.closeDate
-                    ? `Est: ${new Date(deal.closeDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+                    ? `Est: ${shortDate(deal.closeDate)}`
                     : 'No close date'}
                 </Text>
               </View>
