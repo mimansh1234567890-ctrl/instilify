@@ -60,7 +60,13 @@ export default function ChatScreen() {
         ListHeaderComponent={
           // The "online now" strip is a snapshot of everyone, not of the search
           // results, so it stays hidden while filtering to avoid confusion.
-          search.trim() ? null : (
+          //
+          // And hidden when nobody is online. The header rendered regardless,
+          // so an account with no contacts got the word ONLINE followed by
+          // roughly 250px of nothing before the empty state — a section that
+          // announces itself and then has no content reads as a screen that
+          // failed to load.
+          search.trim() || online.length === 0 ? null : (
             <View style={s.onlineSection}>
               <Text style={s.onlineTitle}>ONLINE</Text>
               <View style={s.onlineRow}>
@@ -80,10 +86,26 @@ export default function ChatScreen() {
           )
         }
         ListEmptyComponent={
+          /* Two different situations were sharing one message. With an empty
+             search box this read "No conversations found / Nothing matches"
+             followed by a pair of empty quotes — a search result for a search
+             nobody had made. Nothing is wrong with a new account having no
+             messages yet, and it should not be reported as a failed lookup. */
           <View style={s.empty}>
             <Ionicons name="chatbubble-ellipses-outline" size={40} color={palette.textDisabled} />
-            <Text style={s.emptyTitle}>No conversations found</Text>
-            <Text style={s.emptySub}>Nothing matches “{search.trim()}”.</Text>
+            {search.trim() ? (
+              <>
+                <Text style={s.emptyTitle}>No conversations found</Text>
+                <Text style={s.emptySub}>Nothing matches “{search.trim()}”.</Text>
+              </>
+            ) : (
+              <>
+                <Text style={s.emptyTitle}>No messages yet</Text>
+                <Text style={s.emptySub}>
+                  Conversations start when you apply to a campaign or a brand invites you.
+                </Text>
+              </>
+            )}
           </View>
         }
         renderItem={({ item }) => (

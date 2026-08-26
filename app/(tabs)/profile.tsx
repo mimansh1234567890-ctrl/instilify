@@ -13,6 +13,8 @@ import { confirm } from '@/lib/confirm';
 import { useNotifications } from '@/lib/notifications';
 import { showToast } from '@/components/Toast';
 import { isBiometricAvailable, isBiometricEnabled, setBiometricEnabled, getBiometricType } from '@/lib/biometric';
+import { api, type Reputation } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -25,11 +27,48 @@ export default function ProfileScreen() {
     : String(n);
 
   const cp = user?.creatorProfile;
+
+  /**
+   * The score from the service that computes it, not the column that caches it.
+   *
+   * This read `cp.trustScore`, and reputation.service.ts is explicit that the
+   * profile columns "are a cache of this calculation and never the source of
+   * it". Measured against the demo creator: the endpoint returns 27 — one
+   * funded deal, none completed — and the profile column still held 50, its
+   * schema default, because nothing had called `refresh()` for that account.
+   * The screen was overstating by 23 points on the number a brand uses to
+   * decide whether to hire someone.
+   *
+   * The same service refuses to score an unproven creator at all: "an unproven
+   * creator is unrated, not average ... trustScore defaults to 50, which is a
+   * claim about someone who has never worked". Reading the column made that
+   * claim anyway, on every brand-new account. `rated: false` says so instead.
+   */
+  const { data: reputation } = useServerData(
+    () => api.myReputation() as Promise<Reputation>,
+    null as Reputation | null,
+  );
+
   const stats = cp
     ? [
-        { value: String(Math.round(cp.trustScore)), label: 'Trust', icon: 'shield-checkmark' as const, color: palette.mint },
-        { value: compact(cp.followers ?? 0), label: 'Reach', icon: 'eye' as const, color: palette.brand },
-        { value: `${(cp.engagement ?? 0).toFixed(1)}%`, label: 'Engage', icon: 'heart' as const, color: palette.brandStrong },
+        /* One colour across the three, and the numbers carry the weight. Trust
+           was mint, which in this app reads as "good". Reach was orange and
+           engagement was red, and a red heart above "0.0%" reads as a warning
+           about a creator who simply has not connected an account yet. */
+        {
+          value:
+            reputation == null ? '—'
+            : reputation.rated && reputation.score != null ? String(Math.round(reputation.score))
+            : 'Unrated',
+          /* A word, not a number, so it is not set in the 22px figure face the
+             other two use — at that size "Unrated" is wider than the tile. */
+          word: !(reputation?.rated && reputation.score != null),
+          label: 'Trust',
+          icon: 'shield-checkmark' as const,
+        },
+        { value: compact(cp.followers ?? 0), label: 'Reach', icon: 'eye' as const },
+        /* "ENGAGE" was not a word for the thing being measured. */
+        { value: `${(cp.engagement ?? 0).toFixed(1)}%`, label: 'Engagement', icon: 'heart' as const },
       ]
     : null;
   const { unreadCount } = useNotifications();
@@ -104,26 +143,22 @@ export default function ProfileScreen() {
     {
       icon: 'notifications-outline' as const,
       label: 'Notifications',
-      accent: palette.brand,
       badge: unreadCount,
       onPress: () => router.push('/notifications'),
     },
     {
       icon: 'shield-checkmark-outline' as const,
       label: 'Privacy & Security',
-      accent: palette.primaryLight,
       onPress: () => router.push('/security-settings'),
     },
     {
       icon: 'card-outline' as const,
       label: 'Payment Methods',
-      accent: palette.brandStrong,
       onPress: () => router.push('/payment-methods'),
     },
     {
       icon: 'link-outline' as const,
       label: 'Connected Accounts',
-      accent: palette.brand,
       onPress: () => router.push('/connect-socials'),
     },
     {
@@ -139,7 +174,6 @@ export default function ProfileScreen() {
        */
       icon: 'shield-checkmark-outline' as const,
       label: 'Your Record',
-      accent: palette.primaryLight,
       onPress: () => router.push('/proof'),
     },
     {
@@ -147,67 +181,56 @@ export default function ProfileScreen() {
       // a creator exactly what moves it.
       icon: 'trending-up-outline' as const,
       label: 'Creator Score',
-      accent: palette.mint,
       onPress: () => router.push('/creator-score'),
     },
     {
       icon: 'wallet-outline' as const,
       label: 'Financial Centre',
-      accent: palette.cyan,
       onPress: () => router.push('/financial-centre'),
     },
     {
       icon: 'bookmark-outline' as const,
       label: 'Saved Creators',
-      accent: palette.pink,
       onPress: () => router.push('/saved-creators'),
     },
     {
       icon: 'newspaper-outline' as const,
       label: 'Media Kit',
-      accent: palette.indigo,
       onPress: () => router.push('/media-kit'),
     },
     {
       icon: 'folder-outline' as const,
       label: 'Documents & Tax',
-      accent: palette.amber,
       onPress: () => router.push('/documents'),
     },
     {
       icon: 'calendar-outline' as const,
       label: 'Calendar',
-      accent: palette.danger,
       onPress: () => router.push('/calendar'),
     },
     {
       icon: 'stats-chart-outline' as const,
       label: 'Reports',
-      accent: palette.blue,
       onPress: () => router.push('/reports'),
     },
     {
       icon: 'gift-outline' as const,
       label: 'Rewards & Referrals',
-      accent: palette.mint,
       onPress: () => router.push('/referral'),
     },
     {
       icon: 'settings-outline' as const,
       label: 'Settings',
-      accent: palette.textDim,
       onPress: () => router.push('/settings'),
     },
     {
       icon: 'help-circle-outline' as const,
       label: 'Help & Support',
-      accent: palette.primaryLight,
       onPress: () => router.push('/support'),
     },
     {
       icon: 'document-text-outline' as const,
       label: 'Terms & Policies',
-      accent: palette.textFaint,
       onPress: () => sheet('Terms & Policies', 'Our terms of service and privacy policy will be published before public launch.', 'document-text', palette.textFaint),
     },
   ];
@@ -242,8 +265,10 @@ export default function ProfileScreen() {
           <View style={s.statsRow}>
             {stats.map((stat) => (
               <View key={stat.label} style={s.statCard}>
-                <Ionicons name={stat.icon} size={16} color={stat.color} style={{ marginBottom: 6 }} />
-                <Text style={s.statValue}>{stat.value}</Text>
+                <Ionicons name={stat.icon} size={16} color={palette.textDim} style={{ marginBottom: 6 }} />
+                <Text style={[s.statValue, 'word' in stat && stat.word && s.statValueWord]}>
+                  {stat.value}
+                </Text>
                 <Text style={s.statLabel}>{stat.label}</Text>
               </View>
             ))}
@@ -265,8 +290,16 @@ export default function ProfileScreen() {
       <View style={s.menuCard}>
         {menu.map((item) => (
           <PressableScale key={item.label} style={s.menuItem} onPress={item.onPress}>
-            <View style={[s.menuIcon, { backgroundColor: alpha(item.accent, 0.09) }]}>
-              <Ionicons name={item.icon} size={20} color={item.accent} />
+            {/* One treatment for the whole list. Sixteen rows carried sixteen
+                accents — mint, cyan, pink, indigo, amber, blue, two greys and
+                a red on "Payment Methods", which in every other part of this
+                app means something has gone wrong. A settings list is
+                navigation: nothing in it is more urgent than the rest, and
+                colouring it like a legend implies a meaning that is not there.
+                The one thing that does carry a signal, the unread badge, keeps
+                its orange. */}
+            <View style={s.menuIcon}>
+              <Ionicons name={item.icon} size={20} color={palette.textDim} />
             </View>
             <Text style={s.menuLabel}>{item.label}</Text>
             {!!item.badge && item.badge > 0 && (
@@ -351,6 +384,7 @@ const s = StyleSheet.create({
     borderColor: palette.border,
   },
   statValue: { color: palette.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  statValueWord: { fontSize: 14, fontWeight: '700', color: palette.textDim, letterSpacing: 0 },
   statLabel: { color: palette.textFaint, fontSize: 10, fontWeight: '700', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.8 },
 
   editBtn: {
@@ -380,7 +414,12 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: palette.borderSoft,
   },
-  menuIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  menuIcon: {
+    width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    marginRight: 14,
+    // The tint came from each row's own accent; one neutral fill now.
+    backgroundColor: palette.fill,
+  },
   menuLabel: { color: palette.textMuted, fontSize: 15, fontWeight: '500', flex: 1 },
   menuBadge: {
     backgroundColor: palette.primary,
