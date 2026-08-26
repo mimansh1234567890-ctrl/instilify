@@ -87,10 +87,16 @@ function ContractCard({ contract }: { contract: Contract }) {
           <Ionicons name="cash-outline" size={14} color={palette.textDim} />
           <Text style={s.cardStatText}>{money(contract.amount)}</Text>
         </View>
-        <View style={s.cardStat}>
-          <Ionicons name="calendar-outline" size={14} color={palette.textDim} />
-          <Text style={s.cardStatText}>{contract.startDate} → {contract.endDate}</Text>
-        </View>
+        {/* A contract with no dates rendered as a calendar icon and a bare
+            arrow with nothing on either side of it. */}
+        {(!!contract.startDate || !!contract.endDate) && (
+          <View style={s.cardStat}>
+            <Ionicons name="calendar-outline" size={14} color={palette.textDim} />
+            <Text style={s.cardStatText}>
+              {[contract.startDate, contract.endDate].filter(Boolean).join(' → ')}
+            </Text>
+          </View>
+        )}
       </View>
     </PressableScale>
   );

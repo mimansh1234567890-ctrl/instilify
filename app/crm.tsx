@@ -12,17 +12,26 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
+import { fromMinor } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 
 type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
 
+/**
+ * A CRM contact, as `/crm/contacts` returns it.
+ *
+ * `handle` and `value` were normalised from `c.handle ?? c.username` and
+ * `c.value ?? c.dealValue`, and the endpoint sends none of those four — so the
+ * handle line rendered as a bare "·" and the pipeline read ₹0 however many
+ * deals were open. Value belongs to a deal; it is summed from `/crm/deals`.
+ */
 type Contact = {
   id: string;
   name: string;
-  handle: string;
+  title: string;
   company: string;
   stage: Stage;
-  value: number;
   lastContact: string;
   tags: string[];
 };
@@ -38,7 +47,7 @@ const stageConfig: Record<Stage, { label: string; color: string; icon: string }>
   LOST: { label: 'Lost', color: palette.danger, icon: 'close-circle-outline' },
 };
 
-function Pipeline({ contacts }: { contacts: Contact[] }) {
+function Pipeline({ contacts, valueByStage }: { contacts: Contact[]; valueByStage: Record<string, number> }) {
   const stages: Stage[] = ['LEAD', 'CONTACTED', 'NEGOTIATION', 'CONTRACTED', 'COMPLETED'];
   return (
     <ScrollView
@@ -49,7 +58,8 @@ function Pipeline({ contacts }: { contacts: Contact[] }) {
       {stages.map(stage => {
         const config = stageConfig[stage];
         const count = contacts.filter(c => c.stage === stage).length;
-        const value = contacts.filter(c => c.stage === stage).reduce((sum, c) => sum + c.value, 0);
+        /* Deals carry the money, not contacts. */
+        const value = valueByStage[stage] ?? 0;
         return (
           <View key={stage} style={s.pipeCard}>
             <View style={[s.pipeIndicator, { backgroundColor: config.color }]} />
@@ -83,7 +93,9 @@ function ContactRow({ contact }: { contact: Contact }) {
             <Text style={[s.stageBadgeText, { color: stage.color }]}>{stage.label}</Text>
           </View>
         </View>
-        <Text style={s.contactHandle}>{contact.handle} · {contact.company}</Text>
+        {!!(contact.title || contact.company) && (
+          <Text style={s.contactHandle}>{[contact.title, contact.company].filter(Boolean).join(' · ')}</Text>
+        )}
         <View style={s.tagRow}>
           {contact.tags.map(tag => (
             <View key={tag} style={s.tag}>
@@ -93,10 +105,14 @@ function ContactRow({ contact }: { contact: Contact }) {
         </View>
       </View>
 
-      {/* Value */}
+      {/* Was `money(contact.value)`, which was always ₹0: a contact has no
+          value on this endpoint. What it has is when it was last spoken to. */}
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={s.contactValue}>{money(contact.value)}</Text>
-        <Text style={s.contactTime}>{contact.lastContact}</Text>
+        <Text style={s.contactTime}>
+          {contact.lastContact
+            ? new Date(contact.lastContact).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+            : 'Not yet'}
+        </Text>
       </View>
     </PressableScale>
   );
@@ -108,6 +124,34 @@ function CRMScreenContent() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
 
+  /* Above the `if (loading) return` below, because hooks run in order and a
+     hook after an early return is only called on some renders. React counts
+     them and throws "Rendered more hooks than during the previous render",
+     the error boundary catches it, and the router sends the screen home —
+     which reads as a routing problem rather than a hook problem. */
+  /* `/crm/deals` is where value lives, in BigInt paise, with its own stage
+     vocabulary. Summing contacts gave ₹0 in pipeline however many deals were
+     open — a headline figure that could not move. */
+  const { data: dealPage } = useServerData(
+    () => api.getDeals() as Promise<{ deals: any[] }>,
+    { deals: [] },
+  );
+  const openDeals = (dealPage?.deals ?? []).filter(
+    (d: any) => !['won', 'lost'].includes(String(d?.stage ?? '').toLowerCase()),
+  );
+  const totalPipeline = openDeals.reduce((sum: number, d: any) => sum + fromMinor(Number(d?.value ?? 0)), 0);
+
+  /* Deal stages are prospect/proposal/negotiation/won/lost; contact stages are
+     LEAD/CONTACTED/NEGOTIATION/CONTRACTED/COMPLETED/LOST. Only negotiation
+     names the same moment in both, so that is the only one mapped. */
+  const valueByStage: Record<string, number> = {};
+  for (const d of openDeals) {
+    if (String(d?.stage ?? '').toLowerCase() === 'negotiation') {
+      valueByStage.NEGOTIATION = (valueByStage.NEGOTIATION ?? 0) + fromMinor(Number(d?.value ?? 0));
+    }
+  }
+
+
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
@@ -118,11 +162,10 @@ function CRMScreenContent() {
           setContacts(list.map((c: any) => ({
             id: c.id ?? c._id ?? String(Math.random()),
             name: c.name ?? c.fullName ?? 'Unknown',
-            handle: c.handle ?? c.username ?? '',
-            company: c.company ?? c.organization ?? '',
-            stage: c.stage ?? 'LEAD',
-            value: c.value ?? c.dealValue ?? 0,
-            lastContact: c.lastContact ?? c.updatedAt ?? '',
+            title: c.title ?? '',
+            company: c.company ?? '',
+            stage: (c.stage ?? 'LEAD') as Stage,
+            lastContact: c.lastContacted ?? c.updatedAt ?? '',
             tags: c.tags ?? [],
           })));
         } catch (e: any) {
@@ -153,11 +196,9 @@ function CRMScreenContent() {
   }
 
   const filtered = contacts.filter(c =>
-    !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.handle.toLowerCase().includes(search.toLowerCase())
+    !search || c.name.toLowerCase().includes(search.toLowerCase()) || c.company.toLowerCase().includes(search.toLowerCase())
   );
 
-  const totalPipeline = contacts.filter(c => !['COMPLETED', 'LOST'].includes(c.stage))
-    .reduce((sum, c) => sum + c.value, 0);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -181,7 +222,7 @@ function CRMScreenContent() {
       </View>
 
       {/* Pipeline View */}
-      <Pipeline contacts={contacts} />
+      <Pipeline contacts={contacts} valueByStage={valueByStage} />
 
       {/* Search */}
       <View style={s.searchWrap}>
@@ -283,7 +324,6 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.primary, 0.08), borderRadius: radius.sm,
   },
   tagText: { fontSize: 9, color: palette.primaryLight, fontWeight: '600' },
-  contactValue: { fontSize: 13, fontWeight: '700', color: palette.mint },
   contactTime: { fontSize: 10, color: palette.textGhost, marginTop: 2 },
   empty: { alignItems: 'center', marginTop: 60 },
   emptyText: { fontSize: 14, color: palette.textGhost, marginTop: spacing.md },

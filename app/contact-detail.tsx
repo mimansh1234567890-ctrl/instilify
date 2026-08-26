@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { Linking } from 'react-native';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -53,25 +54,66 @@ function ContactDetailScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Profile Card */}
         <View style={s.profileCard}>
-          <View style={s.avatarLg}><Text style={s.avatarText}>{contact.avatar}</Text></View>
-          <Text style={s.contactName}>{contact.name}</Text>
-          <Text style={s.contactRole}>{contact.role} · {contact.company}</Text>
-          <View style={s.ratingRow}>
-            {[1,2,3,4,5].map(i => (<Ionicons key={i} name={i <= Math.floor(contact.rating) ? 'star' : 'star-half'} size={14} color={palette.amber} />))}
-            <Text style={s.ratingText}>{contact.rating}</Text>
+          {/**
+            * `/crm/contacts/:id` returns name, email, phone, company, title,
+            * stage, tags, notes and lastContacted. It has never returned
+            * `avatar`, `role`, `rating`, `totalDeals` or `totalRevenue`.
+            *
+            * The avatar rendered as a bare disc, the line under the name
+            * opened with a stray "·" where the missing role would have been,
+            * and the star row — driven by `Math.floor(undefined)` — drew four
+            * and a half amber stars for a contact nobody has ever rated. A CRM
+            * contact is someone's phone number, not a reviewed party.
+            */}
+          <View style={s.avatarLg}>
+            <Text style={s.avatarText}>
+              {(contact.name ?? '?').trim().split(/\s+/).slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()}
+            </Text>
           </View>
+          <Text style={s.contactName}>{contact.name}</Text>
+          {!!(contact.title || contact.company) && (
+            <Text style={s.contactRole}>
+              {[contact.title, contact.company].filter(Boolean).join(' · ')}
+            </Text>
+          )}
           <View style={s.quickActions}>
-            <PressableScale onPress={() => showToast('info', 'Contact', 'Contact editing coming in the next update.')} style={s.quickAction}><Ionicons name="chatbubble" size={16} color={palette.primary} /><Text style={s.quickActionText}>Message</Text></PressableScale>
-            <PressableScale onPress={() => showToast('info', 'Contact', 'Contact editing coming in the next update.')} style={s.quickAction}><Ionicons name="call" size={16} color={palette.mint} /><Text style={s.quickActionText}>Call</Text></PressableScale>
-            <PressableScale onPress={() => showToast('info', 'Contact', 'Contact editing coming in the next update.')} style={s.quickAction}><Ionicons name="mail" size={16} color={palette.amber} /><Text style={s.quickActionText}>Email</Text></PressableScale>
+            {/* Message was an in-app chat with someone who is not a user here. Call
+                and email are a phone number and an address the OS can take. */}
+            {!!contact.phone && (
+              <PressableScale onPress={() => Linking.openURL(`tel:${contact.phone}`)} style={s.quickAction}>
+                <Ionicons name="call" size={16} color={palette.brand} /><Text style={s.quickActionText}>Call</Text>
+              </PressableScale>
+            )}
+            {!!contact.email && (
+              <PressableScale onPress={() => Linking.openURL(`mailto:${contact.email}`)} style={s.quickAction}>
+                <Ionicons name="mail" size={16} color={palette.brand} /><Text style={s.quickActionText}>Email</Text>
+              </PressableScale>
+            )}
           </View>
         </View>
 
         {/* Stats */}
+        {/* Three tiles labelled DEALS, REVENUE and RATING over three empty
+            values, because none of those fields exist. What a contact does
+            carry is where it came from, what stage it is at, and when it was
+            last spoken to. */}
         <View style={s.statsRow}>
-          <View style={s.statCard}><Text style={s.statValue}>{contact.totalDeals}</Text><Text style={s.statLabel}>Deals</Text></View>
-          <View style={s.statCard}><Text style={[s.statValue, { color: palette.mint }]}>{contact.totalRevenue}</Text><Text style={s.statLabel}>Revenue</Text></View>
-          <View style={s.statCard}><Text style={[s.statValue, { color: palette.amber }]}>{contact.rating}</Text><Text style={s.statLabel}>Rating</Text></View>
+          <View style={s.statCard}>
+            <Text style={s.statValue}>{contact.stage ?? 'LEAD'}</Text>
+            <Text style={s.statLabel}>Stage</Text>
+          </View>
+          <View style={s.statCard}>
+            <Text style={[s.statValue, { color: palette.textMuted }]}>{contact.source ?? 'manual'}</Text>
+            <Text style={s.statLabel}>Source</Text>
+          </View>
+          <View style={s.statCard}>
+            <Text style={[s.statValue, { color: palette.textMuted }]}>
+              {contact.lastContacted
+                ? new Date(contact.lastContacted).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                : 'Never'}
+            </Text>
+            <Text style={s.statLabel}>Last contact</Text>
+          </View>
         </View>
 
         {/* Tags */}
