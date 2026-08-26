@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Appear, PressableScale } from '@/components/motion';
+import { Toggle } from '@/components/Toggle';
 import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { DEFAULT_BIO, useAuth } from '@/lib/auth';
@@ -318,23 +319,22 @@ export default function ProfileScreen() {
             <Ionicons name="contrast-outline" size={20} color={palette.textFaint} />
           </View>
           <Text style={s.menuLabel}>Reduce motion</Text>
-          <Switch
+          <Toggle
             value={reducedMotion}
             onValueChange={(v) => { setReducedMotion(v); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-            trackColor={{ false: palette.surfaceHigh, true: alpha(palette.primary, 0.6) }}
-            thumbColor={reducedMotion ? palette.primary : '#f4f4f5'}
-            ios_backgroundColor={palette.surfaceHigh}
           />
         </View>
 
         {/* Biometric Toggle */}
         {!!biometricType && (
           <View style={[s.menuItem, { borderBottomWidth: 0 }]}>
-            <View style={[s.menuIcon, { backgroundColor: alpha(palette.mint, 0.09) }]}>
-              <Ionicons name={biometricType === 'face' ? 'scan-outline' : 'finger-print-outline'} size={20} color={palette.mint} />
+            {/* Mint means money you can spend in this app; a fingerprint is
+                not that. The rest of this list went neutral earlier. */}
+            <View style={s.menuIcon}>
+              <Ionicons name={biometricType === 'face' ? 'scan-outline' : 'finger-print-outline'} size={20} color={palette.textDim} />
             </View>
             <Text style={s.menuLabel}>{biometricType === 'face' ? 'Face ID' : 'Touch ID'}</Text>
-            <Switch
+            <Toggle
               value={biometricOn}
               onValueChange={async (v) => {
                 await setBiometricEnabled(v);
@@ -342,9 +342,6 @@ export default function ProfileScreen() {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 showToast(v ? 'success' : 'info', v ? `${biometricType === 'face' ? 'Face ID' : 'Touch ID'} enabled` : 'Biometric disabled');
               }}
-              trackColor={{ false: palette.surfaceHigh, true: alpha(palette.mint, 0.6) }}
-              thumbColor={biometricOn ? palette.mint : '#f4f4f5'}
-              ios_backgroundColor={palette.surfaceHigh}
             />
           </View>
         )}

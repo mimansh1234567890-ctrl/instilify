@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
+import { Toggle } from '@/components/Toggle';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, type PrivacySettings } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
@@ -165,13 +166,7 @@ export default function PrivacySettingsScreen() {
         <Text style={s.settingTitle}>{title}</Text>
         <Text style={s.settingDesc}>{desc}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={onToggle}
-        disabled={busy}
-        trackColor={{ false: palette.surfaceHigh, true: palette.primary }}
-        thumbColor="#fff"
-      />
+      <Toggle value={value} onValueChange={onToggle} disabled={busy} />
     </View>
   );
 

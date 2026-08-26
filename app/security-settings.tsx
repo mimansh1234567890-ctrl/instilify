@@ -6,6 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
+import { Toggle } from '@/components/Toggle';
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api, type StepUpAction, type TwoFactorStatus } from '@/lib/api';
@@ -202,12 +203,7 @@ export default function SecuritySettingsScreen() {
                 <Text style={s.rowTitle}>{biometricLabel}</Text>
                 <Text style={s.rowDesc}>Unlock the app without typing your password.</Text>
               </View>
-              <Switch
-                value={biometric}
-                onValueChange={toggleBiometric}
-                trackColor={{ false: palette.fill, true: alpha(palette.primary, 0.5) }}
-                thumbColor={biometric ? palette.primary : palette.textGhost}
-              />
+              <Toggle value={biometric} onValueChange={toggleBiometric} />
             </View>
           ) : (
             <Text style={s.empty}>This device does not support biometric unlock.</Text>

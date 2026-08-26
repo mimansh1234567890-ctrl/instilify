@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { Toggle } from '@/components/Toggle';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
@@ -34,11 +35,16 @@ function SettingRow({ item, onToggle }: { item: SettingItem; onToggle?: (v: bool
       onPress={item.type !== 'toggle' ? item.onPress : undefined}
       style={s.settingRow}
     >
+      {/* Neutral, like the profile menu.
+          Every row here was orange — eight of them, so orange marked nothing.
+          The two navigation lists in this app now match: a settings list is
+          somewhere you go, not something being recommended, and the only rows
+          that carry a colour are the ones that carry a warning. */}
       <View style={[s.settingIcon, item.type === 'danger' && { backgroundColor: alpha(palette.danger, 0.12) }]}>
         <Ionicons
           name={item.icon as any}
           size={18}
-          color={item.type === 'danger' ? palette.danger : palette.primary}
+          color={item.type === 'danger' ? palette.danger : palette.textDim}
         />
       </View>
       <View style={{ flex: 1 }}>
@@ -48,12 +54,7 @@ function SettingRow({ item, onToggle }: { item: SettingItem; onToggle?: (v: bool
         {item.sublabel ? <Text style={s.settingSub}>{item.sublabel}</Text> : null}
       </View>
       {item.type === 'toggle' ? (
-        <Switch
-          value={item.value}
-          onValueChange={onToggle}
-          trackColor={{ false: palette.surfaceHigh, true: alpha(palette.primary, 0.4) }}
-          thumbColor={item.value ? palette.primary : palette.textDim}
-        />
+        <Toggle value={!!item.value} onValueChange={onToggle} />
       ) : item.type === 'link' ? (
         <Ionicons name="chevron-forward" size={18} color={palette.textGhost} />
       ) : null}
@@ -278,7 +279,7 @@ const s = StyleSheet.create({
   },
   settingIcon: {
     width: 32, height: 32, borderRadius: radius.sm,
-    backgroundColor: alpha(palette.primary, 0.1),
+    backgroundColor: palette.fill,
     alignItems: 'center', justifyContent: 'center',
   },
   settingLabel: { fontSize: 14, fontWeight: '600', color: palette.text },
