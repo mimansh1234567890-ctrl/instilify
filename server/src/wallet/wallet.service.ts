@@ -77,6 +77,34 @@ export class WalletService {
       _sum: { amount: true, releasedAmount: true },
     });
 
+    /**
+     * The same question asked from the creator's side of the deal.
+     *
+     * `escrowTotal` above filters on `brandId`, so for a creator it is always
+     * zero — and both the home hero and the wallet screen rendered it as
+     * "in escrow" regardless of which role was signed in. Measured against the
+     * demo account: a FUNDED escrow of 150,000 with nothing released showed
+     * the brand 150,000 and the creator 0. Escrow's whole promise to a creator
+     * is that they can see the money is already held, and the product told
+     * them there was none.
+     *
+     * Summed on `creatorAmount`, not `amount`. The brand has committed the
+     * gross; what is held *for the creator* is the gross less the platform fee,
+     * which is the figure they will actually be paid. `releasedAmount` is
+     * documented on the model as a portion of `creatorAmount`, so the two
+     * subtract cleanly.
+     *
+     * Read-only: this adds an aggregate and no write, and leaves the brand-side
+     * figure, the fee maths and every release path exactly as they were.
+     */
+    const heldForCreator = await this.prisma.escrow.aggregate({
+      where: {
+        creatorId: userId,
+        status: { in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE] },
+      },
+      _sum: { creatorAmount: true, releasedAmount: true },
+    });
+
     // The ledger is the authority: it is derived from immutable entries, so a
     // missed write shows up as a mismatch rather than as a wrong number nobody
     // can explain. wallet.balance is still maintained as a cache, and both are
@@ -99,6 +127,15 @@ export class WalletService {
        * Held is the funded amount less what has actually been paid out.
        */
       escrow: (escrowTotal._sum.amount ?? 0n) - (escrowTotal._sum.releasedAmount ?? 0n),
+      /**
+       * What is held *for* the caller, as a creator — money a brand has funded
+       * against their work and not yet released. Zero for a brand, exactly as
+       * `escrow` is zero for a creator: the two fields are the same question
+       * asked from opposite ends of a deal, and a screen picks by role.
+       */
+      heldForYou:
+        (heldForCreator._sum.creatorAmount ?? 0n) -
+        (heldForCreator._sum.releasedAmount ?? 0n),
       totalEarned: wallet.totalEarned,
       totalWithdrawn: wallet.totalWithdrawn,
     };

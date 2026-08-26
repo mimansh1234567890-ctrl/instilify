@@ -749,6 +749,63 @@ describe('money integrity detector (e2e)', () => {
    *
    * These tests make it wrong on purpose and prove all three properties.
    */
+  describe('what each side is told is being held', () => {
+    /**
+     * The creator was told nothing was held for them, ever.
+     *
+     * `getBalance` aggregated escrows on `brandId` alone, and the home hero
+     * and wallet screen rendered that figure as "in escrow" for whoever was
+     * signed in. So a creator with a fully funded deal saw a zero — the exact
+     * fact escrow exists to prove to them, reported as its opposite.
+     *
+     * Both directions are asserted here. A fix that made the creator's number
+     * right by widening the brand's filter would show a brand money it has
+     * not committed, so neither number is safe to check on its own.
+     */
+    it('tells the brand what it committed and the creator what is theirs', async () => {
+      const deal = await fundedDeal('held-both-sides');
+
+      const brandView = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
+      // The gross: the brand has parted with the fee as well as the fee-less
+      // amount, and both are out of its hands.
+      expect(BigInt(brandView.body.escrow)).toBe(600_000n);
+      expect(BigInt(brandView.body.heldForYou)).toBe(0n);
+
+      const creatorView = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      // Net of the platform fee: what they will actually be paid, not what the
+      // brand spent. Showing the gross here would overstate their earnings by
+      // the fee on every screen that reads it.
+      expect(BigInt(creatorView.body.heldForYou)).toBe(570_000n);
+      expect(BigInt(creatorView.body.escrow)).toBe(0n);
+    });
+
+    it('draws both figures down as milestones are paid', async () => {
+      const deal = await fundedDeal('held-partial');
+      await releaseOne(deal);
+
+      const brandView = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
+      expect(BigInt(brandView.body.escrow)).toBe(600_000n - 285_000n);
+
+      const creatorView = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      expect(BigInt(creatorView.body.heldForYou)).toBe(570_000n - 285_000n);
+      // Released money is no longer held — it is spendable, and has to appear
+      // in exactly one of the two places.
+      expect(BigInt(creatorView.body.available)).toBe(285_000n);
+    });
+
+    it('holds nothing once the escrow is emptied', async () => {
+      const deal = await fundedDeal('held-emptied');
+      await releaseFully(deal);
+
+      const creatorView = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      expect(BigInt(creatorView.body.heldForYou)).toBe(0n);
+      expect(BigInt(creatorView.body.available)).toBe(570_000n);
+
+      const brandView = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
+      expect(BigInt(brandView.body.escrow)).toBe(0n);
+    });
+  });
+
   describe('when the wallet cache is wrong', () => {
     async function driftedCreator(suffix: string, cached: bigint) {
       const deal = await fundedDeal(suffix);

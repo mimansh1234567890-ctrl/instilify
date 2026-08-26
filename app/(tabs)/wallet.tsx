@@ -11,6 +11,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
+import { useRole } from '@/lib/useRole';
 import { fromMinor, money, moneyShort } from '@/lib/money';
 
 type Range = 'This month' | 'Last month' | 'All time';
@@ -75,13 +76,14 @@ function bucketFor(iso?: string): Range {
 
 export default function WalletScreen() {
   const router = useRouter();
+  const { canRunCampaigns } = useRole();
   const [range, setRange] = useState<Range>('This month');
 
   // Real balance when the API is up; the seed figures otherwise, labelled so
   // demo numbers are never mistaken for a real wallet.
   const { data: balance, source } = useServerData(
-    () => api.getBalance() as Promise<{ available: number; pending: number; escrow: number }>,
-    { available: 4582000, pending: 1250000, escrow: 2800000 } // paise, matching the API
+    () => api.getBalance() as Promise<{ available: number; pending: number; escrow: number; heldForYou: number }>,
+    { available: 4582000, pending: 1250000, escrow: 2800000, heldForYou: 2660000 } // paise, matching the API
   );
 
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -164,8 +166,13 @@ export default function WalletScreen() {
             <View style={s.balStat}>
               <View style={[s.balDot, { backgroundColor: palette.primary }]} />
               <View>
-                <Text style={s.balStatLabel}>Escrow</Text>
-                <Text style={s.balStatValue}>{money(fromMinor(balance.escrow))}</Text>
+                {/* `escrow` is brand-scoped in the API; a creator's held money
+                    is `heldForYou`, net of the platform fee. Reading the first
+                    for both roles showed creators ₹0 no matter what was held. */}
+                <Text style={s.balStatLabel}>{canRunCampaigns ? 'Escrow' : 'Held for you'}</Text>
+                <Text style={s.balStatValue}>
+                  {money(fromMinor(canRunCampaigns ? balance.escrow : balance.heldForYou))}
+                </Text>
               </View>
             </View>
           </View>

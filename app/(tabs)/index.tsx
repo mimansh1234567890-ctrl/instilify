@@ -64,11 +64,16 @@ export default function HomeScreen() {
   // Zero is the honest starting point for an account with no history — better
   // than showing someone else's numbers until the request lands.
   const { data: balance } = useServerData(
-    () => api.getBalance() as Promise<{ available: number; escrow: number; totalEarned: number }>,
-    { available: 0, escrow: 0, totalEarned: 0 }
+    () => api.getBalance() as Promise<{ available: number; escrow: number; heldForYou: number; totalEarned: number }>,
+    { available: 0, escrow: 0, heldForYou: 0, totalEarned: 0 }
   );
   const available = fromMinor(Number(balance?.available ?? 0));
-  const inEscrow = fromMinor(Number(balance?.escrow ?? 0));
+  /* Escrow has two sides and the payload carries both: `escrow` is the gross a
+     brand has committed, `heldForYou` is what is being held for a creator, net
+     of the platform fee. This read `escrow` for everyone, and that aggregate
+     filters on brandId — so every creator was shown a permanent ₹0 for the one
+     number escrow exists to prove to them. */
+  const inEscrow = fromMinor(Number((canRunCampaigns ? balance?.escrow : balance?.heldForYou) ?? 0));
   const totalEarned = fromMinor(Number(balance?.totalEarned ?? 0));
 
   /* The campaigns tab already splits this by role — a brand's campaigns are
@@ -277,7 +282,12 @@ export default function HomeScreen() {
                 </View>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
-                  <Text style={s.heroStatText}>{moneyShort(inEscrow)} in escrow</Text>
+                  {/* A brand's money is "in escrow" — out of their hands. A
+                      creator's is "held for you" — on its way to them. Same
+                      account, opposite meanings. */}
+                  <Text style={s.heroStatText}>
+                    {moneyShort(inEscrow)} {canRunCampaigns ? 'in escrow' : 'held for you'}
+                  </Text>
                 </View>
               </View>
             </GlassCard>
