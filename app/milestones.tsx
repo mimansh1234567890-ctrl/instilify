@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
@@ -17,24 +18,52 @@ import { EmptyState } from '@/components/EmptyState';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * A row from `/milestones/mine`.
+ *
+ * The old shape typed `status` as a vocabulary the schema does not have and
+ * `amount` as a string that was then parsed as rupees; `deliverables` is not
+ * on the model at all. `escrow` is the useful addition the endpoint makes:
+ * whether the money behind this work is actually held, named rather than
+ * inferred, so no screen can decide that PENDING_PAYMENT means funded.
+ */
 type Milestone = {
   id: string;
   title: string;
-  description: string;
-  status: 'completed' | 'active' | 'upcoming' | 'overdue';
-  dueDate: string;
-  amount: string;
-  deliverables: string[];
+  description?: string;
+  status: string;
+  dueDate?: string | null;
+  /** Paise. */
+  amount: string | number;
+  submittedAt?: string | null;
+  campaign?: { id: string; title?: string | null; brand?: { id: string; name?: string | null } | null } | null;
+  escrow?: { status: string; funded: boolean; yours: string | number; released: string | number } | null;
 };
 
 
 
+/**
+ * `MilestoneStatus`, as the schema defines it.
+ *
+ * This screen used completed / active / upcoming / overdue. None of those are
+ * in the enum — it is PENDING, IN_PROGRESS, SUBMITTED, REVISION_REQUESTED,
+ * APPROVED, PAID — so every row fell through to "Unknown", the progress bar
+ * counted zero completed forever, and the Submit button, which only showed on
+ * `status === 'active'`, could never appear.
+ */
 const statusConfig: Record<string, { color: string; icon: string; label: string }> = {
-  completed: { color: palette.mint, icon: 'checkmark-circle', label: 'Completed' },
-  active: { color: palette.primary, icon: 'radio-button-on', label: 'In Progress' },
-  upcoming: { color: palette.textDim, icon: 'ellipse-outline', label: 'Upcoming' },
-  overdue: { color: palette.danger, icon: 'alert-circle', label: 'Overdue' },
+  PENDING: { color: palette.textDim, icon: 'ellipse-outline', label: 'Not started' },
+  IN_PROGRESS: { color: palette.brand, icon: 'radio-button-on', label: 'In progress' },
+  SUBMITTED: { color: palette.amber, icon: 'paper-plane-outline', label: 'With the brand' },
+  REVISION_REQUESTED: { color: palette.danger, icon: 'refresh-outline', label: 'Revision asked' },
+  APPROVED: { color: palette.mint, icon: 'checkmark-circle', label: 'Approved' },
+  PAID: { color: palette.mint, icon: 'cash-outline', label: 'Paid' },
 };
+
+/** Work is finished once the brand has approved it, whether or not it has settled. */
+const DONE = ['APPROVED', 'PAID'];
+/** The states a creator can submit from — including after a revision request. */
+const SUBMITTABLE = ['PENDING', 'IN_PROGRESS', 'REVISION_REQUESTED'];
 
 function MilestonesScreenContent() {
   const router = useRouter();
@@ -48,8 +77,7 @@ function MilestonesScreenContent() {
       const load = async () => {
         try {
           setLoading(true);
-          const res = await api.getMilestones();
-          setMilestones(res.milestones || []);
+          setMilestones((await api.myWork()) as any[]);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load milestones', text2: e.message });
         } finally {
@@ -77,8 +105,10 @@ function MilestonesScreenContent() {
 
   const reload = React.useCallback(async () => {
     try {
-      const res = await api.getMilestones();
-      setMilestones(res.milestones || []);
+      /* `/milestones` is a stub returning { milestones: [] } without touching
+         the database. `/milestones/mine` is the real one, and work.tsx has
+         been using it all along. */
+      setMilestones((await api.myWork()) as any[]);
     } catch { /* the list stays as it was; the toast below already reported */ }
   }, []);
 
@@ -101,9 +131,16 @@ function MilestonesScreenContent() {
       { text: 'Submit', style: 'default', onPress: () => submitMilestone(id) },
     ]);
 
-  const totalAmount = milestones.reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
-  const completedAmount = milestones.filter(m => m.status === 'completed').reduce((sum, m) => sum + parseInt(m.amount.replace(/[^0-9]/g, '') || '0'), 0);
-  const progress = milestones.length ? (milestones.filter(m => m.status === 'completed').length / milestones.length) * 100 : 0;
+  /* `amount` is BigInt paise. Running it through `.replace(/[^0-9]/g,'')` and
+     parseInt read the paise as rupees, so every figure was 100x too large. */
+  const rupees = (m: any) => fromMinor(Number(m?.amount ?? 0));
+  const totalAmount = milestones.reduce((sum, m: any) => sum + rupees(m), 0);
+  const completedAmount = milestones
+    .filter((m: any) => DONE.includes(m.status))
+    .reduce((sum, m: any) => sum + rupees(m), 0);
+  const progress = milestones.length
+    ? (milestones.filter((m: any) => DONE.includes(m.status)).length / milestones.length) * 100
+    : 0;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -155,12 +192,12 @@ function MilestonesScreenContent() {
                   <View style={[s.timelineDot, { backgroundColor: alpha(cfg.color, 0.2), borderColor: cfg.color }]}>
                     <Ionicons name={cfg.icon as any} size={14} color={cfg.color} />
                   </View>
-                  {!isLast && <View style={[s.timelineLine, { backgroundColor: milestone.status === 'completed' ? palette.mint : palette.border }]} />}
+                  {!isLast && <View style={[s.timelineLine, { backgroundColor: DONE.includes(milestone.status) ? palette.mint : palette.border }]} />}
                 </View>
 
                 {/* Card */}
                 <PressableScale scale={false}
-                  style={[s.milestoneCard, milestone.status === 'active' && s.milestoneCardActive]}
+                  style={[s.milestoneCard, milestone.status === 'IN_PROGRESS' && s.milestoneCardActive]}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setExpandedId(isExpanded ? null : milestone.id);
@@ -172,37 +209,49 @@ function MilestonesScreenContent() {
                       <Text style={s.milestoneSub}>{milestone.description}</Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[s.milestoneAmount, { color: cfg.color }]}>{milestone.amount}</Text>
-                      <Text style={s.milestoneDate}>Due {milestone.dueDate}</Text>
+                      <Text style={[s.milestoneAmount, { color: cfg.color }]}>{money(rupees(milestone))}</Text>
+                      <Text style={s.milestoneDate}>
+                        {milestone.dueDate
+                          ? `Due ${new Date(milestone.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+                          : 'No due date'}
+                      </Text>
                     </View>
                   </View>
 
                   {isExpanded && (
                     <View style={s.deliverables}>
-                      <Text style={s.delTitle}>Deliverables</Text>
-                      {milestone.deliverables.map((d, j) => (
-                        <View key={j} style={s.delRow}>
-                          <Ionicons
-                            name={milestone.status === 'completed' ? 'checkmark-circle' : 'ellipse-outline'}
-                            size={14}
-                            color={milestone.status === 'completed' ? palette.mint : palette.textGhost}
-                          />
-                          <Text style={[s.delText, milestone.status === 'completed' && s.delTextDone]}>{d}</Text>
-                        </View>
-                      ))}
-                      {milestone.status === 'active' && (
-                        <PressableScale
-                          onPress={() => confirmSubmit(milestone.id)}
-                          disabled={submitting === milestone.id}
-                          style={s.submitBtn}>
-                          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
-                            <Text style={s.submitBtnText}>
-                              {submitting === milestone.id ? 'Submitting…' : 'Submit for Review'}
-                            </Text>
-                          </LinearGradient>
-                        </PressableScale>
-                      )}
+                      {/* Was a per-milestone `deliverables` list, which is not
+                          on the model. What the endpoint does add is whether
+                          the money behind this work is actually held. */}
+                      <Text style={s.delTitle}>Escrow</Text>
+                      <View style={s.delRow}>
+                        <Ionicons
+                          name={milestone.escrow?.funded ? 'lock-closed' : 'lock-open-outline'}
+                          size={14}
+                          color={milestone.escrow?.funded ? palette.mint : palette.textGhost}
+                        />
+                        <Text style={s.delText}>
+                          {!milestone.escrow
+                            ? 'The brand has not started paying for this campaign.'
+                            : milestone.escrow.funded
+                              ? `${money(fromMinor(Number(milestone.escrow.yours)))} held for you`
+                              : 'Escrow created but not funded yet.'}
+                        </Text>
+                      </View>
                     </View>
+                  )}
+
+                  {SUBMITTABLE.includes(milestone.status) && (
+                    <PressableScale
+                      onPress={() => confirmSubmit(milestone.id)}
+                      disabled={submitting === milestone.id}
+                      style={s.submitBtn}>
+                      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
+                        <Text style={s.submitBtnText}>
+                          {submitting === milestone.id ? 'Submitting…' : 'Submit for Review'}
+                        </Text>
+                      </LinearGradient>
+                    </PressableScale>
                   )}
                 </PressableScale>
               </View>
