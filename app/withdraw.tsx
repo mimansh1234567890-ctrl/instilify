@@ -160,19 +160,14 @@ export default function WithdrawScreen() {
 
           {/* Payouts need a connected account. There was no way to create one,
               so every withdrawal failed on "not connected" with nothing the
-              creator could do about it. */}
-          {connected === false && (
-            <PressableScale
-              onPress={() => router.push('/payout-account')}
-              style={s.connectCard}>
-              <Ionicons name="link-outline" size={18} color={palette.amber} />
-              <View style={{ flex: 1 }}>
-                <Text style={s.connectTitle}>Set up payouts</Text>
-                <Text style={s.connectSub}>Connect a bank account before withdrawing.</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={palette.textDim} />
-            </PressableScale>
-          )}
+              creator could do about it.
+
+              The banner that used to sit here said the same thing as the
+              "Where this goes" card below — "Connect a bank account before
+              withdrawing" and "Add a bank account or UPI id before
+              withdrawing", one above the other on a screen this short. The
+              card is the better place for it: it is where the account would
+              appear, and it carries the Add button. */}
 
           {/* Amount Input */}
           <Text style={s.sectionTitle}>Enter Amount</Text>
@@ -189,9 +184,16 @@ export default function WithdrawScreen() {
             />
           </View>
 
-          {/* Quick Amounts */}
+          {/* The whole row goes when nothing in it could produce a valid
+              amount. `isValid` needs at least ₹100, so under that even "Max"
+              only fills in a number the button will refuse — and every fixed
+              chip was offered regardless of the balance, so an account holding
+              ₹0 was shown ₹1,000 through ₹50,000, five buttons whose only
+              possible outcome is "Amount exceeds available balance", which the
+              screen then says a few lines further down. */}
+          {balance >= 100 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {QUICK_AMOUNTS.map(amt => (
+            {QUICK_AMOUNTS.filter((amt) => Number(amt.replace(/[^0-9]/g, '')) <= balance).map(amt => (
               <PressableScale
                 key={amt}
                 onPress={() => {
@@ -213,6 +215,7 @@ export default function WithdrawScreen() {
               <Text style={[s.quickChipText, { color: palette.mint }]}>Max</Text>
             </PressableScale>
           </ScrollView>
+          )}
 
           {/* Payout Method */}
           <Text style={s.sectionTitle}>Where this goes</Text>
@@ -225,7 +228,11 @@ export default function WithdrawScreen() {
                 <Text style={s.methodLabel}>
                   {connected ? 'Your registered payout account' : 'No payout account yet'}
                 </Text>
-                <Text style={s.methodSub} numberOfLines={1}>
+                {/* Two lines. The "Add" button beside it leaves about 300px,
+                    and one line clipped the sentence mid-word: "Add a bank
+                    account or UPI id before withd…". A masked account number
+                    fits on one line and is unaffected. */}
+                <Text style={s.methodSub} numberOfLines={2}>
                   {connected
                     ? (destination ?? 'Registered with the payment provider')
                     : 'Add a bank account or UPI id before withdrawing'}
