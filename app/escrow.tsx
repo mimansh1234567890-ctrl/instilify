@@ -30,6 +30,8 @@ type EscrowItem = {
   counterparty: string;
   /** Paise still held. */
   heldMinor: number;
+  /** Paise that have actually left the escrow and reached the creator. */
+  releasedMinor: number;
   status: string;
   creatorId: string;
   isBrand: boolean;
@@ -44,6 +46,7 @@ function fromServer(e: any, myId: string): EscrowItem {
       ? (e.creator?.name ?? 'Creator')
       : (e.brand?.name ?? 'Brand'),
     heldMinor: Number(e.creatorAmount) - Number(e.releasedAmount ?? 0),
+    releasedMinor: Number(e.releasedAmount ?? 0),
     status: e.status,
     creatorId: e.creatorId,
     isBrand: e.brandId === myId,
@@ -54,7 +57,10 @@ function fromServer(e: any, myId: string): EscrowItem {
 const statusConfig: Record<string, { label: string; color: string; icon: string }> = {
   PENDING_PAYMENT: { label: 'Awaiting payment', color: palette.textDim, icon: 'time-outline' },
   FUNDED: { label: 'In Escrow', color: palette.amber, icon: 'lock-closed' },
-  PARTIAL_RELEASE: { label: 'Part released', color: palette.blue, icon: 'hourglass' },
+  /* Was `palette.blue`, the only blue on the screen and a fifth hue on a
+     palette that is orange, red, amber and mint. Part-released is the active
+     middle of a deal, which is what orange means everywhere else here. */
+  PARTIAL_RELEASE: { label: 'Part released', color: palette.primary, icon: 'hourglass' },
   RELEASED: { label: 'Released', color: palette.mint, icon: 'checkmark-circle' },
   DISPUTED: { label: 'Disputed', color: palette.danger, icon: 'warning' },
   REFUNDED: { label: 'Refunded', color: palette.textDim, icon: 'arrow-undo' },
@@ -74,9 +80,20 @@ export default function EscrowScreen() {
   const totalHeld = escrows
     .filter(e => e.status === 'FUNDED' || e.status === 'PARTIAL_RELEASE')
     .reduce((sum, e) => sum + fromMinor(e.heldMinor), 0);
+  /**
+   * This summed `heldMinor` over escrows whose status is RELEASED — and
+   * `heldMinor` is `creatorAmount - releasedAmount`, which for a fully released
+   * escrow is zero by definition. So the figure was structurally always ₹0,
+   * however much had been paid out. Checked against the database: thirteen
+   * RELEASED escrows, every one with creatorAmount 285,000 and releasedAmount
+   * 285,000, every one contributing nothing to a total labelled "Released".
+   *
+   * PARTIAL_RELEASE counts too. Money paid out of a half-finished deal has
+   * genuinely been released, and filtering on RELEASED alone dropped it.
+   */
   const totalReleased = escrows
-    .filter(e => e.status === 'RELEASED')
-    .reduce((sum, e) => sum + fromMinor(e.heldMinor), 0);
+    .filter(e => e.status === 'RELEASED' || e.status === 'PARTIAL_RELEASE')
+    .reduce((sum, e) => sum + fromMinor(e.releasedMinor), 0);
 
   const release = async (item: EscrowItem) => {
     setBusyId(item.id);
@@ -266,11 +283,20 @@ export default function EscrowScreen() {
                         </Text>
                       </PressableScale>
                     )}
+                    {/* Quiet, and it does not stretch.
+                        A creator sees no Release button — that is the brand's
+                        call — so this was the only control on the card and
+                        `flex: 1` gave it the full width, filled in red. The most
+                        prominent thing on a healthy, part-released deal was an
+                        invitation to start a fight. Raising a dispute is a real
+                        and necessary action, so it stays findable and stays in
+                        the danger colour; it just stops being the loudest thing
+                        on a card where nothing has gone wrong. */}
                     <PressableScale
                       onPress={() => dispute(item)}
                       disabled={busy}
-                      style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
-                      <Text style={[s.actionBtnText, { color: palette.danger }]}>Dispute</Text>
+                      style={s.disputeBtn}>
+                      <Text style={s.disputeText}>Dispute</Text>
                     </PressableScale>
                   </View>
                 )}
@@ -333,6 +359,8 @@ const s = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center' },
   actionBtnText: { fontSize: 12, fontWeight: '700' },
+  disputeBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md },
+  disputeText: { fontSize: 12, fontWeight: '600', color: palette.danger },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md },
   stepsCard: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.sm },

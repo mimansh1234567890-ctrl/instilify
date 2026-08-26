@@ -64,6 +64,9 @@ const statusConfig: Record<string, { color: string; icon: string; label: string 
 };
 
 /** Work is finished once the brand has approved it, whether or not it has settled. */
+/* PAID is listed for the campaign view. From the tab, /milestones/mine
+   excludes PAID server-side, so only APPROVED can ever match there — kept
+   rather than trimmed because this same constant serves both entry points. */
 const DONE = ['APPROVED', 'PAID'];
 /** The states a creator can submit from — including after a revision request. */
 const SUBMITTABLE = ['PENDING', 'IN_PROGRESS', 'REVISION_REQUESTED'];
@@ -150,7 +153,22 @@ function MilestonesScreenContent() {
      parseInt read the paise as rupees, so every figure was 100x too large. */
   const rupees = (m: any) => fromMinor(Number(m?.amount ?? 0));
   const totalAmount = milestones.reduce((sum, m: any) => sum + rupees(m), 0);
-  const completedAmount = milestones
+  /**
+   * Work the brand has accepted. NOT money that has moved.
+   *
+   * This was labelled "Released" — and it is a sum over milestone *statuses*,
+   * not over the escrow. Measured against the demo account: one APPROVED
+   * milestone made the header read "₹750 Released" while every row's escrow
+   * reported `released: 0` and the wallet reported ₹0 available with ₹1,425
+   * still held. Approval and release are two separate steps: a brand accepting
+   * a reel does not move a rupee, `/wallet/escrow/release` does.
+   *
+   * On a product whose whole promise is that money is held until it is earned,
+   * telling a creator ₹750 has been released when nothing has left escrow is
+   * the worst number on the screen to get wrong. What money has actually
+   * arrived is the wallet's question, and the wallet answers it.
+   */
+  const approvedAmount = milestones
     .filter((m: any) => DONE.includes(m.status))
     .reduce((sum, m: any) => sum + rupees(m), 0);
   const progress = milestones.length
@@ -177,21 +195,34 @@ function MilestonesScreenContent() {
               "Summer Fashion Campaign", a name belonging to nothing — so the
               header labelled a mixed list with one invented campaign. The
               milestones below already say which campaign each belongs to. */}
-          <Text style={s.campaignName}>{campaign || 'Your milestones'}</Text>
+          {/* "Your milestones" over a list that deliberately excludes paid work
+              — the server drops PAID because "paid work is history; it belongs
+              in the financial centre" — so the heading claimed to cover
+              everything while the numbers under it covered what is left. After
+              one milestone was released, Total fell from ₹3K to ₹2.25K and the
+              count from 4 to 3, which reads as work going missing rather than
+              work being finished. */}
+          <Text style={s.campaignName}>{campaign || 'Work outstanding'}</Text>
+          {!campaign && (
+            <Text style={s.campaignNote}>Paid milestones move to your financial centre.</Text>
+          )}
+          {/* The bare percentage is gone with it. Over a list that excludes
+              paid work it measured approved ÷ still-outstanding — so a creator
+              paid for three of four milestones saw 0%. The bar sits between the
+              two figures it actually relates. */}
           <View style={s.progressWrap}>
             <View style={s.progressBar}>
               <View style={[s.progressFill, { width: `${progress}%` }]} />
             </View>
-            <Text style={s.progressText}>{Math.round(progress)}%</Text>
           </View>
           <View style={s.campaignStats}>
             <View style={s.campaignStat}>
-              <Text style={[s.campaignStatValue, { color: palette.mint }]}>{moneyShort(completedAmount)}</Text>
-              <Text style={s.campaignStatLabel}>Released</Text>
+              <Text style={[s.campaignStatValue, { color: palette.mint }]}>{moneyShort(approvedAmount)}</Text>
+              <Text style={s.campaignStatLabel}>Approved</Text>
             </View>
             <View style={s.campaignStat}>
               <Text style={[s.campaignStatValue, { color: palette.amber }]}>{moneyShort(totalAmount)}</Text>
-              <Text style={s.campaignStatLabel}>Total</Text>
+              <Text style={s.campaignStatLabel}>Outstanding</Text>
             </View>
             <View style={s.campaignStat}>
               <Text style={[s.campaignStatValue, { color: palette.primary }]}>{milestones.length}</Text>
@@ -269,7 +300,19 @@ function MilestonesScreenContent() {
                       onPress={() => confirmSubmit(milestone.id)}
                       disabled={submitting === milestone.id}
                       style={s.submitBtn}>
-                      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.submitBtnGrad}>
+                      {/* `gradients.primary` (orange to light orange), not
+                          `gradients.brand` (orange to red). Across the app the
+                          red-ended gradient marks identity — the logo tile, the
+                          avatar — while every primary button on login,
+                          register, profile and campaigns uses the orange one.
+                          This button ran to red, which on a submit action reads
+                          as a warning about the thing you are about to do.
+
+                          Roughly eighteen other buttons are still on the wrong
+                          one; they are a separate pass, each rendered, not a
+                          find-and-replace across forty-seven call sites where
+                          most of them are correctly identity marks. */}
+                      <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.submitBtnGrad}>
                         <Text style={s.submitBtnText}>
                           {submitting === milestone.id ? 'Submitting…' : 'Submit for Review'}
                         </Text>
@@ -301,6 +344,7 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   campaignCard: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, padding: spacing.xl, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.xl },
   campaignName: { fontSize: 18, fontWeight: '800', color: palette.text },
+  campaignNote: { color: palette.textFaint, fontSize: 12, marginTop: 2 },
   progressWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg },
   progressBar: { flex: 1, height: 8, backgroundColor: palette.surfaceHigh, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: 8, borderRadius: 4, backgroundColor: palette.mint },
