@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { isInProgress, stageColor, stageLabel } from '@/lib/crmStage';
 import { Linking } from 'react-native';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
@@ -91,11 +92,26 @@ function ContactsScreenContent() {
     (c.email ?? '').toLowerCase().includes(q)
   );
 
-  const sorted = [...filtered].sort((a: any, b: any) =>
-    sortBy === 'recent'
-      ? new Date(b.lastContacted ?? b.createdAt ?? 0).getTime() - new Date(a.lastContacted ?? a.createdAt ?? 0).getTime()
-      : (a.name ?? '').localeCompare(b.name ?? ''),
-  );
+  /**
+   * "Recently contacted" now means recently contacted.
+   *
+   * This fell back to `createdAt` when `lastContacted` was null, so a contact
+   * added today and never spoken to sorted above one contacted last week —
+   * three rows reading "Not yet" sat above a row reading "25 Aug" under a chip
+   * that says the opposite. Never-contacted rows go last, and among themselves
+   * keep the newest first, which is the only ordering they have.
+   */
+  const sorted = [...filtered].sort((a: any, b: any) => {
+    if (sortBy === 'name') return (a.name ?? '').localeCompare(b.name ?? '');
+    const at = a.lastContacted ? new Date(a.lastContacted).getTime() : null;
+    const bt = b.lastContacted ? new Date(b.lastContacted).getTime() : null;
+    if (at == null && bt == null) {
+      return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
+    }
+    if (at == null) return 1;
+    if (bt == null) return -1;
+    return bt - at;
+  });
 
   const initialsOf = (n?: string) =>
     (n ?? '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
@@ -128,7 +144,11 @@ function ContactsScreenContent() {
               send. These count what a contact actually carries. */}
           <View style={s.summaryCard}>
             <Text style={[s.summaryValue, { color: palette.mint }]}>
-              {contacts.filter((c: any) => c.stage && c.stage !== 'LEAD' && c.stage !== 'LOST').length}
+              {/* `stage !== 'LEAD' && stage !== 'LOST'` only excluded the
+                  uppercase spellings, and this column is free text holding
+                  both cases — so a contact stored as lowercase "lead", or as
+                  "churned", was counted as an active deal. */}
+              {contacts.filter((c: any) => isInProgress(c.stage)).length}
             </Text>
             <Text style={s.summaryLabel}>In progress</Text>
           </View>
@@ -190,7 +210,12 @@ function ContactsScreenContent() {
               <View style={s.contactMeta}>
                 <View style={s.contactMetaItem}>
                   <Ionicons name="flag-outline" size={12} color={palette.textDim} />
-                  <Text style={s.contactMetaText}>{contact.stage ?? 'LEAD'}</Text>
+                  {/* Was the raw column value, so a card read "NEGOTIATION"
+                      and "LOST" in shouting capitals — a database value, not a
+                      word for a person. */}
+                  <Text style={[s.contactMetaText, { color: stageColor(contact.stage) }]}>
+                    {stageLabel(contact.stage)}
+                  </Text>
                 </View>
                 {!!contact.email && (
                   <View style={s.contactMetaItem}>

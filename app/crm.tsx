@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Appear, PressableScale, SkeletonList } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { canonicalStage, stageColor, stageLabel, type CrmStage } from '@/lib/crmStage';
 import { money, moneyShort } from '../lib/money';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
@@ -17,7 +18,10 @@ import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 
-type Stage = 'LEAD' | 'CONTACTED' | 'NEGOTIATION' | 'CONTRACTED' | 'COMPLETED' | 'LOST';
+/* The server stores `stage` as free text with the vocabulary written only in
+   a comment, so it is typed here as what it is. The old union of six uppercase
+   values, reached by `as Stage`, was the cast that hid this screen's crash from
+   the type checker: the value can be anything, and it was. */
 
 /**
  * A CRM contact, as `/crm/contacts` returns it.
@@ -32,39 +36,41 @@ type Contact = {
   name: string;
   title: string;
   company: string;
-  stage: Stage;
+  stage: string;
   lastContact: string;
   tags: string[];
 };
 
 // MOCK_CONTACTS removed — now fetched from GET /crm/contacts
 
-const stageConfig: Record<Stage, { label: string; color: string; icon: string }> = {
-  LEAD: { label: 'Lead', color: palette.textDim, icon: 'person-add-outline' },
-  CONTACTED: { label: 'Contacted', color: palette.blue, icon: 'mail-outline' },
-  NEGOTIATION: { label: 'Negotiating', color: palette.amber, icon: 'chatbubble-outline' },
-  CONTRACTED: { label: 'Contracted', color: palette.mint, icon: 'document-text-outline' },
-  COMPLETED: { label: 'Completed', color: palette.primary, icon: 'checkmark-circle-outline' },
-  LOST: { label: 'Lost', color: palette.danger, icon: 'close-circle-outline' },
-};
+/* The label and colour for a stage now come from lib/crmStage, which knows
+   every spelling the database actually holds. This record was keyed by five
+   uppercase values, and `stageConfig[contact.stage]` returned undefined for
+   anything else — the next line read `.color` off it, so the seeded brand
+   account, whose contact sits at "negotiating", crashed this screen and the
+   error boundary bounced it to /. Only the pipeline's column order is a
+   decision this screen still owns. */
+const PIPELINE: CrmStage[] = ['lead', 'contacted', 'negotiating', 'contracted', 'completed'];
 
 function Pipeline({ contacts, valueByStage }: { contacts: Contact[]; valueByStage: Record<string, number> }) {
-  const stages: Stage[] = ['LEAD', 'CONTACTED', 'NEGOTIATION', 'CONTRACTED', 'COMPLETED'];
+
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
       contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: 'flex-start' }}>
-      {stages.map(stage => {
-        const config = stageConfig[stage];
-        const count = contacts.filter(c => c.stage === stage).length;
+      {PIPELINE.map(stage => {
+        const color = stageColor(stage);
+        /* Counted on the canonical stage, so "NEGOTIATION" and "negotiating"
+           land in the same column instead of one of them vanishing. */
+        const count = contacts.filter(c => canonicalStage(c.stage) === stage).length;
         /* Deals carry the money, not contacts. */
         const value = valueByStage[stage] ?? 0;
         return (
           <View key={stage} style={s.pipeCard}>
-            <View style={[s.pipeIndicator, { backgroundColor: config.color }]} />
-            <Text style={[s.pipeLabel, { color: config.color }]}>{config.label}</Text>
+            <View style={[s.pipeIndicator, { backgroundColor: color }]} />
+            <Text style={[s.pipeLabel, { color }]}>{stageLabel(stage)}</Text>
             <Text style={s.pipeCount}>{count}</Text>
             <Text style={s.pipeValue}>{moneyShort(value)}</Text>
           </View>
@@ -76,13 +82,14 @@ function Pipeline({ contacts, valueByStage }: { contacts: Contact[]; valueByStag
 
 function ContactRow({ contact }: { contact: Contact }) {
   const router = useRouter();
-  const stage = stageConfig[contact.stage];
+  const stageTone = stageColor(contact.stage);
+  const stageText = stageLabel(contact.stage);
   return (
     <PressableScale
       style={s.contactCard}
       onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}>
       {/* Avatar */}
-      <View style={[s.avatar, { borderColor: alpha(stage.color, 0.4) }]}>
+      <View style={[s.avatar, { borderColor: alpha(stageTone, 0.4) }]}>
         <Text style={s.avatarText}>{contact.name[0]}</Text>
       </View>
 
@@ -90,8 +97,8 @@ function ContactRow({ contact }: { contact: Contact }) {
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={s.contactName}>{contact.name}</Text>
-          <View style={[s.stageBadge, { backgroundColor: alpha(stage.color, 0.12) }]}>
-            <Text style={[s.stageBadgeText, { color: stage.color }]}>{stage.label}</Text>
+          <View style={[s.stageBadge, { backgroundColor: alpha(stageTone, 0.12) }]}>
+            <Text style={[s.stageBadgeText, { color: stageTone }]}>{stageText}</Text>
           </View>
         </View>
         {!!(contact.title || contact.company) && (
@@ -142,13 +149,16 @@ function CRMScreenContent() {
   );
   const totalPipeline = openDeals.reduce((sum: number, d: any) => sum + fromMinor(Number(d?.value ?? 0)), 0);
 
-  /* Deal stages are prospect/proposal/negotiation/won/lost; contact stages are
-     LEAD/CONTACTED/NEGOTIATION/CONTRACTED/COMPLETED/LOST. Only negotiation
-     names the same moment in both, so that is the only one mapped. */
+  /* Deal stages and contact stages are different vocabularies over the same
+     pipeline. Only negotiation names the same moment in both, so that is the
+     only one mapped — but both sides go through `canonicalStage` now, so the
+     deal's "negotiation" and the column's "negotiating" are the same key
+     rather than two that never meet. */
   const valueByStage: Record<string, number> = {};
   for (const d of openDeals) {
-    if (String(d?.stage ?? '').toLowerCase() === 'negotiation') {
-      valueByStage.NEGOTIATION = (valueByStage.NEGOTIATION ?? 0) + fromMinor(Number(d?.value ?? 0));
+    const stage = canonicalStage(d?.stage);
+    if (stage === 'negotiating') {
+      valueByStage[stage] = (valueByStage[stage] ?? 0) + fromMinor(Number(d?.value ?? 0));
     }
   }
 
@@ -165,7 +175,7 @@ function CRMScreenContent() {
             name: c.name ?? c.fullName ?? 'Unknown',
             title: c.title ?? '',
             company: c.company ?? '',
-            stage: (c.stage ?? 'LEAD') as Stage,
+            stage: c.stage ?? 'lead',
             lastContact: c.lastContacted ?? c.updatedAt ?? '',
             tags: c.tags ?? [],
           })));
