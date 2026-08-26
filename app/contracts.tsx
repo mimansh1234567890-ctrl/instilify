@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TextInput,
   RefreshControl, Dimensions,
@@ -113,7 +113,7 @@ export default function ContractsScreen() {
     ALL: 'All', ACTIVE: 'Active', PENDING_SIGNATURE: 'Pending', DRAFT: 'Draft', COMPLETED: 'Done',
   };
 
-  const { data: remote, reload } = useServerData(
+  const { data: remote, source, reload } = useServerData(
     () => api.getContracts() as Promise<any[]>,
     [] as any[],
   );
@@ -125,13 +125,26 @@ export default function ContractsScreen() {
     return true;
   });
 
-  // Was a 800ms timer that refreshed nothing — pull-to-refresh spun and the
-  // list never changed.
+  /**
+   * Was an 800ms timer that refreshed nothing — pull-to-refresh spun and the
+   * list never changed. `reload()` fixed that, but the spinner was still on a
+   * timer: 600ms, whatever the request was doing. On a slow connection it
+   * stopped while the fetch was still in flight, and on a failed one it
+   * stopped exactly as if the fetch had succeeded.
+   *
+   * `useServerData` sets `source` to 'loading' the moment a reload starts and
+   * off it when the request settles either way, so the spinner can follow the
+   * work instead of the clock. `reload` returns void — the fetch lives in the
+   * hook's effect — so there is nothing to await here.
+   */
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     reload();
-    setTimeout(() => setRefreshing(false), 600);
   }, [reload]);
+
+  useEffect(() => {
+    if (refreshing && source !== 'loading') setRefreshing(false);
+  }, [refreshing, source]);
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>

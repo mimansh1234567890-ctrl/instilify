@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText, shareText } from '@/lib/actions';
 import { fullDate } from '@/lib/dates';
+import { invoiceStatus } from '@/lib/invoiceStatus';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -80,7 +81,12 @@ export default function InvoiceDetailScreen() {
     OVERDUE: palette.danger, DRAFT: palette.textDim,
     CANCELLED: palette.textDim, DISPUTED: palette.danger,
   };
-  const statusColor = statusColors[invoice.status] ?? palette.textDim;
+  /* Derived, like the list. `InvoiceStatus.OVERDUE` is never written by the
+     server, so this screen and /invoices would otherwise disagree about the
+     same invoice — one deriving lateness from the due date and the other
+     believing a column nothing maintains. */
+  const status = invoiceStatus(invoice as any);
+  const statusColor = statusColors[status] ?? palette.textDim;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -163,7 +169,7 @@ export default function InvoiceDetailScreen() {
             <Text style={s.statusBtnText}>{busy ? 'Sending…' : 'Send invoice'}</Text>
           </PressableScale>
         )}
-        {['SENT', 'VIEWED', 'OVERDUE'].includes(invoice.status) && (
+        {['SENT', 'VIEWED', 'OVERDUE'].includes(status) && (
           <PressableScale
             onPress={() => setStatus('PAID', 'Marked as paid')}
             disabled={busy}

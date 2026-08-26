@@ -126,7 +126,7 @@ function ContactsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Contacts</Text>
-        <PressableScale hitSlop={4} style={s.backBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
+        <PressableScale hitSlop={4} style={s.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/contact-detail', params: { id: 'new' } }); }}>
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>
       </View>

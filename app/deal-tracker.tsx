@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -45,10 +45,58 @@ function DealTrackerScreenContent() {
   const [activeStage, setActiveStage] = useState<string>('all');
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
-  /* A failed request and an empty account are different answers, and a
-     toast that disappears in four seconds is not a way to tell them
-     apart — see components/LoadFailed.tsx. */
   const [failed, setFailed] = React.useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<any>({
+    id: 'new', title: '', value: '0', stage: 'prospect', probability: '50', closeDate: ''
+  });
+
+  const openForm = (deal?: any) => {
+    if (deal) {
+      setForm({
+        id: deal.id,
+        title: deal.title || '',
+        value: (Number(deal.value || 0) / 100).toString(),
+        stage: stageOf(deal),
+        probability: (deal.probability || 0).toString(),
+        closeDate: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : ''
+      });
+    } else {
+      setForm({ id: 'new', title: '', value: '', stage: 'prospect', probability: '50', closeDate: '' });
+    }
+    setShowModal(true);
+  };
+
+  const handleSave = async () => {
+    if (!form.title) return showToast('error', 'Error', 'Title is required');
+    try {
+      setSaving(true);
+      const payload = {
+        title: form.title,
+        value: Math.floor(Number(form.value) * 100),
+        stage: form.stage,
+        probability: Number(form.probability),
+        closeDate: form.closeDate ? new Date(form.closeDate).toISOString() : null,
+        contactId: 'clk3j8f1h0000j8l' // placeholder for required field
+      };
+
+      if (form.id === 'new') {
+        const res = await api.createDeal(payload);
+        setDeals([res, ...deals]);
+        showToast('success', 'Created', 'Deal created');
+      } else {
+        const res = await api.updateDeal(form.id, payload);
+        setDeals(deals.map(d => d.id === form.id ? { ...d, ...res } : d));
+        showToast('success', 'Updated', 'Deal updated');
+      }
+      setShowModal(false);
+    } catch (e: any) {
+      showToast('error', 'Error', e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const load = React.useCallback(async () => {
         try {
@@ -88,7 +136,7 @@ function DealTrackerScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Deal Tracker</Text>
-        <PressableScale onPress={() => showToast('info', 'Deals', 'Deal creation coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => openForm()} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -138,22 +186,7 @@ function DealTrackerScreenContent() {
             <PressableScale
               key={deal.id}
               style={s.dealCard}
-              onPress={() =>
-                router.push({
-                  pathname: '/modal',
-                  params: {
-                    title: deal.title,
-                    message: [
-                      `${moneyShort(rupees(deal))} · ${stageLabels[stageOf(deal)] ?? stageOf(deal)}`,
-                      // Same reason as the card: a decided deal has no forecast.
-                      isClosed(deal) ? null : `${deal.probability ?? 0}% likely to close`,
-                      deal.closeDate ? `Expected ${shortDate(deal.closeDate)}` : null,
-                    ].filter(Boolean).join('\n'),
-                    icon: 'trending-up',
-                    accent: palette.primary,
-                  },
-                })
-              }>
+              onPress={() => openForm(deal)}>
               <View style={s.dealHeader}>
                 <View style={s.brandRow}>
                   <View style={[s.brandAvatar, { backgroundColor: alpha(palette.primary, 0.1) }]}><Text style={s.brandAvatarText}>{(deal.title ?? '?').charAt(0).toUpperCase()}</Text></View>
@@ -216,6 +249,50 @@ function DealTrackerScreenContent() {
           ))}
         </View>
       </ScrollView>
+
+      <Modal visible={showModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>{form.id === 'new' ? 'New Deal' : 'Edit Deal'}</Text>
+              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Title *</Text>
+                <TextInput style={s.input} value={form.title} onChangeText={(t) => setForm({...form, title: t})} placeholder="Q4 Campaign" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Value (₹)</Text>
+                <TextInput style={s.input} value={form.value} onChangeText={(t) => setForm({...form, value: t})} placeholder="50000" keyboardType="numeric" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Stage</Text>
+                <View style={s.stageSelector}>
+                  {stages.map((st) => (
+                    <PressableScale key={st} onPress={() => setForm({...form, stage: st})} style={[s.stageBtn, form.stage === st && s.stageBtnActive]}>
+                      <Text style={[s.stageText, form.stage === st && s.stageTextActive]}>{stageLabels[st]}</Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Probability (%)</Text>
+                <TextInput style={s.input} value={form.probability} onChangeText={(t) => setForm({...form, probability: t})} placeholder="50" keyboardType="numeric" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Expected Close Date</Text>
+                <TextInput style={s.input} value={form.closeDate} onChangeText={(t) => setForm({...form, closeDate: t})} placeholder="YYYY-MM-DD" placeholderTextColor={palette.textGhost} />
+              </View>
+            </ScrollView>
+            <View style={s.modalFooter}>
+              <PressableScale style={s.saveBtn} onPress={handleSave} disabled={saving}>
+                <Text style={s.saveBtnText}>{saving ? 'Saving...' : 'Save Deal'}</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -251,6 +328,21 @@ const s = StyleSheet.create({
   dateText: { fontSize: 11, color: palette.textGhost },
   probBarBg: { height: 4, backgroundColor: palette.surfaceHigh, borderRadius: 2, overflow: 'hidden' },
   probBarFill: { height: 4, borderRadius: 2 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, maxHeight: '90%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  inputGroup: { gap: spacing.xs },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase' },
+  input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, borderWidth: 1, borderColor: palette.border },
+  modalFooter: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
+  saveBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  saveBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
+  stageSelector: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  stageBtn: { backgroundColor: palette.surfaceRaised, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.border },
+  stageBtnActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  stageText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
+  stageTextActive: { color: palette.primary },
 });
 
 export default function DealTrackerScreen() {

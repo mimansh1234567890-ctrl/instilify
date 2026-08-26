@@ -12,6 +12,7 @@ import { shortDate } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { TextInput } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -21,15 +22,34 @@ function ContactDetailScreenContent() {
   const [tab, setTab] = useState<'overview' | 'deals' | 'history'>('overview');
   const [contact, setContact] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [isEditing, setIsEditing] = useState(id === 'new');
+
+  // Form state
+  const [form, setForm] = useState({
+    name: '', email: '', phone: '', company: '', title: '', stage: 'lead', notes: ''
+  });
+  const [saving, setSaving] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
-      if (!id) return;
+      if (!id || id === 'new') {
+        setLoading(false);
+        return;
+      }
       const load = async () => {
         try {
           setLoading(true);
           const res = await api.getContactDetail(id);
           setContact(res);
+          setForm({
+            name: res.name || '',
+            email: res.email || '',
+            phone: res.phone || '',
+            company: res.company || '',
+            title: res.title || '',
+            stage: res.stage || 'lead',
+            notes: res.notes || '',
+          });
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load contact', text2: e.message });
         } finally {
@@ -40,19 +60,88 @@ function ContactDetailScreenContent() {
     }, [id])
   );
 
-  const statusColors: Record<string, string> = { active: palette.mint, completed: palette.textDim, pending: palette.amber };
+  const handleSave = async () => {
+    if (!form.name.trim()) return Toast.show({ type: 'error', text1: 'Name is required' });
+    try {
+      setSaving(true);
+      if (id === 'new') {
+        const res = await api.createContact(form);
+        Toast.show({ type: 'success', text1: 'Contact created' });
+        router.replace({ pathname: '/contact-detail', params: { id: res.id } });
+      } else {
+        const res = await api.updateContact(id, form);
+        setContact({ ...contact, ...res });
+        setIsEditing(false);
+        Toast.show({ type: 'success', text1: 'Contact updated' });
+      }
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Failed to save', text2: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  if (!contact) return null;
+  const statusColors: Record<string, string> = { active: palette.mint, won: palette.mint, lost: palette.danger, prospect: palette.amber };
+
+  if (loading) return <SafeAreaView style={s.container}><View style={s.header}><PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale></View></SafeAreaView>;
+  if (!contact && id !== 'new') return null;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Contact</Text>
-        <PressableScale onPress={() => showToast('info', 'Contact', 'Contact editing coming in the next update.')} style={s.backBtn}><Ionicons name="create-outline" size={18} color={palette.text} /></PressableScale>
+        <Text style={s.headerTitle}>{id === 'new' ? 'New Contact' : isEditing ? 'Edit Contact' : 'Contact'}</Text>
+        {isEditing ? (
+          <PressableScale onPress={handleSave} style={[s.backBtn, { backgroundColor: alpha(palette.primary, 0.15) }]} disabled={saving}>
+            <Ionicons name="checkmark" size={18} color={palette.primary} />
+          </PressableScale>
+        ) : (
+          <PressableScale onPress={() => setIsEditing(true)} style={s.backBtn}>
+            <Ionicons name="create-outline" size={18} color={palette.text} />
+          </PressableScale>
+        )}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {isEditing ? (
+          <View style={s.formContainer}>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Name *</Text>
+              <TextInput style={s.input} value={form.name} onChangeText={(t) => setForm({...form, name: t})} placeholder="John Doe" placeholderTextColor={palette.textGhost} />
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Email</Text>
+              <TextInput style={s.input} value={form.email} onChangeText={(t) => setForm({...form, email: t})} placeholder="john@example.com" autoCapitalize="none" keyboardType="email-address" placeholderTextColor={palette.textGhost} />
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Phone</Text>
+              <TextInput style={s.input} value={form.phone} onChangeText={(t) => setForm({...form, phone: t})} placeholder="+1 234 567 890" keyboardType="phone-pad" placeholderTextColor={palette.textGhost} />
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Company</Text>
+              <TextInput style={s.input} value={form.company} onChangeText={(t) => setForm({...form, company: t})} placeholder="Acme Corp" placeholderTextColor={palette.textGhost} />
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Title</Text>
+              <TextInput style={s.input} value={form.title} onChangeText={(t) => setForm({...form, title: t})} placeholder="Marketing Director" placeholderTextColor={palette.textGhost} />
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Stage</Text>
+              <View style={s.stageSelector}>
+                {['lead', 'contacted', 'negotiating', 'active'].map((st) => (
+                  <PressableScale key={st} onPress={() => setForm({...form, stage: st})} style={[s.stageBtn, form.stage === st && s.stageBtnActive]}>
+                    <Text style={[s.stageText, form.stage === st && s.stageTextActive]}>{st}</Text>
+                  </PressableScale>
+                ))}
+              </View>
+            </View>
+            <View style={s.inputGroup}>
+              <Text style={s.inputLabel}>Notes</Text>
+              <TextInput style={[s.input, { height: 80, textAlignVertical: 'top' }]} value={form.notes} onChangeText={(t) => setForm({...form, notes: t})} multiline placeholder="Additional details..." placeholderTextColor={palette.textGhost} />
+            </View>
+          </View>
+        ) : (
+          <>
         {/* Profile Card */}
         <View style={s.profileCard}>
           {/**
@@ -146,14 +235,16 @@ function ContactDetailScreenContent() {
 
         {tab === 'deals' && (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-            {contact.deals?.map((deal: any, i: number) => (
+            {!contact.deals?.length ? (
+               <Text style={s.emptyText}>No deals found</Text>
+            ) : contact.deals?.map((deal: any, i: number) => (
               <View key={i} style={s.dealCard}>
-                <View style={[s.dealDot, { backgroundColor: statusColors[deal.status] || palette.primary }]} />
+                <View style={[s.dealDot, { backgroundColor: statusColors[deal.stage] || palette.primary }]} />
                 <View style={{ flex: 1 }}>
-                  <Text style={s.dealName}>{deal.name}</Text>
-                  <Text style={s.dealDate}>{deal.date}</Text>
+                  <Text style={s.dealName}>{deal.title}</Text>
+                  <Text style={s.dealDate}>{shortDate(deal.updatedAt || deal.createdAt)}</Text>
                 </View>
-                <Text style={[s.dealValue, { color: deal.status === 'active' ? palette.mint : palette.text }]}>{deal.value}</Text>
+                <Text style={[s.dealValue, { color: deal.stage === 'won' || deal.stage === 'active' ? palette.mint : palette.text }]}>${Number(deal.value)}</Text>
               </View>
             ))}
           </View>
@@ -161,20 +252,24 @@ function ContactDetailScreenContent() {
 
         {tab === 'history' && (
           <View style={{ paddingHorizontal: spacing.lg }}>
-            {contact.history?.map((h: any, i: number) => (
+            {!contact.activities?.length ? (
+               <Text style={s.emptyText}>No recent activity</Text>
+            ) : contact.activities?.map((a: any, i: number) => (
               <View key={i} style={s.historyRow}>
                 <View style={s.histTimeline}>
-                  <View style={[s.histDot, { backgroundColor: h.color || palette.primary }]} />
-                  {i < (contact.history?.length || 0) - 1 && <View style={s.histLine} />}
+                  <View style={[s.histDot, { backgroundColor: palette.primary }]} />
+                  {i < (contact.activities?.length || 0) - 1 && <View style={s.histLine} />}
                 </View>
                 <View style={s.histContent}>
-                  <Text style={s.histAction}>{h.action}</Text>
-                  <Text style={s.histDetail}>{h.detail}</Text>
-                  <Text style={s.histTime}>{h.time}</Text>
+                  <Text style={s.histAction}>{a.title}</Text>
+                  <Text style={s.histDetail}>{a.description || a.type}</Text>
+                  <Text style={s.histTime}>{shortDate(a.createdAt)}</Text>
                 </View>
               </View>
             ))}
           </View>
+        )}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -228,6 +323,16 @@ const s = StyleSheet.create({
   histAction: { fontSize: 12, fontWeight: '700', color: palette.text },
   histDetail: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   histTime: { fontSize: 9, color: palette.textGhost, marginTop: spacing.xs },
+  formContainer: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingTop: spacing.md },
+  inputGroup: { gap: spacing.xs },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase' },
+  input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, fontSize: 14, borderWidth: 1, borderColor: palette.border },
+  stageSelector: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  stageBtn: { backgroundColor: palette.surfaceRaised, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.border },
+  stageBtnActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  stageText: { fontSize: 12, fontWeight: '600', color: palette.textDim, textTransform: 'capitalize' },
+  stageTextActive: { color: palette.primary },
+  emptyText: { textAlign: 'center', color: palette.textGhost, marginTop: spacing.xl, fontSize: 13 },
 });
 
 export default function ContactDetailScreen() {

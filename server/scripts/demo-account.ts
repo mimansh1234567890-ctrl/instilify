@@ -108,7 +108,50 @@ async function clean() {
   await prisma.campaign.deleteMany({ where: { id: { in: campaignIds } } });
   await prisma.creatorProfile.deleteMany({ where: { userId: { in: ids } } });
   await prisma.brandProfile.deleteMany({ where: { userId: { in: ids } } });
+  /* Transactions before wallets, or `Transaction_walletId_fkey` blocks the
+     delete and the run dies at this line with campaigns and profiles already
+     gone — a half-cleaned database and no sign of which half.
+
+     It never showed until the demo account actually had a transaction, which
+     it did not until an escrow was released against it. That is the shape of
+     the whole class: an empty account makes every path look fine. */
+  await prisma.transaction.deleteMany({ where: { userId: { in: ids } } });
   await prisma.wallet.deleteMany({ where: { userId: { in: ids } } });
+
+  /*
+   * The demo accounts' ledger accounts, and every posting that touched them.
+   *
+   * `LedgerAccount.userId` is optional and the relation declares no delete
+   * behaviour, so deleting the user takes Prisma's default for a nullable
+   * foreign key: SetNull. That does not remove a creator's ledger accounts —
+   * it turns them into platform accounts, which is what `@@unique([type,
+   * userId, currency])` then refused, and why `user.deleteMany` died here with
+   * a constraint error rather than quietly rewriting the ledger's ownership.
+   *
+   * Whole postings, both sides, never one leg. The block above already did
+   * this for postings tagged refType 'escrow'; a release also writes payout and
+   * fee postings, which it did not reach — and deleting the entries in one
+   * account while leaving their counterparts would leave the ledger
+   * permanently unbalanced for accounts that have nothing to do with the demo.
+   */
+  const demoAccounts = await prisma.ledgerAccount.findMany({
+    where: { userId: { in: ids } },
+    select: { id: true },
+  });
+  if (demoAccounts.length) {
+    const accountIds = demoAccounts.map((a) => a.id);
+    const touched = await prisma.ledgerEntry.findMany({
+      where: { accountId: { in: accountIds } },
+      select: { postingId: true },
+      distinct: ['postingId'],
+    });
+    const touchedPostings = touched.map((e) => e.postingId);
+    if (touchedPostings.length) {
+      await prisma.ledgerEntry.deleteMany({ where: { postingId: { in: touchedPostings } } });
+      await prisma.ledgerPosting.deleteMany({ where: { id: { in: touchedPostings } } });
+    }
+    await prisma.ledgerAccount.deleteMany({ where: { id: { in: accountIds } } });
+  }
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
 
   console.log(`  removed ${ids.length} demo account(s) and everything they owned`);
@@ -323,7 +366,14 @@ async function main() {
           taxAmount: (subtotal * 18n) / 100n,
           total: subtotal + (subtotal * 18n) / 100n,
           paidAt: status === InvoiceStatus.PAID ? new Date() : null,
-          dueDate: new Date(Date.now() + (i + 1) * 7 * 86400000),
+          /* An overdue invoice needs a due date in the past. Every one of these
+             got `now + (i+1) weeks`, so the row marked OVERDUE carried a due
+             date three weeks in the future and the screen rendered "Overdue"
+             beside "Due 16 Sept" on the 26th of August. */
+          dueDate:
+            status === InvoiceStatus.OVERDUE
+              ? new Date(Date.now() - 9 * 86400000)
+              : new Date(Date.now() + (i + 1) * 7 * 86400000),
           lineItems: [{ description: `Reel ${i + 2}`, qty: 1, rate: Number(subtotal) }],
         },
       });

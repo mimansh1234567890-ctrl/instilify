@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
 import { shortDate } from '@/lib/dates';
+import { invoiceStatus } from '@/lib/invoiceStatus';
 import { api } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadFailed } from '@/components/LoadFailed';
@@ -50,7 +51,23 @@ function fromServer(i: ServerInvoice): Invoice {
     // `total` is BigInt paise. Rendering it as rupees showed every invoice a
     // hundred times its value, and the Paid/Pending summaries with it.
     amount: fromMinor(Number(i.total ?? 0)),
-    status: (i.status as Invoice['status']) ?? 'DRAFT',
+    /**
+     * Overdue is derived, not read.
+     *
+     * `InvoiceStatus.OVERDUE` exists in the schema and nothing on the server
+     * ever writes it — no scheduler, no transition, nothing. So an invoice
+     * that genuinely passes its due date stays SENT for ever, and the Overdue
+     * filter can only match a row somebody set by hand. Which is what had
+     * happened: the demo invoice marked OVERDUE carried a due date three weeks
+     * in the future, and the screen showed "Overdue" next to "Due 16 Sept" on
+     * the 26th of August.
+     *
+     * Whether an unpaid invoice is late is a question its due date already
+     * answers. Deriving it means the answer cannot go stale, and it is the
+     * same reasoning as `checkProfileComplete` in lib/auth — a second stored
+     * answer is the thing worth avoiding.
+     */
+    status: invoiceStatus(i),
     date: day(i.createdAt),
     dueDate: day(i.dueDate),
     campaign: i.campaign?.title ?? '—',

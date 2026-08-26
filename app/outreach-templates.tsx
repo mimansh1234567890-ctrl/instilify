@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, TextInput, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,8 @@ function OutreachTemplatesScreenContent() {
   const router = useRouter();
   const [templates, setTemplates] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [newTemplate, setNewTemplate] = useState({ name: '', subject: '', body: '', category: 'custom' });
 
   useFocusEffect(
     React.useCallback(() => {
@@ -67,7 +69,7 @@ function OutreachTemplatesScreenContent() {
         {/* Templates List */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Saved Templates</Text>
-          <PressableScale onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')}><Text style={s.addText}>+ Create Manual</Text></PressableScale>
+          <PressableScale onPress={() => setShowModal(true)}><Text style={s.addText}>+ Create Manual</Text></PressableScale>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
@@ -76,7 +78,7 @@ function OutreachTemplatesScreenContent() {
               <View style={s.tempHeader}>
                 <View style={s.tempIcon}><Ionicons name="mail" size={16} color={palette.primary} /></View>
                 <Text style={s.tempName}>{t.name}</Text>
-                <PressableScale onPress={() => copyText('Instilify')}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
+                <PressableScale onPress={() => { copyText(t.body); showToast('success', 'Copied', 'Template copied to clipboard'); }}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
               </View>
               <View style={s.tempBody}>
                 <Text style={s.subjLabel}>Subject</Text>
@@ -98,6 +100,42 @@ function OutreachTemplatesScreenContent() {
           ))}
         </View>
       </ScrollView>
+
+      <Modal visible={showModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>New Template</Text>
+              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Template Name</Text>
+                <TextInput style={s.input} value={newTemplate.name} onChangeText={(t) => setNewTemplate({...newTemplate, name: t})} placeholder="e.g. Follow up 2" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Subject</Text>
+                <TextInput style={s.input} value={newTemplate.subject} onChangeText={(t) => setNewTemplate({...newTemplate, subject: t})} placeholder="Subject line" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Body</Text>
+                <TextInput style={[s.input, { height: 120, textAlignVertical: 'top' }]} value={newTemplate.body} onChangeText={(t) => setNewTemplate({...newTemplate, body: t})} placeholder="Hi {{name}}..." multiline placeholderTextColor={palette.textGhost} />
+              </View>
+            </ScrollView>
+            <View style={s.modalFooter}>
+              <PressableScale style={s.saveBtn} onPress={() => {
+                if (!newTemplate.name) return showToast('error', 'Error', 'Template name required');
+                setTemplates([{ ...newTemplate, id: Date.now().toString() }, ...templates]);
+                setShowModal(false);
+                setNewTemplate({ name: '', subject: '', body: '', category: 'custom' });
+                showToast('success', 'Saved', 'Template saved locally');
+              }}>
+                <Text style={s.saveBtnText}>Save Template</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -124,6 +162,16 @@ const s = StyleSheet.create({
   tempFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.sm },
   statItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   statText: { fontSize: 11, color: palette.textDim },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, maxHeight: '80%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  inputGroup: { gap: spacing.xs },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: palette.textDim },
+  input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, borderWidth: 1, borderColor: palette.border },
+  modalFooter: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
+  saveBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  saveBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' }
 });
 
 export default function OutreachTemplatesScreen() {

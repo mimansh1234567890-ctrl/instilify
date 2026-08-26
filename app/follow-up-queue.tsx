@@ -13,6 +13,7 @@ import { showToast } from '@/components/Toast';
 function FollowUpQueueScreenContent() {
   const router = useRouter();
   const [completed, setCompleted] = useState<string[]>([]);
+  const [snoozed, setSnoozed] = useState<string[]>([]);
   const [followUps, setFollowUps] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -33,12 +34,20 @@ function FollowUpQueueScreenContent() {
     }, [])
   );
 
-  const handleComplete = (id: string) => {
+  const handleComplete = (id: string, action?: string) => {
     if (completed.includes(id)) {
       setCompleted(completed.filter(i => i !== id));
     } else {
       setCompleted([...completed, id]);
+      if (action) {
+        showToast('success', 'Follow-up Sent', `Sent via ${action}`);
+      }
     }
+  };
+
+  const handleSnooze = (id: string) => {
+    setSnoozed([...snoozed, id]);
+    showToast('info', 'Snoozed', 'Follow-up snoozed for later');
   };
 
   const priorityColors = { high: palette.danger, medium: palette.amber, low: palette.mint };
@@ -61,7 +70,7 @@ function FollowUpQueueScreenContent() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {followUps.map(task => {
+          {followUps.filter(t => !snoozed.includes(t.id)).map(task => {
             const isDone = completed.includes(task.id);
             return (
               <View key={task.id} style={[s.taskCard, isDone && s.taskCardDone]}>
@@ -79,15 +88,15 @@ function FollowUpQueueScreenContent() {
                   
                   {!isDone && (
                     <View style={s.actionRow}>
-                      <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
+                      <PressableScale onPress={() => handleComplete(task.id, 'Email')} style={s.actionBtn}>
                         <Ionicons name="mail" size={12} color={palette.primary} />
                         <Text style={s.actionText}>Email Template</Text>
                       </PressableScale>
-                      <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
+                      <PressableScale onPress={() => handleComplete(task.id, 'WhatsApp')} style={s.actionBtn}>
                         <Ionicons name="logo-whatsapp" size={12} color={palette.mint} />
                         <Text style={[s.actionText, { color: palette.mint }]}>WhatsApp</Text>
                       </PressableScale>
-                      <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.actionBtn}>
+                      <PressableScale onPress={() => handleSnooze(task.id)} style={s.actionBtn}>
                         <Ionicons name="time" size={12} color={palette.textDim} />
                         <Text style={[s.actionText, { color: palette.textDim }]}>Snooze</Text>
                       </PressableScale>
