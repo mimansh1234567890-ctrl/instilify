@@ -111,7 +111,13 @@ function AIInsightsScreenContent() {
         )}
 
         {/* Insights */}
-        <Text style={s.sectionTitle}>Personalized Recommendations</Text>
+        {/* Follows the same flag as the line above it. The card overhead
+            correctly says "General guidance" when nothing generated these for
+            this account, and then this header called them personalised
+            anyway — one screen making both claims at once. */}
+        <Text style={s.sectionTitle}>
+          {data?.source === 'ai' ? 'Personalized Recommendations' : 'Where to start'}
+        </Text>
         {insights.length === 0 && !loading && (
           <View style={s.emptyWrap}>
             <Ionicons name="bulb-outline" size={36} color={palette.textGhost} />

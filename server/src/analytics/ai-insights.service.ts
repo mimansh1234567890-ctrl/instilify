@@ -246,7 +246,14 @@ Rules:
          * The advice was always the useful part, and it survives being stated
          * as a reason instead of a statistic.
          */
-        { priority: 'high', title: 'Complete Your Profile', subtitle: 'Brands filter by niche, rate and portfolio', detail: 'Fill in your niche, set your rate card, and add at least 3 portfolio pieces. Brands filter by these fields — a blank profile is invisible to discovery.', impact: 'Discoverable in search', category: 'growth' },
+        /* Was "Fill in your niche, set your rate card, and add at least 3
+           portfolio pieces". Two of those three cannot be done: /profile/rate-card
+           and /profile/portfolio are hardcoded empty stubs with no write route
+           and, in the rate card's case, no table to write to. Telling a creator
+           their profile is invisible until they do something the product does
+           not let them do is worse than saying nothing. Niche and category are
+           real: profile-setup writes them and discover filters on them. */
+        { priority: 'high', title: 'Complete Your Profile', subtitle: 'Brands filter by niche and category', detail: 'Set your niche and category in your profile. Discovery filters on both, so a creator with neither does not appear once a brand narrows its search.', impact: 'Discoverable in search', category: 'growth' },
         { priority: 'high', title: 'Connect Your Social Accounts', subtitle: 'Verified numbers instead of stated ones', detail: 'Link your Instagram, YouTube, or TikTok accounts. Brands rely on verified follower counts and engagement metrics when shortlisting creators, and Instilify can only show what it can check.', impact: 'Your reach, verified', category: 'platform' },
         { priority: 'medium', title: 'Apply to Campaigns', subtitle: 'Applications are how work starts here', detail: 'Browse the campaign marketplace and apply to campaigns that match your niche. A strong application message mentioning why you fit the brand makes a difference.', impact: 'Open campaigns are listed now', category: 'monetization' },
         { priority: 'medium', title: 'Post Consistently', subtitle: 'Recent activity is what brands look at', detail: 'Aim for a steady rhythm on your primary platform. Brands look at recent posting frequency when they shortlist, and a quiet month is hard to read.', impact: 'Judged on your last month', category: 'content' },
