@@ -67,8 +67,13 @@ function DocumentsScreenContent() {
   const filtered = filter === 'all' ? documents : documents.filter(d => d.type === filter);
 
   const verifiedCount = documents.filter(d => d.status === 'verified').length;
+
   const pendingCount = documents.filter(d => d.status === 'pending').length;
   const missingCount = documents.filter(d => d.status === 'missing').length;
+
+  /* The badge and the bar are the same number as the counts beneath them. */
+  const trackedCount = verifiedCount + pendingCount + missingCount;
+  const verifiedPct = trackedCount ? Math.round((verifiedCount / trackedCount) * 100) : 0;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -87,14 +92,18 @@ function DocumentsScreenContent() {
         <View style={s.statusCard}>
           <View style={s.statusHeader}>
             <Text style={s.statusTitle}>Verification Status</Text>
-            <View style={[s.statusBadge, { backgroundColor: alpha(palette.mint, 0.12) }]}>
-              <Ionicons name="shield-checkmark" size={14} color={palette.mint} />
-              <Text style={[s.statusBadgeText, { color: palette.mint }]}>85% Complete</Text>
+            {/* "85% Complete" and an 85%-wide bar, both literals, directly
+                above "0 Verified · 0 Pending · 0 Missing" — 85% of nothing. */}
+            <View style={[s.statusBadge, { backgroundColor: alpha(verifiedPct > 0 ? palette.mint : palette.textDim, 0.12) }]}>
+              <Ionicons name="shield-checkmark" size={14} color={verifiedPct > 0 ? palette.mint : palette.textDim} />
+              <Text style={[s.statusBadgeText, { color: verifiedPct > 0 ? palette.mint : palette.textDim }]}>
+                {verifiedPct}% Complete
+              </Text>
             </View>
           </View>
           <View style={s.statusBar}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={[s.statusBarFill, { width: '85%' }]} />
+              style={[s.statusBarFill, { width: `${verifiedPct}%` }]} />
           </View>
           <View style={s.statusStats}>
             <View style={s.statusStatItem}>
@@ -112,20 +121,17 @@ function DocumentsScreenContent() {
           </View>
         </View>
 
-        {/* Tax Summary */}
-        <Text style={s.sectionTitle}>Tax Summary (FY 2026-27)</Text>
-        <View style={s.taxRow}>
-          {[
-            { label: 'Total Earnings', value: '₹12,50,000', color: palette.mint },
-            { label: 'TDS Deducted', value: '₹1,25,000', color: palette.amber },
-            { label: 'Net Payable', value: '₹85,000', color: palette.danger },
-          ].map((tax, i) => (
-            <View key={i} style={s.taxCard}>
-              <Text style={s.taxLabel}>{tax.label}</Text>
-              <Text style={[s.taxValue, { color: tax.color }]}>{tax.value}</Text>
-            </View>
-          ))}
-        </View>
+        {/* A "Tax Summary (FY 2026-27)" of ₹12,50,000 earned, ₹1,25,000 TDS
+            and ₹85,000 payable — three literals, shown as this user's tax
+            position, above a document list that is always empty because
+            `/content/documents` returns [] without querying anything. The
+            real figures, such as they are, live on the Tax Center, which
+            derives them from paid invoices. */}
+        <PressableScale onPress={() => router.push('/tax-center')} style={s.taxLink}>
+          <Ionicons name="calculator-outline" size={18} color={palette.brand} />
+          <Text style={s.taxLinkText}>See your figures in the Tax Center</Text>
+          <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+        </PressableScale>
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterScroll} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
@@ -210,6 +216,13 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: 0.8,
     paddingHorizontal: spacing.lg, marginBottom: spacing.md,
   },
+  taxLink: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  taxLinkText: { flex: 1, color: palette.text, fontSize: 13, fontWeight: '600' },
   taxRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
   taxCard: {
     flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,

@@ -113,21 +113,17 @@ function RateCardScreenContent() {
               );
             })}
 
-            {/* Add-ons */}
-            <Text style={s.sectionTitle}>Add-Ons</Text>
-            <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-              {[
-                { name: 'Usage Rights (6 months)', price: '₹10,000' },
-                { name: 'Whitelisting / Spark Ads', price: '₹5,000' },
-                { name: 'Rush Delivery (24h)', price: '+50%' },
-                { name: 'Additional Revision', price: '₹3,000' },
-                { name: 'Raw Files', price: '₹5,000' },
-              ].map((addon, i) => (
-                <View key={i} style={s.addonCard}>
-                  <Text style={s.addonName}>{addon.name}</Text>
-                  <Text style={s.addonPrice}>{addon.price}</Text>
-                </View>
-              ))}
+            {/* Add-ons listed five fixed prices — usage rights at ₹10,000,
+                raw files at ₹5,000 — as though they were this creator's own
+                terms. Every creator saw the same five. `/profile/rate-card`
+                returns [] without touching the database, so there was nothing
+                behind them and no way to change them. */}
+            <View style={s.addonNote}>
+              <Ionicons name="information-circle-outline" size={16} color={palette.textDim} />
+              <Text style={s.addonNoteText}>
+                Rate cards aren't editable yet. Agree extras — usage rights, rush
+                delivery, raw files — in the campaign chat and they go into the offer.
+              </Text>
             </View>
           </>
         ) : (
@@ -193,6 +189,13 @@ const s = StyleSheet.create({
   rateDelivery: { fontSize: 10, color: palette.textDim, marginTop: 3 },
   ratePrice: { fontSize: 16, fontWeight: '800', color: palette.mint },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md },
+  addonNote: {
+    flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start',
+    marginHorizontal: spacing.lg, padding: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  addonNoteText: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 18 },
   addonCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: palette.border },
   addonName: { fontSize: 13, color: palette.text },
   addonPrice: { fontSize: 13, fontWeight: '700', color: palette.amber },

@@ -62,9 +62,27 @@ function PortfolioScreenContent() {
 
   const filtered = filter === 'all' ? portfolio : portfolio.filter(p => p.platform.toLowerCase() === filter);
 
-  const totalViews = '9.55M';
-  const totalLikes = '750K';
-  const avgEngagement = '7.3%';
+  /**
+   * Totals over the portfolio, not three literals.
+   *
+   * These were '9.55M', '750K' and '7.3%' written into the file, shown as this
+   * creator's own reach on their own portfolio. `/profile/portfolio` is a stub
+   * returning `{ portfolio: [] }` without touching the database, so the list
+   * beneath them was always empty while the headline claimed nine and a half
+   * million views.
+   */
+  const compact = (n: number) =>
+    n >= 10_000_000 ? `${(n / 10_000_000).toFixed(1).replace(/\.0$/, '')}Cr`
+    : n >= 100_000 ? `${(n / 100_000).toFixed(1).replace(/\.0$/, '')}L`
+    : n >= 1_000 ? `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`
+    : String(n);
+
+  const sumOf = (k: string) => portfolio.reduce((t: number, p: any) => t + Number(p?.[k] ?? 0), 0);
+  const totalViews = compact(sumOf('views'));
+  const totalLikes = compact(sumOf('likes'));
+  const avgEngagement = portfolio.length
+    ? `${(portfolio.reduce((t: number, p: any) => t + Number(p?.engagement ?? 0), 0) / portfolio.length).toFixed(1)}%`
+    : '—';
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
