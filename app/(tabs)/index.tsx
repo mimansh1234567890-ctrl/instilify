@@ -71,15 +71,20 @@ export default function HomeScreen() {
   const inEscrow = fromMinor(Number(balance?.escrow ?? 0));
   const totalEarned = fromMinor(Number(balance?.totalEarned ?? 0));
 
+  /* The campaigns tab already splits this by role — a brand's campaigns are
+     theirs, a creator's are the marketplace. Counting the marketplace for a
+     brand put every campaign on the platform under "Your campaigns". */
   const { data: campaignPage } = useServerData(
-    () => api.getCampaigns() as Promise<{ campaigns: any[]; total?: number }>,
-    { campaigns: [], total: 0 }
+    () => (canRunCampaigns ? api.getMyCampaigns() : api.getCampaigns()) as Promise<{ campaigns: any[]; total?: number }>,
+    { campaigns: [], total: 0 },
+    [canRunCampaigns],
   );
   const campaignCount = campaignPage?.total ?? campaignPage?.campaigns?.length ?? 0;
 
   const metrics: Metric[] = [
-    { label: 'Earnings', value: moneyShort(totalEarned), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
-    { label: 'Open campaigns', value: String(campaignCount), change: '', icon: 'rocket', color: palette.primary },
+    /* A brand's wallet holds what it has put in, not what it has made. */
+    { label: canRunCampaigns ? 'Funded' : 'Earnings', value: moneyShort(totalEarned), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
+    { label: canRunCampaigns ? 'Your campaigns' : 'Open campaigns', value: String(campaignCount), change: '', icon: 'rocket', color: palette.primary },
   ];
 
   const { data: txPage } = useServerData(
@@ -262,7 +267,7 @@ export default function HomeScreen() {
                   and ₹28K. The first screen after sign-in showed the same
                   earnings to every account, including a brand-new one. */}
               <View style={s.heroTopRow}>
-                <Text style={s.heroLabel}>Total Earnings</Text>
+                <Text style={s.heroLabel}>{canRunCampaigns ? 'Total funded' : 'Total Earnings'}</Text>
               </View>
               <Text style={s.heroValue}>{moneyShort(totalEarned)}</Text>
               <View style={s.heroBottomRow}>
