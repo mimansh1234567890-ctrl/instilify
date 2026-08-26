@@ -53,12 +53,12 @@ export default function CampaignsScreen() {
               campaign screen at a time and only if they found the campaign, so
               "what is due next" had no answer anywhere. */}
           <PressableScale style={s.mineRow} onPress={() => router.push('/work')}>
-            <Ionicons name="briefcase-outline" size={16} color={palette.primary} />
+            <Ionicons name="briefcase-outline" size={16} color={palette.textDim} />
             <Text style={s.mineText}>Your work</Text>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
           </PressableScale>
           <PressableScale style={s.mineRow} onPress={() => router.push('/my-applications')}>
-            <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
+            <Ionicons name="paper-plane-outline" size={16} color={palette.textDim} />
             <Text style={s.mineText}>Your applications and invitations</Text>
             <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
           </PressableScale>
@@ -174,19 +174,25 @@ export default function CampaignsScreen() {
               <Text style={s.cardTitle}>{item.title}</Text>
               <Text style={s.cardBrand}>{item.brand}</Text>
 
-              {/* Progress bar */}
-              <View style={s.progressWrap}>
-                <View style={s.progressTrack}>
-                  <View style={[s.progressFill, { width: `${Math.round(item.progress * 100)}%`, backgroundColor: item.accent }]} />
-                </View>
-                <Text style={[s.progressPct, { color: item.accent }]}>{Math.round(item.progress * 100)}%</Text>
-              </View>
+              {/* How full the roster is — sat above as an unlabelled bar with a
+                  bare "0%" beside it, which reads as how far along the work is.
+                  It is not: `progress` is acceptedCount/slots, so a COMPLETED
+                  campaign with no accepted creators recorded showed "Done" and
+                  "0%" on the same card. The footer underneath already said
+                  "0/20 creators" — the same fact, correctly named — so the bar
+                  moves next to it and the percentage goes.
 
-              {/* Footer */}
+                  The fill was `item.accent`, picked by the row's index in the
+                  list: `ACCENTS[i % ACCENTS.length]`. A campaign changed colour
+                  when the list was filtered, which is a colour that cannot be
+                  encoding anything. */}
               <View style={s.cardFooter}>
                 <View style={s.creatorsWrap}>
                   <Ionicons name="people-outline" size={14} color={palette.textFaint} />
                   <Text style={s.creatorsText}>{item.creators} creators</Text>
+                </View>
+                <View style={s.progressTrack}>
+                  <View style={[s.progressFill, { width: `${Math.round(item.progress * 100)}%` }]} />
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={palette.textDisabled} />
               </View>
@@ -204,7 +210,11 @@ const s = StyleSheet.create({
   mineRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     marginHorizontal: spacing.lg, marginTop: spacing.md, padding: 14, borderRadius: radius.md,
-    backgroundColor: alpha(palette.primary, 0.08),
+    /* Was an orange wash. These two are shortcuts to other screens, and the
+       screen's actual action is the orange "Find Campaigns" button below them —
+       which they were competing with, along with the orange filter icon and the
+       orange active chip. Five orange things above the first card. */
+    backgroundColor: palette.fill,
   },
   mineText: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
   offlineRow: {
@@ -269,10 +279,16 @@ const s = StyleSheet.create({
   cardTitle: { color: palette.text, fontSize: 16, fontWeight: '700', letterSpacing: -0.2, marginBottom: 3 },
   cardBrand: { color: palette.textFaint, fontSize: 13, fontWeight: '500' },
 
-  progressWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: spacing.lg },
-  progressTrack: { flex: 1, height: 5, borderRadius: 3, backgroundColor: palette.border, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 3 },
-  progressPct: { fontSize: 12, fontWeight: '700', width: 35, textAlign: 'right' },
+  /* A fixed width rather than `flex: 1`. Stretched across the row, an empty
+     track at 0/20 was a full-width hairline sitting just under the card's
+     divider — two parallel rules, and the meter read as a second border rather
+     than as a quantity. Short and right-aligned, it reads as a gauge even when
+     it is empty. */
+  progressTrack: {
+    width: 72, height: 4, borderRadius: 2, marginLeft: 'auto', marginRight: spacing.sm,
+    backgroundColor: palette.border, overflow: 'hidden',
+  },
+  progressFill: { height: '100%', borderRadius: 2, backgroundColor: palette.brand },
 
   cardFooter: {
     flexDirection: 'row',

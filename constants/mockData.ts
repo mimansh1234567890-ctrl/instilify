@@ -47,7 +47,6 @@ export type Campaign = {
   budget: string;
   creators: string;
   progress: number;
-  accent: string;
 };
 
 export type CampaignStatus = 'Active' | 'Open' | 'Draft' | 'Done';
@@ -100,11 +99,11 @@ export const creators: Creator[] = [
 ];
 
 export const campaigns: Campaign[] = [
-  { id: '1', title: 'Summer Vibes Collection', brand: 'Northwind', status: 'Active', budget: '₹15K', creators: '12/20', progress: 0.75, accent: palette.mint },
-  { id: '2', title: 'Tech Unboxing Series', brand: 'Lumen Devices', status: 'Active', budget: '₹28K', creators: '8/10', progress: 0.42, accent: palette.brand },
-  { id: '3', title: 'Fitness Challenge 2026', brand: 'Trailhead', status: 'Open', budget: '₹12.5K', creators: '0/20', progress: 0, accent: palette.amber },
-  { id: '4', title: 'Beauty Essentials Launch', brand: 'Verve Beauty', status: 'Draft', budget: '₹35K', creators: '0/15', progress: 0, accent: palette.brandStrong },
-  { id: '5', title: 'Sustainable Fashion Week', brand: 'Wildgrain', status: 'Done', budget: '₹18K', creators: '15/15', progress: 1, accent: palette.mint },
+  { id: '1', title: 'Summer Vibes Collection', brand: 'Northwind', status: 'Active', budget: '₹15K', creators: '12/20', progress: 0.75 },
+  { id: '2', title: 'Tech Unboxing Series', brand: 'Lumen Devices', status: 'Active', budget: '₹28K', creators: '8/10', progress: 0.42 },
+  { id: '3', title: 'Fitness Challenge 2026', brand: 'Trailhead', status: 'Open', budget: '₹12.5K', creators: '0/20', progress: 0 },
+  { id: '4', title: 'Beauty Essentials Launch', brand: 'Verve Beauty', status: 'Draft', budget: '₹35K', creators: '0/15', progress: 0 },
+  { id: '5', title: 'Sustainable Fashion Week', brand: 'Wildgrain', status: 'Done', budget: '₹18K', creators: '15/15', progress: 1 },
 ];
 
 export type NotifType = 'payment' | 'campaign' | 'social' | 'system' | 'ai';

@@ -49,8 +49,6 @@ type CampaignsState = {
 
 const CampaignsContext = createContext<CampaignsState | null>(null);
 
-const ACCENTS = [palette.mint, palette.primary, palette.amber, palette.pink, palette.blue];
-
 /** The four the create form offers, mapped back to what the server stores. */
 const TO_SERVER_STATUS: Record<string, string> = {
   Active: 'ACTIVE',
@@ -94,7 +92,6 @@ export function fromServer(c: ServerCampaign, i = 0): Campaign {
     budget: moneyShort(fromMinor(Number(c.budgetTotal ?? 0))),
     creators: `${c.acceptedCount ?? 0}/${slots}`,
     progress: slots > 0 ? Math.min(1, (c.acceptedCount ?? 0) / slots) : 0,
-    accent: ACCENTS[i % ACCENTS.length],
   };
 }
 
@@ -164,7 +161,6 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
         budget: formatBudget(input.budget),
         creators: `0/${slots}`,
         progress: 0,
-        accent: ACCENTS[Math.floor(Math.random() * ACCENTS.length)],
       };
 
       // Show it immediately, then reconcile with whatever the server returns —
