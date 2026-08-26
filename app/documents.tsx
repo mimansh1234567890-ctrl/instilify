@@ -93,18 +93,28 @@ function DocumentsScreenContent() {
           <View style={s.statusHeader}>
             <Text style={s.statusTitle}>Verification Status</Text>
             {/* "85% Complete" and an 85%-wide bar, both literals, directly
-                above "0 Verified · 0 Pending · 0 Missing" — 85% of nothing. */}
+                above "0 Verified · 0 Pending · 0 Missing" — 85% of nothing.
+
+                And with nothing uploaded at all, "0% Complete" beside "0
+                Missing" reads as a failed verification when in fact nobody has
+                asked for anything yet. A percentage needs a denominator; with
+                no documents tracked there isn't one, so it says so. */}
             <View style={[s.statusBadge, { backgroundColor: alpha(verifiedPct > 0 ? palette.mint : palette.textDim, 0.12) }]}>
               <Ionicons name="shield-checkmark" size={14} color={verifiedPct > 0 ? palette.mint : palette.textDim} />
               <Text style={[s.statusBadgeText, { color: verifiedPct > 0 ? palette.mint : palette.textDim }]}>
-                {verifiedPct}% Complete
+                {trackedCount ? `${verifiedPct}% Complete` : 'Nothing uploaded yet'}
               </Text>
             </View>
           </View>
-          <View style={s.statusBar}>
-            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={[s.statusBarFill, { width: `${verifiedPct}%` }]} />
-          </View>
+          {/* An empty track under "Nothing uploaded yet" is a bar measuring
+              nothing — it goes with the counts it belongs to. */}
+          {trackedCount > 0 && (
+            <View style={s.statusBar}>
+              <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                style={[s.statusBarFill, { width: `${verifiedPct}%` }]} />
+            </View>
+          )}
+          {trackedCount > 0 && (
           <View style={s.statusStats}>
             <View style={s.statusStatItem}>
               <View style={[s.statusDot, { backgroundColor: palette.mint }]} />
@@ -119,6 +129,7 @@ function DocumentsScreenContent() {
               <Text style={s.statusStatText}>{missingCount} Missing</Text>
             </View>
           </View>
+          )}
         </View>
 
         {/* A "Tax Summary (FY 2026-27)" of ₹12,50,000 earned, ₹1,25,000 TDS
@@ -177,7 +188,10 @@ function DocumentsScreenContent() {
 
         {/* Upload CTA */}
         <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.uploadCard}>
-          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.uploadGrad}>
+          {/* The primary-button gradient, not the identity one. Second of the
+              button sites on `gradients.brand`; each is being moved and
+              rendered rather than swept. */}
+          <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.uploadGrad}>
             <Ionicons name="cloud-upload" size={24} color={palette.onPrimary} />
             <Text style={s.uploadTitle}>Upload Document</Text>
             <Text style={s.uploadSub}>PDF, JPG, PNG up to 10MB</Text>

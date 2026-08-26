@@ -39,6 +39,8 @@ function DealTrackerScreenContent() {
     won: palette.mint, lost: palette.danger,
   };
   const stageOf = (d: any) => String(d?.stage ?? 'prospect').toLowerCase();
+  /** Decided, either way — so there is nothing left to forecast about it. */
+  const isClosed = (d: any) => ['won', 'lost'].includes(stageOf(d));
 
   const [activeStage, setActiveStage] = useState<string>('all');
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -74,7 +76,7 @@ function DealTrackerScreenContent() {
      totals here parsed `curr.amount.replace(/\D/g, '')` — there is no
      `amount` on a deal, so the screen threw on the first one that existed. */
   const rupees = (d: any) => fromMinor(Number(d?.value ?? 0));
-  const open = deals.filter((d: any) => !['won', 'lost'].includes(stageOf(d)));
+  const open = deals.filter((d: any) => !isClosed(d));
   const totalPipeline = open.reduce((acc: number, d: any) => acc + rupees(d), 0);
   const weightedPipeline = open.reduce(
     (acc: number, d: any) => acc + (rupees(d) * (Number(d?.probability ?? 0) / 100)),
@@ -141,7 +143,12 @@ function DealTrackerScreenContent() {
                   pathname: '/modal',
                   params: {
                     title: deal.title,
-                    message: `${moneyShort(rupees(deal))} · ${stageLabels[stageOf(deal)] ?? stageOf(deal)}\n${deal.probability ?? 0}% likely to close${deal.closeDate ? `\nExpected ${shortDate(deal.closeDate)}` : ''}`,
+                    message: [
+                      `${moneyShort(rupees(deal))} · ${stageLabels[stageOf(deal)] ?? stageOf(deal)}`,
+                      // Same reason as the card: a decided deal has no forecast.
+                      isClosed(deal) ? null : `${deal.probability ?? 0}% likely to close`,
+                      deal.closeDate ? `Expected ${shortDate(deal.closeDate)}` : null,
+                    ].filter(Boolean).join('\n'),
                     icon: 'trending-up',
                     accent: palette.primary,
                   },
@@ -165,20 +172,46 @@ function DealTrackerScreenContent() {
                     'neutral'
                   }
                 />
-                <View style={s.probRow}>
-                  <Ionicons name="analytics-outline" size={12} color={palette.textGhost} />
-                  <Text style={s.probText}>{deal.probability ?? 0}% Win Rate</Text>
-                </View>
+                {/* Not shown once the deal is decided.
+                    `probability` is an estimate somebody typed while the deal
+                    was open, and nothing rewrites it on close — so a deal
+                    marked LOST carried "80% Win Rate" and one marked WON
+                    carried "60%", each card contradicting its own badge.
+                    Writing 0% or 100% instead would be inventing a figure
+                    nobody entered; a decided deal simply has no forecast. */}
+                {!isClosed(deal) && (
+                  <View style={s.probRow}>
+                    <Ionicons name="analytics-outline" size={12} color={palette.textGhost} />
+                    <Text style={s.probText}>{deal.probability ?? 0}% Win Rate</Text>
+                  </View>
+                )}
                 <Text style={s.dateText}>
                   {deal.closeDate
                     ? `Est: ${shortDate(deal.closeDate)}`
                     : 'No close date'}
                 </Text>
               </View>
-              {/* Progress Bar */}
-              <View style={s.probBarBg}>
-                <View style={[s.probBarFill, { width: `${deal.probability ?? 0}%`, backgroundColor: (deal.probability ?? 0) > 75 ? palette.mint : (deal.probability ?? 0) > 40 ? palette.amber : palette.danger }]} />
-              </View>
+              {/* The same figure drawn, so it goes for the same reason. It also
+                  read backwards: the bar is coloured by probability band, so
+                  the LOST deal's stale 80% painted it mint while an open
+                  proposal at 40% painted red — green for lost, red for
+                  healthy. */}
+              {!isClosed(deal) && (
+                <View style={s.probBarBg}>
+                  <View
+                    style={[
+                      s.probBarFill,
+                      {
+                        width: `${deal.probability ?? 0}%`,
+                        backgroundColor:
+                          (deal.probability ?? 0) > 75 ? palette.mint
+                          : (deal.probability ?? 0) > 40 ? palette.amber
+                          : palette.danger,
+                      },
+                    ]}
+                  />
+                </View>
+              )}
             </PressableScale>
           ))}
         </View>
