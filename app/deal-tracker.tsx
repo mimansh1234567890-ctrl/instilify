@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { fromMinor, moneyShort } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
@@ -17,9 +18,24 @@ type Deal = { id: string; brand: string; amount: string; stage: 'lead' | 'negoti
 
 function DealTrackerScreenContent() {
   const router = useRouter();
-  const stages = ['lead', 'negotiation', 'contract', 'active', 'closed'];
-  const stageLabels = { lead: 'Leads', negotiation: 'Negotiating', contract: 'Contracts', active: 'Active', closed: 'Closed Won' };
-  const stageColors = { lead: palette.blue, negotiation: palette.amber, contract: palette.pink, active: palette.mint, closed: palette.textDim };
+  /**
+   * The stages the server actually stores.
+   *
+   * `CrmDeal.stage` defaults to "prospect" and documents prospect, proposal,
+   * negotiation, won and lost. This screen listed lead / negotiation /
+   * contract / active / closed and compared elsewhere against 'closed_won',
+   * 'negotiating' and 'proposal' — so three of five filters could never match
+   * a row, and the badge fell through to a default on almost everything.
+   */
+  const stages = ['prospect', 'proposal', 'negotiation', 'won', 'lost'];
+  const stageLabels: Record<string, string> = {
+    prospect: 'Prospect', proposal: 'Proposal', negotiation: 'Negotiating', won: 'Won', lost: 'Lost',
+  };
+  const stageColors: Record<string, string> = {
+    prospect: palette.textMuted, proposal: palette.primaryLight, negotiation: palette.amber,
+    won: palette.mint, lost: palette.danger,
+  };
+  const stageOf = (d: any) => String(d?.stage ?? 'prospect').toLowerCase();
 
   const [activeStage, setActiveStage] = useState<string>('all');
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -42,10 +58,18 @@ function DealTrackerScreenContent() {
     }, [])
   );
 
-  const filteredDeals = activeStage === 'all' ? deals : deals.filter((d: any) => d.stage === activeStage);
+  const filteredDeals = activeStage === 'all' ? deals : deals.filter((d: any) => stageOf(d) === activeStage);
 
-  const totalPipeline = deals.filter((d: any) => d.stage !== 'closed').reduce((acc: number, curr: any) => acc + parseInt(curr.amount.replace(/\D/g, '')), 0);
-  const weightedPipeline = deals.filter((d: any) => d.stage !== 'closed').reduce((acc: number, curr: any) => acc + (parseInt(curr.amount.replace(/\D/g, '')) * curr.probability / 100), 0);
+  /* `value` is BigInt paise, like every other amount on this platform. The
+     totals here parsed `curr.amount.replace(/\D/g, '')` — there is no
+     `amount` on a deal, so the screen threw on the first one that existed. */
+  const rupees = (d: any) => fromMinor(Number(d?.value ?? 0));
+  const open = deals.filter((d: any) => !['won', 'lost'].includes(stageOf(d)));
+  const totalPipeline = open.reduce((acc: number, d: any) => acc + rupees(d), 0);
+  const weightedPipeline = open.reduce(
+    (acc: number, d: any) => acc + (rupees(d) * (Number(d?.probability ?? 0) / 100)),
+    0,
+  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -61,12 +85,12 @@ function DealTrackerScreenContent() {
           <View style={s.summaryRow}>
             <View style={s.summaryItem}>
               <Text style={s.summaryLabel}>Total Pipeline</Text>
-              <Text style={s.summaryValue}>₹{totalPipeline}K</Text>
+              <Text style={s.summaryValue}>{moneyShort(totalPipeline)}</Text>
             </View>
             <View style={s.summaryDivider} />
             <View style={s.summaryItem}>
-              <Text style={s.summaryLabel}>Weighted (AI)</Text>
-              <Text style={[s.summaryValue, { color: palette.primary }]}>₹{Math.round(weightedPipeline)}K</Text>
+              <Text style={s.summaryLabel}>Weighted</Text>
+              <Text style={[s.summaryValue, { color: palette.primary }]}>{moneyShort(Math.round(weightedPipeline))}</Text>
             </View>
           </View>
         </View>
@@ -94,8 +118,8 @@ function DealTrackerScreenContent() {
                 router.push({
                   pathname: '/modal',
                   params: {
-                    title: deal.brand,
-                    message: `${deal.amount} · ${deal.stage}\n${deal.probability}% likely to close\nExpected ${deal.expectedDate}`,
+                    title: deal.title,
+                    message: `${moneyShort(rupees(deal))} · ${stageLabels[stageOf(deal)] ?? stageOf(deal)}\n${deal.probability ?? 0}% likely to close${deal.closeDate ? `\nExpected ${new Date(deal.closeDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}`,
                     icon: 'trending-up',
                     accent: palette.primary,
                   },
@@ -103,31 +127,35 @@ function DealTrackerScreenContent() {
               }>
               <View style={s.dealHeader}>
                 <View style={s.brandRow}>
-                  <View style={[s.brandAvatar, { backgroundColor: alpha(palette.primary, 0.1) }]}><Text style={s.brandAvatarText}>{deal.brand.charAt(0)}</Text></View>
-                  <Text style={s.brandName}>{deal.brand}</Text>
+                  <View style={[s.brandAvatar, { backgroundColor: alpha(palette.primary, 0.1) }]}><Text style={s.brandAvatarText}>{(deal.title ?? '?').charAt(0).toUpperCase()}</Text></View>
+                  <Text style={s.brandName} numberOfLines={1}>{deal.title}</Text>
                 </View>
-                <Text style={s.dealAmount}>{deal.amount}</Text>
+                <Text style={s.dealAmount}>{moneyShort(rupees(deal))}</Text>
               </View>
               <View style={s.dealFooter}>
                 <StatusBadge
-                  label={stageLabels[deal.stage as keyof typeof stageLabels]?.toUpperCase() || deal.stage.toUpperCase()}
+                  label={(stageLabels[stageOf(deal)] ?? stageOf(deal)).toUpperCase()}
                   variant={
-                    deal.stage === 'closed_won' ? 'success' :
-                    deal.stage === 'negotiating' ? 'warning' :
-                    deal.stage === 'closed_lost' ? 'danger' :
-                    deal.stage === 'proposal' ? 'info' :
+                    stageOf(deal) === 'won' ? 'success' :
+                    stageOf(deal) === 'negotiation' ? 'warning' :
+                    stageOf(deal) === 'lost' ? 'danger' :
+                    stageOf(deal) === 'proposal' ? 'info' :
                     'neutral'
                   }
                 />
                 <View style={s.probRow}>
                   <Ionicons name="analytics-outline" size={12} color={palette.textGhost} />
-                  <Text style={s.probText}>{deal.probability}% Win Rate</Text>
+                  <Text style={s.probText}>{deal.probability ?? 0}% Win Rate</Text>
                 </View>
-                <Text style={s.dateText}>Est: {deal.expectedDate}</Text>
+                <Text style={s.dateText}>
+                  {deal.closeDate
+                    ? `Est: ${new Date(deal.closeDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+                    : 'No close date'}
+                </Text>
               </View>
               {/* Progress Bar */}
               <View style={s.probBarBg}>
-                <View style={[s.probBarFill, { width: `${deal.probability}%`, backgroundColor: deal.probability > 75 ? palette.mint : deal.probability > 40 ? palette.amber : palette.danger }]} />
+                <View style={[s.probBarFill, { width: `${deal.probability ?? 0}%`, backgroundColor: (deal.probability ?? 0) > 75 ? palette.mint : (deal.probability ?? 0) > 40 ? palette.amber : palette.danger }]} />
               </View>
             </PressableScale>
           ))}
