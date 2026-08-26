@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dimensions, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Appear, PressableScale, SkeletonCard } from '@/components/motion';
@@ -129,40 +129,51 @@ export default function DiscoverScreen() {
    * this page that happen to match" — which looks like a filter and behaves
    * like a coincidence.
    */
+  /* Lifted out of the effect so pull-to-refresh can call the same thing.
+     It used to `await new Promise(r => setTimeout(r, 1200))` under a comment
+     reading "Simulate refresh", then report "Feed refreshed — N creators
+     found" using the count it already had. Nothing was fetched. A gesture
+     whose entire job is to go and check reported success without checking. */
+  const runSearch = useCallback(async (signal?: { cancelled: boolean }) => {
+    try {
+      const rupees = Number(maxRate.replace(/[^0-9.]/g, ''));
+      const followers = Number(minFollowers.replace(/[^0-9]/g, ''));
+      const res = (await api.searchCreators({
+        q: query.trim() || undefined,
+        niche: activeCat === 'All' ? undefined : activeCat,
+        maxRate: rupees > 0 ? toMinor(rupees) : undefined,
+        minFollowers: followers > 0 ? followers : undefined,
+        platforms: platforms.length ? platforms : undefined,
+        verified: verifiedOnly || undefined,
+      })) as { creators?: ServerCreator[] };
+      if (signal?.cancelled) return null;
+      const rows = (res?.creators ?? []).map(creatorFromServer);
+      setCreators(rows);
+      setSource('server');
+      return rows.length;
+    } catch {
+      if (!signal?.cancelled) setSource('offline');
+      return null;
+    }
+  }, [query, activeCat, maxRate, minFollowers, platforms, verifiedOnly]);
+
   useEffect(() => {
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const rupees = Number(maxRate.replace(/[^0-9.]/g, ''));
-        const followers = Number(minFollowers.replace(/[^0-9]/g, ''));
-        const res = (await api.searchCreators({
-          q: query.trim() || undefined,
-          niche: activeCat === 'All' ? undefined : activeCat,
-          maxRate: rupees > 0 ? toMinor(rupees) : undefined,
-          minFollowers: followers > 0 ? followers : undefined,
-          platforms: platforms.length ? platforms : undefined,
-          verified: verifiedOnly || undefined,
-        })) as { creators?: ServerCreator[] };
-        if (cancelled) return;
-        setCreators((res?.creators ?? []).map(creatorFromServer));
-        setSource('server');
-      } catch {
-        if (!cancelled) setSource('offline');
-      }
-    }, 300); // debounce — one request per pause, not per keystroke
+    const signal = { cancelled: false };
+    const timer = setTimeout(() => { void runSearch(signal); }, 300); // debounce — one request per pause, not per keystroke
     return () => {
-      cancelled = true;
+      signal.cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, activeCat, maxRate, minFollowers, platforms, verifiedOnly]);
+  }, [runSearch]);
 
   const onRefresh = async () => {
     setRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    // Simulate refresh
-    await new Promise(r => setTimeout(r, 1200));
+    const found = await runSearch();
     setRefreshing(false);
-    showToast('success', 'Feed refreshed', `${results.length} creators found`);
+    // Reports what came back, and says so when nothing did.
+    if (found == null) showToast('error', "Couldn't refresh", 'The server did not answer.');
+    else showToast('success', 'Feed refreshed', `${found} creators found`);
   };
 
   /**
@@ -394,19 +405,34 @@ export default function DiscoverScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <View style={s.empty}>
-            <Ionicons name="search-outline" size={40} color={palette.textDisabled} />
-            <Text style={s.emptyTitle}>No creators found</Text>
-            <Text style={s.emptySub}>Try a different search or clear the category filter.</Text>
-            <PressableScale
-              style={s.emptyBtn}
-              onPress={() => {
-                setQuery('');
-                setActiveCat('All');
-              }}>
-              <Text style={s.emptyBtnText}>Reset filters</Text>
-            </PressableScale>
-          </View>
+          /* A request that failed is not a search with no matches.
+             /discover/creators was answering 500 on this machine — a migration
+             had not been applied — and the screen rendered "No creators found /
+             Try a different search or clear the category filter", advising a
+             brand to change filters that had nothing to do with it. */
+          source === 'offline' ? (
+            <View style={s.empty}>
+              <Ionicons name="cloud-offline-outline" size={40} color={palette.textDisabled} />
+              <Text style={s.emptyTitle}>Couldn't load creators</Text>
+              <Text style={s.emptySub}>
+                The server didn't answer. Your filters are fine — pull down to try again.
+              </Text>
+            </View>
+          ) : (
+            <View style={s.empty}>
+              <Ionicons name="search-outline" size={40} color={palette.textDisabled} />
+              <Text style={s.emptyTitle}>No creators found</Text>
+              <Text style={s.emptySub}>Try a different search or clear the category filter.</Text>
+              <PressableScale
+                style={s.emptyBtn}
+                onPress={() => {
+                  setQuery('');
+                  setActiveCat('All');
+                }}>
+                <Text style={s.emptyBtnText}>Reset filters</Text>
+              </PressableScale>
+            </View>
+          )
         }
         renderItem={({ item, index }) => (
           <Appear index={index}>
@@ -438,7 +464,7 @@ export default function DiscoverScreen() {
               </View>
               <View style={[s.creatorStat, { borderLeftWidth: 1, borderLeftColor: palette.border }]}>
                 <Text style={[s.statVal, { color: palette.mint }]}>{item.engagement}</Text>
-                <Text style={s.statLbl}>Engage</Text>
+                <Text style={s.statLbl}>Eng. rate</Text>
               </View>
             </View>
 
