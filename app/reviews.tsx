@@ -85,7 +85,12 @@ function ReviewsScreenContent() {
   };
 
   const filtered = reviews;
-  const avgRating = reviews.length ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1) : '0.0';
+  /* '—' rather than '0.0'. The card is hidden when there are no reviews, so
+     this is only a guard — but a zero left lying around is how one gets
+     rendered again. */
+  const avgRating = reviews.length
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : '—';
 
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -104,7 +109,15 @@ function ReviewsScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Rating Summary */}
+        {/* Not drawn until there is something to average.
+            With no reviews this rendered "0.0", five empty stars and a full
+            five-bar histogram of zeroes above "No Reviews Yet". 0.0 is not
+            "unrated" — it is the worst score there is, asserted about a creator
+            nobody has reviewed. The server refuses to make exactly this claim:
+            reputation.service.ts returns `rated: false` and no number, on the
+            grounds that "an unproven creator is unrated, not average". The
+            empty state below already says what is true. */}
+        {reviews.length > 0 && (
         <View style={s.ratingCard}>
           <LinearGradient colors={gradients.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ratingGrad}>
             <Text style={s.ratingBig}>{avgRating}</Text>
@@ -127,6 +140,7 @@ function ReviewsScreenContent() {
             </View>
           </LinearGradient>
         </View>
+        )}
 
         {/* Reviews */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>

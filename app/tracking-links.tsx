@@ -66,9 +66,15 @@ export default function TrackingLinksScreen() {
 
       {/* Content */}
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        <Text style={s.description}>
-          Use these unique links when posting content. All clicks and conversions are automatically attributed to you.
-        </Text>
+        {/* Instructions for links you have. Printed above an empty list it
+            described something that does not exist yet, and the empty state
+            underneath already explains where links come from. */}
+        {links.length > 0 && (
+          <Text style={s.description}>
+            Use these unique links when posting content. All clicks and conversions are
+            automatically attributed to you.
+          </Text>
+        )}
 
         {loading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: spacing.xl }} />
