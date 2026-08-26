@@ -22,7 +22,8 @@ function ContentPerformanceScreenContent() {
         try {
           setLoading(true);
           const res = await api.getContentPerformance();
-          setPosts(res.posts || []);
+          /* The endpoint's key is `metrics`, not `posts`. */
+          setPosts(res.metrics ?? res.posts ?? []);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load performance data', text2: e.message });
         } finally {
@@ -51,23 +52,15 @@ function ContentPerformanceScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Top Performer Highlight */}
-        <Text style={s.sectionTitle}>Top Performer (Last 30 Days)</Text>
-        <View style={s.highlightCard}>
-          <LinearGradient colors={[alpha(palette.primary, 0.1), alpha(palette.bg, 0)]} style={StyleSheet.absoluteFill} />
-          <View style={s.hlHeader}>
-            <View style={s.hlIconWrap}><Ionicons name="flame" size={20} color={palette.danger} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.hlTitle}>Gym Fails Part 3</Text>
-              <Text style={s.hlSubtitle}>Instagram Reel · Posted 12 days ago</Text>
-            </View>
-          </View>
-          <View style={s.hlStats}>
-            <View style={s.hlStatItem}><Text style={s.hlStatValue}>4.5M</Text><Text style={s.hlStatLabel}>Views</Text></View>
-            <View style={s.hlStatItem}><Text style={s.hlStatValue}>320K</Text><Text style={s.hlStatLabel}>Likes</Text></View>
-            <View style={s.hlStatItem}><Text style={s.hlStatValue}>45K</Text><Text style={s.hlStatLabel}>Shares</Text></View>
-          </View>
-        </View>
+        {/* A "Top Performer (Last 30 Days)" card sat here: "Gym Fails Part 3
+            · Instagram Reel · Posted 12 days ago · 4.5M views · 320K likes ·
+            45K shares", every value a literal. It survived three passes of
+            scanning because those figures are bare JSX text, not quoted
+            strings, and the scans looked for quotes.
+
+            /content/performance returns { metrics: [] } without touching the
+            database and nothing measures a view anywhere in this product, so
+            there is no top performer to name. */}
 
         {/* All Content List */}
         <View style={s.listHeader}>
@@ -76,6 +69,16 @@ function ContentPerformanceScreenContent() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+        {/* `/content/performance` returns `{ metrics: [] }` without touching the database — it
+            is a stub, and this list can only ever be empty. Saying so is the
+            honest state; inventing a response to fill the screen is not. */}
+        {!loading && posts.length === 0 && (
+          <View style={s.notConnected}>
+            <Ionicons name="stats-chart-outline" size={36} color={palette.textGhost} />
+            <Text style={s.notConnectedTitle}>Performance data isn't connected yet</Text>
+            <Text style={s.notConnectedText}>This needs a connected social account and a metrics source. Nothing is being measured today.</Text>
+          </View>
+        )}
           {posts.map((post: any) => (
             <View key={post.id} style={s.postCard}>
               <View style={s.postTop}>
@@ -107,20 +110,15 @@ function ContentPerformanceScreenContent() {
 }
 
 const s = StyleSheet.create({
+  notConnected: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
+  notConnectedTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  notConnectedText: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginBottom: spacing.md, marginTop: spacing.md },
-  highlightCard: { marginHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: alpha(palette.primary, 0.3), padding: spacing.lg, overflow: 'hidden' },
-  hlHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg },
-  hlIconWrap: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: alpha(palette.danger, 0.1), alignItems: 'center', justifyContent: 'center' },
-  hlTitle: { fontSize: 16, fontWeight: '700', color: palette.text },
-  hlSubtitle: { fontSize: 11, color: palette.textDim, marginTop: spacing.xs },
-  hlStats: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.md },
-  hlStatItem: { alignItems: 'center' },
-  hlStatValue: { fontSize: 20, fontWeight: '800', color: palette.text },
-  hlStatLabel: { fontSize: 10, color: palette.textGhost, marginTop: spacing.xs, textTransform: 'uppercase' },
   listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: spacing.lg, marginTop: spacing.lg },
   sortBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: palette.surfaceRaised, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill },
   sortText: { fontSize: 11, color: palette.textDim, fontWeight: '600' },

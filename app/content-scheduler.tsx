@@ -30,7 +30,10 @@ function ContentSchedulerScreenContent() {
         try {
           setLoading(true);
           const res = await api.getContentSchedule();
-          setSchedule(res.schedule || []);
+          /* The endpoint's key is `scheduled`. It is a stub today, so this
+             changes nothing yet — but reading the wrong key would hide real
+             data the moment there is any. */
+          setSchedule(res.scheduled ?? res.schedule ?? []);
           if (res.days) {
             setDays(res.days);
           }
@@ -66,6 +69,16 @@ function ContentSchedulerScreenContent() {
         <Text style={s.dateHeading}>Wednesday, August 12</Text>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+        {/* `/content/schedule` returns `{ scheduled: [] }` without touching the database — it
+            is a stub, and this list can only ever be empty. Saying so is the
+            honest state; inventing a response to fill the screen is not. */}
+        {!loading && schedule.length === 0 && (
+          <View style={s.notConnected}>
+            <Ionicons name="calendar-outline" size={36} color={palette.textGhost} />
+            <Text style={s.notConnectedTitle}>Scheduling isn't connected yet</Text>
+            <Text style={s.notConnectedText}>When it is, posts you plan will appear here. Nothing is being scheduled in the background.</Text>
+          </View>
+        )}
           {schedule.map((item: any, i: number) => (
             <View key={i} style={s.scheduleCard}>
               <View style={s.timeCol}>
@@ -99,6 +112,10 @@ function ContentSchedulerScreenContent() {
 }
 
 const s = StyleSheet.create({
+  notConnected: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
+  notConnectedTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  notConnectedText: { color: palette.textDim, fontSize: 13, textAlign: 'center', lineHeight: 19 },
+
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },

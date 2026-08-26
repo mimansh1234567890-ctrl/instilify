@@ -23,7 +23,10 @@ function OutreachTemplatesScreenContent() {
         try {
           setLoading(true);
           const res = await api.getTemplates();
-          setTemplates(res.templates || []);
+          /* `/crm/templates` returns a bare array, not `{ templates }`, so
+             this read undefined and showed nothing — while the endpoint was
+             serving a real set of outreach templates the whole time. */
+          setTemplates(Array.isArray(res) ? res : (res?.templates ?? []));
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load templates', text2: e.message });
         } finally {
@@ -44,12 +47,18 @@ function OutreachTemplatesScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* AI Generator CTA */}
-        <PressableScale onPress={() => showToast('info', 'Templates', 'Template editing coming in the next update.')} style={s.aiCtaCard}>
+        {/* The largest thing on this screen said "Generate with AI — describe
+            your pitch and let AI write the perfect email", and toasted
+            "coming in the next update". No email generator exists. The
+            assistant does, at POST /chat/ai, and it can help draft one — so
+            the card goes there and says that instead of promising a feature
+            nothing is building. */}
+        <PressableScale onPress={() => router.push('/ai-assistant')} style={s.aiCtaCard}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.aiCtaGrad}>
-            <Ionicons name="sparkles" size={24} color={palette.onPrimary} />
+            <Ionicons name="chatbubbles-outline" size={24} color={palette.onPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={s.aiCtaTitle}>Generate with AI</Text>
-              <Text style={s.aiCtaDesc}>Describe your pitch and let AI write the perfect email.</Text>
+              <Text style={s.aiCtaTitle}>Draft one with the assistant</Text>
+              <Text style={s.aiCtaDesc}>Tell it who you're writing to and what the deal is.</Text>
             </View>
             <Ionicons name="arrow-forward" size={20} color={palette.onPrimary} />
           </LinearGradient>
@@ -73,14 +82,16 @@ function OutreachTemplatesScreenContent() {
                 <Text style={s.subjLabel}>Subject</Text>
                 <Text style={s.subjText}>{t.subject}</Text>
               </View>
+              {/* Was "Used {t.usage} times" and "{t.successRate} Response
+                  Rate". A template carries id, name, subject, body and
+                  category — nothing counts sends and nothing measures replies,
+                  so both rendered as a label with a hole in it: "Used  times",
+                  and a mint-green "Response Rate" with no rate. The category
+                  is real. */}
               <View style={s.tempFooter}>
                 <View style={s.statItem}>
-                  <Ionicons name="paper-plane-outline" size={12} color={palette.textGhost} />
-                  <Text style={s.statText}>Used {t.usage} times</Text>
-                </View>
-                <View style={s.statItem}>
-                  <Ionicons name="analytics-outline" size={12} color={palette.mint} />
-                  <Text style={[s.statText, { color: palette.mint }]}>{t.successRate} Response Rate</Text>
+                  <Ionicons name="pricetag-outline" size={12} color={palette.textGhost} />
+                  <Text style={s.statText}>{t.category ?? 'outreach'}</Text>
                 </View>
               </View>
             </View>
