@@ -56,8 +56,17 @@ function AgencyDashboardContent() {
   if (noOrg) {
     return (
       <SafeAreaView style={s.container} edges={['top']}>
+        {/* Every route runs under `headerShown: false`, so each screen draws
+            its own back control; this one drew none in either state, and on
+            web there is no swipe-back gesture to fall back on. */}
         <View style={s.header}>
-          <Text style={s.headerTitle}>Agency HQ</Text>
+          <View style={s.headerTitleRow}>
+            <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8}
+              accessibilityRole="button" accessibilityLabel="Back">
+              <Ionicons name="arrow-back" size={22} color={palette.text} />
+            </PressableScale>
+            <Text style={s.headerTitle}>Agency HQ</Text>
+          </View>
         </View>
         <View style={s.emptyWrap}>
           <Ionicons name="business-outline" size={44} color={palette.textDim} />
@@ -82,6 +91,10 @@ function AgencyDashboardContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <View style={s.headerTitleRow}>
+          <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8}
+            accessibilityRole="button" accessibilityLabel="Back">
+            <Ionicons name="arrow-back" size={22} color={palette.text} />
+          </PressableScale>
           <Text style={s.headerTitle}>Agency HQ</Text>
         </View>
         <PressableScale hitSlop={2}

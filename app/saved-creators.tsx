@@ -73,6 +73,20 @@ export default function SavedCreatorsScreen() {
       style={s.container}
       contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={palette.textDim} />}>
+      {/* There was no way out of this screen.
+          Every route in this app runs under `headerShown: false`, so each one
+          draws its own back control — and this one drew none. On web there is
+          no swipe-back gesture, so a creator who opened it from the profile
+          menu got "Saved creators / This action is for brand accounts" and a
+          dead end. Rendered and confirmed before changing it. */}
+      <PressableScale
+        onPress={() => router.back()}
+        style={s.backBtn}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back">
+        <Ionicons name="arrow-back" size={22} color={palette.text} />
+      </PressableScale>
       <Text style={s.title}>Saved creators</Text>
 
       {error ? (
@@ -178,6 +192,7 @@ export default function SavedCreatorsScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 40, height: 40, marginLeft: -8, alignItems: 'flex-start', justifyContent: 'center' },
   title: { color: palette.text, fontSize: 28, fontWeight: '800', marginBottom: 18 },
   errorText: { color: palette.textMuted, fontSize: 15 },
   emptyCard: { alignItems: 'center', padding: 28, borderRadius: 18, backgroundColor: palette.surface, gap: spacing.sm },

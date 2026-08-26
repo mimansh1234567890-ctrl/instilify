@@ -97,6 +97,17 @@ export default function FinancialCentreScreen() {
           tintColor={palette.textDim}
         />
       }>
+      {/* Every route runs under `headerShown: false`, so each screen draws its
+          own back control. This one drew none, and on web there is no
+          swipe-back gesture. */}
+      <PressableScale
+        onPress={() => router.back()}
+        style={s.backBtn}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Back">
+        <Ionicons name="arrow-back" size={22} color={palette.text} />
+      </PressableScale>
       <Text style={s.title}>Financial centre</Text>
 
       {isBrand ? <BrandView data={data} /> : <CreatorView data={data} router={router} />}
@@ -306,6 +317,7 @@ function Empty({ text }: { text: string }) {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 40, height: 40, marginLeft: -8, alignItems: 'flex-start', justifyContent: 'center' },
   title: { color: palette.text, fontSize: 28, fontWeight: '800', marginBottom: 18 },
   errorText: { color: palette.textMuted, fontSize: 15, textAlign: 'center', marginTop: spacing.md },
   ghostBtn: { marginTop: spacing.lg, paddingVertical: 10, paddingHorizontal: 18 },
