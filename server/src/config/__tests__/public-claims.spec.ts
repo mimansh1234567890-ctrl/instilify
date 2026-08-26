@@ -147,7 +147,7 @@ describe('backups', () => {
     expect(blueprint).toMatch(/type: cron/);
     expect(blueprint).toMatch(/backup\.sh/);
     // A schedule that is not a real cron expression is a job that never fires.
-    expect(blueprint).toMatch(/schedule: "[\d*\/, -]+ [\d*\/, -]+ [\d*\/, -]+ [\d*\/, -]+ [\d*\/, -]+"/);
+    expect(blueprint).toMatch(/schedule: "[\d*/, -]+ [\d*/, -]+ [\d*/, -]+ [\d*/, -]+ [\d*/, -]+"/);
   });
 
   it('replicates the dump off the machine', () => {
