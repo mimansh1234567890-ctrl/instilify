@@ -793,6 +793,32 @@ describe('money integrity detector (e2e)', () => {
       expect(BigInt(creatorView.body.available)).toBe(285_000n);
     });
 
+    /**
+     * The brand's headline figure was `wallet.totalEarned`, a column only ever
+     * incremented on a creator's wallet. So "Total funded" could not be
+     * anything but zero, however much the brand had paid.
+     *
+     * Asserted through a release as well, because the obvious wrong fix is to
+     * report what is currently held: that number falls as milestones are paid,
+     * and a cumulative total that shrinks when a deal goes well is not a total.
+     */
+    it('keeps counting what the brand funded after the money is released', async () => {
+      const deal = await fundedDeal('funded-total');
+
+      const before = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
+      expect(BigInt(before.body.totalFunded)).toBe(600_000n);
+      // A creator funds nothing, so their side of this stays empty.
+      const creatorBefore = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      expect(BigInt(creatorBefore.body.totalFunded)).toBe(0n);
+
+      await releaseFully(deal);
+
+      const after = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
+      expect(BigInt(after.body.totalFunded)).toBe(600_000n);
+      // ...while what is *held* has correctly gone to nothing.
+      expect(BigInt(after.body.escrow)).toBe(0n);
+    });
+
     it('holds nothing once the escrow is emptied', async () => {
       const deal = await fundedDeal('held-emptied');
       await releaseFully(deal);

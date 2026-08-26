@@ -64,8 +64,8 @@ export default function HomeScreen() {
   // Zero is the honest starting point for an account with no history — better
   // than showing someone else's numbers until the request lands.
   const { data: balance } = useServerData(
-    () => api.getBalance() as Promise<{ available: number; escrow: number; heldForYou: number; totalEarned: number }>,
-    { available: 0, escrow: 0, heldForYou: 0, totalEarned: 0 }
+    () => api.getBalance() as Promise<{ available: number; escrow: number; heldForYou: number; totalEarned: number; totalFunded: number }>,
+    { available: 0, escrow: 0, heldForYou: 0, totalEarned: 0, totalFunded: 0 }
   );
   const available = fromMinor(Number(balance?.available ?? 0));
   /* Escrow has two sides and the payload carries both: `escrow` is the gross a
@@ -74,13 +74,26 @@ export default function HomeScreen() {
      filters on brandId — so every creator was shown a permanent ₹0 for the one
      number escrow exists to prove to them. */
   const inEscrow = fromMinor(Number((canRunCampaigns ? balance?.escrow : balance?.heldForYou) ?? 0));
-  const totalEarned = fromMinor(Number(balance?.totalEarned ?? 0));
+  /* The hero's headline. `totalEarned` is only ever written to a creator's
+     wallet, so labelling it "Total funded" for a brand produced a permanent ₹0
+     sitting directly above "₹1.5K in escrow" — one card disagreeing with
+     itself. A brand's equivalent is what it has paid into escrow. */
+  const heroTotal = fromMinor(
+    Number((canRunCampaigns ? balance?.totalFunded : balance?.totalEarned) ?? 0),
+  );
 
   /* The campaigns tab already splits this by role — a brand's campaigns are
      theirs, a creator's are the marketplace. Counting the marketplace for a
-     brand put every campaign on the platform under "Your campaigns". */
+     brand put every campaign on the platform under "Your campaigns".
+
+     `status: 'ACTIVE'` because the tile says "Open campaigns" and an unfiltered
+     /campaigns returns every status there is. Counted against the seeded
+     database: 29 campaigns, of which 18 ACTIVE, 7 COMPLETED, 2 PAUSED, 1 DRAFT
+     and 1 REVIEW. A creator cannot apply to eleven of the twenty-nine the
+     screen was inviting them to. This is the same filter the marketplace this
+     tile links to already uses, so the count and the list now agree. */
   const { data: campaignPage } = useServerData(
-    () => (canRunCampaigns ? api.getMyCampaigns() : api.getCampaigns()) as Promise<{ campaigns: any[]; total?: number }>,
+    () => (canRunCampaigns ? api.getMyCampaigns() : api.getCampaigns({ status: 'ACTIVE' })) as Promise<{ campaigns: any[]; total?: number }>,
     { campaigns: [], total: 0 },
     [canRunCampaigns],
   );
@@ -88,7 +101,7 @@ export default function HomeScreen() {
 
   const metrics: Metric[] = [
     /* A brand's wallet holds what it has put in, not what it has made. */
-    { label: canRunCampaigns ? 'Funded' : 'Earnings', value: moneyShort(totalEarned), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
+    { label: canRunCampaigns ? 'Funded' : 'Earnings', value: moneyShort(heroTotal), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
     { label: canRunCampaigns ? 'Your campaigns' : 'Open campaigns', value: String(campaignCount), change: '', icon: 'rocket', color: palette.primary },
   ];
 
@@ -129,93 +142,79 @@ export default function HomeScreen() {
       // job — the server 403s the other way round.
       icon: (canRunCampaigns ? 'add-circle' : 'briefcase') as keyof typeof Ionicons.glyphMap,
       label: canRunCampaigns ? 'Campaign' : 'Find Work',
-      color: palette.primary,
       onPress: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         router.push(canRunCampaigns ? '/campaign-new' : '/campaign-marketplace');
       },
     },
-    { icon: 'search' as const, label: 'Discover', color: palette.primaryLight, onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
+    { icon: 'search' as const, label: 'Discover', onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/discover'); } },
     {
       // Was "AI Match", which opened Discover with a client-side engagement
       // sort switched on. No model was involved. The server has a real
       // OpenAI-backed matcher; it needs a campaign brief to match against,
       // which is work this does not have yet.
       icon: 'trending-up' as const,
-      label: 'Top engagement',
-      color: palette.amber,
+      label: 'Engagement',
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/discover', params: { ai: '1' } }); },
     },
     {
       icon: 'bar-chart' as const,
       label: 'Analytics',
-      color: palette.brandStrong,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/analytics'); },
     },
     {
       icon: 'stats-chart' as const,
-      label: 'Creator Perf',
-      color: palette.primarySoft,
+      label: 'Performance',
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/creator-performance'); },
     },
     {
       icon: 'people' as const,
       label: 'CRM',
-      color: palette.brand,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/crm'); },
     },
     {
       icon: 'document-text' as const,
       label: 'Contracts',
-      color: palette.primaryLight,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/contracts'); },
     },
     {
       icon: 'receipt' as const,
       label: 'Invoices',
-      color: palette.brandStrong,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/invoices'); },
     },
     {
       icon: 'settings' as const,
       label: 'Settings',
-      color: palette.textDim,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/settings'); },
     },
     {
       icon: 'sparkles' as const,
       label: 'AI Assistant',
-      color: palette.mint,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/ai-assistant'); },
     },
     {
       icon: 'calendar' as const,
       label: 'Calendar',
-      color: palette.danger,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/calendar'); },
     },
     {
       icon: 'newspaper' as const,
       label: 'Media Kit',
-      color: palette.pink,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/media-kit'); },
     },
     {
       icon: 'stats-chart' as const,
       label: 'Reports',
-      color: palette.blue,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/reports'); },
     },
     {
       icon: 'gift' as const,
       label: 'Rewards',
-      color: palette.amber,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/referral'); },
     },
     {
       icon: 'folder' as const,
       label: 'Documents',
-      color: palette.indigo,
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/documents'); },
     },
   ];
@@ -274,7 +273,7 @@ export default function HomeScreen() {
               <View style={s.heroTopRow}>
                 <Text style={s.heroLabel}>{canRunCampaigns ? 'Total funded' : 'Total Earnings'}</Text>
               </View>
-              <Text style={s.heroValue}>{moneyShort(totalEarned)}</Text>
+              <Text style={s.heroValue}>{moneyShort(heroTotal)}</Text>
               <View style={s.heroBottomRow}>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
@@ -303,14 +302,39 @@ export default function HomeScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={s.quickRow}>
-          {quickActions.map((a) => (
-            <PressableScale key={a.label} style={s.quickBtn} onPress={a.onPress}>
-              <View style={[s.quickIcon, { backgroundColor: alpha(a.color, 0.1) }]}>
-                <Ionicons name={a.icon} size={22} color={a.color} />
-              </View>
-              <Text style={s.quickLabel}>{a.label}</Text>
-            </PressableScale>
-            ))}
+          {/* One treatment for thirteen of them, orange for the first.
+              These carried a colour each: amber, red, pink, blue, mint,
+              two greys and four oranges, for fourteen shortcuts. None of it
+              encoded anything — Calendar was `danger` red, which everywhere
+              else in this app means something has gone wrong. So the row read
+              as decoration, and the one shortcut that matters on this screen,
+              the role's actual job, had no more weight than Rewards.
+
+              Orange marks the primary action, everything else sits quiet, and
+              red goes back to meaning red. */}
+          {quickActions.map((a, i) => {
+            const primary = i === 0;
+            return (
+              <PressableScale key={a.label} style={s.quickBtn} onPress={a.onPress}>
+                <View
+                  style={[
+                    s.quickIcon,
+                    primary && { backgroundColor: alpha(palette.brand, 0.14) },
+                  ]}>
+                  <Ionicons
+                    name={a.icon}
+                    size={22}
+                    color={primary ? palette.brand : palette.textDim}
+                  />
+                </View>
+                <Text
+                  style={[s.quickLabel, primary && s.quickLabelPrimary]}
+                  numberOfLines={2}>
+                  {a.label}
+                </Text>
+              </PressableScale>
+            );
+          })}
           </ScrollView>
         </Appear>
 
@@ -346,7 +370,13 @@ export default function HomeScreen() {
           </View>
           <View style={s.activityCard}>
             {activity.length === 0 && (
-              <Text style={s.actEmpty}>Nothing has happened on this account yet.</Text>
+              /* This said "Nothing has happened on this account yet", and this
+                 list is built from /wallet/transactions alone. The demo creator
+                 has an accepted offer, a funded escrow and a submitted
+                 milestone, and was still told nothing had happened — plenty
+                 had, none of it money leaving or arriving. Say what the list
+                 actually covers. */
+              <Text style={s.actEmpty}>No money has moved in or out yet.</Text>
             )}
             {activity.map((item, i) => (
               <TouchableOpacity
@@ -413,7 +443,12 @@ const s = StyleSheet.create({
   heroGlow2: {
     position: 'absolute', bottom: -30, left: -30,
     width: 120, height: 120, borderRadius: 60,
-    backgroundColor: alpha(palette.mint, 0.05),
+    /* Was mint at 0.05 — a cold teal wash in the corner of a warm card, which
+       read as a rendering artefact rather than depth. Mint is not decoration
+       anywhere else in this app: it means money you can spend, and it is doing
+       that job two lines above in "available". A second warm tone keeps the
+       depth and leaves mint meaning one thing. */
+    backgroundColor: alpha(palette.brandStrong, 0.06),
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroLabel: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
@@ -425,10 +460,24 @@ const s = StyleSheet.create({
   heroDot: { width: 6, height: 6, borderRadius: 3 },
   heroStatText: { color: palette.textFaint, fontSize: 12, fontWeight: '500' },
 
-  quickRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, paddingBottom: 28, gap: 14 },
-  quickBtn: { width: 64, alignItems: 'center', gap: spacing.sm },
-  quickIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { color: palette.textDim, fontSize: 11, fontWeight: '600', textAlign: 'center' },
+  quickRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, paddingBottom: 14, gap: 14 },
+  quickBtn: { width: 74, alignItems: 'center', gap: spacing.sm },
+  quickIcon: {
+    width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: palette.fill,
+  },
+  /* A fixed width, because the labels set it before and they are not all the
+     same length: "Top engagement" wrapped to two lines and "Creator Perf" was
+     clipped by the screen edge mid-word, so the row sat at three different
+     heights and looked broken rather than scrollable. */
+  /* Two lines' worth of height whether the label needs one or two, so the row
+     sits level. One line and `numberOfLines={1}` truncated "Performance" to
+     "Performa…" — a clipped word reads as a bug, where a wrapped one does not. */
+  quickLabel: {
+    color: palette.textDim, fontSize: 11, fontWeight: '600', textAlign: 'center',
+    width: 74, lineHeight: 14, height: 28,
+  },
+  quickLabelPrimary: { color: palette.text },
 
   section: { paddingHorizontal: spacing.xl, marginBottom: spacing.xxl },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },

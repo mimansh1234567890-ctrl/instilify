@@ -105,6 +105,30 @@ export class WalletService {
       _sum: { creatorAmount: true, releasedAmount: true },
     });
 
+    /**
+     * Everything this brand has actually paid into escrow, ever.
+     *
+     * The home hero labelled `wallet.totalEarned` "Total funded" for a brand,
+     * and that column is only ever incremented on a *creator's* wallet — on
+     * release and on a dispute payout. So a brand's headline figure was not
+     * merely stale, it was structurally always zero: the demo brand had funded
+     * 150,000 and its own home screen read "Total funded ₹0" directly above
+     * "₹1.5K in escrow", contradicting itself on one card.
+     *
+     * Keyed on `fundedAt`, not on status, because status moves on: an escrow
+     * that has been released or refunded was still funded, and a cumulative
+     * total that shrinks when a deal completes is not a total. PENDING_PAYMENT
+     * rows are excluded by the same condition — `fundedAt` is null until the
+     * provider webhook confirms the charge, so an abandoned checkout cannot
+     * inflate this.
+     *
+     * `amount`, not `creatorAmount`: this is what the brand paid, fee included.
+     */
+    const fundedByBrand = await this.prisma.escrow.aggregate({
+      where: { brandId: userId, fundedAt: { not: null } },
+      _sum: { amount: true },
+    });
+
     // The ledger is the authority: it is derived from immutable entries, so a
     // missed write shows up as a mismatch rather than as a wrong number nobody
     // can explain. wallet.balance is still maintained as a cache, and both are
@@ -137,6 +161,8 @@ export class WalletService {
         (heldForCreator._sum.creatorAmount ?? 0n) -
         (heldForCreator._sum.releasedAmount ?? 0n),
       totalEarned: wallet.totalEarned,
+      /** Cumulative, and the brand-side counterpart to `totalEarned`. */
+      totalFunded: fundedByBrand._sum.amount ?? 0n,
       totalWithdrawn: wallet.totalWithdrawn,
     };
   }
