@@ -155,7 +155,12 @@ function MilestonesScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Campaign Header */}
         <View style={s.campaignCard}>
-          <Text style={s.campaignName}>{campaign || 'Summer Fashion Campaign'}</Text>
+          {/* `campaign` is a route param, absent when this screen is opened
+              from the tab rather than from one campaign. It fell back to
+              "Summer Fashion Campaign", a name belonging to nothing — so the
+              header labelled a mixed list with one invented campaign. The
+              milestones below already say which campaign each belongs to. */}
+          <Text style={s.campaignName}>{campaign || 'Your milestones'}</Text>
           <View style={s.progressWrap}>
             <View style={s.progressBar}>
               <View style={[s.progressFill, { width: `${progress}%` }]} />

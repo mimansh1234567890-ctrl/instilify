@@ -11,6 +11,7 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "ts-node prisma/seed.ts",
+    "demo:seed": "ts-node scripts/demo-account.ts",
     "db:studio": "prisma studio",
     "test": "jest",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
