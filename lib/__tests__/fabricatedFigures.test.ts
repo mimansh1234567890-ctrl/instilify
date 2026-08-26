@@ -87,6 +87,64 @@ describe('no fabricated figures', () => {
     expect(found).toEqual([]);
   });
 
+  /**
+   * A random number is a typed-in figure that changes on every render.
+   *
+   * The three checks above look for literals, and a literal is not the only
+   * way to invent a metric. `app/connect-socials.tsx` fabricates a whole
+   * connected account after a two-second setTimeout under a comment reading
+   * "Simulate OAuth flow" — a random username, `status: 'CONNECTED'`,
+   * `followers: Math.floor(Math.random() * 500000) + 10000`, a hardcoded
+   * 1,200,000 views — and then raises a success toast saying the platform was
+   * connected. Nothing is sent to any server. `app/collab-finder.tsx` renders
+   * `Math.floor(Math.random() * 20 + 80)}% Match` straight into the JSX, so
+   * the same two creators score differently every time the list redraws.
+   *
+   * This platform's claim about social numbers is that they are verified
+   * rather than stated. A number the app made up is worse than a stated one:
+   * the creator did not even choose it, and nobody can tell by looking.
+   *
+   * Random is fine for a key, an id or a jitter — those are not read as facts.
+   */
+  it('does not invent a figure with Math.random', () => {
+    const found: string[] = [];
+    for (const file of files) {
+      code(fs.readFileSync(file, 'utf8'))
+        .split('\n')
+        .forEach((line, i) => {
+          if (!/Math\.random/.test(line)) return;
+          // Identifiers and animation jitter are not claims about anyone.
+          if (/\bid\b|key=|\.toString\(36\)|delay|jitter|seed|shuffle/i.test(line)) return;
+          found.push(`${file}:${i + 1} ${line.trim().slice(0, 80)}`);
+        });
+    }
+    expect(found).toEqual([]);
+  });
+
+  /**
+   * A success message has to wait for something that can fail.
+   *
+   * `setTimeout` followed by a success toast is a claim that an operation
+   * completed, made by a timer. connect-socials reports "Successfully
+   * connected Instagram" two seconds after the tap, with no request in
+   * between; discover's pull-to-refresh reported "Feed refreshed — N creators
+   * found" after 1,200ms without fetching anything, using the count it already
+   * had. Both were indistinguishable on screen from the real thing.
+   */
+  it('does not report success from inside a setTimeout', () => {
+    const found: string[] = [];
+    for (const file of files) {
+      const src = code(fs.readFileSync(file, 'utf8'));
+      // The body of a setTimeout callback, up to its closing `}, <ms>)`.
+      for (const m of src.matchAll(/setTimeout\(\s*(?:async\s*)?\(\)\s*=>\s*\{([\s\S]*?)\}\s*,\s*\d+\s*\)/g)) {
+        if (!/showToast\(\s*'success'|Toast\.show\(\s*\{\s*type:\s*'success'/.test(m[1])) continue;
+        const line = src.slice(0, m.index).split('\n').length;
+        found.push(`${file}:${line} success reported from a timer, not from a response`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
   it('has no engagement or completion percentage typed into a screen', () => {
     const found: string[] = [];
     for (const file of files) {
