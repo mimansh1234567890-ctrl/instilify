@@ -5,6 +5,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { LoadFailed } from '@/components/LoadFailed';
+import { EmptyState } from '@/components/EmptyState';
 import { api } from '@/lib/api';
 import { fromMinor, moneyShort } from '@/lib/money';
 import Toast from 'react-native-toast-message';
@@ -40,22 +42,29 @@ function DealTrackerScreenContent() {
   const [activeStage, setActiveStage] = useState<string>('all');
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
+  /* A failed request and an empty account are different answers, and a
+     toast that disappears in four seconds is not a way to tell them
+     apart — see components/LoadFailed.tsx. */
+  const [failed, setFailed] = React.useState(false);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      const load = async () => {
+  const load = React.useCallback(async () => {
         try {
           setLoading(true);
+          setFailed(false);
           const res = await api.getDeals();
           setDeals(res.deals || []);
         } catch (e: any) {
+          setFailed(true);
           Toast.show({ type: 'error', text1: 'Failed to load deals', text2: e.message });
         } finally {
           setLoading(false);
         }
-      };
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
       load();
-    }, [])
+    }, [load])
   );
 
   const filteredDeals = activeStage === 'all' ? deals : deals.filter((d: any) => stageOf(d) === activeStage);
@@ -81,6 +90,9 @@ function DealTrackerScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Pipeline Summary */}
+        {/* Hidden on failure with the list it summarises: ₹0 pipeline over a
+            request that never answered is the same lie in smaller type. */}
+        {!failed && (
         <View style={s.summaryCard}>
           <View style={s.summaryRow}>
             <View style={s.summaryItem}>
@@ -94,6 +106,7 @@ function DealTrackerScreenContent() {
             </View>
           </View>
         </View>
+        )}
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, marginBottom: spacing.lg }}>
@@ -110,6 +123,14 @@ function DealTrackerScreenContent() {
 
         {/* Deals List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {failed && <LoadFailed what="your deals" onRetry={load} />}
+          {!failed && filteredDeals.length === 0 && (
+            <EmptyState
+              icon="briefcase-outline"
+              title="No deals yet"
+              subtitle="Deals you track show up here with their value and stage."
+            />
+          )}
           {filteredDeals.map((deal: any) => (
             <PressableScale
               key={deal.id}

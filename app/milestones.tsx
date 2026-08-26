@@ -15,6 +15,7 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { moneyShort } from '../lib/money';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadFailed } from '@/components/LoadFailed';
 
 const { width } = Dimensions.get('window');
 
@@ -71,14 +72,20 @@ function MilestonesScreenContent() {
   const [expandedId, setExpandedId] = useState<string | null>('3');
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [loading, setLoading] = useState(true);
+  /* A failed request and an empty account are different answers, and a
+     toast that disappears in four seconds is not a way to tell them
+     apart — see components/LoadFailed.tsx. */
+  const [failed, setFailed] = React.useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
+          setFailed(false);
           setMilestones((await api.myWork()) as any[]);
         } catch (e: any) {
+          setFailed(true);
           Toast.show({ type: 'error', text1: 'Failed to load milestones', text2: e.message });
         } finally {
           setLoading(false);
@@ -154,6 +161,8 @@ function MilestonesScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Campaign Header */}
+        {/* Hidden on failure with the list it summarises. */}
+        {!failed && (
         <View style={s.campaignCard}>
           {/* `campaign` is a route param, absent when this screen is opened
               from the tab rather than from one campaign. It fell back to
@@ -182,6 +191,7 @@ function MilestonesScreenContent() {
             </View>
           </View>
         </View>
+        )}
 
         {/* Timeline */}
         <View style={s.timeline}>
@@ -262,7 +272,8 @@ function MilestonesScreenContent() {
               </View>
             );
           })}
-          {milestones.length === 0 && (
+          {failed && <LoadFailed what="your milestones" onRetry={reload} />}
+          {!failed && milestones.length === 0 && (
             <EmptyState
               icon="flag-outline"
               title="No Milestones"

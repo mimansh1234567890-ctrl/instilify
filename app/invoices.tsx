@@ -11,6 +11,7 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
 import { api } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadFailed } from '@/components/LoadFailed';
 import { money, moneyShort } from '../lib/money';
 import { StatusBadge } from '@/components/StatusBadge';
 
@@ -76,23 +77,29 @@ export default function InvoicesScreen() {
    * is the honest answer while there is nothing to show.
    */
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [live, setLive] = useState(false);
+  /* `live` was two states doing the work of three: false meant both "still
+     loading" and "the request failed", so a dropped connection rendered as
+     "No invoices yet" — the same screen an account with none sees. */
+  const [state, setState] = useState<'loading' | 'live' | 'failed'>('loading');
+  const [nonce, setNonce] = useState(0);
+  const live = state === 'live';
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setState('loading');
       try {
         const rows = (await api.getInvoices()) as ServerInvoice[];
         if (cancelled) return;
         setInvoices(rows.map(fromServer));
-        setLive(true);
+        setState('live');
       } catch {
-        if (!cancelled) setLive(false);
+        if (!cancelled) setState('failed');
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [nonce]);
 
   const totalPaid = invoices.filter(i => i.status === 'PAID').reduce((s, i) => s + i.amount, 0);
   const totalPending = invoices.filter(i => ['SENT', 'OVERDUE'].includes(i.status)).reduce((s, i) => s + i.amount, 0);
@@ -115,6 +122,8 @@ export default function InvoicesScreen() {
       </View>
 
       {/* Summary Cards */}
+        {/* Hidden on failure: three zeros over a request that never answered. */}
+        {state !== 'failed' && (
       <View style={s.summaryRow}>
         <View style={[s.summaryCard, { borderLeftColor: palette.mint }]}>
           <Text style={s.summaryLabel}>Paid</Text>
@@ -129,6 +138,7 @@ export default function InvoicesScreen() {
           <Text style={[s.summaryValue, { color: palette.primary }]}>{invoices.length}</Text>
         </View>
       </View>
+        )}
 
       {/* Filters */}
       {/* `flexGrow: 0` because this row is a direct child of a flex column:
@@ -155,7 +165,10 @@ export default function InvoicesScreen() {
 
       {/* Invoice List */}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40 }}>
-        {filtered.length === 0 && (
+        {state === 'failed' && (
+          <LoadFailed what="your invoices" onRetry={() => setNonce((n) => n + 1)} />
+        )}
+        {state !== 'failed' && filtered.length === 0 && (
           <EmptyState
             icon="receipt-outline"
             title={filter === 'ALL' ? 'No invoices yet' : 'None in this filter'}

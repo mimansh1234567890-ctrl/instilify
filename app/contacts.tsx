@@ -15,6 +15,7 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadFailed } from '@/components/LoadFailed';
 
 const { width } = Dimensions.get('window');
 
@@ -47,22 +48,29 @@ function ContactsScreenContent() {
   const [sortBy, setSortBy] = useState<'recent' | 'name'>('recent');
   const [contacts, setContacts] = useState<BrandContact[]>([]);
   const [loading, setLoading] = useState(true);
+  /* A failed request and an empty account are different answers, and a
+     toast that disappears in four seconds is not a way to tell them
+     apart — see components/LoadFailed.tsx. */
+  const [failed, setFailed] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    try {
+      setLoading(true);
+      setFailed(false);
+      const res = await api.getContacts();
+      setContacts(res.contacts || []);
+    } catch (e: any) {
+      setFailed(true);
+      Toast.show({ type: 'error', text1: 'Failed to load contacts', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useFocusEffect(
     React.useCallback(() => {
-      const load = async () => {
-        try {
-          setLoading(true);
-          const res = await api.getContacts();
-          setContacts(res.contacts || []);
-        } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load contacts', text2: e.message });
-        } finally {
-          setLoading(false);
-        }
-      };
       load();
-    }, [])
+    }, [load])
   );
 
   /**
@@ -107,7 +115,9 @@ function ContactsScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Summary */}
+        {/* Hidden on failure: "0 Total · 0 In progress · 0 Never contacted"
+            over a request that never answered reads as an empty account. */}
+        {!failed && (
         <View style={s.summaryRow}>
           <View style={s.summaryCard}>
             <Text style={[s.summaryValue, { color: palette.primary }]}>{contacts.length}</Text>
@@ -128,6 +138,7 @@ function ContactsScreenContent() {
             <Text style={s.summaryLabel}>Never contacted</Text>
           </View>
         </View>
+        )}
 
         {/* Search */}
         <View style={s.searchRow}>
@@ -220,7 +231,8 @@ function ContactsScreenContent() {
               </View>
             </PressableScale>
           ))}
-          {sorted.length === 0 && (
+          {failed && <LoadFailed what="your contacts" onRetry={load} />}
+          {!failed && sorted.length === 0 && (
             <EmptyState
               icon="people-outline"
               title="No Contacts Yet"
