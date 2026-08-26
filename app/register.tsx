@@ -361,8 +361,8 @@ const s = StyleSheet.create({
 
   googleBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: palette.fillRaised, borderRadius: radius.lg, paddingVertical: 14,
-    borderWidth: 1, borderColor: palette.borderStrong,
+    backgroundColor: palette.fill, borderRadius: radius.lg, paddingVertical: 14,
+    borderWidth: 1, borderColor: palette.border,
   },
   googleText: { color: palette.text, fontSize: 15, fontWeight: '600' },
 
