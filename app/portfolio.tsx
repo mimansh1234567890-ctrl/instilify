@@ -98,19 +98,25 @@ function PortfolioScreenContent() {
           >
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </PressableScale>
-          <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.backBtn}>
-            <Ionicons name="add" size={20} color={palette.text} />
-          </PressableScale>
+          {/* The other half of the same promise. A "+" in a header means you
+              can add one; this one raised a toast saying you cannot. The card
+              below says so without having to be pressed, so this comes back
+              when there is something behind it. */}
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Stats */}
+        {/* Not drawn over an empty portfolio.
+            `/profile/portfolio` returns a hardcoded `{ portfolio: [] }` — no
+            query, no table — so these totalled nothing and printed "0 Total
+            Views · 0 Total Likes", which reads as content that got no views
+            rather than as content that does not exist. */}
+        {portfolio.length > 0 && (
         <View style={s.statsRow}>
           {[
-            { value: totalViews, label: 'Total Views', color: palette.primary },
-            { value: totalLikes, label: 'Total Likes', color: palette.pink },
-            { value: avgEngagement, label: 'Avg Engagement', color: palette.mint },
+            { value: totalViews, label: 'Total Views', color: palette.textDim },
+            { value: totalLikes, label: 'Total Likes', color: palette.textDim },
+            { value: avgEngagement, label: 'Avg Engagement', color: palette.textDim },
           ].map((stat, i) => (
             <View key={i} style={s.statCard}>
               <Text style={[s.statValue, { color: stat.color }]}>{stat.value}</Text>
@@ -118,6 +124,7 @@ function PortfolioScreenContent() {
             </View>
           ))}
         </View>
+        )}
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
@@ -179,14 +186,24 @@ function PortfolioScreenContent() {
           </View>
         )}
 
-        {/* Add Content CTA */}
-        <PressableScale onPress={() => showToast('info', 'Portfolio', 'Portfolio editing coming in the next update.')} style={s.addCta}>
-          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addCtaGrad}>
-            <Ionicons name="cloud-upload" size={22} color={palette.onPrimary} />
-            <Text style={s.addCtaTitle}>Add to Portfolio</Text>
-            <Text style={s.addCtaSub}>Upload content or import from social accounts</Text>
-          </LinearGradient>
-        </PressableScale>
+        {/* Says so before the tap, not after.
+            This was a full-width orange gradient reading "Add to Portfolio —
+            Upload content or import from social accounts", and its entire
+            effect was a toast saying the feature is coming. The screen's most
+            prominent element promised two capabilities that do not exist:
+            there is no write route, and `/profile/portfolio` is a hardcoded
+            empty array. Honest once tapped is not honest — the same rule that
+            keeps a fake passkey button off the settings screen. */}
+        <View style={s.notReadyCard}>
+          <Ionicons name="cloud-upload-outline" size={20} color={palette.textDim} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.notReadyTitle}>Portfolio isn't built yet</Text>
+            <Text style={s.notReadyBody}>
+              Uploading work and importing from your social accounts are both still to come.
+              Nothing is stored here today.
+            </Text>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -194,6 +211,14 @@ function PortfolioScreenContent() {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
+  notReadyCard: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
+    marginHorizontal: spacing.lg, marginTop: spacing.lg,
+    padding: spacing.lg, borderRadius: radius.lg,
+    backgroundColor: palette.fill, borderWidth: 1, borderColor: palette.border,
+  },
+  notReadyTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
+  notReadyBody: { color: palette.textFaint, fontSize: 13, lineHeight: 19, marginTop: 3 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },

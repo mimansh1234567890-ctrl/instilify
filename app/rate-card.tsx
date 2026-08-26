@@ -62,9 +62,17 @@ function RateCardScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Rate Card</Text>
-        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
-          <Ionicons name="share-outline" size={18} color={palette.text} />
-        </PressableScale>
+        {/* Only when there is a rate card to share. It shared the string
+            "Check this out on Instilify" — no rates, no link, no name — from a
+            screen that is empty for everyone, so whoever received it got a
+            sentence about nothing. */}
+        {rates.length > 0 ? (
+          <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
+            <Ionicons name="share-outline" size={18} color={palette.text} />
+          </PressableScale>
+        ) : (
+          <View style={s.backBtn} />
+        )}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -120,9 +128,17 @@ function RateCardScreenContent() {
                 behind them and no way to change them. */}
             <View style={s.addonNote}>
               <Ionicons name="information-circle-outline" size={16} color={palette.textDim} />
+              {/* "Aren't editable yet" implied they exist and are read-only.
+                  They do not exist: `/profile/rate-card` returns a hardcoded
+                  `{ rateCard: [] }` with no query behind it and there is no
+                  RateCard table in the schema, so this list is empty for
+                  everyone and always will be until one is built. Saying the
+                  weaker thing left a creator looking at a blank screen unable
+                  to tell it apart from a failed request. */}
               <Text style={s.addonNoteText}>
-                Rate cards aren't editable yet. Agree extras — usage rights, rush
-                delivery, raw files — in the campaign chat and they go into the offer.
+                Rate cards aren't built yet — there is nowhere to store one, so this list
+                is empty for everyone. Agree your price and any extras — usage rights,
+                rush delivery, raw files — in the campaign chat, and they go into the offer.
               </Text>
             </View>
           </>
@@ -158,11 +174,16 @@ function RateCardScreenContent() {
           </View>
         )}
 
-        {/* Note */}
-        <View style={s.noteCard}>
-          <Ionicons name="information-circle-outline" size={16} color={palette.textDim} />
-          <Text style={s.noteText}>All rates are negotiable for long-term partnerships. Prices exclude 18% GST. Contact for bulk campaign discounts.</Text>
-        </View>
+        {/* Only shown when there are rates for it to be about.
+            "All rates are negotiable ... Prices exclude 18% GST ... Contact for
+            bulk campaign discounts" was printed under an empty list, describing
+            the terms of prices that do not exist. */}
+        {rates.length > 0 && (
+          <View style={s.noteCard}>
+            <Ionicons name="information-circle-outline" size={16} color={palette.textDim} />
+            <Text style={s.noteText}>All rates are negotiable for long-term partnerships. Prices exclude 18% GST. Contact for bulk campaign discounts.</Text>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
