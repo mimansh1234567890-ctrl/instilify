@@ -1,3 +1,10 @@
+/* Standalone scripts do not get Nest's ConfigModule, so nothing has read .env
+   by the time `assertSeedable` looks for DATABASE_URL. `npm run db:seed` failed
+   with "DATABASE_URL is not set" on a machine where the variable was sitting in
+   .env the whole time — the guard below was reading an empty string, not a
+   production URL. scripts/demo-account.ts loads it the same way. */
+import 'dotenv/config';
+
 import {
   PrismaClient,
   UserRole,
@@ -40,37 +47,50 @@ async function main() {
   // ── Demo Users ──
   const password = await bcrypt.hash('password123', 12);
 
+  /* Was 'Nike Marketing' / @nike_team, with companyName 'Nike Inc.', nike.com
+     and "Just Do It." below — on a `verified: true` account, on a platform
+     where brand accounts hire creators and move money. Seed data reaches
+     whatever database it is pointed at, and a verified account impersonating a
+     real company is not something to leave one command away from staging.
+     Fictional, and obviously so.
+
+     Held in one object and used for BOTH halves of the upsert, because the
+     rename above could not take effect otherwise: `update: {}` means "if the
+     row exists, change nothing", so every database seeded before the rename
+     kept "Nike Marketing" no matter how many times the corrected seed ran.
+     Found by rendering the Campaigns tab, which was still showing it. */
+  const brandIdentity = {
+    name: 'Northwind Sportswear',
+    handle: 'northwind_team',
+    bio: 'Sportswear brand working with creators across India',
+  };
+
   const brand = await prisma.user.upsert({
     where: { email: 'brand@instilify.com' },
-    update: {},
+    update: brandIdentity,
     create: {
       email: 'brand@instilify.com',
       passwordHash: password,
-      /* Was 'Nike Marketing' / @nike_team, with companyName 'Nike Inc.',
-         nike.com and "Just Do It." below — on a `verified: true` account, on a
-         platform where brand accounts hire creators and move money. Seed data
-         reaches whatever database it is pointed at, and a verified account
-         impersonating a real company is not something to leave one command
-         away from staging. Fictional, and obviously so. */
-      name: 'Northwind Sportswear',
-      handle: 'northwind_team',
-      bio: 'Sportswear brand working with creators across India',
+      ...brandIdentity,
       role: UserRole.BRAND,
       provider: AuthProvider.EMAIL,
       verified: true,
     },
   });
 
+  /* Same reason as the user above: this is where 'Nike Inc.' and nike.com
+     lived, and an `update: {}` would have left them there. */
+  const brandCompany = {
+    companyName: 'Northwind Sportswear Pvt Ltd',
+    industry: 'Sportswear',
+    website: 'https://example.com',
+    description: 'Performance kit, made for Indian conditions.',
+  };
+
   await prisma.brandProfile.upsert({
     where: { userId: brand.id },
-    update: {},
-    create: {
-      userId: brand.id,
-      companyName: 'Northwind Sportswear Pvt Ltd',
-      industry: 'Sportswear',
-      website: 'https://example.com',
-      description: 'Performance kit, made for Indian conditions.',
-    },
+    update: brandCompany,
+    create: { userId: brand.id, ...brandCompany },
   });
 
   const staff = await prisma.user.upsert({
@@ -184,6 +204,22 @@ async function main() {
   ];
 
   for (const c of campaigns) {
+    /* `create`, unconditionally, in a script whose whole point is to be safe to
+       re-run: every seed added five more campaigns, each with three milestones,
+       applications, offers, contracts, calendar events, reviews, a conversation
+       and messages. A database seeded six times held twenty-nine campaigns and
+       six copies of every deal, which is what the home screen was counting.
+
+       There is no unique constraint on (brandId, title) to upsert against, and
+       adding one is a migration this does not need — a brand may legitimately
+       run two campaigns of the same name. Skipping what is already there is
+       enough to make the seed converge. */
+    const existing = await prisma.campaign.findFirst({
+      where: { brandId: brand.id, title: c.title },
+      select: { id: true },
+    });
+    if (existing) continue;
+
     const campaign = await prisma.campaign.create({
       data: {
         brandId: brand.id,
@@ -280,6 +316,22 @@ async function main() {
 
   // ── Demo Conversations ──
   for (let i = 0; i < 3; i++) {
+    /* A conversation has no natural key, so this made a fresh one every run:
+       three more threads and nine more messages each time, and the same two
+       people ended up with a column of identical duplicate chats in the Chat
+       tab. A thread is identified by who is in it — find the one both are
+       already members of before making another. */
+    const existingConvo = await prisma.conversation.findFirst({
+      where: {
+        AND: [
+          { members: { some: { userId: brand.id } } },
+          { members: { some: { userId: creators[i].id } } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (existingConvo) continue;
+
     const convo = await prisma.conversation.create({
       data: {
         members: {
@@ -300,57 +352,72 @@ async function main() {
   }
 
   // ── Demo CRM (Brand side) ──
-  const contact = await prisma.crmContact.create({
-    data: {
-      ownerId: brand.id,
-      linkedUserId: creators[2].id,
-      name: creatorsData[2].name,
-      email: creatorsData[2].email,
-      stage: 'negotiating',
-      source: 'campaign',
-    }
+  /* Everything from here down used plain `create`, so a second `db:seed` did
+     not merely duplicate rows — it threw. CrmContact carries
+     @@unique([ownerId, linkedUserId]) and the run died on P2002 partway
+     through, leaving the database half-seeded with no indication which half.
+     Each of these now converges on whatever natural key the model has, or on a
+     lookup where it has none. */
+  const contactFields = {
+    name: creatorsData[2].name,
+    email: creatorsData[2].email,
+    stage: 'negotiating',
+    source: 'campaign',
+  };
+  const contact = await prisma.crmContact.upsert({
+    where: { ownerId_linkedUserId: { ownerId: brand.id, linkedUserId: creators[2].id } },
+    update: contactFields,
+    create: { ownerId: brand.id, linkedUserId: creators[2].id, ...contactFields },
   });
 
-  const deal = await prisma.crmDeal.create({
-    data: {
-      ownerId: brand.id,
-      contactId: contact.id,
-      title: 'Long-term Ambassador Deal',
-      value: 1500000,
-      stage: 'negotiation',
-      probability: 70,
-    }
-  });
+  const DEAL_TITLE = 'Long-term Ambassador Deal';
+  const deal =
+    (await prisma.crmDeal.findFirst({ where: { ownerId: brand.id, title: DEAL_TITLE } })) ??
+    (await prisma.crmDeal.create({
+      data: {
+        ownerId: brand.id,
+        contactId: contact.id,
+        title: DEAL_TITLE,
+        value: 1500000,
+        stage: 'negotiation',
+        probability: 70,
+      },
+    }));
 
-  await prisma.crmActivity.create({
-    data: {
-      ownerId: brand.id,
-      contactId: contact.id,
-      dealId: deal.id,
-      type: 'meeting',
-      title: 'Introductory Call',
-      description: 'Discussed ambassador terms.',
-      completed: true,
-      completedAt: new Date(),
-    }
-  });
+  const ACTIVITY_TITLE = 'Introductory Call';
+  if (!(await prisma.crmActivity.findFirst({ where: { dealId: deal.id, title: ACTIVITY_TITLE } }))) {
+    await prisma.crmActivity.create({
+      data: {
+        ownerId: brand.id,
+        contactId: contact.id,
+        dealId: deal.id,
+        type: 'meeting',
+        title: ACTIVITY_TITLE,
+        description: 'Discussed ambassador terms.',
+        completed: true,
+        completedAt: new Date(),
+      },
+    });
+  }
 
   // ── Demo Referrals ──
-  const refCode = await prisma.referralCode.create({
-    data: {
-      userId: creators[0].id,
-      code: 'SARAHVIP',
-    }
+  const refCode = await prisma.referralCode.upsert({
+    where: { code: 'SARAHVIP' },
+    update: {},
+    create: { userId: creators[0].id, code: 'SARAHVIP' },
   });
 
-  await prisma.referral.create({
-    data: {
+  // `referredId` is unique: a person can only be referred once.
+  await prisma.referral.upsert({
+    where: { referredId: creators[1].id },
+    update: {},
+    create: {
       codeId: refCode.id,
       referrerId: creators[0].id,
       referredId: creators[1].id,
       status: 'rewarded',
       rewardAmount: 5000,
-    }
+    },
   });
 
   // ── Demo Transactions ──
@@ -362,19 +429,38 @@ async function main() {
   const c1Wallet = await walletFor(creators[1].id);
   const c2Wallet = await walletFor(creators[2].id);
 
-  await prisma.transaction.createMany({
-    data: [
+  /* `createMany` again, so every run added another five rows to the same four
+     wallets and the demo transaction list grew without bound.
+
+     Worth saying plainly: these rows are written straight to the Transaction
+     table with no matching ledger postings, so on these seed accounts the
+     transaction list and the double-entry ledger describe different histories.
+     That is a property of this seed, not something introduced here — the demo
+     account script (scripts/demo-account.ts) goes through seedFundedEscrow and
+     does post to the ledger. Left as it is rather than quietly rewritten:
+     changing what money a seed fabricates is not a formatting decision. */
+  const demoTransactions = [
       { userId: brand.id, walletId: brandWallet.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -250000, netAmount: -250000, description: 'Escrow funded — Summer Vibes' },
       { userId: creators[0].id, walletId: c0Wallet.id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 237500, netAmount: 237500, description: 'Payment — Summer Vibes milestone 1' },
       { userId: creators[0].id, walletId: c0Wallet.id, type: 'PLATFORM_FEE', status: 'COMPLETED', amount: -12500, netAmount: -12500, description: 'Platform fee (5%)' },
       { userId: creators[1].id, walletId: c1Wallet.id, type: 'ESCROW_RELEASE', status: 'COMPLETED', amount: 180000, netAmount: 180000, description: 'Payment — Tech Unboxing milestone 1' },
       { userId: brand.id, walletId: brandWallet.id, type: 'ESCROW_FUND', status: 'COMPLETED', amount: -280000, netAmount: -280000, description: 'Escrow funded — Tech Unboxing' },
-    ],
-  });
+  ] as const;
+
+  for (const t of demoTransactions) {
+    const already = await prisma.transaction.findFirst({
+      where: { userId: t.userId, description: t.description },
+      select: { id: true },
+    });
+    if (!already) await prisma.transaction.create({ data: t as any });
+  }
 
   // ── Invoices ──
-  await prisma.invoice.create({
-    data: {
+  // `number` is unique, which is what P2002'd the second run.
+  await prisma.invoice.upsert({
+    where: { number: 'INV-2026-0001' },
+    update: {},
+    create: {
       number: 'INV-2026-0001',
       fromUserId: creators[0].id,
       toUserId: brand.id,
@@ -384,19 +470,25 @@ async function main() {
       status: InvoiceStatus.PAID,
       pdfUrl: 'https://example.com/invoice1.pdf',
       dueDate: new Date(),
-    }
+    },
   });
 
   // ── Demo Notifications ──
-  await prisma.notification.createMany({
-    data: [
+  const demoNotifications = [
       { userId: creators[0].id, type: NotificationType.PAYMENT, title: 'Escrow Released', body: 'Northwind campaign — ₹2,375 has been credited to your wallet.' },
       { userId: creators[0].id, type: NotificationType.CAMPAIGN, title: 'Milestone Completed', body: 'Summer Vibes — First Draft approved!' },
       { userId: brand.id, type: NotificationType.APPLICATION, title: 'New Application', body: 'Sarah Chen applied to Summer Vibes campaign.' },
       { userId: brand.id, type: NotificationType.SYSTEM, title: 'AI Match Found', body: '5 new creators match your Fitness Challenge criteria.' },
       { userId: brand.id, type: NotificationType.SYSTEM, title: 'Profile Verified', body: 'Your brand identity verification is approved ✅' },
-    ],
-  });
+  ];
+
+  for (const n of demoNotifications) {
+    const already = await prisma.notification.findFirst({
+      where: { userId: n.userId, title: n.title },
+      select: { id: true },
+    });
+    if (!already) await prisma.notification.create({ data: n });
+  }
 
   console.log('✅ Seed complete!');
   console.log(`   Brand login:   brand@instilify.com / password123`);
