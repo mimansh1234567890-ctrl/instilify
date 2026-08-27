@@ -47,7 +47,12 @@ class UpdateCreatorProfileDto {
   @IsOptional() @IsInt() @Min(0) totalFollowers?: number;
   @IsOptional() @IsNumber() @Min(0) @Max(100) avgEngagement?: number;
   /** Paise, like every other amount. */
+  /* Paise, like every other amount on this platform. Whole numbers only —
+     a fractional paise is not a price anyone can be charged. */
   @IsOptional() @IsInt() @Min(0) ratePerPost?: number;
+  @IsOptional() @IsInt() @Min(0) ratePerStory?: number;
+  @IsOptional() @IsInt() @Min(0) ratePerReel?: number;
+  @IsOptional() @IsInt() @Min(0) ratePerVideo?: number;
   @IsOptional() @IsArray() @IsIn(Object.values(ContentPlatform), { each: true }) platforms?: ContentPlatform[];
   @IsOptional() @IsString() @Length(0, 60) locationCountry?: string;
   @IsOptional() @IsString() @Length(0, 60) locationCity?: string;

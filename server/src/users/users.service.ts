@@ -119,7 +119,18 @@ export class UsersService {
 
   /** Same reasoning as above: `verified`, ratings and counts are not self-serve. */
   private static readonly EDITABLE_CREATOR_FIELDS = [
-    'niche', 'category', 'totalFollowers', 'avgEngagement', 'ratePerPost',
+    'niche', 'category', 'totalFollowers', 'avgEngagement',
+    /*
+     * All four rates, not just the post.
+     *
+     * `ratePerStory`, `ratePerReel` and `ratePerVideo` have been on
+     * CreatorProfile since the beginning and only `ratePerPost` was ever
+     * reachable — so a creator could price a post and had no way to price the
+     * three formats brands most often ask for. The rate card screen read an
+     * endpoint that returned an empty array, which is why it looked like a
+     * feature that did not exist rather than three missing lines here.
+     */
+    'ratePerPost', 'ratePerStory', 'ratePerReel', 'ratePerVideo',
     'platforms', 'locationCountry', 'locationCity',
     'instagramHandle', 'tiktokHandle', 'youtubeHandle',
     // Self-declared reach, with a screenshot a brand can judge for itself.

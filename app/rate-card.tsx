@@ -11,21 +11,27 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
 import { api } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 
 const { width } = Dimensions.get('window');
 
+/**
+ * One priced format, as `/profile/rate-card` sends it.
+ *
+ * The old shape was per-platform — Instagram/YouTube/TikTok, each with an icon
+ * colour, a delivery time and a "Most Booked" flag. None of that exists:
+ * CreatorProfile prices four *formats* and nothing records delivery times or
+ * booking counts, so those fields could only ever have been decoration.
+ */
 type RateItem = {
-  id: string;
-  platform: string;
-  platformIcon: string;
-  platformColor: string;
-  type: string;
-  rate: string;
-  deliveryTime: string;
-  popular: boolean;
+  kind: 'post' | 'reel' | 'story' | 'video';
+  label: string;
+  /** Paise, as a string — BigInt does not survive JSON. */
+  amountMinor: string;
+  currency: 'INR';
 };
 
 
@@ -88,89 +94,51 @@ function RateCardScreenContent() {
 
         {view === 'individual' ? (
           <>
-            {/* Group by Platform */}
-            {['Instagram', 'YouTube', 'TikTok'].map(platform => {
-              const items = rates.filter(r => r.platform === platform);
-              if (items.length === 0) return null;
-              const first = items[0];
-              return (
-                <View key={platform}>
-                  <View style={s.platformHeader}>
-                    <Ionicons name={first.platformIcon as any} size={16} color={first.platformColor} />
-                    <Text style={s.platformName}>{platform}</Text>
+            {rates.length > 0 ? (
+              <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+                {rates.map((item) => (
+                  <View key={item.kind} style={[s.rateCard, { flexDirection: 'row', alignItems: 'center' }]}>
+                    <Text style={s.rateName}>{item.label}</Text>
+                    <Text style={s.ratePrice}>{money(fromMinor(Number(item.amountMinor)))}</Text>
                   </View>
-                  <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-                    {items.map(item => (
-                      <View key={item.id} style={[s.rateCard, item.popular && s.rateCardPopular]}>
-                        {!!item.popular && (
-                          <View style={s.popularBadge}>
-                            <Text style={s.popularText}>Most Booked</Text>
-                          </View>
-                        )}
-                        <View style={s.rateRow}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={s.rateType}>{item.type}</Text>
-                            <Text style={s.rateDelivery}>Delivery: {item.deliveryTime}</Text>
-                          </View>
-                          <Text style={s.ratePrice}>{item.rate}</Text>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
+                ))}
+              </View>
+            ) : (
+              /* Not "this is not built" any more — it is, and this creator has
+                 simply not priced anything. A format with no price is left out
+                 rather than shown as ₹0, which would advertise free work. */
+              <View style={s.addonNote}>
+                <Ionicons name="pricetag-outline" size={16} color={palette.textDim} />
+                <Text style={s.addonNoteText}>
+                  You haven't set any rates yet. Add them in Edit Profile and they appear
+                  here, on your public card, and in the filters brands search with.
+                </Text>
+              </View>
+            )}
 
             {/* Add-ons listed five fixed prices — usage rights at ₹10,000,
                 raw files at ₹5,000 — as though they were this creator's own
-                terms. Every creator saw the same five. `/profile/rate-card`
-                returns [] without touching the database, so there was nothing
-                behind them and no way to change them. */}
+                terms. Every creator saw the same five, and nothing stored
+                them. Extras are still agreed in the chat. */}
             <View style={s.addonNote}>
               <Ionicons name="information-circle-outline" size={16} color={palette.textDim} />
-              {/* "Aren't editable yet" implied they exist and are read-only.
-                  They do not exist: `/profile/rate-card` returns a hardcoded
-                  `{ rateCard: [] }` with no query behind it and there is no
-                  RateCard table in the schema, so this list is empty for
-                  everyone and always will be until one is built. Saying the
-                  weaker thing left a creator looking at a blank screen unable
-                  to tell it apart from a failed request. */}
               <Text style={s.addonNoteText}>
-                Rate cards aren't built yet — there is nowhere to store one, so this list
-                is empty for everyone. Agree your price and any extras — usage rights,
-                rush delivery, raw files — in the campaign chat, and they go into the offer.
+                These are your standing prices. Extras — usage rights, rush delivery, raw
+                files — are agreed per campaign in the chat, and go into the offer.
               </Text>
             </View>
           </>
         ) : (
-          <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-            {packages.map((pkg, i) => (
-              <View key={i} style={[s.packageCard, i === 1 && s.packageCardPopular]}>
-                <View style={s.packageHeader}>
-                  <Text style={s.packageName}>{pkg.name}</Text>
-                  {pkg.save ? (
-                    <View style={s.saveBadge}>
-                      <Text style={s.saveText}>Save {pkg.save}</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={s.packageDesc}>{pkg.desc}</Text>
-                <Text style={s.packagePrice}>{pkg.price}</Text>
-                <View style={s.packageItems}>
-                  {pkg.items.map((item: any, j: number) => (
-                    <View key={j} style={s.packageItem}>
-                      <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
-                      <Text style={s.packageItemText}>{item}</Text>
-                    </View>
-                  ))}
-                </View>
-                {/* A "Book Now" that toasted "Rate card updated" — two
-                    different actions, neither of them performed. This screen
-                    reads GET /profile/rate-card, which returns [] without
-                    touching the database, and it is the viewer's OWN card, so
-                    there was nothing to book even if booking existed. */}
-              </View>
-            ))}
+          /* Packages have no model behind them: nothing in the schema stores a
+             bundle, and /profile/rate-card returns only the four format rates.
+             Rendering `packages.map` over an array that is always empty looked
+             like a feature with no data rather than one that was never built. */
+          <View style={s.addonNote}>
+            <Ionicons name="cube-outline" size={16} color={palette.textDim} />
+            <Text style={s.addonNoteText}>
+              Bundles aren't built yet — there is nowhere to store one. Quote a package
+              price in the campaign chat and it goes into the offer like any other term.
+            </Text>
           </View>
         )}
 
@@ -202,6 +170,9 @@ const s = StyleSheet.create({
   platformHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   platformName: { fontSize: 14, fontWeight: '700', color: palette.text },
   rateCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  /* One row per priced format: the name on the left, the price on the right.
+     The card used to stack a platform icon, a badge and a delivery time. */
+  rateName: { color: palette.text, fontSize: 15, fontWeight: '600', flex: 1 },
   rateCardPopular: { borderColor: alpha(palette.amber, 0.3) },
   popularBadge: { position: 'absolute', top: -8, right: 12, backgroundColor: palette.amber, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill },
   popularText: { fontSize: 9, fontWeight: '700', color: '#000' },
