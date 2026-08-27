@@ -749,6 +749,101 @@ describe('money integrity detector (e2e)', () => {
    *
    * These tests make it wrong on purpose and prove all three properties.
    */
+  describe('two releases arriving at once', () => {
+    /**
+     * The one thing standing between a creator and a double payout.
+     *
+     * `releaseEscrow` claims the escrow with a conditional update —
+     * `updateMany({ where: { id, releasedAmount: <the value it read> } })` —
+     * so a second request that read the same balance matches no row and is
+     * refused. Everything else about the release rides on that claim: the
+     * ledger postings, the wallet credit and the milestone close all sit
+     * inside the same transaction.
+     *
+     * Nothing tested it. Twelve releases across eight e2e suites and not one
+     * of them concurrent, so the compare-and-swap was load-bearing and
+     * unexercised — the exact shape of thing that survives a refactor because
+     * every test still passes without it.
+     */
+    it('pays once when the same release is fired twice at the same moment', async () => {
+      const deal = await fundedDeal('race-release');
+      const [first] = deal.milestones;
+      await http.post(`/milestones/${first}/start`).set(auth(deal.creator)).expect(201);
+      await http.post(`/milestones/${first}/submit`).set(auth(deal.creator))
+        .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
+      await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
+
+      const release = () =>
+        http.post('/wallet/escrow/release').set(auth(deal.brand)).send({
+          escrowId: deal.escrowId,
+          creatorUserId: deal.creatorId,
+          amount: MILESTONE_NET,
+          milestoneId: first,
+        });
+
+      const results = await Promise.all([release(), release()]);
+      const ok = results.filter((r) => r.status === 201);
+      expect(ok).toHaveLength(1);
+
+      // The refusal must not be a 500: a race is an expected outcome here, and
+      // the caller has to be able to tell "already done" from "server broke".
+      const refused = results.find((r) => r.status !== 201)!;
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(refused.status).toBeLessThan(500);
+
+      // The money is what actually matters.
+      const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
+      expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+
+      const balance = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      expect(BigInt(balance.body.available)).toBe(BigInt(MILESTONE_NET));
+
+      // And the ledger, which is the authority.
+      const entries = await prisma.ledgerEntry.findMany();
+      const net = entries.reduce(
+        (sum, e) => sum + (e.direction === 'CREDIT' ? e.amount : -e.amount),
+        0n,
+      );
+      expect(net).toBe(0n);
+    });
+
+    /**
+     * Five at once, because two can pass by luck.
+     *
+     * A compare-and-swap that is subtly wrong — reading inside the transaction
+     * rather than before it, say — can still serialise two requests and fall
+     * apart under more.
+     */
+    it('pays once when five arrive together', async () => {
+      const deal = await fundedDeal('race-release-five');
+      const [first] = deal.milestones;
+      await http.post(`/milestones/${first}/start`).set(auth(deal.creator)).expect(201);
+      await http.post(`/milestones/${first}/submit`).set(auth(deal.creator))
+        .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
+      await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
+
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          http.post('/wallet/escrow/release').set(auth(deal.brand)).send({
+            escrowId: deal.escrowId,
+            creatorUserId: deal.creatorId,
+            amount: MILESTONE_NET,
+            milestoneId: first,
+          }),
+        ),
+      );
+
+      expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(results.filter((r) => r.status >= 500)).toHaveLength(0);
+
+      const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
+      expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+
+      const balance = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
+      expect(BigInt(balance.body.available)).toBe(BigInt(MILESTONE_NET));
+    });
+  });
+
   describe('what each side is told is being held', () => {
     /**
      * The creator was told nothing was held for them, ever.
