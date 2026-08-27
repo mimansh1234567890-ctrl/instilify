@@ -1,6 +1,8 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { existsSync, readdirSync } from 'fs';
+import { join } from 'path';
 
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
@@ -17,6 +19,27 @@ import { RedisService } from '../common/redis.service';
  * tell whether the server was alive, and a deploy could route traffic at a
  * process still connecting to Postgres.
  */
+/**
+ * The newest migration this build ships, or null if they are not on disk.
+ *
+ * Read once. `readdirSync` per health check, several times a second across
+ * every replica, would be a strange thing to do to a filesystem.
+ */
+function newestLocalMigration(): string | null {
+  for (const dir of [
+    join(process.cwd(), 'prisma', 'migrations'),
+    join(__dirname, '..', '..', 'prisma', 'migrations'),
+  ]) {
+    if (!existsSync(dir)) continue;
+    const names = readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+    if (names.length) return names[names.length - 1];
+  }
+  return null;
+}
+
 /** Rejects if the promise has not settled in time. */
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
@@ -32,6 +55,18 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 @SkipThrottle()
 @Controller('health')
 export class HealthController {
+  private readonly log = new Logger('Health');
+
+  /**
+   * Resolved at construction, not per request.
+   *
+   * Null means the migrations folder is not in this build, which is a
+   * deployment shape we cannot check rather than a fault — readiness must not
+   * fail because of it, so that case is reported as 'unknown' and does not
+   * count against health.
+   */
+  private readonly expectedMigration = newestLocalMigration();
+
   constructor(
     private prisma: PrismaService,
     private redis: RedisService,
@@ -67,6 +102,45 @@ export class HealthController {
       checks.redis = 'ok';
     } catch {
       checks.redis = 'down';
+    }
+
+    /**
+     * Connecting is not the same as being migrated.
+     *
+     * A server whose schema is behind connects perfectly well and then fails
+     * on the first query that touches the missing table. That happened here:
+     * the `privacy_preferences` migration was committed and simply never
+     * applied, so every creator search answered 500 while this probe would
+     * have said "ok" and the load balancer would have kept sending traffic.
+     *
+     * `prisma migrate deploy` records each applied migration in
+     * `_prisma_migrations`, so the newest one this build ships has to be
+     * present and finished. A row with `finished_at` still null is a migration
+     * that started and did not complete, which is worse than one that never
+     * ran and must also fail.
+     */
+    if (this.expectedMigration) {
+      try {
+        const rows = await withTimeout(
+          this.prisma.$queryRaw<{ finished_at: Date | null }[]>`
+            SELECT finished_at FROM "_prisma_migrations"
+            WHERE migration_name = ${this.expectedMigration}
+          `,
+          1000,
+        );
+        const applied = rows.length > 0 && rows[0].finished_at !== null;
+        checks.migrations = applied ? 'ok' : 'down';
+        if (!applied) {
+          this.log.error(
+            `Schema is behind: migration ${this.expectedMigration} is not applied. ` +
+              'Run `prisma migrate deploy` before routing traffic here.',
+          );
+        }
+      } catch {
+        // The table is missing on a database nothing has ever migrated, and a
+        // timeout is already reported by the database check above.
+        checks.migrations = 'down';
+      }
     }
 
     const healthy = Object.values(checks).every((c) => c === 'ok');
