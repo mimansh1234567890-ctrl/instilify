@@ -220,6 +220,17 @@ export default function ProfileScreen() {
         },
         ]
       : []),
+    /*
+     * Not gated: a brand is reviewed too, and `getReviewsForUser` answers for
+     * either side. The screen was built and nothing linked to it, which became
+     * a real gap the moment a review started sending a notification — being
+     * told you were rated, with nowhere to go and read it.
+     */
+    {
+      icon: 'star-outline' as const,
+      label: 'Reviews',
+      onPress: () => router.push('/reviews'),
+    },
     {
       icon: 'wallet-outline' as const,
       label: 'Financial Centre',

@@ -47,6 +47,14 @@ it('sends a payment notification to the campaign, not to a settled price', () =>
   });
 });
 
+it('opens the review, not the campaign it came from', () => {
+  // A review notification carries the campaign as well, so before this it
+  // answered "somebody rated you" by opening the brief you worked from.
+  expect(routeFor(note({ reviewId: 'rev-1', campaignId: 'camp-1' }))).toEqual({
+    pathname: '/reviews',
+  });
+});
+
 it('falls back to the campaign when that is all there is', () => {
   expect(routeFor(note({ campaignId: 'camp-1' }))).toEqual({
     pathname: '/campaign-detail',

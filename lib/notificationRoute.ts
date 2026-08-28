@@ -28,9 +28,21 @@ export function routeFor(n: Notification): Route | null {
   const campaignId = str(d.campaignId);
   const milestoneId = str(d.milestoneId);
   const escrowId = str(d.escrowId);
+  const reviewId = str(d.reviewId);
 
   if (milestoneId) {
     return { pathname: '/milestone', params: { milestoneId, ...(campaignId && { campaignId }) } };
+  }
+
+  /**
+   * A review is about the reader, not about the deal it came from.
+   *
+   * These notifications carry a `campaignId` too, so without this they fell
+   * through to the campaign — answering "somebody rated you" with the brief
+   * you worked from. The review is the thing to read, and to reply to.
+   */
+  if (reviewId) {
+    return { pathname: '/reviews' };
   }
 
   /**
