@@ -8,8 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
-import { Alert } from 'react-native';
 import { api } from '@/lib/api';
+import { proposeCancellation } from '@/lib/dealActions';
+import { ReasonPrompt } from '@/components/ReasonPrompt';
 import { useAuth } from '@/lib/auth';
 import { useServerData } from '@/lib/useServerData';
 import { showToast } from '@/components/Toast';
@@ -70,6 +71,13 @@ export default function EscrowScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  /*
+   * Which question is open, and about which deal.
+   *
+   * Both of these need a sentence back, and `Alert.prompt` — the only thing
+   * this screen had for that — exists on iOS alone.
+   */
+  const [asking, setAsking] = useState<{ kind: 'dispute' | 'cancel'; item: EscrowItem } | null>(null);
   const { user } = useAuth();
 
   const { data: raw, reload } = useServerData(() => api.getEscrows() as Promise<any[]>, [] as any[]);
@@ -133,33 +141,56 @@ export default function EscrowScreen() {
     }
   };
 
-  // Filing holds the escrow shut server-side, so it is worth confirming.
-  const dispute = (item: EscrowItem) => {
-    Alert.prompt?.(
-      'Raise a dispute',
-      'This freezes the escrow until it is resolved. What went wrong?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'File',
-          style: 'destructive',
-          onPress: async (reason?: string) => {
-            if (!reason?.trim()) return;
-            setBusyId(item.id);
-            try {
-              await api.fileDispute(item.id, reason.trim());
-              showToast('success', 'Dispute filed', 'The escrow is frozen until it is resolved.');
-              reload();
-            } catch (err) {
-              showToast('error', 'Could not file', err instanceof Error ? err.message : 'Try again.');
-            } finally {
-              setBusyId(null);
-            }
-          },
-        },
-      ],
-      'plain-text',
-    );
+  /**
+   * Filing a dispute, which until now did nothing outside iOS.
+   *
+   * This was `Alert.prompt?.(…)`. On Android and web that member is undefined,
+   * so the optional call swallowed it: the button rendered, took the tap, and
+   * nothing happened — no dialog, no request, no error. Escrow is the product's
+   * central promise and this is how a creator says something went wrong with
+   * it, so it was dead on two of the three platforms this ships to.
+   */
+  const fileDispute = async (item: EscrowItem, reason: string) => {
+    setBusyId(item.id);
+    try {
+      await api.fileDispute(item.id, reason);
+      setAsking(null);
+      showToast('success', 'Dispute filed', 'The escrow is frozen until it is resolved.');
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not file', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /**
+   * Proposing an end to the deal.
+   *
+   * The server has accepted this since cancellations were built, and nothing in
+   * the app ever called it — so a deal that fell apart left the money held with
+   * no way out except raising a dispute, which is the wrong instrument for two
+   * people who simply agree to stop.
+   *
+   * It proposes; it does not cancel. The other party has to accept, and the
+   * toast says so rather than implying the deal is over.
+   */
+  const endDeal = async (item: EscrowItem, reason: string) => {
+    setBusyId(item.id);
+    try {
+      await proposeCancellation(item.id, reason);
+      setAsking(null);
+      showToast(
+        'success',
+        'Proposal sent',
+        `${item.counterparty} has to agree before anything moves.`,
+      );
+      reload();
+    } catch (err) {
+      showToast('error', 'Could not propose', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -292,8 +323,19 @@ export default function EscrowScreen() {
                         and necessary action, so it stays findable and stays in
                         the danger colour; it just stops being the loudest thing
                         on a card where nothing has gone wrong. */}
+                    {/* Ending by agreement, offered before disputing.
+                        Two people who simply want to stop had only the
+                        adversarial instrument, because nothing in the app ever
+                        called the endpoint for this one. Quieter than Dispute,
+                        because agreeing to stop is the ordinary outcome. */}
                     <PressableScale
-                      onPress={() => dispute(item)}
+                      onPress={() => setAsking({ kind: 'cancel', item })}
+                      disabled={busy}
+                      style={s.endBtn}>
+                      <Text style={s.endText}>End deal</Text>
+                    </PressableScale>
+                    <PressableScale
+                      onPress={() => setAsking({ kind: 'dispute', item })}
                       disabled={busy}
                       style={s.disputeBtn}>
                       <Text style={s.disputeText}>Dispute</Text>
@@ -327,6 +369,31 @@ export default function EscrowScreen() {
           ))}
         </View>
       </ScrollView>
+
+      {/*
+        * One prompt, two questions. Rendered outside the list so it is not
+        * remounted as rows change, and so the keyboard has somewhere stable to
+        * sit.
+        */}
+      <ReasonPrompt
+        visible={asking !== null}
+        submitting={asking !== null && busyId === asking.item.id}
+        destructive={asking?.kind === 'dispute'}
+        title={asking?.kind === 'dispute' ? 'Raise a dispute' : 'End this deal'}
+        description={
+          asking?.kind === 'dispute'
+            ? 'This freezes the escrow until it is resolved. What went wrong?'
+            : `Nothing moves until ${asking?.item.counterparty ?? 'the other party'} agrees. Whatever has already been released stays with the creator; the rest is refunded. Why are you ending it?`
+        }
+        placeholder={asking?.kind === 'dispute' ? 'What went wrong' : 'Why this deal is ending'}
+        confirmLabel={asking?.kind === 'dispute' ? 'File dispute' : 'Send proposal'}
+        onCancel={() => setAsking(null)}
+        onSubmit={(reason) => {
+          if (!asking) return;
+          if (asking.kind === 'dispute') fileDispute(asking.item, reason);
+          else endDeal(asking.item, reason);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -359,6 +426,16 @@ const s = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center' },
   actionBtnText: { fontSize: 12, fontWeight: '700' },
+  // Quieter than Dispute: agreeing to stop is the ordinary outcome.
+  endBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    backgroundColor: alpha(palette.textFaint, 0.1),
+  },
+  endText: { fontSize: 14, fontWeight: '600', color: palette.textDim },
   disputeBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md },
   disputeText: { fontSize: 12, fontWeight: '600', color: palette.danger },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md },

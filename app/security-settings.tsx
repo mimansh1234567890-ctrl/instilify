@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { Toggle } from '@/components/Toggle';
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api, type StepUpAction, type TwoFactorStatus } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
 import { StepUpPrompt } from '@/components/StepUpPrompt';
 import { messageFor, withStepUp, type StepUpInput } from '@/lib/stepUp';
 import { useAuth } from '@/lib/auth';
@@ -166,22 +167,29 @@ export default function SecuritySettingsScreen() {
     }
   };
 
-  const confirmDelete = () => {
-    Alert.alert(
-      'Delete your account?',
-      'This removes your profile, campaigns and history. It cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          // Deliberately does not delete yet. The alert establishes intent;
-          // the prompt that follows establishes that it is really them, which
-          // is the part a stolen access token cannot supply.
-          onPress: () => setPrompt('DELETE_ACCOUNT'),
-        },
-      ],
-    );
+  /**
+   * Deleting an account, which could not be started on web at all.
+   *
+   * This was `Alert.alert`, and React Native Web has no implementation of it —
+   * no dialog, no handler, no error. `lib/confirm.ts` exists because twenty-one
+   * call sites were found dead the same way; this one was missed, and it is the
+   * most consequential of them.
+   *
+   * Still does not delete. The confirmation establishes intent and the step-up
+   * that follows establishes that it is really them, which is the part a stolen
+   * access token cannot supply.
+   */
+  const confirmDelete = async () => {
+    if (
+      await confirm({
+        title: 'Delete your account?',
+        message: 'This removes your profile, campaigns and history. It cannot be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+      })
+    ) {
+      setPrompt('DELETE_ACCOUNT');
+    }
   };
 
   return (
