@@ -125,6 +125,60 @@ describe('portfolio (e2e)', () => {
     expect(await portfolio(w.creator)).toEqual([]);
   });
 
+  /*
+
+   * The client gates the control on who submitted the work, which is a
+
+   * convenience. This is the part that actually holds: the app now has a
+
+   * button for featuring, and a button is a URL somebody else can also call.
+
+   */
+
+  it('will not let anyone but the creator who submitted it feature a piece', async () => {
+
+    const w = await deliveredWork('not-yours');
+
+    const stranger = await register('pf-stranger@instilify.com', 'CREATOR');
+
+
+    // The brand paid for it and still does not get to put it on someone's
+
+    // profile; another creator certainly does not.
+
+    await feature(w.brand, w.deliverableId, true).expect(403);
+
+    await feature(stranger, w.deliverableId, true).expect(403);
+
+
+    const row = await prisma.milestoneDeliverable.findUnique({
+
+      where: { id: w.deliverableId }, select: { featuredOnProfile: true },
+
+    });
+
+    expect(row?.featuredOnProfile).toBe(false);
+
+  });
+
+
+  it('answers with the flag it saved, so the screen does not have to guess', async () => {
+
+    const w = await deliveredWork('echo');
+
+
+    const on = await feature(w.creator, w.deliverableId, true).expect(201);
+
+    expect(on.body.featuredOnProfile).toBe(true);
+
+
+    const off = await feature(w.creator, w.deliverableId, false).expect(201);
+
+    expect(off.body.featuredOnProfile).toBe(false);
+
+  });
+
+
   it('never shows one creator another creator’s work', async () => {
     const w = await deliveredWork('isolation');
     await feature(w.creator, w.deliverableId, true).expect(201);

@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { DeliverableVersion } from './api';
 import type { Cancellation } from './resolution';
 
 /**
@@ -39,6 +40,16 @@ export function proposeCancellation(escrowId: string, reason: string): Promise<C
     body: { reason },
   });
 }
+
+/**
+ * A submitted version, with the flag the portfolio actually reads.
+ *
+ * The server returns the whole `MilestoneDeliverable` row — its `deliverables`
+ * query uses `include`, not `select` — so `featuredOnProfile` has always been
+ * in the response. Only the type in `lib/api.ts` leaves it out, and that file
+ * is not mine to edit yet.
+ */
+export type FeaturableVersion = DeliverableVersion & { featuredOnProfile?: boolean };
 
 /**
  * Show or hide one delivered piece on the creator's public card.
