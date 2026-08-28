@@ -1,0 +1,60 @@
+/**
+ * What a creator can say about themselves, against what they are ranked on.
+ *
+ * A marketplace's ordering is a claim to the people reading it. If the fields
+ * that decide who appears first are the same fields the appearing party types
+ * into a form, the ordering means nothing — the top of the list is whoever was
+ * most willing to exaggerate.
+ *
+ * `totalFollowers` is exactly that today. It sits in `EDITABLE_CREATOR_FIELDS`
+ * and `DiscoverService` treats it as authoritative in thirteen places: the
+ * default ordering, the follower filter, the leaderboard, similar-creator
+ * matching, and a line handed to a model. The schema even carries an index
+ * built for that sort.
+ *
+ * Meanwhile the platform does connect. Five OAuth providers, a sync that calls
+ * each platform's own API, and an `AudienceSnapshot` stamped `PLATFORM_API` —
+ * which discovery does not look at.
+ *
+ * This reads the source rather than behaviour because the two lists live in
+ * different services and neither exports its own; a runtime test would have to
+ * reach into privates and would still not notice a fourteenth call site.
+ */
+const fs = jest.requireActual<{ readFileSync(p: string, e: string): string }>('fs');
+
+const usersSrc = fs.readFileSync('src/users/users.service.ts', 'utf8');
+const discoverSrc = fs.readFileSync('src/discover/discover.service.ts', 'utf8');
+
+/** The profile fields a creator may write about themselves. */
+function editableFields(): string[] {
+  const block = /EDITABLE_CREATOR_FIELDS\s*=\s*\[([\s\S]*?)\]/.exec(usersSrc);
+  if (!block) throw new Error('EDITABLE_CREATOR_FIELDS not found — has it been renamed?');
+  const withoutComments = block[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  return [...withoutComments.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
+
+/** The profile fields discovery sorts people by. */
+function rankedFields(): string[] {
+  return [...discoverSrc.matchAll(/orderBy:\s*\{\s*(\w+)\s*:/g)].map((m) => m[1]);
+}
+
+describe('ranking is not self-serve', () => {
+  it('reads both lists', () => {
+    expect(editableFields().length).toBeGreaterThan(3);
+    expect(rankedFields().length).toBeGreaterThan(0);
+  });
+
+  /**
+   * Written as the current state rather than an ignore list, so it cannot be
+   * forgotten: a second self-declared field entering the ordering fails this,
+   * and so does fixing this one without shortening the list. The target is an
+   * empty array, and reaching it means ranking on `AudienceSnapshot` — a change
+   * in `DiscoverService`, which is held uncommitted by another agent.
+   */
+  it('ranks on exactly the one self-declared field already known to', () => {
+    const editable = new Set(editableFields());
+    const selfServe = [...new Set(rankedFields())].filter((f) => editable.has(f));
+
+    expect(selfServe.sort()).toEqual(['totalFollowers']);
+  });
+});

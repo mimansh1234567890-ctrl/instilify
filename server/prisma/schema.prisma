@@ -754,11 +754,25 @@ model CreatorProfile {
   twitterFollowers   Int       @default(0)
   /// A screenshot of the creator's own analytics.
   ///
-  /// Follower counts here are **typed in by the creator**, because Instagram
-  /// data is not connected and pretending otherwise would be the worst kind of
-  /// fake number — one a brand spends money on. The proof image is what makes
-  /// a self-declared figure worth anything: a brand can look at it and decide
-  /// for itself. Nothing on the platform treats these as verified.
+  /// Follower counts here are **typed in by the creator**. The proof image is
+  /// what makes a self-declared figure worth anything: a brand can look at it
+  /// and decide for itself.
+  ///
+  /// This used to end "Instagram data is not connected" and "nothing on the
+  /// platform treats these as verified". Both stopped being true and nothing
+  /// came back to the comment.
+  ///
+  /// Instagram, YouTube, TikTok, X and LinkedIn all connect through real OAuth
+  /// now, and `SocialSyncService` writes an `AudienceSnapshot` from each
+  /// platform's own API, stamped `PLATFORM_API`. And `totalFollowers` is
+  /// treated as authoritative in thirteen places in DiscoverService — ranking,
+  /// the follower filter, the leaderboard, similar-creator matching, and a
+  /// prompt sent to a model — with the index below built for exactly that sort.
+  ///
+  /// So a creator can type ten million and outrank someone whose real figure
+  /// was read from the platform. The synced number is in AudienceSnapshot and
+  /// discovery does not look at it. Ranking on the trustworthy source is a
+  /// change in DiscoverService, not here.
   followerProofUrl   String?
   /// When the creator last said what their reach was, so a brand can see how
   /// stale the claim is.
