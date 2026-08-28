@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { CampaignStatus, EscrowStatus, Prisma } from '@prisma/client';
+import { CampaignStatus, EscrowStatus, NotificationType, Prisma } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 
@@ -69,6 +70,7 @@ export class ReviewsService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private notifier: DealNotifier,
   ) {}
 
   /**
@@ -141,6 +143,39 @@ export class ReviewsService {
       resourceId: review.id,
       metadata: { campaignId, revieweeId, rating: input.rating },
       ...ctx,
+    });
+
+    /**
+     * Tell the person who was reviewed.
+     *
+     * Reputation on this platform is what a brand reads before hiring, and it
+     * was changing without the person it belongs to hearing anything — the
+     * whole reviews module recorded to the audit log and sent nothing. A
+     * creator found out they had been rated by opening their own profile.
+     *
+     * The rating is in the message rather than behind a tap. Withholding it
+     * makes a notification that a person has to open to learn whether it is
+     * good news, which is worse for a bad review, not better.
+     */
+    /**
+     * Tell the person who was reviewed.
+     *
+     * Reputation on this platform is what a brand reads before hiring, and it
+     * was changing without the person it belongs to hearing anything — the
+     * whole reviews module recorded to the audit log and sent nothing. A
+     * creator found out they had been rated by opening their own profile.
+     *
+     * The rating is in the message rather than behind a tap. Withholding it
+     * makes a notification a person has to open to learn whether it is good
+     * news, which is worse for a bad review, not kinder.
+     */
+    await this.notifier.notify({
+      userId: revieweeId,
+      key: `review.created:${review.id}`,
+      type: NotificationType.REVIEW,
+      title: 'You have a new review',
+      body: `${input.rating} out of 5 on this deal. Open it to read what they wrote, and to reply.`,
+      data: { reviewId: review.id, campaignId },
     });
 
     return review;

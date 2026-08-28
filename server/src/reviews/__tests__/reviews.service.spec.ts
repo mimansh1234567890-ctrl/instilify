@@ -57,7 +57,11 @@ function makeService(
     },
   };
   const audit = { record: jest.fn(), recordIn: jest.fn() };
-  return { service: new ReviewsService(prisma as never, audit as never), prisma, audit };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+  return {
+    service: new ReviewsService(prisma as never, audit as never, notifier as never),
+    prisma, audit, notifier,
+  };
 }
 
 const good = { rating: 5, comment: 'Delivered early and on brief.' };
@@ -101,6 +105,36 @@ describe('who is being reviewed is derived, never named', () => {
       reviewerId: BRAND,
       revieweeId: CREATOR,
     });
+  });
+
+  /*
+   * Reputation here is what a brand reads before hiring, and it was changing
+   * without the person it belongs to hearing anything. The whole module
+   * recorded to the audit log and sent nothing, so a creator found out they had
+   * been rated by opening their own profile.
+   */
+  it('tells the person who was reviewed, not the one who wrote it', async () => {
+    const { service, notifier } = makeService();
+    await service.create('camp-1', BRAND, good);
+
+    expect(notifier.notify).toHaveBeenCalledTimes(1);
+    const sent = notifier.notify.mock.calls[0][0];
+    expect(sent.userId).toBe(CREATOR);
+    // The rating is in the message. A notification you have to open to learn
+    // whether it is good news is worse for a bad review, not kinder.
+    expect(sent.body).toContain(String(good.rating));
+  });
+
+  it('tells nobody when the review is refused', async () => {
+    // A second review on the same deal is rejected by the unique key, and a
+    // notification for a review that was never written would be a lie.
+    const { service, prisma, notifier } = makeService();
+    prisma.review.create.mockRejectedValueOnce(
+      Object.assign(new Error('dup'), { code: 'P2002', name: 'PrismaClientKnownRequestError' }),
+    );
+    await expect(service.create('camp-1', BRAND, good)).rejects.toThrow();
+
+    expect(notifier.notify).not.toHaveBeenCalled();
   });
 
   it('reviews the brand when the creator writes it', async () => {
