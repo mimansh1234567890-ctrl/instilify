@@ -26,7 +26,7 @@ function AchievementsScreenContent() {
         try {
           setLoading(true);
           const [res, prog] = await Promise.all([
-            api.getCreatorScore(),
+            api.myReputation(),
             api.getBadgeProgress(),
           ]);
           setData(res);
@@ -52,8 +52,16 @@ function AchievementsScreenContent() {
    * composite score is the real standing, and the badges endpoint has always
    * existed — the screen simply never called it.
    */
-  const score: number | null = typeof data?.compositeScore === 'number' ? data.compositeScore : null;
-  const breakdown = data?.breakdown ?? null;
+  const score: number | null = data?.rated && typeof data.score === 'number' ? data.score : null;
+  /*
+   * Only the factors that had something to measure. `ReputationService` drops
+   * the rest and renormalises the weights over what is left, so a creator
+   * whose milestones carried no due dates is not scored on punctuality that
+   * was never recorded. Each factor carries its own sentence.
+   */
+  const factors: { detail: string; counted: boolean }[] =
+    (data?.factors ?? []).filter((f: { counted: boolean }) => f.counted);
+  const unratedReason: string | null = data && !data.rated ? (data.reason ?? null) : null;
   const measured = progress?.stats ?? null;
   const allBadges: any[] = progress?.badges ?? [];
   const earnedBadges = allBadges.filter((b) => b.earned);
@@ -102,11 +110,8 @@ function AchievementsScreenContent() {
               <View style={s.xpBar}>
                 <View style={[s.xpBarFill, { width: `${Math.max(0, Math.min(100, score))}%` }]} />
               </View>
-              {!!breakdown && (
-                <Text style={s.xpRemaining}>
-                  Trust {Math.round(breakdown.trust)} · Completion {Math.round(breakdown.completionRate)}%
-                  {breakdown.totalReviews > 0 ? ` · ${breakdown.avgRating.toFixed(1)}★ from ${breakdown.totalReviews}` : ' · no reviews yet'}
-                </Text>
+              {factors.length > 0 && (
+                <Text style={s.xpRemaining}>{factors.map((f) => f.detail).join(' · ')}</Text>
               )}
             </LinearGradient>
           </View>
@@ -179,6 +184,16 @@ function AchievementsScreenContent() {
               ))}
             </View>
           </>
+        )}
+
+        {/*
+          * A creator with badges but no score would otherwise see the card
+          * simply missing. The server says why, in its own words.
+          */}
+        {!loading && score === null && allBadges.length > 0 && unratedReason !== null && (
+          <View style={s.emptyWrap}>
+            <Text style={s.emptyText}>{unratedReason}</Text>
+          </View>
         )}
 
         {!loading && allBadges.length === 0 && score === null && (
