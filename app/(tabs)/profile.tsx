@@ -21,6 +21,14 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut } = useAuth();
 
+  /*
+   * The menu was flat, so a brand was offered a media kit, a creator score and
+   * an earnings record — three things that only exist for a creator and answer
+   * with nothing for anyone else. Gated here rather than inside each screen:
+   * an entry that cannot do anything for the reader should not be in the list.
+   */
+  const isCreator = user?.role === 'CREATOR';
+
   const compact = (n: number) =>
     n >= 10_000_000 ? `${(n / 10_000_000).toFixed(1).replace(/\.0$/, '')}Cr`
     : n >= 100_000 ? `${(n / 100_000).toFixed(1).replace(/\.0$/, '')}L`
@@ -162,28 +170,56 @@ export default function ProfileScreen() {
       label: 'Connected Accounts',
       onPress: () => router.push('/connect-socials'),
     },
-    {
-      /**
-       * The record, above the score, because it is the thing a creator can
-       * actually hand to someone else.
-       *
-       * The server has been able to issue signed, publicly verifiable earnings
-       * proofs — and render them at `/proof/:id` without a login — for some
-       * time, and nothing in the app linked to any of it. A creator could not
-       * see, issue or share the one document this platform can produce that
-       * nobody else can.
-       */
-      icon: 'shield-checkmark-outline' as const,
-      label: 'Your Record',
-      onPress: () => router.push('/proof'),
-    },
-    {
-      // Built from settled deals, not follower count — so it is worth showing
-      // a creator exactly what moves it.
-      icon: 'trending-up-outline' as const,
-      label: 'Creator Score',
-      onPress: () => router.push('/creator-score'),
-    },
+    /*
+     * Two screens that were built, made honest, and had no way in.
+     *
+     * The rate card reads four prices that have been on CreatorProfile since
+     * the beginning; achievements reads the score that refuses to invent
+     * itself. Both are registered routes with nothing anywhere linking to
+     * them, so the only way to open either was to type the URL. Same class of
+     * gap as the earnings proof above, which this menu already records.
+     */
+    ...(isCreator
+      ? [
+        {
+          /**
+           * The record, above the score, because it is the thing a creator can
+           * actually hand to someone else.
+           *
+           * The server has been able to issue signed, publicly verifiable earnings
+           * proofs — and render them at `/proof/:id` without a login — for some
+           * time, and nothing in the app linked to any of it. A creator could not
+           * see, issue or share the one document this platform can produce that
+           * nobody else can.
+           */
+          icon: 'shield-checkmark-outline' as const,
+          label: 'Your Record',
+          onPress: () => router.push('/proof'),
+        },
+        {
+          // Built from settled deals, not follower count — so it is worth showing
+          // a creator exactly what moves it.
+          icon: 'trending-up-outline' as const,
+          label: 'Creator Score',
+          onPress: () => router.push('/creator-score'),
+        },
+        {
+          icon: 'newspaper-outline' as const,
+          label: 'Media Kit',
+          onPress: () => router.push('/media-kit'),
+        },
+        {
+          icon: 'pricetags-outline' as const,
+          label: 'Rate Card',
+          onPress: () => router.push('/rate-card'),
+        },
+        {
+          icon: 'trophy-outline' as const,
+          label: 'Achievements',
+          onPress: () => router.push('/achievements'),
+        },
+        ]
+      : []),
     {
       icon: 'wallet-outline' as const,
       label: 'Financial Centre',
@@ -193,11 +229,6 @@ export default function ProfileScreen() {
       icon: 'bookmark-outline' as const,
       label: 'Saved Creators',
       onPress: () => router.push('/saved-creators'),
-    },
-    {
-      icon: 'newspaper-outline' as const,
-      label: 'Media Kit',
-      onPress: () => router.push('/media-kit'),
     },
     {
       icon: 'folder-outline' as const,
