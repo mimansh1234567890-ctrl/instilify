@@ -84,7 +84,11 @@ function makeService(
   };
   // Deadlines are booked at the domain boundary; the worker is separate.
   const tasks = { schedule: jest.fn().mockResolvedValue(null) };
-  return { service: new ContractsService(prisma as never, audit as never, tasks as never), prisma, tx, audit };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+  return {
+    service: new ContractsService(prisma as never, audit as never, tasks as never, notifier as never),
+    prisma, tx, audit, notifier,
+  };
 }
 
 const draft = { creatorId: CREATOR, title: 'Reel campaign', content: 'Deliver 3 reels.', totalAmount: 5000000 };
@@ -364,6 +368,35 @@ describe('sending freezes the terms', () => {
     const { service, prisma } = makeService({ status: ContractStatus.DRAFT });
     await service.send('ct-1', BRAND);
     expect(prisma.contract.update.mock.calls[0][0].data.termsHash).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  /*
+   * Sending moved the contract to PENDING_SIGNATURE, froze the terms and
+   * booked its expiry, and told nobody. The only notification this flow ever
+   * produced was `contract.expired`, so a creator's first word about a
+   * contract was that it had run out — and a deal both sides wanted stalled in
+   * silence until then.
+   */
+  it('tells the creator a contract is waiting for them', async () => {
+    const { service, notifier } = makeService({ status: ContractStatus.DRAFT });
+    await service.send('ct-1', BRAND);
+
+    expect(notifier.notify).toHaveBeenCalledTimes(1);
+    const sent = notifier.notify.mock.calls[0][0];
+    // The creator signs it; the brand is the one who just sent it.
+    expect(sent.userId).toBe(CREATOR);
+    expect(sent.key).toBe('contract.sent:ct-1');
+    // The amount carries a currency, because the screen prints this as it is.
+    expect(sent.body).toContain('₹');
+  });
+
+  it('tells nobody when the send is refused', async () => {
+    // Only the drafting party may send. A notice about a contract that was
+    // never sent is worse than none.
+    const { service, notifier } = makeService({ status: ContractStatus.DRAFT });
+    await expect(service.send('ct-1', CREATOR)).rejects.toThrow();
+
+    expect(notifier.notify).not.toHaveBeenCalled();
   });
 
   it('stores a deadline when one is given', async () => {

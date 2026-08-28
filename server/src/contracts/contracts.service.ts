@@ -1,14 +1,15 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ContractStatus, EscrowStatus, Prisma } from '@prisma/client';
+import { ContractStatus, EscrowStatus, NotificationType, Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
 
 import { AuditService } from '../audit/audit.service';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import { canTransition } from './contract-state';
 import { clampTake } from '../common/pagination';
 import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
 import { key } from '../scheduler/task-registry';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 
 /**
  * Contracts between a brand and a creator.
@@ -74,6 +75,7 @@ export class ContractsService {
     private prisma: PrismaService,
     private audit: AuditService,
     private tasks: ScheduledTaskService,
+    private notifier: DealNotifier,
   ) {}
 
   /** Contracts this user is a party to. Nobody else can list them. */
@@ -276,6 +278,40 @@ export class ContractsService {
     });
     await this.audit.record({
       userId, action: 'contract.sent', resourceType: 'contract', resourceId: id, ...ctx,
+    });
+
+    /**
+     * Tell the person who has to sign it.
+     *
+     * Sending moved the contract to PENDING_SIGNATURE, froze the terms and
+     * scheduled its expiry, and told nobody. The only notification this flow
+     * ever produced was `contract.expired` — so the creator's first word about
+     * a contract was that it had run out, and a deal both sides wanted stalled
+     * in silence until then.
+     *
+     * Keyed on the contract, so re-sending the same one does not arrive twice.
+     */
+
+    /**
+     * Tell the person who has to sign it.
+     *
+     * Sending moved the contract to PENDING_SIGNATURE, froze the terms and
+     * scheduled its expiry, and told nobody. The only notification this flow
+     * ever produced was `contract.expired` — so the creator's first word about
+     * a contract was that it had run out, and a deal both sides wanted stalled
+     * in silence until then.
+     *
+     * Keyed on the contract, so re-sending the same one does not arrive twice.
+     */
+    await this.notifier.notify({
+      userId: contract.creatorId,
+      key: `contract.sent:${id}`,
+      type: NotificationType.CONTRACT,
+      title: 'A contract is waiting for your signature',
+      body:
+        `${contract.title} — ${rupees(contract.totalAmount)}. ` +
+        'Open it to read the terms and accept.',
+      data: { contractId: id, campaignId: contract.campaignId },
     });
 
     /**
