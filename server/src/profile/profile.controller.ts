@@ -2,6 +2,8 @@ import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { CampaignStatus, DeliverableStatus, MilestoneStatus } from '@prisma/client';
+
 import { PrismaService } from '../common/prisma.service';
 
 /** The four formats CreatorProfile prices, in the order a brand reads them. */
@@ -72,10 +74,66 @@ export class ProfileController {
   }
 
   @Get('portfolio')
-  @ApiOperation({ summary: 'Returns a curated list of past campaigns' })
+  @ApiOperation({
+    summary: 'Work this creator has chosen to show, from campaigns that finished',
+    description:
+      'A view over MilestoneDeliverable.featuredOnProfile — never a table a creator types into, so work they did not do cannot be claimed.',
+  })
   async getPortfolio(@Req() req: any) {
+    /**
+     * The schema already decided what a portfolio is:
+     *
+     *   "The portfolio is a view over this flag, never a separate table a
+     *    creator can type into — work they did not do must not be claimable."
+     *
+     * This endpoint returned a hardcoded empty array, so the screen was blank
+     * for everyone while the pieces were all in place: the flag exists on
+     * MilestoneDeliverable, there is an index on
+     * `[creatorId, featuredOnProfile]`, `POST deliverables/:id/featured`
+     * toggles it, and the public creator card already renders the result.
+     * Only the creator's own view of it was missing.
+     *
+     * The conditions are the creator card's, deliberately unchanged: an
+     * explicit opt-in, an approved deliverable, and a campaign that has
+     * finished. A deliverable is an asset a brand paid for, so publishing one
+     * before the campaign completes would hand out live campaign material.
+     *
+     * The card takes three; this is the creator's own list, so it takes all of
+     * them, and carries the brand and campaign because it is their own data.
+     */
+    const featured = await this.prisma.milestoneDeliverable.findMany({
+      where: {
+        submittedById: req.user.id,
+        featuredOnProfile: true,
+        status: DeliverableStatus.APPROVED,
+        milestone: {
+          status: { in: [MilestoneStatus.APPROVED, MilestoneStatus.PAID] },
+          campaign: { status: CampaignStatus.COMPLETED },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        url: true,
+        createdAt: true,
+        milestone: {
+          select: {
+            title: true,
+            campaign: { select: { id: true, title: true, brand: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+
     return {
-      portfolio: []
+      portfolio: featured.map((d) => ({
+        id: d.id,
+        url: d.url,
+        title: d.milestone.title,
+        campaign: d.milestone.campaign?.title ?? null,
+        brand: d.milestone.campaign?.brand?.name ?? null,
+        deliveredAt: d.createdAt,
+      })),
     };
   }
 }
