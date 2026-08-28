@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS } from '../config/env.validation';
 import { fromMinor, splitByBps } from '../common/money';
@@ -41,6 +41,8 @@ function configuredFeeBps(config: ConfigService): number {
 
 @Injectable()
 export class WalletService {
+  private readonly log = new Logger(WalletService.name);
+
   constructor(
     private prisma: PrismaService,
     // Typed as the interface: the wallet should not know which provider is
@@ -129,15 +131,35 @@ export class WalletService {
       _sum: { amount: true },
     });
 
-    // The ledger is the authority: it is derived from immutable entries, so a
-    // missed write shows up as a mismatch rather than as a wrong number nobody
-    // can explain. wallet.balance is still maintained as a cache, and both are
-    // returned during the changeover so drift is visible instead of silent.
-    // Kept as BigInt throughout. Converting to Number to subtract would put
-    // the drift check itself in floating point, which is the thing it exists
-    // to detect.
+    /*
+     * The ledger is the authority: it is derived from immutable entries, so a
+     * missed write shows up as a mismatch rather than as a wrong number nobody
+     * can explain. `wallet.balance` is still maintained as a cache.
+     *
+     * The comment here used to say both were returned "so drift is visible
+     * instead of silent". They were not: the difference was computed into a
+     * local and then dropped, and with `noUnusedLocals` off nothing objected —
+     * so the one check that could catch the cache disagreeing with the ledger
+     * ran on every balance read and discarded its own answer.
+     *
+     * It is a warning rather than a returned field. A creator reading their
+     * balance cannot act on an accounting discrepancy, and putting it in the
+     * payload would make it their problem; whoever is on call can actually
+     * chase it. The amounts are money, not secrets, and the account has to be
+     * named or the log cannot be followed up.
+     *
+     * Kept as BigInt throughout. Converting to Number to subtract would put
+     * the drift check itself in floating point, which is the thing it exists
+     * to detect.
+     */
     const ledgerAvailable = await this.ledger.availableBalance(userId);
     const drift = ledgerAvailable - wallet.balance;
+    if (drift !== 0n) {
+      this.log.warn(
+        `Wallet cache disagrees with the ledger for ${userId}: ` +
+          `ledger ${ledgerAvailable}, cached ${wallet.balance}, drift ${drift}`,
+      );
+    }
 
     return {
       available: ledgerAvailable,
