@@ -1,3 +1,7 @@
+import { closeSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
@@ -49,8 +53,89 @@ const mockPayouts = {
  * `/campaigns` rather than `/api/campaigns` — the prefix is a deployment
  * concern, and leaving it off keeps the specs readable.
  */
+/**
+ * Only one e2e run may hold the test database.
+ *
+ * Two runs against one database do not queue — they delete each other. Every
+ * `resetDb` truncates every table, so a suite's fixtures vanish while it is
+ * still using them, and what surfaces is never the real cause: a lookup
+ * returning `undefined` for a row that was written a moment ago, or a
+ * `beforeEach` that eats jest's whole thirty-second allowance because
+ * TRUNCATE is waiting on ACCESS EXCLUSIVE. Both were chased as product bugs.
+ * They were two faces of the same overlap.
+ *
+ * The lock is a file rather than `pg_advisory_lock` because Prisma pools
+ * connections: a session-scoped lock can be taken on one connection and the
+ * release attempted on another. `wx` either creates the file or fails, with
+ * no window between the two.
+ */
+const DB_LOCK = join(tmpdir(), 'instilify-e2e-db.lock');
+
+/** The database name, without the credentials the URL also carries. */
+function databaseName(): string {
+  const url = process.env.DATABASE_URL ?? '';
+  return /\/([^/?]+)(?:\?|$)/.exec(url)?.[1] ?? '(unset)';
+}
+
+function processIsAlive(pid: number): boolean {
+  try {
+    // Signal 0 checks for the process without touching it.
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function claimDatabase(): void {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(DB_LOCK, 'wx');
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+      return;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+
+      const owner = Number(readFileSync(DB_LOCK, 'utf8').trim());
+      // Suites within one run boot and close in turn; that is not a conflict.
+      if (owner === process.pid) return;
+
+      if (!Number.isFinite(owner) || !processIsAlive(owner)) {
+        // A run that was killed leaves the file behind. Clearing it here is
+        // what stops one interrupted run from blocking every later one.
+        unlinkSync(DB_LOCK);
+        continue;
+      }
+
+      throw new Error(
+        // The database name only. DATABASE_URL carries the password, and an
+        // error message is the last place it should end up.
+        `Another e2e run (pid ${owner}) is using the ${databaseName()} database. ` +
+          `Two runs share one database and truncate each other's fixtures, so this ` +
+          `refuses rather than producing failures that look like product bugs. ` +
+          `Wait for it, or remove ${DB_LOCK} if that process is gone.`,
+      );
+    }
+  }
+}
+
+function releaseDatabase(): void {
+  try {
+    if (Number(readFileSync(DB_LOCK, 'utf8').trim()) === process.pid) unlinkSync(DB_LOCK);
+  } catch {
+    // Already gone, or never ours. Nothing to release either way.
+  }
+}
+
 export async function bootE2E(): Promise<NestExpressApplication> {
-  return bootE2EInner();
+  claimDatabase();
+  try {
+    return await bootE2EInner();
+  } catch (err) {
+    releaseDatabase();
+    throw err;
+  }
 }
 
 import { EmailService } from '../src/auth/email.service';
@@ -215,8 +300,13 @@ async function resetDbInner(app: NestExpressApplication): Promise<void> {
  * connection alive into whatever suite runs next.
  */
 export async function closeE2E(app: NestExpressApplication | undefined): Promise<void> {
-  if (!app) return;
-  await app.close();
+  try {
+    if (app) await app.close();
+  } finally {
+    // Released even if the shutdown throws, or the next suite in this run
+    // inherits a lock nothing will ever clear.
+    releaseDatabase();
+  }
 }
 
 /** A guard so a misconfigured run cannot truncate a real database. */
