@@ -164,4 +164,40 @@ describe('no fabricated figures', () => {
     }
     expect(found).toEqual([]);
   });
+  /**
+   * The regexes above all ask how a number is spelled. That is the wrong
+   * question, and it left a hole: `app/proposals.tsx` carries three invented
+   * deals written as `money(150000)` — no rupee sign, no grouped digits,
+   * nothing for a currency pattern to match — and every detector above passed
+   * it. The screen renders them, because the endpoint returns an empty list
+   * and the load falls back to the literal.
+   *
+   * The structural question holds however the figures are written: does a
+   * screen carry a collection of records it made up? A name like DUMMY_DATA
+   * is the author saying so.
+   *
+   * Fixed content that describes the product — pricing tiers, FAQ entries —
+   * is not this. What this finds is a stand-in for records belonging to the
+   * account looking at the screen.
+   *
+   * The two below are real, live defects, not exemptions. They are written
+   * into the assertion rather than an ignore list so that neither can be
+   * forgotten: a third screen starting to fabricate fails this test, and so
+   * does cleaning one of these two without shortening the list. The target
+   * is an empty array. Both files are held uncommitted by another agent and
+   * are not mine to edit.
+   */
+  it('fabricates records on exactly the two screens already known to', () => {
+    const found: string[] = [];
+    for (const file of files) {
+      if (DEMO_ALLOWED.includes(file)) continue;
+      code(fs.readFileSync(file, 'utf8'))
+        .split('\n')
+        .forEach((line) => {
+          if (!/\b(?:DUMMY|MOCK|FAKE|SAMPLE|PLACEHOLDER)[A-Z_]*\s*(?::[^=]*)?=/.test(line)) return;
+          if (!found.includes(file)) found.push(file);
+        });
+    }
+    expect(found.sort()).toEqual(['app/content-performance.tsx', 'app/proposals.tsx']);
+  });
 });
