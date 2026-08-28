@@ -126,6 +126,23 @@ export class CreatorCardService {
       v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const h = reputation.history;
 
+    /**
+     * Accounts the creator actually connected, with the last figure the
+     * platform returned.
+     *
+     * The query has always loaded these — connected accounts, their newest
+     * snapshot, its `fetchedAt` and its `source` — and the page never rendered
+     * one. So a creator who completed a real OAuth connection and had their
+     * followers read from Instagram's own API was still presented to brands
+     * under the line "this figure is typed in by the creator and is not
+     * verified", because that line was written before the sync existed and
+     * nothing revisited it. Under-claiming, where everything else found in this
+     * area over-claimed.
+     */
+    const synced = (user.socialAccounts ?? [])
+      .map((a) => ({ ...a, latest: a.snapshots[0] }))
+      .filter((a) => a.latest !== undefined);
+
     const facts: [string, string][] = [];
     if (h.campaignsCompleted > 0) facts.push(['Campaigns completed', String(h.campaignsCompleted)]);
     if (h.distinctBrands > 0) facts.push(['Brands worked with', String(h.distinctBrands)]);
@@ -194,6 +211,26 @@ export class CreatorCardService {
     </div>
 
     ${
+      synced.length > 0
+        ? `<h2>Reach — read from the platform</h2>
+           <table>
+             ${synced
+               .map(
+                 (a) =>
+                   `<tr><td>${esc(String(a.platform))}${a.username ? ' · @' + esc(a.username) : ''}</td><td>${a.latest!.followers.toLocaleString('en-IN')}</td></tr>`,
+               )
+               .join('')}
+             <tr><td>Last read</td><td>${new Date(
+               Math.max(...synced.map((a) => new Date(a.latest!.fetchedAt).getTime())),
+             ).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</td></tr>
+           </table>
+           <p class="scoreNote">
+             This creator connected their account and Instilify read these figures from the
+             platform itself. It is a reading taken on that date, not a live number.
+           </p>`
+        : ''
+    }
+    ${
       p?.totalFollowers
         ? `<h2>Reach — stated by the creator</h2>
            <table>
@@ -201,11 +238,16 @@ export class CreatorCardService {
              ${p.followersUpdatedAt ? `<tr><td>Last updated</td><td>${new Date(p.followersUpdatedAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</td></tr>` : ''}
            </table>
            <p class="scoreNote">
-             Instilify does not connect to Instagram or YouTube, so this figure is typed in by the
-             creator and is <strong>not verified</strong>.${
+             ${
+               synced.length > 0
+                 ? 'This figure is typed in by the creator, and is separate from the connected figures above.'
+                 : 'This creator has not connected an account, so this figure is typed in by them and is <strong>not verified</strong>.'
+             }${
                p.followerProofUrl
                  ? ` They have attached <a href="${esc(p.followerProofUrl)}" rel="noopener noreferrer">a screenshot of their analytics</a> — judge it for yourself.`
-                 : ' No screenshot attached.'
+                 : synced.length > 0
+                   ? ''
+                   : ' No screenshot attached.'
              }
            </p>`
         : ''
