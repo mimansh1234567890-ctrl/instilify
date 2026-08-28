@@ -107,7 +107,7 @@ function makeService(over: {
       prisma as never, ledger as never, audit as never, refunds as never,
       notifier as never,
     );
-  return { service, prisma, tx, audit, ledger, payments, refunds };
+  return { service, prisma, tx, audit, ledger, payments, refunds, notifier };
 }
 
 const award = { amountBrand: 0, amountCreator: 5000000, resolution: 'Deliverables were met.' };
@@ -245,6 +245,41 @@ describe('resolve', () => {
     const { service, tx } = makeService();
     await service.resolve('dsp-1', STAFF, award);
     expect(tx.dispute.update.mock.calls[0][0].data.resolvedBy).toBe(STAFF.id);
+  });
+
+  /*
+   * Filing a dispute told the other party, because their money had just
+   * frozen. Resolving it — when that money is actually divided and the escrow
+   * closes — told nobody at all. It was audited and left there, so both the
+   * person who raised it and the person whose money it was found out only by
+   * going to look.
+   */
+  it('tells both sides, each of them their own share', async () => {
+    const { service, notifier } = makeService();
+    await service.resolve('dsp-1', STAFF, award);
+
+    const sent = notifier.notify.mock.calls.map((c: any[]) => c[0]);
+    expect(sent.map((n: any) => n.userId).sort()).toEqual([BRAND.id, CREATOR.id].sort());
+
+    // The award here sends the whole held amount to the creator and nothing
+    // back to the brand — and each side is told its own number.
+    const toCreator = sent.find((n: any) => n.userId === CREATOR.id);
+    const toBrand = sent.find((n: any) => n.userId === BRAND.id);
+    expect(toCreator.body).toContain('₹50,000');
+    expect(toCreator.body).toContain('goes to you');
+    expect(toBrand.body).toContain('comes back to you');
+    expect(toBrand.body).not.toContain('₹50,000');
+  });
+
+  it('tells nobody when the resolution is refused', async () => {
+    // Sent after the transaction on purpose: a notice about a split that
+    // never happened is worse than no notice.
+    const { service, notifier } = makeService();
+    await expect(
+      service.resolve('dsp-1', STAFF, { ...award, resolution: '   ' }),
+    ).rejects.toThrow();
+
+    expect(notifier.notify).not.toHaveBeenCalled();
   });
 });
 

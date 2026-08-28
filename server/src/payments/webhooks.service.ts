@@ -11,7 +11,7 @@ import {
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { MetricsService } from '../observability/metrics.service';
@@ -186,7 +186,7 @@ export class WebhooksService {
         key: `escrow.funded:${escrow.id}`,
         type: NotificationType.ESCROW,
         title: 'Your payment is secured',
-        body: `${fromMinor(escrow.creatorAmount)} is now held in escrow for ${escrow.campaign.title}. It is released to you as your work is approved.`,
+        body: `${rupees(escrow.creatorAmount)} is now held in escrow for ${escrow.campaign.title}. It is released to you as your work is approved.`,
         data: { escrowId: escrow.id, campaignId: escrow.campaignId },
       });
 
@@ -195,7 +195,7 @@ export class WebhooksService {
         key: `escrow.funded.brand:${escrow.id}`,
         type: NotificationType.ESCROW,
         title: 'Payment secured',
-        body: `${fromMinor(escrow.amount)} is held in escrow for ${escrow.creator.name}. They have been told they can start.`,
+        body: `${rupees(escrow.amount)} is held in escrow for ${escrow.creator.name}. They have been told they can start.`,
         data: { escrowId: escrow.id, campaignId: escrow.campaignId },
       });
     } catch (err) {
@@ -718,7 +718,7 @@ export class WebhooksService {
           key: `refund.settled:${refund.id}`,
           type: NotificationType.PAYMENT,
           title: 'Your refund has been sent',
-          body: `${fromMinor(money.amount)} has been returned to the account you paid from. Your bank may take a few days to show it.`,
+          body: `${rupees(money.amount)} has been returned to the account you paid from. Your bank may take a few days to show it.`,
           data: { escrowId: refund.escrowId, refundId: refund.id },
         });
 
@@ -781,7 +781,7 @@ export class WebhooksService {
           key: `escrow.payment_failed:${escrow.id}:${event.id}`,
           type: NotificationType.ESCROW,
           title: 'Payment did not go through',
-          body: `The ${fromMinor(escrow.amount)} payment was not completed, so nothing has been held yet. You can try again from the campaign.`,
+          body: `The ${rupees(escrow.amount)} payment was not completed, so nothing has been held yet. You can try again from the campaign.`,
           data: { escrowId: escrow.id, campaignId: metadata.campaignId },
         });
 
@@ -1038,7 +1038,7 @@ export class WebhooksService {
       key: `payout.reversed:${withdrawal.id}`,
       type: NotificationType.PAYMENT,
       title: 'Your payout was returned',
-      body: `${fromMinor(withdrawal.amount)} was sent but your bank returned it, so it is back in your Instilify balance. Check your payout account details before trying again.`,
+      body: `${rupees(withdrawal.amount)} was sent but your bank returned it, so it is back in your Instilify balance. Check your payout account details before trying again.`,
       data: { withdrawalId: withdrawal.id },
     });
 

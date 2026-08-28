@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApplicationStatus, NotificationType, OfferStatus } from '@prisma/client';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
@@ -160,7 +160,7 @@ export class OffersService {
       key: `offer.proposed:${created.id}`,
       type: NotificationType.APPLICATION,
       title: 'New offer',
-      body: `${fromMinor(created.amount)} — open it to accept or counter.`,
+      body: `${rupees(created.amount)} — open it to accept or counter.`,
       data: { offerId: created.id, applicationId },
     });
 
@@ -281,7 +281,7 @@ export class OffersService {
       key: `offer.accepted:${offerId}`,
       type: NotificationType.APPLICATION,
       title: 'Your offer was accepted',
-      body: `${fromMinor(offer.amount)} is the agreed price. The escrow has to be funded at exactly that before work starts.`,
+      body: `${rupees(offer.amount)} is the agreed price. The escrow has to be funded at exactly that before work starts.`,
       data: { offerId, applicationId: offer.applicationId },
     });
 

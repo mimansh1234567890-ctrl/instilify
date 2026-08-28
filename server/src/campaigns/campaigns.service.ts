@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { clampTake } from '../common/pagination';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus, NotificationType, Prisma, UserRole } from '@prisma/client';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 
 type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
 
@@ -513,7 +513,7 @@ export class CampaignsService {
       key: `application.invited:${invited.application.id}`,
       type: NotificationType.APPLICATION,
       title: 'A brand wants to work with you',
-      body: `You have been invited to "${campaign.title}" with an offer of ${fromMinor(BigInt(input.amount))}. Open it to accept or counter.`,
+      body: `You have been invited to "${campaign.title}" with an offer of ${rupees(BigInt(input.amount))}. Open it to accept or counter.`,
       data: { campaignId, applicationId: invited.application.id, offerId: invited.offer.id },
     });
 

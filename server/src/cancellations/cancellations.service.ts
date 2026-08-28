@@ -15,7 +15,7 @@ import {
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { RefundUnknownError, RefundsService } from '../refunds/refunds.service';
@@ -141,7 +141,7 @@ export class CancellationsService {
       key: `cancellation.proposed:${proposal.id}`,
       type: NotificationType.ESCROW,
       title: 'They want to end this deal',
-      body: `${reason.slice(0, 140)} — ${fromMinor(split.refundToBrand)} would return to the brand and ${fromMinor(split.creatorKeeps)} stays with the creator. It needs your agreement.`,
+      body: `${reason.slice(0, 140)} — ${rupees(split.refundToBrand)} would return to the brand and ${rupees(split.creatorKeeps)} stays with the creator. It needs your agreement.`,
       data: { escrowId, cancellationId: proposal.id },
     });
 

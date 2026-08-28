@@ -44,6 +44,26 @@ export function fromMinor(minor: bigint | number): number {
   return Number(minor) / 100;
 }
 
+/**
+ * Paise → the string a person should be shown: `₹5,700`.
+ *
+ * `fromMinor` alone returns a bare Number, and every notification that
+ * interpolated one told people things like "5700 is now held in escrow" —
+ * which is ₹5,700, ₹57 and 5700 paise all at once as far as the reader can
+ * tell. Eleven user-facing messages did that across offers, escrow funding,
+ * refunds, cancellations, releases and campaign invitations.
+ *
+ * The receipt page had already worked this out and kept the fix to itself, as
+ * a closure one function deep. Same formatting, hoisted to where the rest of
+ * the product can reach it.
+ *
+ * `en-IN` grouping on purpose: ₹12,50,000, not ₹1,250,000. Display only —
+ * never feed this back into a calculation.
+ */
+export function rupees(minor: bigint | number): string {
+  return `₹${fromMinor(minor).toLocaleString('en-IN')}`;
+}
+
 /** Absolute value. `Math.abs` does not accept a BigInt. */
 export function absMinor(value: bigint): bigint {
   return value < 0n ? -value : value;

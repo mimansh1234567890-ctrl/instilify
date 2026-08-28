@@ -4,7 +4,7 @@ import { EscrowStatus, ApplicationStatus } from '@prisma/client';
 import { createHmac, timingSafeEqual } from 'crypto';
 
 import { PrismaService } from '../common/prisma.service';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 
 /**
  * A receipt for money that actually moved.
@@ -318,7 +318,6 @@ export class ReceiptsService {
       v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const date = (x: Date | null) =>
       x ? new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
-    const rupees = (v: bigint) => `₹${fromMinor(v).toLocaleString('en-IN')}`;
 
     const terms: [string, string][] = [];
     if (d.offer?.deliverables) terms.push(['Deliverables', d.offer.deliverables]);

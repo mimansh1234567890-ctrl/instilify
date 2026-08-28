@@ -20,7 +20,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { RefundsService } from '../refunds/refunds.service';
 import { OPEN_DISPUTE_STATUSES, canTransition } from './dispute-state';
@@ -386,7 +386,7 @@ export class DisputesService {
       });
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const resolved = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.dispute.update({
         where: { id },
         data: {
@@ -481,6 +481,47 @@ export class DisputesService {
 
       return updated;
     });
+
+    /**
+     * Both sides, once the split has actually committed.
+     *
+     * Filing a dispute notified the other party, on the reasoning that their
+     * money had just frozen and they should not find out by trying to release
+     * it. Resolving it — the moment that money is actually divided and the
+     * escrow closes — notified nobody. It was audited and nothing more, so the
+     * person who raised the dispute and the person whose money it was both
+     * learned the outcome only by going to look.
+     *
+     * Sent after the transaction, like the filing notice: a notification for a
+     * split that then rolled back would be worse than none.
+     *
+     * The amount named is the reader's own share. `DealNotifier` deduplicates
+     * per recipient, so one key serves both without the second being dropped
+     * as a repeat.
+     */
+    const outcome = { disputeId: id, escrowId: dispute.escrow.id };
+    await this.notifier.notify({
+      userId: dispute.escrow.creatorId,
+      key: `dispute.resolved:${id}`,
+      type: NotificationType.SYSTEM,
+      title: 'The dispute on your deal was resolved',
+      body:
+        `${rupees(toCreator)} of what was held goes to you. ` +
+        'The decision is on the dispute, with the reason given.',
+      data: outcome,
+    });
+    await this.notifier.notify({
+      userId: dispute.escrow.brandId,
+      key: `dispute.resolved:${id}`,
+      type: NotificationType.SYSTEM,
+      title: 'The dispute on your deal was resolved',
+      body:
+        `${rupees(toBrand)} of what was held comes back to you. ` +
+        'The decision is on the dispute, with the reason given.',
+      data: outcome,
+    });
+
+    return resolved;
   }
 
   /**

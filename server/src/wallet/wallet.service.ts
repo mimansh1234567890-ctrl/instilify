@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS } from '../config/env.validation';
-import { fromMinor, splitByBps } from '../common/money';
+import { fromMinor, rupees, splitByBps } from '../common/money';
 import { clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
@@ -1174,7 +1174,7 @@ export class WalletService {
       key: `escrow.released:${escrowId}:${newReleased}`,
       type: NotificationType.PAYMENT,
       title: 'You have been paid',
-      body: `${fromMinor(creatorPayout)} has been released to your balance.`,
+      body: `${rupees(creatorPayout)} has been released to your balance.`,
       data: { escrowId, campaignId: escrow.campaignId },
     });
 

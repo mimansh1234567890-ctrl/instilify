@@ -11,7 +11,7 @@ import {
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { OffersService } from '../offers/offers.service';
 import { SocialSyncService } from '../social/social-sync.service';
@@ -349,7 +349,7 @@ export class TaskHandlersService {
       key: `escrow.ageing:${escrowId}:${new Date().toISOString().slice(0, 10)}`,
       type: NotificationType.ESCROW,
       title: 'Money still held',
-      body: `${fromMinor(escrow.amount - escrow.releasedAmount)} has been in escrow for over ${THRESHOLDS.escrowAgeingDays} days. Release it against approved work, or resolve the deal.`,
+      body: `${rupees(escrow.amount - escrow.releasedAmount)} has been in escrow for over ${THRESHOLDS.escrowAgeingDays} days. Release it against approved work, or resolve the deal.`,
       data: { escrowId, campaignId: escrow.campaignId },
     });
     return 'done';
