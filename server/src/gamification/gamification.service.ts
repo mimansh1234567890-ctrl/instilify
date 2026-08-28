@@ -350,15 +350,30 @@ export class GamificationService {
       milestoneBreakdown[m.status] = m._count._all;
     }
 
+    /*
+     * Same rule as the score above, and for the same reason: `completionRate`
+     * and `trustScore` are columns the schema defaults to 100 and 50, so an
+     * untouched row reports a perfect completion record for someone who has
+     * completed nothing. Nothing currently calls this endpoint — which is
+     * exactly why the defaults were still sitting here, two methods below the
+     * comment explaining why they are wrong.
+     */
+    const rated = (await this.reputation.forCreator(userId)).rated;
+
     return {
       totalCampaigns: profile?.totalCampaigns ?? 0,
       totalEarnings: escrows._sum.creatorAmount ?? BigInt(0),
       dealsCompleted: escrows._count._all,
       avgRating: reviews._avg.rating ?? 0,
       totalReviews: reviews._count._all,
-      completionRate: profile?.completionRate ?? 100,
-      trustScore: profile?.trustScore ?? 50,
-      avgResponseTime: profile?.avgResponseTime ?? 0,
+      completionRate: rated ? profile?.completionRate ?? null : null,
+      trustScore: rated ? profile?.trustScore ?? null : null,
+      /*
+       * Null, not zero. Nothing in the codebase writes `avgResponseTime` — the
+       * column holds its default everywhere — so a zero here would read as
+       * "answers instantly" rather than "never measured".
+       */
+      avgResponseTime: null,
       contentPieces: content,
       milestoneBreakdown,
     };
