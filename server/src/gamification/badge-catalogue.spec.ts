@@ -1,6 +1,7 @@
 import { GamificationService } from './gamification.service';
 import { BADGE_CATALOGUE, BADGE_STAT_KEYS } from './badge-catalogue';
 import type { PrismaService } from '../common/prisma.service';
+import type { ReputationService } from '../reviews/reputation.service';
 
 /**
  * A badge whose criteria key is not a stat key can never be awarded:
@@ -8,6 +9,17 @@ import type { PrismaService } from '../common/prisma.service';
  * silently, forever. These tests are the reason the catalogue's comment can
  * say the keys are checked.
  */
+/**
+ * Badge stats are counted from Prisma alone. The service also holds a
+ * `ReputationService`, which the score delegates to — these tests must not
+ * quietly start depending on it, so the stub refuses to be called.
+ */
+const noReputation = {
+  forCreator: () => {
+    throw new Error('collectBadgeStats must not need the reputation service');
+  },
+} as unknown as ReputationService;
+
 describe('badge catalogue', () => {
   it('only uses criteria keys the service measures', () => {
     for (const badge of BADGE_CATALOGUE) {
@@ -45,7 +57,7 @@ describe('badge catalogue', () => {
       creatorProfile: { findUnique: async () => ({ totalFollowers: 6, trustScore: 7 }) },
     } as unknown as PrismaService;
 
-    const stats = await (new GamificationService(prisma) as any).collectBadgeStats('u1');
+    const stats = await (new GamificationService(prisma, noReputation) as any).collectBadgeStats('u1');
     expect(Object.keys(stats).sort()).toEqual([...BADGE_STAT_KEYS].sort());
   });
 
@@ -57,7 +69,7 @@ describe('badge catalogue', () => {
       creatorProfile: { findUnique: async () => null },
     } as unknown as PrismaService;
 
-    const stats = await (new GamificationService(prisma) as any).collectBadgeStats('u1');
+    const stats = await (new GamificationService(prisma, noReputation) as any).collectBadgeStats('u1');
     expect(stats.followers).toBe(0);
     expect(stats.trustScore).toBe(50);
   });

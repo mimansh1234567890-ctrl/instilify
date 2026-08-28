@@ -2,16 +2,24 @@ import { Injectable } from '@nestjs/common';
 
 import { BadgeStatKey } from './badge-catalogue';
 import { PrismaService } from '../common/prisma.service';
+import { ReputationService } from '../reviews/reputation.service';
 
 /**
  * Gamification: achievements, badges, creator score, wrapped stats, growth tracking.
  *
- * All metrics are derived from real data — campaigns completed, reviews earned,
- * escrows released. Nothing is self-reported or inflatable.
+ * Badges and stats are derived from real data — campaigns completed, reviews
+ * earned, escrows released. Nothing is self-reported or inflatable.
+ *
+ * The score is not computed here. `ReputationService` owns it, publishes its
+ * weights, and refuses to rate a creator with no settled deals; this class had
+ * a second formula that filled every gap with an assumption instead.
  */
 @Injectable()
 export class GamificationService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private reputation: ReputationService,
+  ) {}
 
   // ── Badges & Achievements ─────────────────────────────────────────────
 
@@ -153,30 +161,51 @@ export class GamificationService {
 
     const badgeCount = await this.prisma.userBadge.count({ where: { userId } });
 
-    // Composite score (0-100)
-    const trust = profile?.trustScore ?? 50;
-    const completion = profile?.completionRate ?? 100;
-    const avgRating = (reviewAgg._avg.rating ?? 3) * 20; // 1-5 → 20-100
-    const responsiveness = Math.max(0, 100 - (profile?.avgResponseTime ?? 0) / 10);
-
-    const compositeScore = Math.round(
-      trust * 0.3 + completion * 0.25 + avgRating * 0.25 + responsiveness * 0.1 + Math.min(badgeCount * 5, 10) * 0.1,
-    );
+    /**
+     * The number comes from `ReputationService`, which is the one place a
+     * creator's standing is defined.
+     *
+     * What stood here was a second formula, and every gap in it was filled with
+     * an assumption: `trustScore ?? 50`, `completionRate ?? 100`,
+     * `rating ?? 3`, and a responsiveness of 100 whenever no response time had
+     * been recorded — which is always, since nothing in the codebase writes
+     * `avgResponseTime`. A creator who registered a moment ago and had done
+     * nothing scored 65 out of 100 and was labelled "Building". The breakdown
+     * shipped alongside it reported zero reviews while the total carried
+     * fifteen points of three-star rating that nobody had given.
+     *
+     * `rated` and `reason` are additive, so the response keeps the shape
+     * callers already expect. `compositeScore` is now null rather than
+     * invented when there is nothing to go on.
+     */
+    const reputation = await this.reputation.forCreator(userId);
 
     return {
-      compositeScore: Math.min(100, compositeScore),
+      compositeScore: reputation.score,
+      rated: reputation.rated,
+      reason: reputation.reason ?? null,
+      weights: reputation.weights,
+      factors: reputation.factors,
       breakdown: {
-        trust,
-        completionRate: completion,
+        /*
+         * `CreatorProfile.trustScore` defaults to 50 and `completionRate` to
+         * 100 in the schema, so an untouched row reports a perfect completion
+         * record for someone who has completed nothing. Those are column
+         * defaults, not measurements, and a caller cannot tell the difference
+         * — so until there is a settled deal to measure, they are withheld
+         * rather than passed on as if they had been earned.
+         */
+        trust: reputation.rated ? profile?.trustScore ?? null : null,
+        completionRate: reputation.rated ? profile?.completionRate ?? null : null,
         avgRating: reviewAgg._avg.rating ?? 0,
         avgCommunication: reviewAgg._avg.communication ?? 0,
         avgQuality: reviewAgg._avg.quality ?? 0,
         avgTimeliness: reviewAgg._avg.timeliness ?? 0,
         avgProfessionalism: reviewAgg._avg.professionalism ?? 0,
-        responsiveness: Math.round(responsiveness),
         totalReviews: reviewAgg._count._all,
         badgeCount,
       },
+      /* The stored row as it is, column defaults included — not an assessment. */
       profile: profile ?? null,
     };
   }
