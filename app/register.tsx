@@ -19,6 +19,7 @@ import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { api } from '@/lib/api';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,7 +34,7 @@ export default function RegisterScreen() {
   const router = useRouter();
   const { signUp } = useAuth();
   const [role, setRole] = useState<'creator' | 'brand'>('creator');
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', referral: '' });
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +120,32 @@ export default function RegisterScreen() {
       await signUp(name, email, form.password, role === 'creator' ? 'CREATOR' : 'BRAND');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast('success', 'Account created', 'Let\'s set up your profile');
+
+      /*
+       * The referral loop had no closing half.
+       *
+       * The referral screen shares "use my referral code X when you sign up",
+       * `POST /referrals/apply/:code` has always existed, and nothing in the
+       * app called it or offered anywhere to type a code — so every referral
+       * anyone sent was uncloseable, and the person who shared it was told
+       * they would be credited.
+       *
+       * Applied after the account exists, because the endpoint attributes the
+       * *signed-in* user. It never blocks the sign-up: a wrong code should
+       * cost somebody a credit, not an account, and the server's own reason is
+       * worth repeating — it distinguishes an expired code from a self-referral
+       * from one already used.
+       */
+      const code = form.referral.trim();
+      if (code) {
+        try {
+          await api.applyReferralCode(code);
+          showToast('success', 'Referral applied', `${code.toUpperCase()} is credited to whoever invited you.`);
+        } catch (err) {
+          showToast('info', 'Referral code not applied',
+            err instanceof Error ? err.message : 'Your account is set up either way.');
+        }
+      }
     } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const msg = err.message?.toLowerCase() || '';
@@ -259,6 +286,21 @@ export default function RegisterScreen() {
               <PressableScale onPress={() => setShowPw(!showPw)} style={s.eyeBtn}>
                 <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={18} color={palette.textGhost} />
               </PressableScale>
+            </View>
+            {/* Optional, and the only place in the product a code can be entered. */}
+            <View style={s.inputWrap}>
+              <Ionicons name="gift-outline" size={18} color={palette.textGhost} style={s.inputIcon} />
+              <TextInput
+                value={form.referral}
+                onChangeText={set('referral')}
+                placeholder="Referral code (optional)"
+                placeholderTextColor={palette.textGhost}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                editable={!loading}
+                accessibilityLabel="Referral code, optional"
+                style={s.input}
+              />
             </View>
 
             {/* Password Strength Bar */}
