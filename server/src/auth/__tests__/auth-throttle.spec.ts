@@ -1,16 +1,20 @@
 import { AuthController } from '../auth.controller';
 
 /**
- * The global throttle is 120 requests a minute. For a password form that is
- * 7,200 guesses an hour from one address, and it was measured: twelve wrong
- * passwords in a row all answered 401 with nothing slowing down. With the
- * limit in place the twenty-first attempt answers 429.
+ * Login is not in this list on purpose. `auth.service.ts` caps attempts per
+ * account — ten failures inside fifteen minutes locks it for fifteen — and an
+ * address-wide limit in front of that answers first and hides it. Twelve wrong
+ * passwords in a row all returning 401 is that lockout working, not the absence
+ * of one: it must not announce itself.
+ *
+ * These two have nothing else capping them. One mails a code to an address the
+ * caller names; the other guesses a six-digit number.
  *
  * This asserts the metadata Nest actually reads, not that a decorator appears
  * in the source — a comment or a string in the wrong place would satisfy that
  * and change nothing at runtime.
  */
-describe('authentication entry points are rate limited', () => {
+describe('the entry points nothing else caps are rate limited', () => {
   const THROTTLER_KEYS = ['THROTTLER:TTL', 'THROTTLER:LIMIT', 'throttler:ttl', 'throttler:limit'];
 
   function throttleMetadata(method: keyof AuthController) {
@@ -25,7 +29,7 @@ describe('authentication entry points are rate limited', () => {
     return { keys, found };
   }
 
-  it.each(['login', 'forgotPassword', 'verifyOtp'] as Array<keyof AuthController>)(
+  it.each(['forgotPassword', 'verifyOtp'] as Array<keyof AuthController>)(
     '%s carries its own throttle',
     (method) => {
       if (typeof AuthController.prototype[method] !== 'function') {

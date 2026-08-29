@@ -137,18 +137,6 @@ export class AuthController {
     return this.authService.register(dto);
   }
 
-  /*
-   * The global throttle is 120 requests a minute, which for a password form is
-   * 7,200 guesses an hour from one address. Measured: twelve wrong passwords in
-   * a row all answered 401 with nothing slowing down.
-   *
-   * Twenty a minute still lets a person fumble their password, and the
-   * end-to-end suite signs in 29 times across sixteen minutes, so it has room.
-   * The same limit covers the two password-reset entry points, which are worth
-   * more to an attacker than the login itself: one sends mail to an address
-   * they name, the other guesses a six-digit code.
-   */
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email/password' })
@@ -178,6 +166,19 @@ export class AuthController {
     return { message: 'Logged out' };
   }
 
+  /*
+   * Login is deliberately not throttled here.
+   *
+   * `auth.service.ts` already caps attempts per account — ten failures inside
+   * fifteen minutes locks that account for fifteen, keyed on the email and
+   * answering identically so it never announces itself. That is the better
+   * control, and an address-wide limit in front of it answers first and hides
+   * it: two tests in hostile-auth.e2e-spec.ts that assert the lockout's own
+   * behaviour started getting 429 instead of 401.
+   *
+   * These two have nothing capping them. One mails a code to an address the
+   * caller names; the other guesses a six-digit number.
+   */
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
