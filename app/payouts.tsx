@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
+import { EmptyState } from '@/components/EmptyState';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
@@ -129,10 +130,6 @@ export default function PayoutsScreen() {
           </View>
         </View>
 
-        {/* Chart */}
-        <View style={s.chartCard}>
-          <Text style={s.chartTitle}>Payout Trend (in K)</Text>
-        </View>
 
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
@@ -148,6 +145,27 @@ export default function PayoutsScreen() {
 
         {/* Payout List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {/*
+            * `filtered.map` had no empty branch, so an account with no payouts
+            * — or a filter that matches none — got three zeroed tiles, a row of
+            * chips, and then two thirds of a screen of nothing. Rendered, it
+            * reads as a screen that failed to load rather than one with nothing
+            * to show.
+            */}
+          {filtered.length === 0 && (
+            <EmptyState
+              icon="cash-outline"
+              title={filter === 'all' ? 'No payouts yet' : `No ${filter} payouts`}
+              subtitle={
+                filter === 'all'
+                  ? 'Money reaches your bank after a brand releases it from escrow. Withdraw an available balance to start one.'
+                  : 'Nothing here under this filter. Try All to see every payout.'
+              }
+              {...(filter === 'all'
+                ? { actionLabel: 'Go to withdraw', onAction: () => router.push('/withdraw') }
+                : { actionLabel: 'Show all', onAction: () => setFilter('all') })}
+            />
+          )}
           {filtered.map(payout => {
             const cfg = statusConfig[payout.status];
             // A View, not a pressable: this card has no action of its own, and
@@ -197,8 +215,6 @@ const s = StyleSheet.create({
   summaryCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
   summaryValue: { fontSize: 18, fontWeight: '800' },
   summaryLabel: { fontSize: 10, color: palette.textDim, marginTop: 2 },
-  chartCard: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.lg, borderWidth: 1, borderColor: palette.border },
-  chartTitle: { fontSize: 12, fontWeight: '700', color: palette.textDim, marginBottom: spacing.md },
   filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   payoutCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
