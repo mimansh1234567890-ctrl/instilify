@@ -85,3 +85,17 @@ export function isOverdue(value?: string | number | Date | null, now: Date = new
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   return startOf(date) < startOf(now);
 }
+
+/**
+ * Which calendar day a moment falls on, where the reader is standing.
+ *
+ * Not `toISOString().slice(0, 10)`. That answers in UTC, and in IST local
+ * midnight is 18:30 the previous day — so a week strip built that way labels
+ * tomorrow with today's key, and an event at 14:30Z lands on a day the strip
+ * has no button for. The scheduler rendered as an empty calendar with the row
+ * sitting one square away, and it looked like a data problem.
+ */
+export function dayKey(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

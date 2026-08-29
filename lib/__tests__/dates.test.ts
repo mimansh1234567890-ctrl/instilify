@@ -1,4 +1,4 @@
-import { shortDate, fullDate, monthYear, dateTime, relativeDay, isOverdue, NO_DATE } from '../dates';
+import { shortDate, fullDate, monthYear, dateTime, relativeDay, isOverdue, NO_DATE , dayKey } from '../dates';
 
 /**
  * Dates, at the values an API actually sends.
@@ -70,5 +70,36 @@ describe('dates', () => {
     expect(dateTime(d)).toContain('16');
     expect(dateTime(d)).toMatch(/\d{1,2}:\d{2}/);
     expect(shortDate(d)).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+});
+
+
+/**
+ * Which day a moment belongs to, from where the reader is standing.
+ *
+ * The scheduler built its week strip with `toISOString().slice(0, 10)`, which
+ * answers in UTC. In IST local midnight is 18:30 the previous day, so the strip
+ * labelled tomorrow with today's key and an event at 14:30Z landed on a day
+ * that had no button. The calendar rendered empty with the row one square away,
+ * and it read as missing data rather than a wrong key.
+ */
+describe('dayKey', () => {
+  it('answers in the local day, not the UTC one', () => {
+    // 30 August, 00:30 local. In any zone ahead of UTC this is still 29 August
+    // in UTC, and `toISOString()` would say so.
+    const justAfterLocalMidnight = new Date(2026, 7, 30, 0, 30);
+    expect(dayKey(justAfterLocalMidnight)).toBe('2026-08-30');
+  });
+
+  it('agrees with itself across a day boundary', () => {
+    // The two sides of the comparison — a strip built from local midnight, and
+    // an event parsed from an ISO string — have to land on the same key.
+    const midnight = new Date(2026, 7, 30, 0, 0, 0);
+    const evening = new Date(2026, 7, 30, 23, 59, 0);
+    expect(dayKey(midnight)).toBe(dayKey(evening));
+  });
+
+  it('pads the month and the day, so keys sort and compare as strings', () => {
+    expect(dayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 });

@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { dayKey } from '@/lib/dates';
 
 /**
  * What is on the calendar, and putting something new on it.
@@ -38,19 +39,6 @@ type CalendarEvent = {
   startTime: string;
   campaignId?: string | null;
 };
-
-/**
- * Which day a moment falls on, where the reader is standing.
- *
- * Not `toISOString().slice(0, 10)`. That answers in UTC, and in IST local
- * midnight is 18:30 the previous day — so a strip built that way labels
- * tomorrow with today's key, and an event at 14:30Z lands on a day the strip
- * has no button for. It renders as an empty calendar with the row sitting one
- * square away.
- */
-function dayKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** The seven days from today, which is what a week strip should be. */
 function weekFromToday(): { key: string; date: string; day: string; full: Date }[] {
