@@ -204,3 +204,46 @@ describe('the profile cache is a cache, never the source', () => {
     expect(prisma.milestone.findMany.mock.calls[0][0].where.status).toBe(MilestoneStatus.PAID);
   });
 });
+
+/**
+ * Which disputes count against a creator.
+ *
+ * `dispute.count` was stubbed with a bare number everywhere above, so the one
+ * thing that decides fairness here — the status list in the query — was never
+ * asserted. A dispute resolved in the brand's favour should weigh against the
+ * creator; one resolved in the creator's favour must not, or winning a dispute
+ * would damage the person who won it.
+ *
+ * RESOLVED_BRAND is also the only state in the whole schema that appeared in no
+ * test at all: 53 of 54 states were named somewhere, and this was the gap.
+ */
+describe('the disputes a score counts', () => {
+  async function countedStatuses(): Promise<string[]> {
+    const { DisputeStatus } = require('@prisma/client');
+    const count = jest.fn().mockResolvedValue(0);
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ id: CREATOR }) },
+      escrow: { findMany: jest.fn().mockResolvedValue([]) },
+      milestone: { findMany: jest.fn().mockResolvedValue([]) },
+      dispute: { count },
+      review: { findMany: jest.fn().mockResolvedValue([]) },
+      creatorProfile: { updateMany: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+    };
+    const service = new ReputationService(prisma as never);
+    await service.forCreator(CREATOR);
+    expect(count).toHaveBeenCalled();
+    const where = (count.mock.calls[0][0] as any).where;
+    void DisputeStatus;
+    return where.status.in.map(String);
+  }
+
+  it('counts one the brand won', async () => {
+    expect(await countedStatuses()).toContain('RESOLVED_BRAND');
+  });
+
+  it('does not count one the creator won', async () => {
+    const counted = await countedStatuses();
+    expect(counted).not.toContain('RESOLVED_CREATOR');
+    expect(counted).not.toContain('CLOSED');
+  });
+});
