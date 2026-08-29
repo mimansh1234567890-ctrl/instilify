@@ -58,6 +58,9 @@ export default function ProfileScreen() {
     null as Reputation | null,
   );
 
+  /* Whether this creator has ever given their audience figures at all. */
+  const stated = cp?.followersUpdatedAt != null;
+
   const stats = cp
     ? [
         /* One colour across the three, and the numbers carry the weight. Trust
@@ -75,9 +78,31 @@ export default function ProfileScreen() {
           label: 'Trust',
           icon: 'shield-checkmark' as const,
         },
-        { value: compact(cp.followers ?? 0), label: 'Reach', icon: 'eye' as const },
+        /*
+         * A dash until the creator has given a figure, the same way Trust reads
+         * "Unrated" until there is something to rate.
+         *
+         * These were rendered as `?? 0`, so an account that had never stated
+         * anything showed "0 REACH" and "0.0% ENGAGEMENT" in the same figure
+         * face as a real number — a measurement of nothing rather than the
+         * absence of one. `followersUpdatedAt` is null until the edit form is
+         * saved, which is the only signal here that separates "said zero" from
+         * "never said". Both figures come from that one form, so one gate
+         * covers them.
+         */
+        {
+          value: stated ? compact(cp.followers ?? 0) : '—',
+          word: !stated,
+          label: 'Reach',
+          icon: 'eye' as const,
+        },
         /* "ENGAGE" was not a word for the thing being measured. */
-        { value: `${(cp.engagement ?? 0).toFixed(1)}%`, label: 'Engagement', icon: 'heart' as const },
+        {
+          value: stated ? `${(cp.engagement ?? 0).toFixed(1)}%` : '—',
+          word: !stated,
+          label: 'Engagement',
+          icon: 'heart' as const,
+        },
       ]
     : null;
   const { unreadCount } = useNotifications();
