@@ -62,7 +62,7 @@ function ProposalsScreenContent() {
          */
         setProposals(res.proposals ?? []);
       } catch (e: any) {
-        Toast.show({ type: 'error', text1: 'Failed to load proposals', text2: e.message });
+        Toast.show({ type: 'error', text1: 'Could not load your offers', text2: e.message });
       } finally {
         setLoading(false);
       }
@@ -117,7 +117,12 @@ function ProposalsScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Proposals</Text>
+        {/* "Offers", because that is the object. The product had two words
+            for one thing — this screen said Proposals, everything else said
+            Offer, and the API, the database and the state machine all say
+            Offer. The route keeps its old path; a route is not a word a person
+            reads. */}
+        <Text style={s.headerTitle}>Offers</Text>
         {/* The header held a "+" that opened a form asking for a campaign and a
             brand as free text. An offer belongs to an application and carries an
             amount, so that form could not create one — and did not: it pushed a
@@ -153,7 +158,7 @@ function ProposalsScreenContent() {
           })}
         </ScrollView>
 
-        {/* Proposals */}
+        {/* Offers */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filtered.map(proposal => {
             const cfg = statusConfig[proposal.status];

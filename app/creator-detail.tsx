@@ -174,7 +174,7 @@ export default function CreatorDetailScreen() {
               style={{ flex: 1 }}>
               <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtn}>
                 <Ionicons name="send" size={16} color={palette.onPrimary} />
-                <Text style={s.primaryBtnText}>Send Proposal</Text>
+                <Text style={s.primaryBtnText}>Send Offer</Text>
               </LinearGradient>
             </PressableScale>
           ) : null}

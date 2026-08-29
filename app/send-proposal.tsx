@@ -94,7 +94,7 @@ export default function SendProposalScreen() {
     try {
       await api.inviteCreator(campaignId!, proposalPayload(draft, String(creatorId)));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast('success', 'Proposal sent', `${creatorName ?? 'They'} will see it with your offer.`);
+      showToast('success', 'Offer sent', `${creatorName ?? 'They'} will see it and can accept or decline.`);
       router.back();
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -132,7 +132,7 @@ export default function SendProposalScreen() {
             <Ionicons name="megaphone-outline" size={28} color={palette.textDim} />
             <Text style={s.emptyTitle}>No open campaign</Text>
             <Text style={s.emptyBody}>
-              A proposal belongs to a campaign — that is what carries the brief, the budget and the
+              An offer belongs to a campaign — that is what carries the brief, the budget and the
               escrow. Publish one first.
             </Text>
             {/* `replace` dropped this screen and with it the creator we came
@@ -217,7 +217,7 @@ export default function SendProposalScreen() {
             )}
 
             <PressableScale style={[s.btn, busy && s.btnDisabled]} disabled={busy} onPress={submit}>
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Send proposal</Text>}
+              {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Send offer</Text>}
             </PressableScale>
           </>
         )}
