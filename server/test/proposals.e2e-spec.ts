@@ -97,6 +97,16 @@ describe('proposals (e2e)', () => {
     expect(seen.proposals.map((p: { id: string }) => p.id)).not.toContain(theirs.offerId);
   });
 
+  it('says which side proposed it, so the screen offers the right action', async () => {
+    // The brand invited, so the brand proposed. A creator may accept or reject
+    // that; only the brand may withdraw it. Without this the screen has to
+    // offer every action to both and let the server's refusals teach the user.
+    const n = await negotiation('whose');
+
+    expect((await list(n.brand)).proposals[0].mine).toBe(true);
+    expect((await list(n.creator)).proposals[0].mine).toBe(false);
+  });
+
   it('says the status in the words the screen renders', async () => {
     const n = await negotiation('status');
 

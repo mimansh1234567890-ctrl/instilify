@@ -27,6 +27,8 @@ type Proposal = {
   date: string;
   deliverables: string;
   deadline: string;
+  /** Whether the caller proposed it: they may withdraw, the other side answers. */
+  mine?: boolean;
 };
 
 
@@ -44,58 +46,65 @@ function ProposalsScreenContent() {
   const [filter, setFilter] = useState('all');
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState({ campaign: '', brand: '', amount: '₹0', deliverables: '', deadline: '' });
+
+  const load = React.useCallback(async () => {
+      try {
+        setLoading(true);
+        const res = await api.getProposals();
+        /*
+         * Whatever came back, including nothing.
+         *
+         * This read `res.proposals?.length ? res.proposals : DUMMY_DATA`, and
+         * the endpoint returned an empty list until it was wired to real
+         * offers — so what a user saw was three invented deals with Nike and
+         * GymShark on them. The "No Proposals Yet" state below has been here
+         * the whole time and could never be reached.
+         */
+        setProposals(res.proposals ?? []);
+      } catch (e: any) {
+        Toast.show({ type: 'error', text1: 'Failed to load proposals', text2: e.message });
+      } finally {
+        setLoading(false);
+      }
+  }, []);
 
   useFocusEffect(
     React.useCallback(() => {
-      const load = async () => {
-        try {
-          setLoading(true);
-          const res = await api.getProposals();
-          /*
-           * Whatever came back, including nothing.
-           *
-           * This read `res.proposals?.length ? res.proposals : DUMMY_DATA`, and
-           * the endpoint returned an empty list until it was wired to real
-           * offers — so what a user saw was three invented deals with Nike and
-           * GymShark on them. The "No Proposals Yet" state below has been here
-           * the whole time and could never be reached.
-           */
-          setProposals(res.proposals ?? []);
-        } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load proposals', text2: e.message });
-        } finally {
-          setLoading(false);
-        }
-      };
       load();
-    }, [])
+    }, [load]),
   );
 
-  const updateStatus = (id: string, status: Proposal['status']) => {
-    setProposals(prev => prev.map(p => p.id === id ? { ...p, status } : p));
-    showToast('success', 'Updated', `Proposal marked as ${status}`);
+  /**
+   * Answers an offer, on the server.
+   *
+   * This was `setProposals(...)` plus a success toast — the status changed on
+   * screen, nothing was sent, and a reload put it back. Creating one was the
+   * same: an id from `Date.now()`, pushed into local state, "Proposal submitted
+   * successfully".
+   *
+   * The three endpoints have always existed, and so have the client methods.
+   */
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const respond = async (id: string, action: 'accept' | 'reject' | 'withdraw') => {
+    setBusyId(id);
+    try {
+      if (action === 'accept') await api.acceptOffer(id);
+      else if (action === 'reject') await api.rejectOffer(id);
+      else await api.withdrawOffer(id);
+      showToast(
+        'success',
+        action === 'accept' ? 'Accepted' : action === 'reject' ? 'Declined' : 'Withdrawn',
+        action === 'accept' ? 'The agreed price is set on the deal.' : 'The other side has been told.',
+      );
+      await load();
+    } catch (e: any) {
+      showToast('error', 'Could not update', e.message ?? 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleCreate = () => {
-    if (!form.campaign || !form.brand) return showToast('error', 'Error', 'Campaign and brand are required');
-    const newProposal: Proposal = {
-      id: Date.now().toString(),
-      campaign: form.campaign,
-      brand: form.brand,
-      creator: 'You',
-      amount: form.amount,
-      status: 'sent',
-      date: new Date().toISOString().split('T')[0],
-      deliverables: form.deliverables,
-      deadline: form.deadline
-    };
-    setProposals([newProposal, ...proposals]);
-    setShowModal(false);
-    setForm({ campaign: '', brand: '', amount: '₹0', deliverables: '', deadline: '' });
-    showToast('success', 'Sent', 'Proposal submitted successfully');
-  };
 
   const filtered = filter === 'all' ? proposals : proposals.filter(p => p.status === filter);
   const sent = proposals.filter(p => p.status === 'sent').length;
@@ -109,9 +118,12 @@ function ProposalsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Proposals</Text>
-        <PressableScale onPress={() => setShowModal(true)} style={s.backBtn}>
-          <Ionicons name="add" size={22} color={palette.text} />
-        </PressableScale>
+        {/* The header held a "+" that opened a form asking for a campaign and a
+            brand as free text. An offer belongs to an application and carries an
+            amount, so that form could not create one — and did not: it pushed a
+            row into local state and said "Proposal submitted successfully". An
+            offer is made from the application it belongs to. */}
+        <View style={s.backBtn} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -194,27 +206,46 @@ function ProposalsScreenContent() {
                   </View>
                 </View>
 
-                {/* Actions */}
-                {proposal.status === 'sent' && (
-                  <View style={s.actionRow}>
-                    <PressableScale onPress={() => updateStatus(proposal.id, 'negotiating')} style={[s.actionBtn, { backgroundColor: alpha(palette.primary, 0.12) }]}>
-                      <Text style={[s.actionBtnText, { color: palette.primary }]}>Edit</Text>
-                    </PressableScale>
-                    <PressableScale onPress={() => updateStatus(proposal.id, 'declined')} style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
-                      <Text style={[s.actionBtnText, { color: palette.danger }]}>Withdraw</Text>
-                    </PressableScale>
-                  </View>
-                )}
-                {proposal.status === 'negotiating' && (
-                  <View style={s.actionRow}>
-                    <PressableScale onPress={() => updateStatus(proposal.id, 'accepted')} style={[s.actionBtn, { flex: 1, backgroundColor: alpha(palette.mint, 0.12) }]}>
-                      <Text style={[s.actionBtnText, { color: palette.mint }]}>Accept Counter</Text>
-                    </PressableScale>
-                    <PressableScale onPress={() => updateStatus(proposal.id, 'sent')} style={[s.actionBtn, { backgroundColor: alpha(palette.amber, 0.12) }]}>
-                      <Text style={[s.actionBtnText, { color: palette.amber }]}>Counter</Text>
-                    </PressableScale>
-                  </View>
-                )}
+                {/* Actions
+                      The four here were Edit, Withdraw, Accept Counter and
+                      Counter, all calling a local `updateStatus`. Two of them
+                      map onto endpoints that exist; the other two would create
+                      a counter-offer, which needs an application and an amount
+                      this screen does not have. They are gone rather than
+                      pretending. */}
+                  {proposal.status === 'sent' && (
+                    <View style={s.actionRow}>
+                      {proposal.mine ? (
+                        <PressableScale
+                          onPress={() => respond(proposal.id, 'withdraw')}
+                          disabled={busyId === proposal.id}
+                          accessibilityRole="button"
+                          accessibilityLabel="Withdraw this offer"
+                          style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                          <Text style={[s.actionBtnText, { color: palette.danger }]}>Withdraw</Text>
+                        </PressableScale>
+                      ) : (
+                        <>
+                          <PressableScale
+                            onPress={() => respond(proposal.id, 'accept')}
+                            disabled={busyId === proposal.id}
+                            accessibilityRole="button"
+                            accessibilityLabel="Accept this offer"
+                            style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
+                            <Text style={[s.actionBtnText, { color: palette.mint }]}>Accept</Text>
+                          </PressableScale>
+                          <PressableScale
+                            onPress={() => respond(proposal.id, 'reject')}
+                            disabled={busyId === proposal.id}
+                            accessibilityRole="button"
+                            accessibilityLabel="Decline this offer"
+                            style={[s.actionBtn, { backgroundColor: alpha(palette.danger, 0.12) }]}>
+                            <Text style={[s.actionBtnText, { color: palette.danger }]}>Decline</Text>
+                          </PressableScale>
+                        </>
+                      )}
+                    </View>
+                  )}
               </PressableScale>
             );
           })}
@@ -231,43 +262,6 @@ function ProposalsScreenContent() {
       </ScrollView>
 
       {/* Create Proposal Modal */}
-      <Modal visible={showModal} transparent animationType="slide">
-        <View style={s.modalOverlay}>
-          <View style={s.modalContent}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>New Proposal</Text>
-              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
-            </View>
-            <View style={{ gap: spacing.md }}>
-              <View style={s.inputGroup}>
-                <Text style={s.inputLabel}>Campaign Name</Text>
-                <TextInput style={s.input} value={form.campaign} onChangeText={t => setForm({...form, campaign: t})} placeholder="Summer Launch" placeholderTextColor={palette.textGhost} />
-              </View>
-              <View style={s.inputGroup}>
-                <Text style={s.inputLabel}>Brand Name</Text>
-                <TextInput style={s.input} value={form.brand} onChangeText={t => setForm({...form, brand: t})} placeholder="e.g. Nike" placeholderTextColor={palette.textGhost} />
-              </View>
-              <View style={s.inputGroup}>
-                <Text style={s.inputLabel}>Amount</Text>
-                <TextInput style={s.input} value={form.amount} onChangeText={t => setForm({...form, amount: t})} placeholder="₹1,50,000" placeholderTextColor={palette.textGhost} />
-              </View>
-              <View style={s.inputGroup}>
-                <Text style={s.inputLabel}>Deliverables</Text>
-                <TextInput style={s.input} value={form.deliverables} onChangeText={t => setForm({...form, deliverables: t})} placeholder="2 Reels, 1 Story" placeholderTextColor={palette.textGhost} />
-              </View>
-              <View style={s.inputGroup}>
-                <Text style={s.inputLabel}>Deadline</Text>
-                <TextInput style={s.input} value={form.deadline} onChangeText={t => setForm({...form, deadline: t})} placeholder="YYYY-MM-DD" placeholderTextColor={palette.textGhost} />
-              </View>
-            </View>
-            <View style={s.modalFooter}>
-              <PressableScale style={s.saveBtn} onPress={handleCreate}>
-                <Text style={s.saveBtnText}>Submit Proposal</Text>
-              </PressableScale>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -275,13 +269,13 @@ function ProposalsScreenContent() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   statsRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg },
   statCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', borderWidth: 1, borderColor: palette.border },
   statValue: { fontSize: 20, fontWeight: '800' },
   statLabel: { fontSize: 10, color: palette.textDim, marginTop: 2 },
-  filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  filterChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   proposalCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   proposalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
@@ -293,7 +287,7 @@ const s = StyleSheet.create({
   proposalDetail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   proposalDetailText: { fontSize: 12, color: palette.textMuted },
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center' },
+  actionBtn: { minHeight: 44, justifyContent: 'center', flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center' },
   actionBtnText: { fontSize: 12, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },

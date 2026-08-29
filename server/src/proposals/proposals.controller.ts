@@ -82,6 +82,7 @@ export class ProposalsController {
         createdAt: true,
         deliverables: true,
         deadline: true,
+        proposedById: true,
         application: {
           select: {
             creator: { select: { name: true } },
@@ -107,6 +108,16 @@ export class ProposalsController {
         date: o.createdAt.toISOString(),
         deliverables: o.deliverables,
         deadline: o.deadline ? o.deadline.toISOString() : '',
+        /*
+         * Whether the caller is the one who proposed it.
+         *
+         * The two sides can do different things with an offer: the proposer may
+         * withdraw it, the other party may accept or reject — and the server
+         * refuses anyone accepting their own. Without this the screen has to
+         * offer every action to everyone and let the refusals sort it out,
+         * which is a worse way to find out.
+         */
+        mine: o.proposedById === userId,
       })),
       nextCursor: hasMore ? page[page.length - 1].id : null,
     };
