@@ -408,7 +408,10 @@ export class CrmService {
       orderBy: { dueDate: 'asc' },
       take: 50,
       include: {
-        contact: { select: { id: true, name: true, email: true, avatarUrl: true, stage: true } },
+        /* `phone` is here because the follow-up queue offers a WhatsApp action
+           and had no number to open it with, so the button marked the task
+           done and claimed it had sent something. */
+        contact: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true, stage: true } },
         deal: { select: { id: true, title: true, stage: true, value: true } },
       },
     });

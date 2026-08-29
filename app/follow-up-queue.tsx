@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { overdueLabel } from '@/lib/dates';
 
 function FollowUpQueueScreenContent() {
   const router = useRouter();
@@ -23,7 +24,10 @@ function FollowUpQueueScreenContent() {
         try {
           setLoading(true);
           const res = await api.getFollowUps();
-          setFollowUps(res.followUps || []);
+          /* The server returns { overdueTasks, staleContacts }. This read
+             `res.followUps`, a key that has never existed in the response, so
+             the queue rendered empty no matter how much was overdue. */
+          setFollowUps(res.overdueTasks || []);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load follow ups', text2: e.message });
         } finally {
@@ -34,23 +38,111 @@ function FollowUpQueueScreenContent() {
     }, [])
   );
 
-  const handleComplete = (id: string, action?: string) => {
-    if (completed.includes(id)) {
-      setCompleted(completed.filter(i => i !== id));
-    } else {
-      setCompleted([...completed, id]);
-      if (action) {
-        showToast('success', 'Follow-up Sent', `Sent via ${action}`);
-      }
+  const [completing, setCompleting] = useState<string | null>(null);
+
+  /*
+   * Completing a follow-up was a local array and a toast reading "Follow-up
+   * Sent — Sent via WhatsApp". Nothing was sent and nothing was stored: the
+   * row came back on the next visit and the queue never got shorter.
+   *
+   * `PATCH /crm/activities/:id/complete` has been there the whole time, scoped
+   * to the owner, writing `completed` and `completedAt`. Completing is one-way
+   * on the server, so a second tap no longer silently un-completes a row that
+   * stays completed in the database.
+   */
+  const handleComplete = async (id: string) => {
+    if (completed.includes(id) || completing) return;
+    setCompleting(id);
+    try {
+      await api.request(`/crm/activities/${id}/complete`, { method: 'PATCH' });
+      setCompleted((prev) => [...prev, id]);
+      showToast('success', 'Marked done', 'This follow-up is closed.');
+    } catch (err) {
+      showToast('error', 'Could not mark it done',
+        err instanceof Error ? err.message : 'It is still open. Try again.');
+    } finally {
+      setCompleting(null);
     }
   };
 
-  const handleSnooze = (id: string) => {
-    setSnoozed([...snoozed, id]);
-    showToast('info', 'Snoozed', 'Follow-up snoozed for later');
+  /*
+   * "All Done" set every id locally and claimed they were complete. There is
+   * no bulk route, so this walks them and reports the number the server
+   * actually accepted — a partial failure reads as a partial result.
+   */
+  const completeAll = async () => {
+    const pending = followUps.map((f) => f.id).filter((id) => !completed.includes(id));
+    if (!pending.length || completing) return;
+    setCompleting('all');
+    const done: string[] = [];
+    for (const id of pending) {
+      try {
+        await api.request(`/crm/activities/${id}/complete`, { method: 'PATCH' });
+        done.push(id);
+      } catch {
+        // Counted by omission in the message below.
+      }
+    }
+    setCompleted((prev) => [...prev, ...done]);
+    setCompleting(null);
+    if (done.length === pending.length) {
+      showToast('success', 'All done', `${done.length} follow-up${done.length === 1 ? '' : 's'} closed.`);
+    } else {
+      showToast('error', 'Some are still open',
+        `${done.length} of ${pending.length} closed. Try the rest again.`);
+    }
   };
 
-  const priorityColors = { high: palette.danger, medium: palette.amber, low: palette.mint };
+  /*
+   * These two opened nothing. They called the completion handler with a label
+   * and the toast announced "Sent via Email" — a claim of delivery through a
+   * channel the app had never touched. They now open the channel with the
+   * contact's own address, and completing the task stays the separate act it
+   * is. A contact with nothing to reach them on says so.
+   */
+  const openChannel = async (task: any, channel: 'email' | 'whatsapp') => {
+    const contact = task?.contact;
+    const target = channel === 'email' ? contact?.email : contact?.phone;
+    if (!target) {
+      showToast('info', `No ${channel === 'email' ? 'email address' : 'phone number'} on file`,
+        `${contact?.name || 'This contact'} has none saved, so there is nothing to open.`);
+      return;
+    }
+    const url = channel === 'email'
+      ? `mailto:${target}?subject=${encodeURIComponent(task.title || 'Following up')}`
+      : `https://wa.me/${String(target).replace(/\D/g, '')}`;
+    const ok = await Linking.canOpenURL(url).catch(() => false);
+    if (!ok) {
+      showToast('error', 'Nothing here can open that',
+        channel === 'email' ? 'No mail app is set up on this device.' : 'WhatsApp is not available here.');
+      return;
+    }
+    await Linking.openURL(url);
+  };
+
+  /*
+   * Snoozing has no server behind it — the CRM exposes contacts, deals,
+   * activities, tags, follow-ups and templates, and nothing that defers one.
+   * It hides the row while you are on this screen, and now says so.
+   */
+  const handleSnooze = (id: string) => {
+    setSnoozed([...snoozed, id]);
+    showToast('info', 'Hidden for now', 'It comes back next time you open this queue.');
+  };
+
+  /*
+   * Urgency read off the due date rather than a `priority` field that does
+   * not exist on the record. The words carry the actual number of days, so
+   * the colour is a reading aid and never the claim.
+   */
+  const lateness = (task: any) => {
+    const label = overdueLabel(task.dueDate);
+    const m = /^(\d+) days? late$/.exec(label);
+    const n = m ? Number(m[1]) : 0;
+    if (n >= 7) return { label, colour: palette.danger };
+    if (n >= 1) return { label, colour: palette.amber };
+    return { label, colour: palette.textDim };
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -58,16 +150,7 @@ function FollowUpQueueScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Follow-up Queue</Text>
         <PressableScale
-          onPress={() => {
-            const allIds = followUps.map(f => f.id);
-            if (completed.length === allIds.length) {
-              setCompleted([]);
-              showToast('info', 'Reset', 'All follow-ups reset.');
-            } else {
-              setCompleted(allIds);
-              showToast('success', 'All Done', 'All follow-ups marked as complete.');
-            }
-          }}
+          onPress={completeAll}
           style={s.backBtn}
         >
           <Ionicons name="checkmark-done" size={20} color={palette.text} />
@@ -92,21 +175,33 @@ function FollowUpQueueScreenContent() {
                   {isDone && <Ionicons name="checkmark" size={14} color="#fff" />}
                 </PressableScale>
                 <View style={{ flex: 1, opacity: isDone ? 0.5 : 1 }}>
+                  {/*
+                    * This card was written against a shape the API has never sent:
+                    * `task.brand`, `task.priority`, `task.due` and `task.context` are not
+                    * fields on a CrmActivity, and `task.contact` is an object. Rendering it
+                    * crashed the screen with "Objects are not valid as a React child" —
+                    * invisible until now only because the list was always empty.
+                    */}
                   <View style={s.taskHeader}>
-                    <Text style={s.brandName}>{task.brand} <Text style={s.contactName}>({task.contact})</Text></Text>
-                    <View style={[s.priorityBadge, { backgroundColor: alpha(priorityColors[task.priority as keyof typeof priorityColors] || palette.textDim, 0.1) }]}>
-                      <Text style={[s.priorityText, { color: priorityColors[task.priority as keyof typeof priorityColors] || palette.textDim }]}>{task.due}</Text>
+                    <Text style={s.brandName} numberOfLines={1}>
+                      {task.title}
+                      {!!task.contact?.name && <Text style={s.contactName}> · {task.contact.name}</Text>}
+                    </Text>
+                    <View style={[s.priorityBadge, { backgroundColor: alpha(lateness(task).colour, 0.1) }]}>
+                      <Text style={[s.priorityText, { color: lateness(task).colour }]}>{lateness(task).label}</Text>
                     </View>
                   </View>
-                  <Text style={s.contextText}>{task.context}</Text>
+                  <Text style={s.contextText}>
+                    {task.description || task.deal?.title || `${task.type} follow-up`}
+                  </Text>
                   
                   {!isDone && (
                     <View style={s.actionRow}>
-                      <PressableScale onPress={() => handleComplete(task.id, 'Email')} style={s.actionBtn}>
+                      <PressableScale onPress={() => openChannel(task, 'email')} style={s.actionBtn}>
                         <Ionicons name="mail" size={12} color={palette.primary} />
                         <Text style={s.actionText}>Email Template</Text>
                       </PressableScale>
-                      <PressableScale onPress={() => handleComplete(task.id, 'WhatsApp')} style={s.actionBtn}>
+                      <PressableScale onPress={() => openChannel(task, 'whatsapp')} style={s.actionBtn}>
                         <Ionicons name="logo-whatsapp" size={12} color={palette.mint} />
                         <Text style={[s.actionText, { color: palette.mint }]}>WhatsApp</Text>
                       </PressableScale>

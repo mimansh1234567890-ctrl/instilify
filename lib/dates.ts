@@ -99,3 +99,29 @@ export function dayKey(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/**
+ * How late something is, in words, counted in local days.
+ *
+ * The follow-up queue used to badge each row with `task.due` — a field the API
+ * has never sent — so every row showed nothing. This counts from the real
+ * `dueDate`, and it counts *days* rather than hours: a task due at 6pm
+ * yesterday is one day late this morning, not sixteen hours late, which is
+ * what a person means by it.
+ *
+ * Local midnight on both sides, for the same reason `dayKey` is local: a UTC
+ * boundary makes everything in IST a day out for the first five and a half
+ * hours after midnight.
+ */
+export function overdueLabel(due: string | Date | null | undefined, now: Date = new Date()): string {
+  if (!due) return 'No due date';
+  const d = due instanceof Date ? due : new Date(due);
+  if (Number.isNaN(d.getTime())) return 'No due date';
+
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(d)) / 86_400_000);
+
+  if (days < 0) return 'Not due yet';
+  if (days === 0) return 'Due today';
+  return days === 1 ? '1 day late' : `${days} days late`;
+}

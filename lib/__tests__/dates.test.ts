@@ -1,4 +1,4 @@
-import { shortDate, fullDate, monthYear, dateTime, relativeDay, isOverdue, NO_DATE , dayKey } from '../dates';
+import { shortDate, fullDate, monthYear, dateTime, relativeDay, isOverdue, NO_DATE , dayKey, overdueLabel } from '../dates';
 
 /**
  * Dates, at the values an API actually sends.
@@ -101,5 +101,31 @@ describe('dayKey', () => {
 
   it('pads the month and the day, so keys sort and compare as strings', () => {
     expect(dayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+});
+
+describe('overdueLabel', () => {
+  const now = new Date(2026, 7, 29, 9, 0); // 29 Aug 2026, 09:00 local
+
+  it('counts whole local days, not hours', () => {
+    // Due 6pm yesterday. Fifteen hours ago, but a person calls that one day.
+    expect(overdueLabel(new Date(2026, 7, 28, 18, 0), now)).toBe('1 day late');
+  });
+
+  it('names today as today', () => {
+    expect(overdueLabel(new Date(2026, 7, 29, 23, 30), now)).toBe('Due today');
+  });
+
+  it('does not call a future date late', () => {
+    expect(overdueLabel(new Date(2026, 7, 31, 9, 0), now)).toBe('Not due yet');
+  });
+
+  it('pluralises', () => {
+    expect(overdueLabel(new Date(2026, 7, 20, 10, 0), now)).toBe('9 days late');
+  });
+
+  it('says so when there is no due date', () => {
+    expect(overdueLabel(null, now)).toBe('No due date');
+    expect(overdueLabel('not a date', now)).toBe('No due date');
   });
 });
