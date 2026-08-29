@@ -47,19 +47,22 @@ function ProposalsScreenContent() {
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ campaign: '', brand: '', amount: '₹0', deliverables: '', deadline: '' });
 
-  const DUMMY_DATA: Proposal[] = [
-    { id: '1', campaign: 'Summer Activewear Launch', brand: 'Nike', creator: 'You', amount: money(150000), status: 'sent', date: '2026-08-15', deliverables: '2 Instagram Reels, 1 Story', deadline: '2026-08-30' },
-    { id: '2', campaign: 'Q4 Fitness Challenge', brand: 'GymShark', creator: 'You', amount: money(220000), status: 'negotiating', date: '2026-08-14', deliverables: '3 TikToks, 2 IG Posts', deadline: '2026-09-15' },
-    { id: '3', campaign: 'Protein Powder Review', brand: 'Optimum Nutrition', creator: 'You', amount: money(75000), status: 'accepted', date: '2026-08-10', deliverables: '1 YouTube Integration', deadline: '2026-08-25' },
-  ];
-
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
           const res = await api.getProposals();
-          setProposals(res.proposals?.length ? res.proposals : DUMMY_DATA);
+          /*
+           * Whatever came back, including nothing.
+           *
+           * This read `res.proposals?.length ? res.proposals : DUMMY_DATA`, and
+           * the endpoint returned an empty list until it was wired to real
+           * offers — so what a user saw was three invented deals with Nike and
+           * GymShark on them. The "No Proposals Yet" state below has been here
+           * the whole time and could never be reached.
+           */
+          setProposals(res.proposals ?? []);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load proposals', text2: e.message });
         } finally {

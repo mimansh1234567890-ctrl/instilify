@@ -180,14 +180,16 @@ describe('no fabricated figures', () => {
    * is not this. What this finds is a stand-in for records belonging to the
    * account looking at the screen.
    *
-   * The two below are real, live defects, not exemptions. They are written
-   * into the assertion rather than an ignore list so that neither can be
-   * forgotten: a third screen starting to fabricate fails this test, and so
-   * does cleaning one of these two without shortening the list. The target
-   * is an empty array. Both files are held uncommitted by another agent and
-   * are not mine to edit.
+   * The list is empty, which is where it was always headed.
+   *
+   * It held `proposals` and `content-performance` — three invented deals with
+   * Nike and GymShark on them, and three invented posts with view counts —
+   * written into the assertion rather than an ignore list precisely so that
+   * cleaning them would fail this test and force the list down. Both were in
+   * another agent's working tree at the time. That tree is committed, the
+   * fallbacks are gone, and the empty states they were hiding are reachable.
    */
-  it('fabricates records on exactly the two screens already known to', () => {
+  it('invents records on no screen at all', () => {
     const found: string[] = [];
     for (const file of files) {
       if (DEMO_ALLOWED.includes(file)) continue;
@@ -198,6 +200,6 @@ describe('no fabricated figures', () => {
           if (!found.includes(file)) found.push(file);
         });
     }
-    expect(found.sort()).toEqual(['app/content-performance.tsx', 'app/proposals.tsx']);
+    expect(found.sort()).toEqual([]);
   });
 });

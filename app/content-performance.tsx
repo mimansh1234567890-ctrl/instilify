@@ -17,12 +17,6 @@ function ContentPerformanceScreenContent() {
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<'recent' | 'views' | 'engagement'>('recent');
 
-  const DUMMY_DATA = [
-    { id: '1', title: 'Gym Fails Part 3', platform: 'instagram', type: 'Reel', rating: 'exceptional', views: 4500000, likes: 320000, comments: 12000, shares: 45000, engagement: 8.2, rawViews: 4500000, rawEng: 8.2, date: '2026-08-14' },
-    { id: '2', title: 'My Morning Routine', platform: 'youtube', type: 'Short', rating: 'great', views: 1200000, likes: 95000, comments: 3000, shares: 5000, engagement: 6.1, rawViews: 1200000, rawEng: 6.1, date: '2026-08-10' },
-    { id: '3', title: 'Product Review: Nike Air', platform: 'tiktok', type: 'Video', rating: 'good', views: 800000, likes: 45000, comments: 1200, shares: 3000, engagement: 4.5, rawViews: 800000, rawEng: 4.5, date: '2026-08-01' },
-  ];
-
   const formatNum = (n: number | string) => {
     const num = Number(n);
     if (!Number.isFinite(num)) return '0';
@@ -38,7 +32,15 @@ function ContentPerformanceScreenContent() {
           setLoading(true);
           const res = await api.getContentPerformance();
           const items = res.metrics ?? res.posts ?? [];
-          setPosts(items.length > 0 ? items : DUMMY_DATA);
+          /*
+           * The real list, empty or not.
+           *
+           * The fallback put three invented posts on screen — a gym reel, a
+           * morning routine, a Nike review — with view counts, whenever a
+           * creator had no content of their own. Which is every creator who has
+           * not connected an account.
+           */
+          setPosts(items);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load performance data', text2: e.message });
         } finally {
