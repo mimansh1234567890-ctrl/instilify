@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { useServerData } from '@/lib/useServerData';
 import { showToast } from '@/components/Toast';
 import { fromMinor, money, moneyShort } from '../lib/money';
+import { holdingLine } from '../lib/escrowHolding';
 
 const { width } = Dimensions.get('window');
 
@@ -295,7 +296,7 @@ export default function EscrowScreen() {
                   <View style={s.escrowMilestone}>
                     <Ionicons name="flag-outline" size={12} color={palette.textDim} />
                     <Text style={s.escrowMilestoneText}>
-                      {item.openDispute ? 'Dispute open' : `${money(fromMinor(item.heldMinor))} still held`}
+                      {holdingLine(item.status, item.heldMinor, item.releasedMinor, item.openDispute)}
                     </Text>
                   </View>
                   <View style={[s.statusBadge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
