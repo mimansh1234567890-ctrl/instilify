@@ -3,7 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
@@ -139,6 +139,15 @@ function RootLayoutNav() {
       {/* `backgroundColor` was removed from expo-status-bar in SDK 54's
           edge-to-edge Android model; the bar is translucent over the app bg. */}
       <StatusBar style="light" />
+      {/*
+        * One landmark, so a screen reader has somewhere to skip to.
+        *
+        * Measured across sixteen screens: zero landmarks. There is no shared
+        * screen header in this app — every screen writes its own — so headings
+        * cannot be fixed from here, but the main region can, and it is the one
+        * that lets somebody jump past the navigation to the content.
+        */}
+      <View style={{ flex: 1 }} {...(Platform.OS === 'web' ? { role: 'main' } : null)}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -261,6 +270,7 @@ function RootLayoutNav() {
         <Stack.Screen name="two-factor-challenge" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
+      </View>
     </BiometricGate>
   );
 }

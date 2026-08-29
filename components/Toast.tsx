@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,7 +81,31 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
   const color = COLORS[toast.type];
 
   return (
-    <Animated.View style={[s.toast, { transform: [{ translateY }, { scale }], opacity }]}>
+    /*
+     * Every toast in this product was silent to a screen reader.
+     *
+     * Measured across sixteen screens: zero live regions. So "Could not open
+     * escrow — add a phone number before funding", "Marked done", "Referral
+     * code not applied" — the entire feedback channel — appeared, waited three
+     * and a half seconds and vanished, announcing nothing. Someone who could
+     * not see the screen pressed a button and was told nothing had happened,
+     * because as far as their software was concerned nothing had.
+     *
+     * `accessibilityLiveRegion` is the React Native prop and react-native-web
+     * does not emit anything for it, the same gap that swallowed
+     * `accessibilityState`. So the web attributes are set directly: `status`
+     * for the ordinary case, `alert` with an assertive region for errors,
+     * which is the one kind a person needs interrupting for.
+     */
+    <Animated.View
+      style={[s.toast, { transform: [{ translateY }, { scale }], opacity }]}
+      accessibilityLiveRegion={toast.type === 'error' ? 'assertive' : 'polite'}
+      {...(Platform.OS === 'web'
+        ? {
+            role: toast.type === 'error' ? 'alert' : 'status',
+            'aria-live': toast.type === 'error' ? 'assertive' : 'polite',
+          }
+        : null)}>
       <View style={[s.toastAccent, { backgroundColor: color }]} />
       <View style={[s.toastIcon, { backgroundColor: alpha(color, 0.12) }]}>
         <Ionicons name={ICONS[toast.type]} size={20} color={color} />
@@ -117,7 +142,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      <View style={[s.container, { top: insets.top + 8 }]} pointerEvents="box-none">
+      {/*
+        * The live region lives on the container, which is always mounted.
+        *
+        * A polite region that appears at the same moment as its own text is
+        * unreliable — several screen readers only announce changes to a region
+        * they were already watching. Errors carry their own `alert` role on
+        * the item, which is its own assertive region and does not need this.
+        */}
+      <View
+        style={[s.container, { top: insets.top + 8 }]}
+        pointerEvents="box-none"
+        accessibilityLiveRegion="polite"
+        {...(Platform.OS === 'web' ? { role: 'status', 'aria-live': 'polite' } : null)}>
         {toasts.map(t => (
           <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
         ))}
