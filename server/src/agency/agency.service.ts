@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AGENCY_SCOPE } from './agency-copy';
 
 import { PrismaService } from '../common/prisma.service';
 
@@ -87,14 +88,7 @@ export class AgencyService {
         rosterSize: roster,
         deliverablesAwaitingReview: pendingDeliverables,
       },
-      /**
-       * Said outright rather than left for the reader to assume.
-       *
-       * These are the agency's own campaigns. A creator this agency represents
-       * who is booked directly by a brand is not counted here, because nothing
-       * in the data ties that work to the agency.
-       */
-      scope: 'Campaigns run by this organisation. Currency is paise.',
+      scope: AGENCY_SCOPE.dashboard,
     };
   }
 
@@ -250,9 +244,7 @@ export class AgencyService {
         total: i.total.toString(),
         direction: memberIds.includes(i.fromUserId) ? 'outgoing' : 'incoming',
       })),
-      scope:
-        'Invoices raised or received by members of this organisation. Currency is paise. ' +
-        'Totals count only invoices this organisation raised.',
+      scope: AGENCY_SCOPE.billing,
     };
   }
 }
