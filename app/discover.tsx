@@ -620,12 +620,23 @@ const s = StyleSheet.create({
     borderRadius: 9,
   },
   creatorName: { color: palette.text, fontSize: 14, fontWeight: '700', marginBottom: 2 },
-  creatorHandle: { color: palette.textGhost, fontSize: 11, fontWeight: '500' },
+  /*
+   * These three carry content, not decoration, and `textGhost` puts them at
+   * 2.43:1 on the card — measured in the browser, well under the 4.5:1 a person
+   * needs to read body text. `textDim` is the next tier up in the same palette
+   * and measures 5.63:1, so this is a legibility fix rather than a new colour.
+   *
+   * The token itself is left alone. Raising textGhost far enough to pass would
+   * also lift it past textFaint and flatten a four-tier hierarchy used across
+   * 91 files, which is a design decision and not one to take from a contrast
+   * script. The remaining failures are recorded with their numbers instead.
+   */
+  creatorHandle: { color: palette.textDim, fontSize: 11, fontWeight: '500' },
 
   creatorStats: { flexDirection: 'row', marginTop: spacing.md, width: '100%' },
   creatorStat: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm },
   statVal: { color: palette.text, fontSize: 14, fontWeight: '800' },
-  statLbl: { color: palette.textGhost, fontSize: 9, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 },
+  statLbl: { color: palette.textDim, fontSize: 9, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 },
 
   nicheBadge: {
     backgroundColor: alpha(palette.primary, 0.1),
@@ -639,7 +650,7 @@ const s = StyleSheet.create({
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30, gap: 6 },
   emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
-  emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
+  emptySub: { color: palette.textDim, fontSize: 13, textAlign: 'center' },
   emptyBtn: {
     marginTop: 14,
     backgroundColor: alpha(palette.primary, 0.12),
