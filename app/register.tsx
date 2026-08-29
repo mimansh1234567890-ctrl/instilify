@@ -293,7 +293,18 @@ export default function RegisterScreen() {
             )}
 
             {/* Terms */}
-            <PressableScale style={s.termsRow} onPress={() => setAgreed(!agreed)}>
+            {/* Registration is blocked until this is ticked, and it was a
+                <View> with a tick drawn inside it: nothing told assistive
+                technology it was a checkbox, and nothing told anyone whether
+                it was on. A person using a screen reader met a required
+                control they could not read the state of. */}
+            <PressableScale
+              style={s.termsRow}
+              onPress={() => setAgreed(!agreed)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: agreed }}
+              {...(Platform.OS === 'web' ? { 'aria-checked': agreed } : null)}
+              accessibilityLabel="I agree to the Terms of Service and Privacy Policy">
               <View style={[s.checkbox, agreed && s.checkboxActive]}>
                 {!!agreed && <Ionicons name="checkmark" size={14} color="#fff" />}
               </View>

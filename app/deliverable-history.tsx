@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
@@ -142,7 +142,13 @@ export default function DeliverableHistoryScreen() {
                     onPress={() => toggleFeatured(v)}
                     disabled={featuring === v.id}
                     accessibilityRole="button"
+                    /* `accessibilityState` reaches native and stops there: react-native-web
+                       emits nothing for it, so which of these was selected could only be
+                       seen, never heard. Measured on the rendered page — aria-pressed,
+                       aria-selected and aria-checked were all absent. `pressed` is the one
+                       ARIA allows on a button. */
                     accessibilityState={{ checked: !!v.featuredOnProfile }}
+                    {...(Platform.OS === 'web' ? { 'aria-pressed': !!v.featuredOnProfile } : null)}
                     accessibilityLabel={
                       v.featuredOnProfile ? 'Remove from your profile' : 'Show on your profile'
                     }

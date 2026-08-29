@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, Modal, TextInput } from 'react-native';
+import { Platform, View, Text, ScrollView, StyleSheet, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -151,7 +151,13 @@ function ContentSchedulerScreenContent() {
               onPress={() => selectDay(k)}
               key={d.key}
               accessibilityRole="button"
+              /* `accessibilityState` reaches native and stops there: react-native-web
+                 emits nothing for it, so which of these was selected could only be
+                 seen, never heard. Measured on the rendered page — aria-pressed,
+                 aria-selected and aria-checked were all absent. `pressed` is the one
+                 ARIA allows on a button. */
               accessibilityState={{ selected: on }}
+              {...(Platform.OS === 'web' ? { 'aria-pressed': on } : null)}
               accessibilityLabel={d.full.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
               style={[s.dayBox, on && s.dayBoxActive]}>
               <Text style={[s.dayName, on && s.dayTextActive]}>{d.day}</Text>
