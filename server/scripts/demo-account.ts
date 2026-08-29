@@ -117,6 +117,10 @@ async function clean() {
      the whole class: an empty account makes every path look fine. */
   await prisma.transaction.deleteMany({ where: { userId: { in: ids } } });
   await prisma.wallet.deleteMany({ where: { userId: { in: ids } } });
+  /* Uploads, for the same reason and found the same way: the demo account had
+     no file until one was attached to a deliverable, and then this line's
+     absence stopped the whole teardown at `File_userId_fkey`. */
+  await prisma.file.deleteMany({ where: { userId: { in: ids } } });
 
   /*
    * The demo accounts' ledger accounts, and every posting that touched them.
@@ -152,7 +156,31 @@ async function clean() {
     }
     await prisma.ledgerAccount.deleteMany({ where: { id: { in: accountIds } } });
   }
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  /**
+   * The last delete, and the one that reports what this list is missing.
+   *
+   * Thirty-five models hold a required, non-cascading foreign key to `User`, and
+   * this function names the ones the demo account has happened to touch so far.
+   * Every time the schema grows a new one, the run dies here on a raw P2003 —
+   * `File_userId_fkey` today, having been `Transaction_walletId_fkey` before
+   * that — with half the database already cleaned and nothing saying which half
+   * or what to add.
+   *
+   * The list still has to be maintained by hand. What this does is make the
+   * next omission cost one line of reading instead of an afternoon.
+   */
+  try {
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  } catch (err) {
+    const constraint = (err as { meta?: { constraint?: string } })?.meta?.constraint;
+    if (!constraint) throw err;
+    const table = String(constraint).split('_')[0];
+    throw new Error(
+      `Could not remove the demo users: ${constraint} still points at them.\n` +
+        `  Add a delete for ${table} to clean() in this file, above the user delete.\n` +
+        `  Everything listed before that point has already been removed, so re-running is safe.`,
+    );
+  }
 
   console.log(`  removed ${ids.length} demo account(s) and everything they owned`);
 }

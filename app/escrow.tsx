@@ -283,14 +283,19 @@ export default function EscrowScreen() {
                     </Text>
                   </View>
                   <Text style={[s.escrowAmount, { color: cfg.color }]}>
-                    {moneyShort(fromMinor(item.heldMinor))}
+                    {/* Exact here, short only in the summary above.
+                        A tile is scanned; a deal is reconciled. ₹1,425 held
+                        rendered as "₹1.43K", and the true figure appeared
+                        nowhere on the screen — so a brand could not match this
+                        against anything. */}
+                    {money(fromMinor(item.heldMinor))}
                   </Text>
                 </View>
                 <View style={s.escrowFooter}>
                   <View style={s.escrowMilestone}>
                     <Ionicons name="flag-outline" size={12} color={palette.textDim} />
                     <Text style={s.escrowMilestoneText}>
-                      {item.openDispute ? 'Dispute open' : `${moneyShort(fromMinor(item.heldMinor))} still held`}
+                      {item.openDispute ? 'Dispute open' : `${money(fromMinor(item.heldMinor))} still held`}
                     </Text>
                   </View>
                   <View style={[s.statusBadge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
