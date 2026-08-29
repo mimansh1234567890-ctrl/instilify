@@ -219,6 +219,20 @@ function CRMScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>CRM</Text>
+        {/*
+          * The follow-up queue had nothing linking to it from anywhere in the
+          * app — it was registered in _layout.tsx and reachable only by typing
+          * the URL. It is a CRM surface, so it belongs beside the CRM's own
+          * actions. No count here: nothing on this screen has fetched one, and a
+          * badge would have to invent it.
+          */}
+        <PressableScale
+          onPress={() => router.push('/follow-up-queue')}
+          style={s.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Follow-up queue">
+          <Ionicons name="alarm-outline" size={20} color={palette.text} />
+        </PressableScale>
         <PressableScale onPress={() => router.push('/deal-tracker')} style={s.addBtn}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="person-add" size={18} color={palette.onPrimary} />
@@ -282,7 +296,10 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
   backBtn: {
-    width: 36, height: 36, borderRadius: radius.md,
+    /* 36 was under the 44pt minimum, and react-native-web does not implement
+       hitSlop on Pressable, so on the web there was nothing softening it. Both
+       header controls use this. */
+    width: 44, height: 44, borderRadius: radius.md,
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
