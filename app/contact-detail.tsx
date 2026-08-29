@@ -330,7 +330,7 @@ const s = StyleSheet.create({
     backgroundColor: alpha(palette.textFaint, 0.1),
   },
   notFoundBtnText: { fontSize: 15, fontWeight: '600', color: palette.text },
-  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   profileCard: { alignItems: 'center', paddingVertical: spacing.xl, marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
   avatarLg: { width: 72, height: 72, borderRadius: 36, backgroundColor: alpha(palette.primary, 0.15), alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },

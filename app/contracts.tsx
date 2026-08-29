@@ -244,7 +244,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
-  addBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   addBtnGrad: {
     width: 36, height: 36, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center',
@@ -258,14 +258,14 @@ const s = StyleSheet.create({
   },
   searchInput: { flex: 1, color: palette.text, fontSize: 14 },
   filterRow: { marginBottom: spacing.md, flexGrow: 0 },
-  filterChip: {
+  filterChip: { minHeight: 44, justifyContent: 'center',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     borderRadius: radius.pill, marginRight: spacing.sm,
     backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border,
   },
-  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
-  filterChipTextActive: { color: palette.primary },
+  filterChipActive: { minHeight: 44, justifyContent: 'center', backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  filterChipText: { minHeight: 44, justifyContent: 'center', fontSize: 13, fontWeight: '600', color: palette.textDim },
+  filterChipTextActive: { minHeight: 44, justifyContent: 'center', color: palette.primary },
   statsRow: {
     flexDirection: 'row', gap: spacing.sm,
     marginHorizontal: spacing.lg, marginBottom: spacing.lg,

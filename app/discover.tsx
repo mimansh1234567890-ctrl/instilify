@@ -443,8 +443,26 @@ export default function DiscoverScreen() {
               <LinearGradient colors={item.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.creatorAvatar}>
                 <Text style={s.creatorInit}>{initials(item.name)}</Text>
               </LinearGradient>
+              {/*
+                * What this tick actually means, said out loud.
+                *
+                * `User.verified` is written in exactly one place in the whole
+                * server: signing up with Google sets it. It records that Google
+                * confirmed the email address — not identity, and emphatically
+                * not the follower count and engagement rate printed directly
+                * beneath it, both of which the creator types into a form.
+                *
+                * An unlabelled tick beside those numbers reads as an
+                * endorsement of them. This at least gives assistive technology
+                * the truth; whether a sign-up fact belongs on a marketplace
+                * card at all is a product question, recorded rather than
+                * decided here.
+                */}
               {!!item.verified && (
-                <View style={s.verifiedBadge}>
+                <View
+                  style={s.verifiedBadge}
+                  accessibilityRole="image"
+                  accessibilityLabel="Email confirmed at sign-up">
                   <Ionicons name="checkmark-circle" size={16} color={palette.mint} />
                 </View>
               )}
@@ -491,11 +509,11 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingBottom: 14,
   },
-  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   aiBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 14,
     backgroundColor: alpha(palette.amber, 0.1),
     alignItems: 'center',
@@ -517,6 +535,7 @@ const s = StyleSheet.create({
   searchInput: { flex: 1, color: palette.text, fontSize: 14 },
 
   moreFilters: {
+    minHeight: 44,
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: spacing.xl, paddingBottom: 10,
   },
@@ -528,6 +547,8 @@ const s = StyleSheet.create({
   filterLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   filterChip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: spacing.sm, paddingHorizontal: 13, borderRadius: radius.pill,
     backgroundColor: alpha(palette.textDim, 0.12),
   },
@@ -553,7 +574,7 @@ const s = StyleSheet.create({
   budgetCurrency: { color: palette.textDim, fontSize: 15 },
   budgetInput: { color: palette.text, fontSize: 15, paddingVertical: spacing.sm, minWidth: 70 },
   catRow: { paddingHorizontal: spacing.xl, paddingVertical: 14, gap: spacing.sm },
-  catChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: palette.surface },
+  catChip: { paddingHorizontal: spacing.lg, minHeight: 44, justifyContent: 'center', borderRadius: radius.md, backgroundColor: palette.surface },
   catChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderWidth: 1, borderColor: alpha(palette.primary, 0.25) },
   catText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
   catTextActive: { color: palette.primarySoft },

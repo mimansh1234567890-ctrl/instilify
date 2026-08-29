@@ -160,7 +160,7 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingBottom: 14,
   },
-  backBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { color: palette.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   unreadBadge: {
     backgroundColor: palette.primary,

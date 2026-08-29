@@ -321,7 +321,7 @@ const s = StyleSheet.create({
   },
   input: { fontSize: 14, color: palette.text, maxHeight: 100 },
   sendBtn: {},
-  sendBtnGrad: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  sendBtnGrad: { width: 44, height: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });
 
 export default function AIAssistantScreen() {

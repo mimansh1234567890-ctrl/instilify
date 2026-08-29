@@ -259,7 +259,7 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
-  addBtnGrad: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  addBtnGrad: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   summaryRow: {
     flexDirection: 'row', gap: spacing.sm,
     marginHorizontal: spacing.lg, marginBottom: spacing.lg,
@@ -272,12 +272,12 @@ const s = StyleSheet.create({
   },
   summaryLabel: { fontSize: 11, color: palette.textDim, fontWeight: '600' },
   summaryValue: { fontSize: 20, fontWeight: '800', marginTop: spacing.xs },
-  filterChip: {
+  filterChip: { minHeight: 44, justifyContent: 'center',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     borderRadius: radius.pill, marginRight: spacing.sm,
     backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border,
   },
-  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  filterChipActive: { minHeight: 44, justifyContent: 'center', backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   filterTextActive: { color: palette.primary },
   invoiceCard: {

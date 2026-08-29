@@ -649,15 +649,15 @@ const s = StyleSheet.create({
   skipBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: spacing.md },
   skipText: { color: palette.textGhost, fontSize: 14, fontWeight: '600' },
 
-  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
+  chipGrid: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: { minHeight: 44, justifyContent: 'center',
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.xl,
     backgroundColor: palette.fill, borderWidth: 1.5, borderColor: palette.border,
   },
-  chipActive: { backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.3) },
-  chipText: { color: palette.textFaint, fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: palette.primarySoft },
+  chipActive: { minHeight: 44, justifyContent: 'center', backgroundColor: alpha(palette.primary, 0.12), borderColor: alpha(palette.primary, 0.3) },
+  chipText: { minHeight: 44, justifyContent: 'center', color: palette.textFaint, fontSize: 13, fontWeight: '600' },
+  chipTextActive: { minHeight: 44, justifyContent: 'center', color: palette.primarySoft },
 
   platformGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   platformCard: {
