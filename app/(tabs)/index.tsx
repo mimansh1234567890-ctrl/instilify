@@ -371,7 +371,10 @@ export default function HomeScreen() {
         <Appear index={4} style={s.section}>
           <View style={s.sectionHeader}>
             <Text style={[s.sectionTitle, { marginBottom: 0 }]}>Activity</Text>
-            <TouchableOpacity onPress={() => router.push('/notifications')}>
+            {/* Was 49x16 — a link small enough to miss between two rows. */}
+            <TouchableOpacity
+              onPress={() => router.push('/notifications')}
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs }}>
               <Text style={s.seeAll}>View all</Text>
             </TouchableOpacity>
           </View>
@@ -428,7 +431,22 @@ const s = StyleSheet.create({
   greeting: { color: palette.textFaint, fontSize: 14, fontWeight: '500' },
   name: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  bellBtn: { position: 'relative', padding: spacing.xs },
+  /*
+   * 44pt, measured rather than assumed.
+   *
+   * `padding: spacing.xs` around a 22px icon rendered these at 30x33 — the
+   * search and the notification bell, both in the header of the first screen
+   * anyone sees. `hitSlop` does not rescue them: react-native-web implements it
+   * only on the legacy `Touchable`, not on `Pressable`, so on web the tap area
+   * is exactly what is drawn.
+   */
+  bellBtn: {
+    position: 'relative',
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bellBadge: {
     position: 'absolute', top: 0, right: 0,
     minWidth: 16, height: 16, borderRadius: 8,

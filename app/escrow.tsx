@@ -406,7 +406,11 @@ export default function EscrowScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  /* 44, measured. These were 36x36 — the back button and the disputes
+     shortcut, both in the header of the screen that holds people's money.
+     `hitSlop` is not a way out: react-native-web implements it on the legacy
+     `Touchable` only, so on web the tap area is exactly what is drawn. */
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
   infoBanner: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.lg },
   infoBannerGrad: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
@@ -416,7 +420,9 @@ const s = StyleSheet.create({
   summaryCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: palette.border },
   summaryValue: { fontSize: 18, fontWeight: '800' },
   summaryLabel: { fontSize: 10, color: palette.textDim },
-  filterChip: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  /* 34pt tall before; the row of them is how a person narrows a list of
+     deals. */
+  filterChip: { paddingHorizontal: spacing.lg, minHeight: 44, justifyContent: 'center', borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   escrowCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
   escrowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
