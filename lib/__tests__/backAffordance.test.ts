@@ -44,6 +44,16 @@ const GATES = new Set([
 ]);
 
 /** Anything that takes the user back, however it is drawn. */
+/*
+ * `<ScreenHeader />` counts because it draws the control itself — a 44pt back
+ * button wired to `router.back()`, tested in components/__tests__. Twenty
+ * screens moved onto it and the literal `arrow-back` went with them; without
+ * this the guard would call every one of them a dead end.
+ *
+ * `onBack={null}` is the opt-out for a screen with nowhere to go back to, so a
+ * header carrying it does not satisfy the guard.
+ */
+const SHARED_HEADER = /<ScreenHeader(?![^>]*onBack=\{null\})/;
 const BACK = /arrow-back|chevron-back|router\.back\(\)|navigation\.goBack|close-outline|Cancel and sign in/;
 
 describe('every stack route can be left', () => {
@@ -65,7 +75,8 @@ describe('every stack route can be left', () => {
       if (GATES.has(name)) continue;
       const file = `app/${name}.tsx`;
       if (!fs.existsSync(file)) continue;
-      if (!BACK.test(fs.readFileSync(file, 'utf8'))) stuck.push(name);
+      const src = fs.readFileSync(file, 'utf8');
+      if (!BACK.test(src) && !SHARED_HEADER.test(src)) stuck.push(name);
     }
     expect(stuck).toEqual([]);
   });

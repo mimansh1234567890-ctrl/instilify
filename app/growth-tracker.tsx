@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
@@ -133,13 +134,7 @@ function GrowthTrackerScreenContent() {
   const totalNow = measurable.reduce((sum, p) => sum + (p.followersNow ?? 0), 0);
 
   const header = (
-    <View style={s.header}>
-      <PressableScale onPress={() => router.back()} style={s.backBtn}>
-        <Ionicons name="arrow-back" size={22} color={palette.text} />
-      </PressableScale>
-      <Text style={s.headerTitle}>Growth</Text>
-      <View style={{ width: 36 }} />
-    </View>
+    <ScreenHeader title="Growth" />
   );
 
   if (loading) {

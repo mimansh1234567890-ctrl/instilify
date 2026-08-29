@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { copyText } from '@/lib/actions';
 import { api } from '@/lib/api';
@@ -41,11 +42,7 @@ function OutreachTemplatesScreenContent() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Email Templates</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Email Templates" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* AI Generator CTA */}

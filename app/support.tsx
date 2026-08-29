@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 
@@ -56,13 +57,7 @@ export default function SupportScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </PressableScale>
-        <Text style={s.headerTitle}>Help & Support</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Help & Support" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Contact Card */}

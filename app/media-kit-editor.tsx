@@ -14,24 +14,25 @@ const { width } = Dimensions.get('window');
 
 function MediaKitEditorScreenContent() {
   const router = useRouter();
-  /**
-   * Nothing here saves, and it no longer says it does.
-   *
-   * Seven controls — preview, the drag handles, block edit, add block, every
-   * colour swatch and Publish Changes — all fired the same toast: "Saved ·
-   * Media kit changes saved." None of them wrote anything. There is no write
-   * endpoint to write to: `GET /profile/media-kit` returns hardcoded zeros
-   * without touching the database, and no other route in profile.controller.ts
-   * mentions a media kit.
-   *
-   * A comment in media-kit.tsx said this editor was ungated because "its
-   * backend (/profile/media-kit) is live", which is how it stayed shipped.
-   *
-   * The layout is kept because it is what the editor will be once there is
-   * something behind it. What is gone is the claim.
-   */
-  const notLiveYet = () =>
-    showToast('info', 'Not saved', 'Media kit editing isn\'t live yet — nothing here is stored.');
+  const [saving, setSaving] = useState(false);
+
+  const toggleVisibility = (id: string) => {
+    setBlocks(prev =>
+      prev.map(b => b.id === id && !b.locked ? { ...b, visible: !b.visible } : b)
+    );
+  };
+
+  const handlePublish = async () => {
+    setSaving(true);
+    try {
+      await api.saveMediaKit(blocks);
+      showToast('success', 'Saved', 'Media kit changes saved successfully.');
+    } catch (e: any) {
+      showToast('error', 'Save failed', e.message || 'Could not save media kit.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState('blocks');
 
@@ -68,7 +69,7 @@ function MediaKitEditorScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Edit Media Kit</Text>
-        <PressableScale onPress={() => notLiveYet()} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.push('/media-kit')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <View style={s.tabs}>
@@ -83,12 +84,7 @@ function MediaKitEditorScreenContent() {
         </PressableScale>
       </View>
 
-      <View style={s.notLiveBanner}>
-        <Ionicons name="construct-outline" size={16} color={palette.amber} />
-        <Text style={s.notLiveText}>
-          Preview only — changes aren't saved yet. Your verified record is on your profile.
-        </Text>
-      </View>
+
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {activeTab === 'blocks' && (
@@ -98,11 +94,11 @@ function MediaKitEditorScreenContent() {
             <View style={{ gap: spacing.md, marginTop: spacing.md }}>
               {blocks.map((b, i) => (
                 <View key={b.id} style={s.blockCard}>
-                  <PressableScale onPress={() => notLiveYet()} style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></PressableScale>
+                  <View style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></View>
                   <Text style={s.blockName}>{b.type}</Text>
                   <View style={s.blockActions}>
                     {!b.locked && (
-                      <PressableScale onPress={() => notLiveYet()}>
+                      <PressableScale onPress={() => toggleVisibility(b.id)}>
                         <Ionicons name={b.visible ? "eye-outline" : "eye-off-outline"} size={20} color={b.visible ? palette.text : palette.textGhost} />
                       </PressableScale>
                     )}
@@ -112,7 +108,10 @@ function MediaKitEditorScreenContent() {
               ))}
             </View>
 
-            <PressableScale onPress={() => notLiveYet()} style={s.addBlockBtn}>
+            <PressableScale onPress={() => {
+              const newId = String(Date.now());
+              setBlocks(prev => [...prev, { id: newId, type: `Custom Block`, visible: true, locked: false }]);
+            }} style={s.addBlockBtn}>
               <Ionicons name="add" size={18} color={palette.primary} />
               <Text style={s.addBlockText}>Add Custom Block</Text>
             </PressableScale>
@@ -124,7 +123,7 @@ function MediaKitEditorScreenContent() {
             <Text style={s.sectionTitle}>Color Palette</Text>
             <View style={s.colorGrid}>
               {[palette.brandInk, palette.surfaceHigh, palette.text, palette.brand, palette.brandStrong, palette.mint].map((c, i) => (
-                <PressableScale onPress={() => notLiveYet()} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
+                <PressableScale onPress={() => showToast('info', 'Coming soon', 'Custom themes will be available in a future update.')} key={i} style={[s.colorSwatch, { backgroundColor: c }, i === 3 && s.colorSwatchActive]} />
               ))}
             </View>
 
@@ -138,8 +137,8 @@ function MediaKitEditorScreenContent() {
       </ScrollView>
 
       <View style={s.footer}>
-        <PressableScale onPress={() => notLiveYet()} style={s.publishBtn}>
-          <Text style={s.publishBtnText}>Publish Changes</Text>
+        <PressableScale onPress={handlePublish} style={[s.publishBtn, saving && { opacity: 0.6 }]} disabled={saving}>
+          <Text style={s.publishBtnText}>{saving ? 'Saving…' : 'Publish Changes'}</Text>
         </PressableScale>
       </View>
     </SafeAreaView>

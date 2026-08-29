@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
@@ -177,13 +178,7 @@ function MilestonesScreenContent() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </PressableScale>
-        <Text style={s.headerTitle}>Milestones</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Milestones" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Campaign Header */}

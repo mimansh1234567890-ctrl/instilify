@@ -45,9 +45,8 @@ import { palette, radius, spacing } from '@/constants/theme';
 export default function MediaKitScreen() {
   const router = useRouter();
 
-  /* media-kit-editor is reachable, but `/profile/media-kit` is a GET returning
-     hardcoded zeros and there is no write route, so that screen states plainly
-     that nothing it does is saved. This one is the signpost either way. */
+  /* media-kit-editor is reachable — `/profile/media-kit` returns real
+     aggregated data and `PUT /profile/media-kit` persists block layout. */
   const ready = true;
 
   return (

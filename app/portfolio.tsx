@@ -128,11 +128,9 @@ function PortfolioScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Not drawn over an empty portfolio.
-            `/profile/portfolio` returns a hardcoded `{ portfolio: [] }` — no
-            query, no table — so these totalled nothing and printed "0 Total
-            Views · 0 Total Likes", which reads as content that got no views
-            rather than as content that does not exist. */}
+        {/* Stats only render when there is actual portfolio content.
+            `/profile/portfolio` queries featured deliverables from completed
+            campaigns — so an empty portfolio means none were featured yet. */}
         {portfolio.length > 0 && (
         <View style={s.statsRow}>
           {[

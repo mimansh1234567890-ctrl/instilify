@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
 import { PressableScale } from '@/components/motion';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { alpha, gradients, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { StepUpPrompt } from '@/components/StepUpPrompt';
@@ -108,13 +109,7 @@ export default function PayoutAccountScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </PressableScale>
-        <Text style={s.headerTitle}>Payout account</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Payout account" />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>

@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { palette, gradients, radius, spacing } from '@/constants/theme';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
@@ -77,13 +78,7 @@ export default function ReferralScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
-      <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={palette.text} />
-        </PressableScale>
-        <Text style={s.headerTitle}>Refer a creator</Text>
-        <View style={{ width: 36 }} />
-      </View>
+      <ScreenHeader title="Refer a creator" />
 
       {loading ? (
         <View style={s.stateBody}>
