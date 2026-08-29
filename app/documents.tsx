@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import * as Linking from 'expo-linking';
 
 const { width } = Dimensions.get('window');
 
@@ -22,6 +23,9 @@ type Document = {
   status: 'verified' | 'pending' | 'expired' | 'missing';
   date: string;
   size?: string;
+  /* The server returns whole `File` rows, so this has always been in the
+     response — the type simply did not mention it, and the row did not use it. */
+  url?: string | null;
 };
 
 
@@ -196,8 +200,23 @@ function DocumentsScreenContent() {
           {filtered.map(doc => {
             const type = typeConfig[doc.type] || typeConfig.contract;
             const status = statusConfig[doc.status] || statusConfig.pending;
+            /*
+             * Opens the document, rather than animating and doing nothing.
+             *
+             * This was `onPress={() => {}}`. `PressableScale` gives press
+             * feedback, so every row promised something and delivered nothing —
+             * and the file's url was in the response the whole time.
+             */
             return (
-              <PressableScale onPress={() => {}} key={doc.id} style={s.docCard}>
+              <PressableScale
+                onPress={() => {
+                  if (doc.url) Linking.openURL(doc.url);
+                  else showToast('info', 'Nothing to open', 'This document has no file attached yet.');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${doc.name}`}
+                key={doc.id}
+                style={s.docCard}>
                 <View style={[s.docIcon, { backgroundColor: alpha(type.color, 0.12) }]}>
                   <Ionicons name={type.icon as any} size={20} color={type.color} />
                 </View>

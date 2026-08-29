@@ -174,13 +174,29 @@ function ReportsScreenContent() {
         {/* Quick Reports */}
         <Text style={s.sectionTitle}>Generate Report</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {/*
+              One row, because there is one report.
+          
+              These were four — a campaign performance PDF, a creator roster CSV, a
+              financial summary and a month-over-month growth report — and every one
+              called the same `exportReport`, which builds a single PDF of revenue,
+              campaigns and ROI for the selected period. So the CSV was not a CSV,
+              the roster contained no creators, and the growth report was not month
+              over month.
+          
+              The other three are real things to build, from data that exists. Until
+              they are, one accurate row beats four labels naming documents nobody
+              produces.
+           */}
           {[
-            { icon: 'analytics-outline', label: 'Campaign Performance Report', sub: 'PDF · All campaigns' },
-            { icon: 'people-outline', label: 'Creator Roster Report', sub: 'CSV · All creators' },
-            { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
-            { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
+            { icon: 'cash-outline', label: 'Summary report', sub: `PDF · revenue, campaigns and ROI · this ${period}` },
           ].map((report, i) => (
-            <PressableScale onPress={exportReport} key={i} style={s.reportRow}>
+            <PressableScale
+              onPress={exportReport}
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={`Download the ${report.label}`}
+              style={s.reportRow}>
               <View style={s.reportIcon}>
                 <Ionicons name={report.icon as any} size={18} color={palette.primary} />
               </View>
