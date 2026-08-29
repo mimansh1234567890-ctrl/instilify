@@ -14,7 +14,7 @@ import { useNotifications } from '@/lib/notifications';
 import { useRole } from '@/lib/useRole';
 import { useServerData } from '@/lib/useServerData';
 import { api } from '@/lib/api';
-import { fromMinor, moneyShort } from '@/lib/money';
+import { fromMinor, money, moneyShort } from '@/lib/money';
 
 import { GlassCard } from '@/components/GlassCard';
 
@@ -115,7 +115,7 @@ export default function HomeScreen() {
     return {
       icon: (incoming ? 'checkmark-circle' : 'card') as 'checkmark-circle' | 'card',
       text: t.description || t.type || 'Transaction',
-      sub: `${moneyShort(Math.abs(fromMinor(minor)))} ${incoming ? 'credited' : 'sent'}`,
+      sub: `${money(Math.abs(fromMinor(minor)))} ${incoming ? 'credited' : 'sent'}`,
       accent: incoming ? palette.mint : palette.primary,
       time: relativeTime(t.createdAt),
     };
@@ -273,11 +273,18 @@ export default function HomeScreen() {
               <View style={s.heroTopRow}>
                 <Text style={s.heroLabel}>{canRunCampaigns ? 'Total funded' : 'Total Earnings'}</Text>
               </View>
+              {/* Short, deliberately, and the two stats under it exact.
+                    The hero said "₹1.43K held for you" while the wallet one tap
+                    away said "₹1,425" — two answers to one question, on screens
+                    a creator moves between. Those two figures appear in both
+                    places, so they now match. This headline appears only here,
+                    contradicts nothing, and stays abbreviated because a lakh
+                    written in full does not fit the type size. */}
               <Text style={s.heroValue}>{moneyShort(heroTotal)}</Text>
               <View style={s.heroBottomRow}>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
-                  <Text style={s.heroStatText}>{moneyShort(available)} available</Text>
+                  <Text style={s.heroStatText}>{money(available)} available</Text>
                 </View>
                 <View style={s.heroStat}>
                   <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
@@ -285,7 +292,7 @@ export default function HomeScreen() {
                       creator's is "held for you" — on its way to them. Same
                       account, opposite meanings. */}
                   <Text style={s.heroStatText}>
-                    {moneyShort(inEscrow)} {canRunCampaigns ? 'in escrow' : 'held for you'}
+                    {money(inEscrow)} {canRunCampaigns ? 'in escrow' : 'held for you'}
                   </Text>
                 </View>
               </View>
