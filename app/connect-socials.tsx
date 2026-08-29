@@ -78,16 +78,38 @@ export default function ConnectSocialsScreen() {
 
   const handleConnect = async (platform: string) => {
     const meta = PLATFORM_META[platform];
-    if (!meta?.supported) {
-      // Just simulate it anyway
-    }
     setConnecting(platform);
-    
-    // Simulate OAuth flow
+
+    /*
+     * Two things were wrong with this, and the screen above it promises
+     * "verified audience data helps brands trust your profile".
+     *
+     * There was no `catch` — only `try`/`finally` — so a failed connection
+     * cleared the spinner and said nothing. Pressed in a browser against a
+     * server without the social encryption key, the request returned 500, an
+     * unhandled ApiError went to the console, and the screen did not change by
+     * a pixel. A dead button on the one path that produces audience evidence.
+     *
+     * And it announced "Successfully connected" for a link that fetched
+     * nothing. The account is connected; no audience has been read, and the
+     * sync that reads it is a separate control further down this screen. The
+     * server used to paper over that by inventing follower numbers, which is
+     * exactly what made the wording feel true.
+     */
     try {
       const newAccount = await api.simulateConnectSocial(platform) as SocialAccount;
       setAccounts(prev => [newAccount, ...prev]);
-      showToast('success', 'Connected', `Successfully connected ${meta?.name || platform}`);
+      showToast(
+        'success',
+        `${meta?.name || platform} linked`,
+        'No audience figures yet — run a sync to fetch them.',
+      );
+    } catch (err) {
+      showToast(
+        'error',
+        `Could not link ${meta?.name || platform}`,
+        err instanceof Error ? err.message : 'Nothing was connected. Try again.',
+      );
     } finally {
       setConnecting(null);
     }

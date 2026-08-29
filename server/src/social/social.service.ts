@@ -3,8 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
-  NotFoundException,
-} from '@nestjs/common';
+  NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ContentPlatform, SocialAccountStatus } from '@prisma/client';
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
@@ -54,7 +53,20 @@ export class SocialService {
   private encryptionKey(): string {
     const key = this.config.get<string>('SOCIAL_ENCRYPTION_KEY');
     if (!key) {
-      throw new Error('SOCIAL_ENCRYPTION_KEY is not configured');
+      /*
+       * A plain Error here became "Something went wrong on our end" with a 500,
+       * which is what every unexpected fault looks like — so a server missing
+       * one configuration value was indistinguishable from a bug, both in the
+       * logs and on the creator's screen. Measured: pressing Connect in the
+       * browser produced exactly that, with no way to tell what was wrong.
+       *
+       * `validateEnv` requires this key in production, so reaching here means a
+       * development or preview server. Saying so names the variable, never its
+       * value.
+       */
+      throw new ServiceUnavailableException(
+        'Social connections are not configured on this server (SOCIAL_ENCRYPTION_KEY is unset)',
+      );
     }
     return key;
   }
@@ -183,7 +195,29 @@ export class SocialService {
     return account;
   }
 
+  /**
+   * A development shortcut that connects an account without an OAuth round trip.
+   *
+   * Two things were wrong with it, and both reached production.
+   *
+   * It wrote an AudienceSnapshot with `Math.random()` followers, media count
+   * and views. `AudienceSnapshot.source` defaults to PLATFORM_API, so those
+   * numbers were recorded as having come from the platform's own API — and
+   * that snapshot is the *verified* audience signal: `collectBadgeStats` reads
+   * the newest snapshot of each connected account precisely because it is the
+   * figure a creator cannot type in. A random 10,000-60,000 always cleared
+   * "Ten Thousand Strong — reach 10,000 followers across connected accounts".
+   * Now it creates the connection and no audience data at all, which is the
+   * truth: nothing has been fetched from anywhere.
+   *
+   * And the route carried only JwtAuthGuard, so any signed-in creator could
+   * call it wherever the server ran. It is a development affordance and now
+   * says so by not existing anywhere else.
+   */
   async simulateConnect(userId: string, platform: ContentPlatform) {
+    if (this.config.get<string>('NODE_ENV') === 'production') {
+      throw new NotFoundException('Not found');
+    }
     const key = this.encryptionKey();
     const token = encryptSecret('simulated_token', key);
     const refresh = encryptSecret('simulated_refresh', key);
@@ -209,15 +243,6 @@ export class SocialService {
         tokenExpiresAt: new Date(Date.now() + 86400000),
         connectedAt: new Date(),
         lastSyncedAt: new Date(),
-      }
-    });
-
-    await this.prisma.audienceSnapshot.create({
-      data: {
-        socialAccountId: account.id,
-        followers: Math.floor(Math.random() * 50000) + 10000,
-        mediaCount: Math.floor(Math.random() * 500) + 50,
-        totalViews: Math.floor(Math.random() * 1000000) + 50000,
       }
     });
 
