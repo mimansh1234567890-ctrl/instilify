@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -110,17 +110,33 @@ export default function ConnectSocialsScreen() {
         fetchAccounts();
       }
     } catch {
-      Alert.alert('Error', 'Could not disconnect. Please try again.');
+      showToast('error', 'Could not disconnect', 'The account is still linked. Try again.');
     }
   };
+
+  /*
+
+   * Feedback through the toast, not `Alert.alert`.
+
+   *
+
+   * React Native Web has no implementation of that call, so on web tapping Sync
+
+   * produced nothing at all — no confirmation, and a failure that fell silently
+
+   * on the floor. These three are notices rather than questions, which is what
+
+   * the toast is for.
+
+   */
 
   const handleSync = async (accountId: string) => {
     try {
       await api.request(`/social-accounts/${accountId}/sync`, { method: 'POST' });
-      Alert.alert('Sync scheduled', 'Your audience data will update shortly.');
+      showToast('success', 'Sync scheduled', 'Your audience figures update shortly.');
       setTimeout(fetchAccounts, 3000);
     } catch {
-      Alert.alert('Error', 'Could not schedule sync. Please try again.');
+      showToast('error', 'Could not schedule sync', 'Nothing was requested. Try again.');
     }
   };
 

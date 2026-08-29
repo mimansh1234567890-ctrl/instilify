@@ -44,13 +44,14 @@ describe('platform-specific dialogs', () => {
   });
 
   /**
-   * The two below are live defects in files held uncommitted by another agent,
-   * written into the assertion rather than an ignore list so neither can be
-   * forgotten: a third screen reaching for one of these fails this test, and so
-   * does cleaning one of these two without shortening the list. The target is
-   * an empty array.
+   * The list is empty, which is where it was always headed.
+   *
+   * It held `campaign-detail` and `connect-socials` while both sat uncommitted
+   * in another agent's working tree — written into the assertion rather than an
+   * ignore list precisely so that cleaning them would fail this test and force
+   * the list down. That is what happened.
    */
-  it('is reached for on exactly the two screens already known to', () => {
+  it('is not reached for anywhere', () => {
     const found: string[] = [];
     for (const file of files) {
       code(fs.readFileSync(file, 'utf8'))
@@ -60,6 +61,6 @@ describe('platform-specific dialogs', () => {
           if (!found.includes(file)) found.push(file);
         });
     }
-    expect(found.sort()).toEqual(['app/campaign-detail.tsx', 'app/connect-socials.tsx']);
+    expect(found.sort()).toEqual([]);
   });
 });

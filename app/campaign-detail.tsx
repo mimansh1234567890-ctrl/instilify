@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Dimensions, ScrollView, Share, StyleSheet, Text, View, Modal } from 'react-native';
+import { ActivityIndicator, Dimensions, ScrollView, Share, StyleSheet, Text, View, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import { money, moneyShort, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { ReasonPrompt } from '@/components/ReasonPrompt';
 import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
@@ -42,6 +43,14 @@ export default function CampaignDetailScreen() {
   >(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
   const [showActions, setShowActions] = useState(false);
+  /*
+   * Which application is being declined, if any.
+   *
+   * Declining is irreversible for the creator and was reachable in one tap on
+   * two of the three platforms this ships to, so it needs somewhere to hold the
+   * question while it is asked.
+   */
+  const [declining, setDeclining] = useState<any>(null);
 
   /**
    * Asks the server whether the payment landed.
@@ -870,25 +879,16 @@ export default function CampaignDetailScreen() {
                       {/* Declining used to be silent and final. The creator
                           heard nothing, learned nothing, and applied to the
                           next thing exactly as badly. A reason is optional —
-                          the point is that it is offered. */}
+                          the point is that it is offered.
+
+                          It was then offered through `Alert.prompt`, which
+                          exists on iOS alone. The ternary fell through on
+                          Android and web to `decide(app, 'REJECTED')`, so on
+                          two of the three platforms one tap permanently
+                          rejected somebody with no dialog, no reason and no
+                          undo. `ReasonPrompt` has no such hole. */}
                       <PressableScale
-                        onPress={() =>
-                          Alert.prompt
-                            ? Alert.prompt(
-                                'Decline this application',
-                                'Tell them why, if you can. It goes to them as you write it.',
-                                [
-                                  { text: 'Cancel', style: 'cancel' },
-                                  {
-                                    text: 'Decline',
-                                    style: 'destructive',
-                                    onPress: (reason?: string) => decide(app, 'REJECTED', reason),
-                                  },
-                                ],
-                                'plain-text',
-                              )
-                            : decide(app, 'REJECTED')
-                        }
+                        onPress={() => setDeclining(app)}
                         disabled={busy}
                         style={[s.decideBtn, s.rejectBtn]}>
                         <Text style={[s.decideText, { color: palette.textDim }]}>Decline</Text>
@@ -959,6 +959,38 @@ export default function CampaignDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {/*
+        * The question that has to be answered before a creator is turned down.
+        *
+        * Rendered here rather than inside the list so it survives the rows
+        * re-rendering, and so the keyboard has somewhere stable to sit.
+        *
+        * `minLength={0}` because the copy already says a reason is optional —
+        * what was missing was the confirmation, not the text. Sending an empty
+        * string would look like a reason to `updateApplication`, so it goes as
+        * undefined.
+        */}
+      <ReasonPrompt
+        visible={declining !== null}
+        submitting={declining !== null && decidingId === declining.id}
+        destructive
+        title="Decline this application"
+        description={
+          declining?.creator?.name
+            ? `${declining.creator.name} will be told. Tell them why, if you can — it goes to them as you write it.`
+            : 'They will be told. Tell them why, if you can — it goes to them as you write it.'
+        }
+        placeholder="Why this one is not a fit"
+        confirmLabel="Decline"
+        minLength={0}
+        onCancel={() => setDeclining(null)}
+        onSubmit={(reason) => {
+          const app = declining;
+          setDeclining(null);
+          if (app) decide(app, 'REJECTED', reason || undefined);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -970,12 +1002,12 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
   backBtn: {
-    width: 36, height: 36, borderRadius: radius.md,
+    width: 44, height: 44, borderRadius: radius.md,
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
   moreBtn: {
-    width: 36, height: 36, borderRadius: radius.md,
+    width: 44, height: 44, borderRadius: radius.md,
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   heroCard: { marginHorizontal: spacing.lg, borderRadius: radius.xl, overflow: 'hidden', marginBottom: spacing.lg },
@@ -1014,7 +1046,8 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: 3,
     borderWidth: 1, borderColor: palette.border,
   },
-  tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: radius.md },
+  /* 36pt tall before; measured on the rendered page. */
+  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: radius.md },
   tabActive: { backgroundColor: alpha(palette.primary, 0.15) },
   tabText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   tabTextActive: { color: palette.primary },
@@ -1083,7 +1116,7 @@ const s = StyleSheet.create({
   creatorCard: { marginBottom: spacing.sm },
   decideRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   decideBtn: {
-    flex: 1, paddingVertical: 10, borderRadius: radius.md,
+    flex: 1, minHeight: 44, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1,
   },
   saveBtn: { position: 'absolute', top: 12, right: 12, zIndex: 2, padding: spacing.xs },
