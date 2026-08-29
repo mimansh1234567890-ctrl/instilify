@@ -10,88 +10,174 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 
+/**
+ * What is on the calendar, and putting something new on it.
+ *
+ * This screen used to be a mock wearing one real API call. The week strip was
+ * six hardcoded dates in August; the row read `item.time`, `item.platform`,
+ * `item.type`, `item.status` and `item.brand`; and `handleSave` pushed the form
+ * into local state, closed the modal and announced "Post added to calendar"
+ * without sending anything anywhere.
+ *
+ * `GET /content/schedule` returns `CalendarEvent` rows, which carry `startTime`
+ * and `title` and none of those other five. So the screen worked only for the
+ * items it had invented itself and threw on the real ones:
+ *
+ *   TypeError: Cannot read properties of undefined (reading 'split')
+ *
+ * and the router then sent the user back to the home tab. `item: any` is why
+ * typecheck never saw it.
+ *
+ * It now reads and writes the real calendar. `POST /calendar` and the client
+ * method for it both already existed.
+ */
+type CalendarEvent = {
+  id: string;
+  title: string;
+  description?: string | null;
+  startTime: string;
+  campaignId?: string | null;
+};
+
+/**
+ * Which day a moment falls on, where the reader is standing.
+ *
+ * Not `toISOString().slice(0, 10)`. That answers in UTC, and in IST local
+ * midnight is 18:30 the previous day — so a strip built that way labels
+ * tomorrow with today's key, and an event at 14:30Z lands on a day the strip
+ * has no button for. It renders as an empty calendar with the row sitting one
+ * square away.
+ */
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** The seven days from today, which is what a week strip should be. */
+function weekFromToday(): { key: string; date: string; day: string; full: Date }[] {
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    d.setHours(0, 0, 0, 0);
+    out.push({
+      key: dayKey(d),
+      date: String(d.getDate()),
+      day: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+      full: d,
+    });
+  }
+  return out;
+}
+
 function ContentSchedulerScreenContent() {
   const router = useRouter();
-  const [schedule, setSchedule] = useState<any[]>([]);
-  const [days, setDays] = useState<any[]>([
-    { date: '10', day: 'Mon', active: false },
-    { date: '11', day: 'Tue', active: false },
-    { date: '12', day: 'Wed', active: true },
-    { date: '13', day: 'Thu', active: false },
-    { date: '14', day: 'Fri', active: false },
-    { date: '15', day: 'Sat', active: false },
-    { date: '16', day: 'Sun', active: false },
-  ]);
+  const [schedule, setSchedule] = useState<CalendarEvent[]>([]);
+  const week = React.useMemo(weekFromToday, []);
+  const [activeKey, setActiveKey] = useState(week[0].key);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   // Scheduling Form State
   const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState({ title: '', platform: 'instagram', type: 'Reel', time: '10:00 AM', brand: '' });
+  const [form, setForm] = useState({ title: '', platform: 'instagram', type: 'Reel', time: '10:00', brand: '' });
 
-  const activeDate = days.find(d => d.active)?.date || '12';
-  const activeDayName = days.find(d => d.active)?.day || 'Wed';
+  const active = week.find((d) => d.key === activeKey) ?? week[0];
+  const activeDate = active.date;
+  const activeDayName = active.day;
 
-  const handleSave = () => {
-    if (!form.title) return showToast('error', 'Error', 'Title required');
-    const newItem = {
-      ...form,
-      status: 'scheduled',
-      dateStr: activeDate // bind it to the currently active date in the strip
-    };
-    setSchedule([newItem, ...schedule]);
-    setShowModal(false);
-    setForm({ title: '', platform: 'instagram', type: 'Reel', time: '10:00 AM', brand: '' });
-    showToast('success', 'Scheduled', 'Post added to calendar');
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      const start = week[0].full.toISOString();
+      const end = new Date(week[6].full.getTime() + 86_400_000).toISOString();
+      const res: any = await api.getCalendarEvents(start, end);
+      setSchedule(res.events ?? res.scheduled ?? (Array.isArray(res) ? res : []));
+    } catch (e: any) {
+      Toast.show({ type: 'error', text1: 'Failed to load schedule', text2: e.message });
+    } finally {
+      setLoading(false);
+    }
+  }, [week]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const filteredSchedule = schedule.filter((ev) => dayKey(new Date(ev.startTime)) === activeKey);
+
+  /**
+   * Saves, rather than announcing that it saved.
+   *
+   * Platform, type and brand have nowhere of their own to live on a
+   * `CalendarEvent`, so they go into the description instead of being thrown
+   * away — the person typed them, and `description` is what the model has for
+   * free text.
+   */
+  const handleSave = async () => {
+    if (!form.title.trim()) {
+      showToast('error', 'A title is needed', 'Name the post so you recognise it later.');
+      return;
+    }
+    const [hh, mm] = (form.time || '10:00').split(':');
+    const when = new Date(active.full);
+    when.setHours(Number(hh) || 10, Number(mm) || 0, 0, 0);
+
+    setSaving(true);
+    try {
+      const notes = [form.type, form.platform, form.brand && `for ${form.brand}`]
+        .filter(Boolean)
+        .join(' · ');
+      await api.createCalendarEvent({
+        title: form.title.trim(),
+        startTime: when.toISOString(),
+        description: notes,
+      });
+      setShowModal(false);
+      setForm({ title: '', platform: 'instagram', type: 'Reel', time: '10:00', brand: '' });
+      showToast('success', 'Scheduled', `Added to ${activeDayName} ${activeDate}.`);
+      await load();
+    } catch (e: any) {
+      showToast('error', 'Could not schedule', e.message ?? 'Try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const selectDay = (index: number) => {
-    setDays(days.map((d, i) => ({ ...d, active: i === index })));
+    setActiveKey(week[index].key);
   };
-
-  const filteredSchedule = schedule.filter(s => s.dateStr === activeDate || (!s.dateStr && activeDate === '12'));
-
-  useFocusEffect(
-    useCallback(() => {
-      const load = async () => {
-        try {
-          setLoading(true);
-          const res = await api.getContentSchedule();
-          if (schedule.length === 0) {
-            setSchedule(res.scheduled ?? res.schedule ?? []);
-          }
-          if (res.days) {
-            setDays(res.days);
-          }
-        } catch (e: any) {
-          Toast.show({ type: 'error', text1: 'Failed to load schedule', text2: e.message });
-        } finally {
-          setLoading(false);
-        }
-      };
-      load();
-    }, [])
-  );
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Scheduler</Text>
-        <PressableScale onPress={() => setShowModal(true)} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></PressableScale>
+        {/* Icon-only, so it needs a name for anyone who cannot see the glyph. */}
+        <PressableScale onPress={() => setShowModal(true)} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Schedule a post"><Ionicons name="add" size={22} color={palette.text} /></PressableScale>
       </View>
 
       {/* Calendar Strip */}
       <View style={s.calendarStrip}>
-        {days.map((d, i) => (
-          <PressableScale onPress={() => selectDay(i)} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
-            <Text style={[s.dayName, d.active && s.dayTextActive]}>{d.day}</Text>
-            <Text style={[s.dayDate, d.active && s.dayTextActive]}>{d.date}</Text>
-          </PressableScale>
-        ))}
+        {week.map((d, k) => {
+          const on = d.key === activeKey;
+          return (
+            <PressableScale
+              onPress={() => selectDay(k)}
+              key={d.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={d.full.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+              style={[s.dayBox, on && s.dayBoxActive]}>
+              <Text style={[s.dayName, on && s.dayTextActive]}>{d.day}</Text>
+              <Text style={[s.dayDate, on && s.dayTextActive]}>{d.date}</Text>
+            </PressableScale>
+          );
+        })}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <Text style={s.dateHeading}>{activeDayName}, August {activeDate}</Text>
+        {/* The month was a hardcoded string; the strip is real dates now. */}
+        <Text style={s.dateHeading}>
+          {active.full.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+        </Text>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
         {!loading && filteredSchedule.length === 0 && (
@@ -101,31 +187,31 @@ function ContentSchedulerScreenContent() {
             <Text style={s.notConnectedText}>Tap the + button to schedule a post for this day.</Text>
           </View>
         )}
-          {filteredSchedule.map((item: any, i: number) => (
-            <View key={i} style={s.scheduleCard}>
-              <View style={s.timeCol}>
-                <Text style={s.timeText}>{item.time.split(' ')[0]}</Text>
-                <Text style={s.amPm}>{item.time.split(' ')[1]}</Text>
-              </View>
-              <View style={s.cardDivider} />
-              <View style={s.contentCol}>
-                <View style={s.contentHeader}>
-                  <Ionicons name={`logo-${item.platform}` as any} size={14} color={palette.text} />
-                  <Text style={s.contentType}>{item.type.toUpperCase()}</Text>
-                  <View style={[s.statusBadge, { backgroundColor: item.status === 'scheduled' ? alpha(palette.mint, 0.1) : alpha(palette.amber, 0.1) }]}>
-                    <Text style={[s.statusText, { color: item.status === 'scheduled' ? palette.mint : palette.amber }]}>{item.status}</Text>
-                  </View>
+          {filteredSchedule.map((item) => {
+            const at = new Date(item.startTime);
+            return (
+              <View key={item.id} style={s.scheduleCard}>
+                <View style={s.timeCol}>
+                  {/* From `startTime`, which is what the row actually carries. The
+                      five fields this read before — time, platform, type, status,
+                      brand — exist on no CalendarEvent, which is why it threw. */}
+                  <Text style={s.timeText}>
+                    {at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: false })}
+                  </Text>
                 </View>
-                <Text style={s.contentTitle}>{item.title}</Text>
-                {!!item.brand && (
-                  <View style={s.brandTag}>
-                    <Ionicons name="briefcase-outline" size={10} color={palette.textDim} />
-                    <Text style={s.brandText}>{item.brand}</Text>
-                  </View>
-                )}
+                <View style={s.cardDivider} />
+                <View style={s.contentCol}>
+                  <Text style={s.contentTitle}>{item.title}</Text>
+                  {!!item.description && (
+                    <View style={s.brandTag}>
+                      <Ionicons name="pricetag-outline" size={10} color={palette.textDim} />
+                      <Text style={s.brandText}>{item.description}</Text>
+                    </View>
+                  )}
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -164,7 +250,7 @@ function ContentSchedulerScreenContent() {
             </View>
             <View style={s.modalFooter}>
               <PressableScale style={s.saveBtn} onPress={handleSave}>
-                <Text style={s.saveBtnText}>Schedule for Aug {activeDate}</Text>
+                <Text style={s.saveBtnText}>{saving ? 'Scheduling…' : `Schedule for ${activeDayName} ${activeDate}`}</Text>
               </PressableScale>
             </View>
           </View>
@@ -181,10 +267,12 @@ const s = StyleSheet.create({
 
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   calendarStrip: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
-  dayBox: { alignItems: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.lg },
+  dayBox: { minWidth: 44,
+    /* A single-digit date makes the box narrower than the two-digit ones;
+       measured at 37 wide for the 4th. */ alignItems: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.lg },
   dayBoxActive: { backgroundColor: palette.primary },
   dayName: { fontSize: 11, color: palette.textDim, marginBottom: spacing.xs },
   dayDate: { fontSize: 16, fontWeight: '700', color: palette.text },
@@ -211,7 +299,7 @@ const s = StyleSheet.create({
   inputLabel: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase' },
   input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, borderWidth: 1, borderColor: palette.border },
   modalFooter: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
-  saveBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  saveBtn: { minHeight: 44, justifyContent: 'center', backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
   saveBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
   filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
