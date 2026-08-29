@@ -121,6 +121,14 @@ async function clean() {
      no file until one was attached to a deliverable, and then this line's
      absence stopped the whole teardown at `File_userId_fkey`. */
   await prisma.file.deleteMany({ where: { userId: { in: ids } } });
+  /* Referrals next, found by the message this function now prints: a code is
+     minted the first time the demo creator opens the referral screen, so it
+     only exists once somebody has actually used the demo. Both sides of a
+     referral point at a user, so the join goes before the codes. */
+  await prisma.referral.deleteMany({
+    where: { OR: [{ referrerId: { in: ids } }, { referredId: { in: ids } }] },
+  });
+  await prisma.referralCode.deleteMany({ where: { userId: { in: ids } } });
 
   /*
    * The demo accounts' ledger accounts, and every posting that touched them.
@@ -255,13 +263,40 @@ async function main() {
     },
   });
 
-  await prisma.campaignApplication.create({
+  const application = await prisma.campaignApplication.create({
     data: {
       campaignId: campaign.id,
       creatorId: creator.id,
       pitch: 'I shoot fitness content in Mumbai and can deliver two reels in a week.',
       proposedRate: DEAL_VALUE,
       status: 'ACCEPTED',
+      agreedAmount: DEAL_VALUE,
+    },
+  });
+
+  /*
+   * The offer the brand made, and the creator accepted.
+   *
+   * The application was written straight to ACCEPTED with no `Offer` behind
+   * it, so the demo had a deal that never had a price proposed — and
+   * `/proposals`, which reads real offers, came back empty. The screen falls
+   * back to three invented deals when the list is empty, so the missing row
+   * here was what put Nike and GymShark in front of anyone opening the demo.
+   *
+   * Accepted rather than pending, to match the application it belongs to. A
+   * demo that contradicts itself is worse than a thin one.
+   */
+  await prisma.offer.create({
+    data: {
+      applicationId: application.id,
+      proposedById: brand.id,
+      amount: DEAL_VALUE,
+      deliverables: 'Two reels, delivered within a week of the brief.',
+      message: 'Happy to go ahead at this price.',
+      usageRights: 'Organic use on the brand’s own channels for six months.',
+      revisionLimit: 2,
+      status: 'ACCEPTED',
+      respondedAt: new Date(),
     },
   });
 
