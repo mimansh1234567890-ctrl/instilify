@@ -25,21 +25,33 @@ function TagsSegmentsScreenContent() {
   const [newSegDesc, setNewSegDesc] = useState('');
   const [selectedSegment, setSelectedSegment] = useState<any>(null);
 
+  /*
+   * The CRM exposes contacts, deals, activities, follow-ups, templates and a
+   * read-only GET /crm/tags. There is no route that creates one, so this
+   * pushes a `tag_` + Date.now() row into local state and the old toast
+   * said "added successfully". It was gone on the next load.
+   */
   const handleCreateTag = () => {
     if (!newTagName) return;
     setTags(prev => [...prev, { id: 'tag_' + Date.now(), name: newTagName, count: 0, color: palette.amber }]);
     setShowTagModal(false);
     setNewTagName('');
-    showToast('success', 'Tag Created', 'New tag added successfully.');
+    showToast('info', 'Tag added here', 'The CRM has no route to store tags yet, so this one lasts for this visit.');
   };
 
+  /*
+   * The CRM exposes contacts, deals, activities, follow-ups, templates and a
+   * read-only GET /crm/tags. There is no route that creates one, so this
+   * pushes a `segment_` + Date.now() row into local state and the old toast
+   * said "added successfully". It was gone on the next load.
+   */
   const handleCreateSegment = () => {
     if (!newSegName) return;
     setSegments(prev => [...prev, { id: 'seg_' + Date.now(), name: newSegName, desc: newSegDesc || 'Custom segment', contactCount: 0, lastUsed: 'Just now' }]);
     setShowSegModal(false);
     setNewSegName('');
     setNewSegDesc('');
-    showToast('success', 'Segment Created', 'New segment added successfully.');
+    showToast('info', 'Segment added here', 'The CRM has no route to store segments yet, so this one lasts for this visit.');
   };
 
   useFocusEffect(

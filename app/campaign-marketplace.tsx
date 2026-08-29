@@ -63,15 +63,27 @@ export default function CampaignMarketplace() {
   const [showFilters, setShowFilters] = useState(false);
   const [savedBriefs, setSavedBriefs] = useState<Set<string>>(new Set());
 
+  /*
+   * Bookmarking a brief keeps it for this visit and nothing longer.
+   *
+   * It used to say "Campaign saved for later", which is not what happens:
+   * there is no SavedCampaign model, `GET /saved` is a controller that
+   * returns a hardcoded empty array, and app/saved.tsx reads `res.items`
+   * from a response whose only key is `saved`. Nothing in that chain could
+   * store a campaign, so the toast promised a shelf that does not exist.
+   *
+   * Whether saved campaigns should persist is a product decision with a
+   * schema migration behind it; until it is taken, this says what it does.
+   */
   const toggleSave = (id: string) => {
-    setSavedBriefs(prev => {
+    setSavedBriefs((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
         next.delete(id);
-        showToast('info', 'Removed', 'Campaign removed from saved');
+        showToast('info', 'Bookmark removed', 'It is back in the full list.');
       } else {
         next.add(id);
-        showToast('success', 'Saved', 'Campaign saved for later');
+        showToast('info', 'Bookmarked for this visit', 'Bookmarks are not kept after you leave.');
       }
       return next;
     });
