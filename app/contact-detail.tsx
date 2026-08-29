@@ -84,7 +84,48 @@ function ContactDetailScreenContent() {
   const statusColors: Record<string, string> = { active: palette.mint, won: palette.mint, lost: palette.danger, prospect: palette.amber };
 
   if (loading) return <SafeAreaView style={s.container}><View style={s.header}><PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale></View></SafeAreaView>;
-  if (!contact && id !== 'new') return null;
+  /**
+   * Something to read, instead of nothing at all.
+   *
+   * This was `return null`, so both the case where no contact was named and
+   * the case where one was named and could not be loaded rendered a blank
+   * screen — no header, no message, no way back. A deleted contact, a link
+   * from someone else's account, or simply opening the route directly all
+   * produced an empty page. Every other detail screen in the app says what
+   * happened and offers a way out; this one is now one of them.
+   *
+   * The two cases are told apart because the answers differ: nothing was
+   * named, versus it was named and is not there any more.
+   */
+  if (!contact && id !== 'new') {
+    return (
+      <SafeAreaView style={s.container}>
+        <View style={s.header}>
+          <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Back">
+            <Ionicons name="arrow-back" size={22} color={palette.text} />
+          </PressableScale>
+          <Text style={s.headerTitle}>Contact</Text>
+          {/* The header is space-between and normally holds three things; with
+              two the title lands hard against the right edge. */}
+          <View style={s.backBtn} />
+        </View>
+        <View style={s.notFound}>
+          <Ionicons name="person-outline" size={34} color={palette.textGhost} />
+          <Text style={s.notFoundTitle}>
+            {id ? 'This contact is no longer available' : 'No contact was named'}
+          </Text>
+          <Text style={s.notFoundText}>
+            {id
+              ? 'It may have been deleted, or it belongs to another account.'
+              : 'Open a contact from your CRM list to see it here.'}
+          </Text>
+          <PressableScale onPress={() => router.back()} style={s.notFoundBtn}>
+            <Text style={s.notFoundBtnText}>Go back</Text>
+          </PressableScale>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -279,6 +320,16 @@ function ContactDetailScreenContent() {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  notFound: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.sm },
+  notFoundTitle: { fontSize: 17, fontWeight: '700', color: palette.text, textAlign: 'center' },
+  notFoundText: { fontSize: 14, lineHeight: 20, color: palette.textDim, textAlign: 'center' },
+  // 44pt, like every other way out of a dead end.
+  notFoundBtn: {
+    marginTop: spacing.md, minHeight: 44, paddingHorizontal: spacing.lg,
+    justifyContent: 'center', borderRadius: radius.md,
+    backgroundColor: alpha(palette.textFaint, 0.1),
+  },
+  notFoundBtnText: { fontSize: 15, fontWeight: '600', color: palette.text },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   profileCard: { alignItems: 'center', paddingVertical: spacing.xl, marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.xl, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
