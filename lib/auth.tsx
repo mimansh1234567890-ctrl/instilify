@@ -32,6 +32,14 @@ export type User = {
     platforms: string[];
     location: string;
     trustScore: number;
+    /**
+     * When the creator last saved their audience figures, or null if never.
+     *
+     * The only thing on this payload that separates "said zero" from "never
+     * said". Without it the profile rendered `?? 0` and showed an untouched
+     * account "0 REACH" in the same figure face as a measurement.
+     */
+    followersUpdatedAt?: string | null;
   } | null;
   brandProfile?: {
     companyName: string;
