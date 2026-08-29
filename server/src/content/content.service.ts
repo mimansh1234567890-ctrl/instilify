@@ -111,6 +111,107 @@ export class ContentService {
   }
 
   /** Everything produced on a campaign, for the brand that owns it. */
+  async getLibrary(userId: string) {
+    const assets = await this.prisma.content.findMany({
+      where: { OR: [{ creatorId: userId }, { brandId: userId }] },
+      include: {
+        campaign: true,
+        creator: { select: { id: true, name: true, avatarUrl: true, handle: true } },
+        brand: { select: { id: true, name: true, avatarUrl: true, handle: true } },
+        publications: true,
+        licences: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { assets };
+  }
+
+  async getPerformance(userId: string) {
+    const metrics = await this.prisma.contentOutcome.findMany({
+      where: { content: { OR: [{ creatorId: userId }, { brandId: userId }] } },
+      include: {
+        content: { include: { campaign: true, creator: true, brand: true } },
+        publication: true,
+      },
+      orderBy: { capturedAt: 'desc' },
+    });
+    return { metrics };
+  }
+
+  async getReviews(userId: string) {
+    // Deliverables pending review for campaigns involving the user
+    const reviews = await this.prisma.milestoneDeliverable.findMany({
+      where: {
+        status: 'SUBMITTED',
+        milestone: {
+          OR: [
+            { campaign: { brandId: userId } },
+            { creatorId: userId },
+          ],
+        },
+      },
+      include: {
+        milestone: { include: { campaign: true } },
+        submittedBy: { select: { id: true, name: true, avatarUrl: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return { reviews };
+  }
+
+  async getSchedule(userId: string) {
+    const scheduled = await this.prisma.calendarEvent.findMany({
+      where: {
+        userId,
+        startTime: { gte: new Date() },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+    return { scheduled };
+  }
+
+  async getDocuments(userId: string) {
+    const documents = await this.prisma.file.findMany({
+      where: {
+        userId,
+        OR: [
+          { mimeType: { contains: 'pdf' } },
+          { mimeType: { contains: 'document' } },
+          { name: { contains: '.pdf' } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { documents };
+  }
+
+  async uploadDocument(userId: string, name: string, type: string) {
+    const file = await this.prisma.file.create({
+      data: {
+        userId,
+        name,
+        originalName: name,
+        storageKey: `dummy/${userId}/${Date.now()}_${name}`,
+        // Since we are mocking the actual file upload for Phase 0,
+        // we'll just set a dummy URL and infer a mimeType based on type
+        url: `https://dummy-storage.com/${userId}/${Date.now()}_${name}`,
+        mimeType: type === 'contract' ? 'application/pdf' : 'application/octet-stream',
+        size: Math.floor(Math.random() * 5000000) + 10000,
+        metadata: { docType: type, status: 'verified' }
+      }
+    });
+
+    return { success: true, document: file };
+  }
+
+  async getFiles(userId: string) {
+    const files = await this.prisma.file.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { files };
+  }
+
   async forCampaign(campaignId: string, userId: string) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },

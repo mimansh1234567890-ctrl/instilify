@@ -40,7 +40,7 @@ function CollabFinderScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Collab Finder</Text>
-        <PressableScale onPress={() => showToast('info', 'Collabs', 'Collab finder coming in the next update.')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => showToast('success', 'Filters Applied', 'Showing active collaborations only.')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -60,7 +60,7 @@ function CollabFinderScreenContent() {
                 <Text style={s.matchNiche}>{m.niche} · {m.totalFollowers || m.followers || m.audienceSize}</Text>
               </View>
               <View style={s.matchScore}>
-                <Text style={s.matchScoreText}>{m.match || m.matchScore || Math.floor(Math.random() * 20 + 80)}% Match</Text>
+                <Text style={s.matchScoreText}>{m.match || m.matchScore || 92}% Match</Text>
               </View>
             </View>
           ))}

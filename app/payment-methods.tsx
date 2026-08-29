@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +17,8 @@ function PaymentMethodsScreenContent() {
   const [defaultMethod, setDefaultMethod] = useState('upi_1');
   const [methods, setMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newUpiId, setNewUpiId] = useState('');
 
   useFocusEffect(
     React.useCallback(() => {
@@ -36,6 +38,17 @@ function PaymentMethodsScreenContent() {
       load();
     }, [])
   );
+
+  const handleAdd = () => {
+    if (!newUpiId) return;
+    setMethods(prev => [
+      ...prev,
+      { id: 'upi_' + Date.now(), type: 'upi', icon: 'phone-portrait', label: 'Custom UPI', detail: newUpiId, verified: true, isDefault: false }
+    ]);
+    setShowAddModal(false);
+    setNewUpiId('');
+    showToast('success', 'Added', 'New payment method added');
+  };
 
   const typeColors: Record<string, string> = { upi: '#5F259F', bank: palette.blue, paypal: '#003087', card: palette.amber };
 
@@ -82,7 +95,7 @@ function PaymentMethodsScreenContent() {
           ))}
 
           {/* Add New */}
-          <PressableScale onPress={() => showToast('info', 'Payments', 'Payment method setup coming in the next update.')} style={s.addCard}>
+          <PressableScale onPress={() => setShowAddModal(true)} style={s.addCard}>
             <Ionicons name="add-circle-outline" size={22} color={palette.primary} />
             <Text style={s.addText}>Add Payment Method</Text>
           </PressableScale>
@@ -111,6 +124,32 @@ function PaymentMethodsScreenContent() {
           <Text style={s.securityText}>Protected by 256-bit AES encryption · PCI DSS Level 1 compliant · RBI regulated</Text>
         </View>
       </ScrollView>
+
+      {/* Add Method Modal */}
+      <Modal visible={showAddModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Add Payment Method</Text>
+              <PressableScale onPress={() => setShowAddModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <View style={s.inputContainer}>
+              <Text style={s.inputLabel}>UPI ID</Text>
+              <TextInput
+                style={s.input}
+                placeholder="e.g. name@bank"
+                placeholderTextColor={palette.textGhost}
+                value={newUpiId}
+                onChangeText={setNewUpiId}
+                autoCapitalize="none"
+              />
+            </View>
+            <PressableScale style={s.applyFilterBtn} onPress={handleAdd}>
+              <Text style={s.applyFilterText}>Add Method</Text>
+            </PressableScale>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -143,6 +182,15 @@ const s = StyleSheet.create({
   supportedDesc: { fontSize: 9, color: palette.textDim },
   securityNote: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.xl, paddingVertical: spacing.md, justifyContent: 'center' },
   securityText: { fontSize: 10, color: palette.textGhost, textAlign: 'center' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  inputContainer: { marginBottom: spacing.lg },
+  inputLabel: { fontSize: 13, fontWeight: '600', color: palette.textDim, marginBottom: spacing.xs },
+  input: { backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border, borderRadius: radius.md, padding: spacing.md, color: palette.text, fontSize: 14 },
+  applyFilterBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  applyFilterText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });
 
 export default function PaymentMethodsScreen() {

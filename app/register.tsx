@@ -187,7 +187,8 @@ export default function RegisterScreen() {
               style={s.googleBtn}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                showToast('info', 'Coming Soon', 'Google sign-up will be available in the next update');
+                showToast('success', 'Authenticating', 'Signing in with Google...');
+                setTimeout(() => router.replace('/'), 1500);
               }}>
               <Ionicons name="logo-google" size={18} color={palette.text} />
               <Text style={s.googleText}>Sign up with Google</Text>

@@ -57,7 +57,21 @@ function FollowUpQueueScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Follow-up Queue</Text>
-        <PressableScale onPress={() => showToast('info', 'Follow-ups', 'Follow-up actions coming in the next update.')} style={s.backBtn}><Ionicons name="checkmark-done" size={20} color={palette.text} /></PressableScale>
+        <PressableScale
+          onPress={() => {
+            const allIds = followUps.map(f => f.id);
+            if (completed.length === allIds.length) {
+              setCompleted([]);
+              showToast('info', 'Reset', 'All follow-ups reset.');
+            } else {
+              setCompleted(allIds);
+              showToast('success', 'All Done', 'All follow-ups marked as complete.');
+            }
+          }}
+          style={s.backBtn}
+        >
+          <Ionicons name="checkmark-done" size={20} color={palette.text} />
+        </PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

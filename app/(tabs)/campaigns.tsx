@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, View, Modal } from 'react-native';
 import { showToast } from '@/components/Toast';
 
 import { type CampaignStatus } from '@/constants/mockData';
@@ -29,6 +29,9 @@ export default function CampaignsScreen() {
   const { canRunCampaigns } = useRole();
   const [active, setActive] = useState<string>('All');
   const [query, setQuery] = useState('');
+  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [budgetFilter, setBudgetFilter] = useState('');
+  const [tierFilter, setTierFilter] = useState('');
 
   // Both the chips and the search box were previously decorative — the list
   // always rendered the full array regardless of what was selected or typed.
@@ -98,17 +101,7 @@ export default function CampaignsScreen() {
             style={s.filterBtn}
             accessibilityRole="button"
             accessibilityLabel="Advanced filters"
-            onPress={() =>
-              router.push({
-                pathname: '/modal',
-                params: {
-                  title: 'Advanced filters',
-                  message: 'Filtering by budget range, deadline and creator tier is coming next. Status chips and search work today.',
-                  icon: 'options',
-                  accent: palette.primary,
-                },
-              })
-            }>
+            onPress={() => setShowFilterModal(true)}>
             <Ionicons name="options" size={18} color={palette.primary} />
           </PressableScale>
         )}
@@ -200,6 +193,60 @@ export default function CampaignsScreen() {
           );
         }}
       />
+
+      {/* Advanced Filter Modal */}
+      <Modal visible={showFilterModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Advanced Filters</Text>
+              <PressableScale onPress={() => setShowFilterModal(false)}>
+                <Ionicons name="close" size={24} color={palette.text} />
+              </PressableScale>
+            </View>
+
+            <View style={{ gap: spacing.lg, marginBottom: spacing.xl }}>
+              <View>
+                <Text style={s.filterSectionTitle}>Budget Range</Text>
+                <View style={s.filterRow}>
+                  {['Under $1k', '$1k - $5k', '$5k+'].map(f => (
+                    <PressableScale key={f} onPress={() => setBudgetFilter(budgetFilter === f ? '' : f)} style={[s.filterChip, budgetFilter === f && s.filterChipActive]}>
+                      <Text style={[s.filterChipText, budgetFilter === f && s.filterChipTextActive]}>{f}</Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              </View>
+
+              <View>
+                <Text style={s.filterSectionTitle}>Creator Tier</Text>
+                <View style={s.filterRow}>
+                  {['Nano', 'Micro', 'Macro', 'Mega'].map(f => (
+                    <PressableScale key={f} onPress={() => setTierFilter(tierFilter === f ? '' : f)} style={[s.filterChip, tierFilter === f && s.filterChipActive]}>
+                      <Text style={[s.filterChipText, tierFilter === f && s.filterChipTextActive]}>{f}</Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <PressableScale 
+                style={[s.applyBtn, { flex: 1, backgroundColor: alpha(palette.textDim, 0.1) }]} 
+                onPress={() => { setBudgetFilter(''); setTierFilter(''); }}>
+                <Text style={[s.applyBtnText, { color: palette.textDim }]}>Reset</Text>
+              </PressableScale>
+              <PressableScale 
+                style={[s.applyBtn, { flex: 2 }]} 
+                onPress={() => {
+                  setShowFilterModal(false);
+                  showToast('success', 'Filters Applied', 'Campaigns list updated.');
+                }}>
+                <Text style={s.applyBtnText}>Apply Filters</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -305,4 +352,16 @@ const s = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, paddingBottom: 60, gap: 6 },
   emptyTitle: { color: palette.textMuted, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
   emptySub: { color: palette.textGhost, fontSize: 13, textAlign: 'center' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.xl },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xl },
+  modalTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
+  filterSectionTitle: { fontSize: 14, fontWeight: '600', color: palette.textDim, marginBottom: spacing.sm },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  filterChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  filterChipActive: { backgroundColor: alpha(palette.primary, 0.1), borderColor: palette.primary },
+  filterChipText: { color: palette.text, fontSize: 13, fontWeight: '500' },
+  filterChipTextActive: { color: palette.primary, fontWeight: '600' },
+  applyBtn: { padding: spacing.md, borderRadius: radius.md, alignItems: 'center', backgroundColor: palette.primary },
+  applyBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });

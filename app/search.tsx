@@ -62,6 +62,7 @@ function SearchScreenBody() {
   const inputRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [recentSearches, setRecentSearches] = useState(RECENT);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,6 +93,29 @@ function SearchScreenBody() {
   }, [query, filter]);
 
   const filters = ['all', 'creator', 'campaign', 'brand', 'contract', 'message'];
+
+  const handleResultPress = (item: SearchResult) => {
+    switch (item.type) {
+      case 'campaign':
+        router.push('/campaign-detail');
+        break;
+      case 'contract':
+        router.push('/contract-detail');
+        break;
+      case 'invoice':
+        router.push('/invoice-detail');
+        break;
+      case 'creator':
+      case 'brand':
+        router.push('/profile');
+        break;
+      case 'message':
+        router.push('/chat');
+        break;
+      default:
+        break;
+    }
+  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -160,19 +184,21 @@ function SearchScreenBody() {
             </PressableScale>
 
             {/* Recent */}
-            <View style={s.section}>
-              <View style={s.sectionHeader}>
-                <Text style={s.sectionTitle}>Recent</Text>
-                <PressableScale onPress={() => showToast('info', 'Search', 'Advanced filters coming in the next update.')}><Text style={s.clearText}>Clear</Text></PressableScale>
+            {recentSearches.length > 0 && (
+              <View style={s.section}>
+                <View style={s.sectionHeader}>
+                  <Text style={s.sectionTitle}>Recent</Text>
+                  <PressableScale onPress={() => setRecentSearches([])}><Text style={s.clearText}>Clear</Text></PressableScale>
+                </View>
+                {recentSearches.map((item, i) => (
+                  <PressableScale key={i} style={s.recentRow} onPress={() => setQuery(item)}>
+                    <Ionicons name="time-outline" size={16} color={palette.textGhost} />
+                    <Text style={s.recentText}>{item}</Text>
+                    <Ionicons name="arrow-forward-outline" size={14} color={palette.textGhost} />
+                  </PressableScale>
+                ))}
               </View>
-              {RECENT.map((item, i) => (
-                <PressableScale key={i} style={s.recentRow} onPress={() => setQuery(item)}>
-                  <Ionicons name="time-outline" size={16} color={palette.textGhost} />
-                  <Text style={s.recentText}>{item}</Text>
-                  <Ionicons name="arrow-forward-outline" size={14} color={palette.textGhost} />
-                </PressableScale>
-              ))}
-            </View>
+            )}
 
             {/* Trending */}
             <View style={s.section}>
@@ -194,7 +220,7 @@ function SearchScreenBody() {
           <View style={s.resultsSection}>
             <Text style={s.resultsCount}>{results.length} result{results.length !== 1 ? 's' : ''}</Text>
             {results.map(item => (
-              <PressableScale onPress={() => showToast('info', 'Search', 'Advanced filters coming in the next update.')} key={item.id} style={s.resultCard}>
+              <PressableScale onPress={() => handleResultPress(item)} key={item.id} style={s.resultCard}>
                 <View style={[s.resultIcon, { backgroundColor: alpha(item.color, 0.12) }]}>
                   <Ionicons name={item.icon as any} size={18} color={item.color} />
                 </View>

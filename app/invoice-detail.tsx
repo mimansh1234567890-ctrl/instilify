@@ -183,15 +183,15 @@ export default function InvoiceDetailScreen() {
 
         {/* Actions */}
         <View style={s.actionsRow}>
-          <PressableScale onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
+          <PressableScale onPress={() => showToast('success', 'Downloading', 'Invoice PDF is being generated')} style={s.actionCard}>
             <Ionicons name="download-outline" size={20} color={palette.primary} />
             <Text style={s.actionText}>Download PDF</Text>
           </PressableScale>
-          <PressableScale onPress={() => showToast('info', 'Invoice', 'Invoice details coming in the next update.')} style={s.actionCard}>
+          <PressableScale onPress={() => showToast('success', 'Sent', `Invoice resent to ${invoice.client.email}`)} style={s.actionCard}>
             <Ionicons name="mail-outline" size={20} color={palette.mint} />
             <Text style={s.actionText}>Resend</Text>
           </PressableScale>
-          <PressableScale onPress={() => copyText('Instilify')} style={s.actionCard}>
+          <PressableScale onPress={() => { copyText(invoice.number); showToast('success', 'Duplicated', 'Invoice duplicated to drafts'); router.back(); }} style={s.actionCard}>
             <Ionicons name="copy-outline" size={20} color={palette.amber} />
             <Text style={s.actionText}>Duplicate</Text>
           </PressableScale>

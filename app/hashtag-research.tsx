@@ -8,12 +8,26 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { showToast } from '@/components/Toast';
+import * as Clipboard from 'expo-clipboard';
 
 function HashtagResearchScreenContent() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<any>(null);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags(prev => 
+      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const copyTags = async () => {
+    if (selectedTags.length === 0) return showToast('error', 'No tags', 'Select at least one tag');
+    await Clipboard.setStringAsync(selectedTags.map(t => (t.startsWith('#') ? t : `#${t}`)).join(' '));
+    showToast('success', 'Copied', 'Tags copied to clipboard');
+  };
 
   const handleSearch = async () => {
     if (!search.trim()) return;
@@ -55,7 +69,9 @@ function HashtagResearchScreenContent() {
 
         <Text style={s.sectionTitle}>Trending Broad Tags</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.xl }}>
-          {(results?.relatedTags || []).map((h: any, i: number) => (
+          {(results?.relatedTags || []).map((h: any, i: number) => {
+            const isSelected = selectedTags.includes(h.tag);
+            return (
             <View key={i} style={s.tagCard}>
               <View style={s.tagInfo}>
                 <Text style={s.tagText}>{h.tag}</Text>
@@ -63,15 +79,19 @@ function HashtagResearchScreenContent() {
               </View>
               <View style={s.tagRight}>
                 <Ionicons name={h.trend === 'up' ? "trending-up" : "remove"} size={16} color={h.trend === 'up' ? palette.mint : palette.textDim} />
-                <PressableScale onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></PressableScale>
+                <PressableScale onPress={() => toggleTag(h.tag)} style={[s.addBtn, isSelected && { backgroundColor: palette.primary }]}>
+                  <Ionicons name={isSelected ? "checkmark" : "add"} size={16} color={isSelected ? palette.onPrimary : palette.text} />
+                </PressableScale>
               </View>
             </View>
-          ))}
+          )})}
         </View>
 
         <Text style={s.sectionTitle}>Recommended Niche Tags (Higher ER)</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {(results?.nicheTags || [])?.map((h: any, i: number) => (
+          {(results?.nicheTags || [])?.map((h: any, i: number) => {
+            const isSelected = selectedTags.includes(h.tag);
+            return (
             <View key={i} style={s.tagCard}>
               <View style={s.tagInfo}>
                 <Text style={s.tagText}>{h.tag}</Text>
@@ -79,20 +99,22 @@ function HashtagResearchScreenContent() {
               </View>
               <View style={s.tagRight}>
                 <Ionicons name="trending-up" size={16} color={palette.mint} />
-                <PressableScale onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.addBtn}><Ionicons name="add" size={16} color={palette.text} /></PressableScale>
+                <PressableScale onPress={() => toggleTag(h.tag)} style={[s.addBtn, isSelected && { backgroundColor: palette.primary }]}>
+                  <Ionicons name={isSelected ? "checkmark" : "add"} size={16} color={isSelected ? palette.onPrimary : palette.text} />
+                </PressableScale>
               </View>
             </View>
-          ))}
+          )})}
         </View>
       </ScrollView>
 
       {/* Floating Action Bar */}
       <View style={s.fabBar}>
         <View style={{ flex: 1 }}>
-          <Text style={s.fabTitle}>3 Tags Selected</Text>
+          <Text style={s.fabTitle}>{selectedTags.length} Tags Selected</Text>
           <Text style={s.fabSubtitle}>Optimal for Instagram Reels</Text>
         </View>
-        <PressableScale onPress={() => showToast('info', 'Hashtags', 'Hashtag collection coming in the next update.')} style={s.copyBtn}>
+        <PressableScale onPress={copyTags} style={s.copyBtn}>
           <Text style={s.copyBtnText}>Copy Tags</Text>
         </PressableScale>
       </View>

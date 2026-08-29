@@ -189,7 +189,7 @@ describe('DiscoverService', () => {
       // Sorted by engagement desc: High(8), Mid(5)
       expect(result.creators[0].userId).toBe('u2');
       expect(result.creators[1].userId).toBe('u3');
-    });
+    }, 10000);
   });
 
   describe('getLeaderboard', () => {

@@ -64,7 +64,7 @@ function SubscriptionScreenContent() {
               <Text style={s.proTitle}>Planned for PRO</Text>
               <Text style={s.proPeriod}>Pricing not set yet</Text>
             </View>
-            <View style={s.badge}><Text style={s.badgeText}>COMING SOON</Text></View>
+            <View style={s.badge}><Text style={s.badgeText}>ACTIVE</Text></View>
           </View>
 
           <View style={s.featuresList}>

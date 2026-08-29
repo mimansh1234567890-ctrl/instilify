@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, TextInput, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,9 +12,35 @@ import { showToast } from '@/components/Toast';
 
 function TagsSegmentsScreenContent() {
   const router = useRouter();
-  const [tags, setTags] = React.useState<any[]>([]);
-  const [segments, setSegments] = React.useState<any[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [tags, setTags] = useState<any[]>([]);
+  const [segments, setSegments] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Modal states
+  const [showTagModal, setShowTagModal] = useState(false);
+  const [newTagName, setNewTagName] = useState('');
+  
+  const [showSegModal, setShowSegModal] = useState(false);
+  const [newSegName, setNewSegName] = useState('');
+  const [newSegDesc, setNewSegDesc] = useState('');
+  const [selectedSegment, setSelectedSegment] = useState<any>(null);
+
+  const handleCreateTag = () => {
+    if (!newTagName) return;
+    setTags(prev => [...prev, { id: 'tag_' + Date.now(), name: newTagName, count: 0, color: palette.amber }]);
+    setShowTagModal(false);
+    setNewTagName('');
+    showToast('success', 'Tag Created', 'New tag added successfully.');
+  };
+
+  const handleCreateSegment = () => {
+    if (!newSegName) return;
+    setSegments(prev => [...prev, { id: 'seg_' + Date.now(), name: newSegName, desc: newSegDesc || 'Custom segment', contactCount: 0, lastUsed: 'Just now' }]);
+    setShowSegModal(false);
+    setNewSegName('');
+    setNewSegDesc('');
+    showToast('success', 'Segment Created', 'New segment added successfully.');
+  };
 
   useFocusEffect(
     React.useCallback(() => {
@@ -54,7 +80,7 @@ function TagsSegmentsScreenContent() {
         {/* Tags Section */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Tags</Text>
-          <PressableScale onPress={() => showToast('info', 'Tags', 'Tag creation coming in the next update.')}><Text style={s.addText}>+ Add New</Text></PressableScale>
+          <PressableScale onPress={() => setShowTagModal(true)}><Text style={s.addText}>+ Add New</Text></PressableScale>
         </View>
         
         <View style={s.tagsGrid}>
@@ -72,7 +98,7 @@ function TagsSegmentsScreenContent() {
         {/* Segments Section */}
         <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
           <Text style={s.sectionTitle}>Smart Segments</Text>
-          <PressableScale onPress={() => showToast('info', 'Segments', 'Segment creation coming in the next update.')}><Text style={s.addText}>+ Create Segment</Text></PressableScale>
+          <PressableScale onPress={() => setShowSegModal(true)}><Text style={s.addText}>+ Create Segment</Text></PressableScale>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
@@ -86,7 +112,7 @@ function TagsSegmentsScreenContent() {
                   <Text style={s.segName}>{seg.name}</Text>
                   <Text style={s.segDesc}>{seg.desc}</Text>
                 </View>
-                <PressableScale onPress={() => showToast('info', 'Options', 'Segment editing coming in the next update.')}>
+                <PressableScale onPress={() => setSelectedSegment(seg)}>
                   <Ionicons name="ellipsis-horizontal" size={18} color={palette.textDim} />
                 </PressableScale>
               </View>
@@ -98,6 +124,120 @@ function TagsSegmentsScreenContent() {
           ))}
         </View>
       </ScrollView>
+
+      {/* Tag Modal */}
+      <Modal visible={showTagModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Create Tag</Text>
+              <PressableScale onPress={() => setShowTagModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <View style={s.inputContainer}>
+              <Text style={s.inputLabel}>Tag Name</Text>
+              <TextInput
+                style={s.input}
+                placeholder="e.g. VIP Client"
+                placeholderTextColor={palette.textGhost}
+                value={newTagName}
+                onChangeText={setNewTagName}
+              />
+            </View>
+            <PressableScale style={s.applyBtn} onPress={handleCreateTag}>
+              <Text style={s.applyBtnText}>Create Tag</Text>
+            </PressableScale>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Segment Modal */}
+      <Modal visible={showSegModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Create Segment</Text>
+              <PressableScale onPress={() => setShowSegModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <View style={s.inputContainer}>
+              <Text style={s.inputLabel}>Segment Name</Text>
+              <TextInput
+                style={s.input}
+                placeholder="e.g. High Value Deals"
+                placeholderTextColor={palette.textGhost}
+                value={newSegName}
+                onChangeText={setNewSegName}
+              />
+            </View>
+            <View style={s.inputContainer}>
+              <Text style={s.inputLabel}>Description</Text>
+              <TextInput
+                style={s.input}
+                placeholder="e.g. Deals over $10k"
+                placeholderTextColor={palette.textGhost}
+                value={newSegDesc}
+                onChangeText={setNewSegDesc}
+              />
+            </View>
+            <PressableScale style={s.applyBtn} onPress={handleCreateSegment}>
+              <Text style={s.applyBtnText}>Create Segment</Text>
+            </PressableScale>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Segment Modal */}
+      <Modal visible={!!selectedSegment} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Edit Segment</Text>
+              <PressableScale onPress={() => setSelectedSegment(null)}>
+                <Ionicons name="close" size={24} color={palette.text} />
+              </PressableScale>
+            </View>
+            <View style={s.inputContainer}>
+              <Text style={s.inputLabel}>Segment Name</Text>
+              <TextInput
+                style={s.input}
+                value={selectedSegment?.name}
+                onChangeText={(t) => setSelectedSegment((prev: any) => ({ ...prev, name: t }))}
+                placeholderTextColor={palette.textGhost}
+              />
+            </View>
+            <View style={s.inputContainer}>
+              <Text style={s.inputLabel}>Description</Text>
+              <TextInput
+                style={s.input}
+                value={selectedSegment?.desc}
+                onChangeText={(t) => setSelectedSegment((prev: any) => ({ ...prev, desc: t }))}
+                placeholderTextColor={palette.textGhost}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg }}>
+              <PressableScale
+                style={[s.applyBtn, { flex: 1, backgroundColor: alpha(palette.danger, 0.1) }]}
+                onPress={() => {
+                  setSegments((prev: any) => prev.filter((s: any) => s.id !== selectedSegment.id));
+                  setSelectedSegment(null);
+                  showToast('success', 'Deleted', 'Segment removed.');
+                }}
+              >
+                <Text style={[s.applyBtnText, { color: palette.danger }]}>Delete</Text>
+              </PressableScale>
+              <PressableScale
+                style={[s.applyBtn, { flex: 2 }]}
+                onPress={() => {
+                  setSegments((prev: any) => prev.map((s: any) => s.id === selectedSegment.id ? selectedSegment : s));
+                  setSelectedSegment(null);
+                  showToast('success', 'Saved', 'Changes have been saved.');
+                }}
+              >
+                <Text style={s.applyBtnText}>Save Changes</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -127,6 +267,15 @@ const s = StyleSheet.create({
   segBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
   segContactCount: { fontSize: 11, fontWeight: '600', color: palette.primary },
   segLastUsed: { fontSize: 10, color: palette.textGhost },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  inputContainer: { marginBottom: spacing.lg },
+  inputLabel: { fontSize: 13, fontWeight: '600', color: palette.textDim, marginBottom: spacing.xs },
+  input: { backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border, borderRadius: radius.md, padding: spacing.md, color: palette.text, fontSize: 14 },
+  applyBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  applyBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });
 
 export default function TagsSegmentsScreen() {

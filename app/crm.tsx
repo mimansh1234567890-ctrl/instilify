@@ -171,7 +171,7 @@ function CRMScreenContent() {
           const res = await api.getContacts();
           const list = res?.contacts ?? (Array.isArray(res) ? res : []);
           setContacts(list.map((c: any) => ({
-            id: c.id ?? c._id ?? String(Math.random()),
+            id: c.id ?? c._id ?? String(Date.now()),
             name: c.name ?? c.fullName ?? 'Unknown',
             title: c.title ?? '',
             company: c.company ?? '',

@@ -5,6 +5,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
@@ -39,6 +41,43 @@ function ReportsScreenContent() {
     }, [])
   );
 
+  const exportReport = async () => {
+    try {
+      const html = `
+        <html>
+          <head>
+            <style>
+              body { font-family: -apple-system, sans-serif; padding: 40px; color: #111; }
+              h1 { font-size: 24px; margin-bottom: 20px; }
+              .card { background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+              .stat { font-size: 32px; font-weight: bold; }
+              .label { color: #666; font-size: 14px; text-transform: uppercase; }
+            </style>
+          </head>
+          <body>
+            <h1>Instilify CRM & Revenue Report - ${period.toUpperCase()}</h1>
+            <div class="card">
+              <div class="label">Revenue</div>
+              <div class="stat">${reportData?.revenue?.value || "₹0"}</div>
+            </div>
+            <div class="card">
+              <div class="label">Campaigns</div>
+              <div class="stat">${reportData?.campaigns?.value || "0"}</div>
+            </div>
+            <div class="card">
+              <div class="label">ROI</div>
+              <div class="stat">${reportData?.roi?.value || "0%"}</div>
+            </div>
+          </body>
+        </html>
+      `;
+      const { uri } = await Print.printToFileAsync({ html });
+      await Sharing.shareAsync(uri);
+    } catch (e: any) {
+      showToast('error', 'Export Failed', e.message);
+    }
+  };
+
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
@@ -46,7 +85,7 @@ function ReportsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Reports</Text>
-        <PressableScale onPress={() => showToast('info', 'Export', 'Report export coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={exportReport} style={s.backBtn}>
           <Ionicons name="download-outline" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -141,7 +180,7 @@ function ReportsScreenContent() {
             { icon: 'cash-outline', label: 'Financial Summary', sub: 'PDF · Revenue & expenses' },
             { icon: 'trending-up-outline', label: 'Growth Report', sub: 'PDF · Month over month' },
           ].map((report, i) => (
-            <PressableScale onPress={() => showToast('info', 'Reports', 'Detailed report view coming in the next update.')} key={i} style={s.reportRow}>
+            <PressableScale onPress={exportReport} key={i} style={s.reportRow}>
               <View style={s.reportIcon}>
                 <Ionicons name={report.icon as any} size={18} color={palette.primary} />
               </View>

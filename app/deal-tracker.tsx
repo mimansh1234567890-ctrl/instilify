@@ -9,7 +9,7 @@ import { LoadFailed } from '@/components/LoadFailed';
 import { EmptyState } from '@/components/EmptyState';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
-import { fromMinor, moneyShort } from '@/lib/money';
+import { money, parseMoney, toMinor, fromMinor, moneyShort } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
@@ -57,7 +57,7 @@ function DealTrackerScreenContent() {
       setForm({
         id: deal.id,
         title: deal.title || '',
-        value: (Number(deal.value || 0) / 100).toString(),
+        value: fromMinor(Number(deal.value || 0)).toString(),
         stage: stageOf(deal),
         probability: (deal.probability || 0).toString(),
         closeDate: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : ''

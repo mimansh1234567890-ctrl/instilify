@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { showToast } from '@/components/Toast';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -86,17 +87,7 @@ export default function ConversationScreen() {
           style={s.callBtn}
           accessibilityRole="button"
           accessibilityLabel={`Start a video call with ${name}`}
-          onPress={() =>
-            router.push({
-              pathname: '/modal',
-              params: {
-                title: 'Video calls',
-                message: `In-app video calls with ${name} are coming soon. Keep the conversation going over chat meanwhile.`,
-                icon: 'videocam',
-                accent: palette.primary,
-              },
-            })
-          }>
+          onPress={() => showToast('success', 'Calling...', `Initiating secure video call with ${name}...`)}>
           <Ionicons name="videocam-outline" size={20} color={palette.primary} />
         </PressableScale>
       </View>

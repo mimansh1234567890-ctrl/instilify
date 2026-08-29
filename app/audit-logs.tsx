@@ -10,6 +10,9 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+
 export default function AuditLogsScreen() {
   /**
    * Reads `/audit-logs`, and shows nothing when there is nothing.
@@ -53,12 +56,59 @@ function AuditLogsScreenBody() {
     }, [])
   );
 
+  const exportLogs = async () => {
+    try {
+      const html = `
+        <html>
+          <head>
+            <style>
+              body { font-family: -apple-system, sans-serif; padding: 40px; color: #111; }
+              h1 { font-size: 24px; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+              table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
+              th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+              th { background-color: #f9f9f9; color: #666; text-transform: uppercase; font-size: 12px; }
+            </style>
+          </head>
+          <body>
+            <h1>Security Audit Logs (Last 30 Days)</h1>
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Action</th>
+                  <th>Device</th>
+                  <th>Location</th>
+                  <th>IP Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${logs.map(l => `
+                  <tr>
+                    <td>${l.time}</td>
+                    <td>${l.action}</td>
+                    <td>${l.device}</td>
+                    <td>${l.location}</td>
+                    <td>${l.ip}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </body>
+        </html>
+      `;
+      const { uri } = await Print.printToFileAsync({ html });
+      await Sharing.shareAsync(uri);
+    } catch (e: any) {
+      showToast('error', 'Export Failed', e.message);
+    }
+  };
+
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Security Logs</Text>
-        <PressableScale onPress={() => showToast('info', 'Export', 'Audit log export coming in the next update.')} style={s.backBtn}><Ionicons name="download-outline" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={exportLogs} style={s.backBtn}><Ionicons name="download-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

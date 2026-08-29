@@ -1353,9 +1353,13 @@ class ApiClient {
   /** Get the OAuth URL to connect a platform. */
   connectSocial(platform: string, redirectUri: string) {
     return this.request<{ url: string }>(
-      `/social-accounts/connect/${platform}?redirectUri=${encodeURIComponent(redirectUri)}`,
-      { method: 'POST' },
+      `/social-accounts/connect/${platform}`,
+      { method: 'POST', body: { redirectUri } }
     );
+  }
+
+  simulateConnectSocial(platform: string) {
+    return this.request(`/social-accounts/connect/${platform}/simulate`, { method: 'POST' });
   }
 
   /** Disconnect a social account (clears tokens, keeps history). */
@@ -1405,6 +1409,7 @@ class ApiClient {
   getContentReviews() { return this.request('/content/reviews'); }
   getContentSchedule() { return this.request('/content/schedule'); }
   getDocuments() { return this.request('/content/documents'); }
+  uploadDocument(name: string, type: string) { return this.request('/content/documents', { method: 'POST', body: { name, type } }); }
   getFiles() { return this.request('/content/files'); }
 
   // ── Misc (Phase 8) ──

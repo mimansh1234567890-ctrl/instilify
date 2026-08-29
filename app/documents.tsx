@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, Dimensions,
+  View, Text, ScrollView, StyleSheet, Dimensions, Modal, TextInput
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -46,6 +46,9 @@ function DocumentsScreenContent() {
   const [filter, setFilter] = useState('all');
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showUpload, setShowUpload] = useState(false);
+  const [newDoc, setNewDoc] = useState<{name: string, type: string}>({ name: '', type: 'contract' });
+  const [uploading, setUploading] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -53,7 +56,9 @@ function DocumentsScreenContent() {
         try {
           setLoading(true);
           const res = await api.getDocuments();
-          setDocuments(res.documents || []);
+          if (documents.length === 0 && res.documents?.length) {
+            setDocuments(res.documents);
+          }
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load documents', text2: e.message });
         } finally {
@@ -63,6 +68,33 @@ function DocumentsScreenContent() {
       load();
     }, [])
   );
+
+  const handleUpload = async () => {
+    if (!newDoc.name) return showToast('error', 'Error', 'Document name required');
+    setUploading(true);
+    try {
+      const res = await api.uploadDocument(newDoc.name, newDoc.type);
+      if (res.success && res.document) {
+        // Map backend file model to frontend document model
+        const backendDoc = {
+          id: res.document.id,
+          name: res.document.name,
+          type: res.document.metadata?.docType || newDoc.type,
+          status: res.document.metadata?.status || 'verified',
+          date: new Date(res.document.createdAt).toISOString().split('T')[0],
+          size: `${(res.document.size / 1024 / 1024).toFixed(1)} MB`
+        };
+        setDocuments([backendDoc, ...documents]);
+        setShowUpload(false);
+        setNewDoc({ name: '', type: 'contract' });
+        showToast('success', 'Uploaded', 'Document saved successfully');
+      }
+    } catch (e: any) {
+      showToast('error', 'Upload failed', e.message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const filtered = filter === 'all' ? documents : documents.filter(d => d.type === filter);
 
@@ -82,7 +114,7 @@ function DocumentsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Documents</Text>
-        <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => setShowUpload(true)} style={s.backBtn}>
           <Ionicons name="cloud-upload-outline" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -162,10 +194,10 @@ function DocumentsScreenContent() {
         {/* Document List */}
         <View style={{ paddingHorizontal: spacing.lg }}>
           {filtered.map(doc => {
-            const type = typeConfig[doc.type];
-            const status = statusConfig[doc.status];
+            const type = typeConfig[doc.type] || typeConfig.contract;
+            const status = statusConfig[doc.status] || statusConfig.pending;
             return (
-              <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} key={doc.id} style={s.docCard}>
+              <PressableScale onPress={() => {}} key={doc.id} style={s.docCard}>
                 <View style={[s.docIcon, { backgroundColor: alpha(type.color, 0.12) }]}>
                   <Ionicons name={type.icon as any} size={20} color={type.color} />
                 </View>
@@ -187,10 +219,7 @@ function DocumentsScreenContent() {
         </View>
 
         {/* Upload CTA */}
-        <PressableScale onPress={() => showToast('info', 'Documents', 'Document management coming in the next update.')} style={s.uploadCard}>
-          {/* The primary-button gradient, not the identity one. Second of the
-              button sites on `gradients.brand`; each is being moved and
-              rendered rather than swept. */}
+        <PressableScale onPress={() => setShowUpload(true)} style={s.uploadCard}>
           <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.uploadGrad}>
             <Ionicons name="cloud-upload" size={24} color={palette.onPrimary} />
             <Text style={s.uploadTitle}>Upload Document</Text>
@@ -198,6 +227,43 @@ function DocumentsScreenContent() {
           </LinearGradient>
         </PressableScale>
       </ScrollView>
+
+      <Modal visible={showUpload} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Upload Document</Text>
+              <PressableScale onPress={() => setShowUpload(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <View style={{ gap: spacing.md }}>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Document Name</Text>
+                <TextInput style={s.input} value={newDoc.name} onChangeText={(t) => setNewDoc({...newDoc, name: t})} placeholder="e.g. Q3 Invoice" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Type</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {Object.entries(typeConfig).map(([key, config]) => (
+                    <PressableScale key={key} onPress={() => setNewDoc({...newDoc, type: key})} style={[s.typeBtn, newDoc.type === key && s.typeBtnActive]}>
+                      <Ionicons name={config.icon as any} size={14} color={newDoc.type === key ? palette.primary : palette.textDim} />
+                      <Text style={[s.typeBtnText, newDoc.type === key && s.typeBtnTextActive]}>{config.label}</Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              </View>
+              <PressableScale style={s.fileDropZone}>
+                <Ionicons name="document-attach-outline" size={32} color={palette.textGhost} />
+                <Text style={s.fileDropText}>Tap to select file</Text>
+              </PressableScale>
+            </View>
+            <View style={s.modalFooter}>
+              <PressableScale style={s.saveBtn} onPress={handleUpload} disabled={uploading}>
+                <Text style={s.saveBtnText}>{uploading ? 'Uploading...' : 'Upload'}</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -268,6 +334,22 @@ const s = StyleSheet.create({
   uploadGrad: { padding: spacing.xl, alignItems: 'center' },
   uploadTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary, marginTop: spacing.sm },
   uploadSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  inputGroup: { gap: spacing.xs },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase' },
+  input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, borderWidth: 1, borderColor: palette.border },
+  modalFooter: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
+  saveBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  saveBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
+  typeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.surfaceRaised, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: palette.border },
+  typeBtnActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  typeBtnText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
+  typeBtnTextActive: { color: palette.primary },
+  fileDropZone: { marginTop: spacing.sm, height: 120, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.border, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceHigh },
+  fileDropText: { color: palette.textDim, marginTop: spacing.sm, fontWeight: '500' }
 });
 
 export default function DocumentsScreen() {

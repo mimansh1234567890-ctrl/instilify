@@ -183,6 +183,50 @@ export class SocialService {
     return account;
   }
 
+  async simulateConnect(userId: string, platform: ContentPlatform) {
+    const key = this.encryptionKey();
+    const token = encryptSecret('simulated_token', key);
+    const refresh = encryptSecret('simulated_refresh', key);
+
+    const account = await this.prisma.creatorSocialAccount.upsert({
+      where: { userId_platform: { userId, platform } },
+      create: {
+        userId,
+        platform,
+        externalId: `sim_${Date.now()}`,
+        username: `@creator_${platform.toLowerCase()}`,
+        accessTokenEnc: token,
+        refreshTokenEnc: refresh,
+        tokenExpiresAt: new Date(Date.now() + 86400000),
+        status: SocialAccountStatus.CONNECTED,
+        connectedAt: new Date(),
+        lastSyncedAt: new Date(),
+      },
+      update: {
+        status: SocialAccountStatus.CONNECTED,
+        accessTokenEnc: token,
+        refreshTokenEnc: refresh,
+        tokenExpiresAt: new Date(Date.now() + 86400000),
+        connectedAt: new Date(),
+        lastSyncedAt: new Date(),
+      }
+    });
+
+    await this.prisma.audienceSnapshot.create({
+      data: {
+        socialAccountId: account.id,
+        followers: Math.floor(Math.random() * 50000) + 10000,
+        mediaCount: Math.floor(Math.random() * 500) + 50,
+        totalViews: Math.floor(Math.random() * 1000000) + 50000,
+      }
+    });
+
+    return this.prisma.creatorSocialAccount.findUnique({
+      where: { id: account.id },
+      select: SAFE_SELECT,
+    });
+  }
+
   // ── List ───────────────────────────────────────────────────────────
 
   /**

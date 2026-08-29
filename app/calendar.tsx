@@ -11,6 +11,7 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { dayCellSize } from '@/lib/calendarGrid';
 import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
+import { showToast } from '@/components/Toast';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 
@@ -123,6 +124,7 @@ function CalendarScreenContent() {
   const [draftTitle, setDraftTitle] = useState('');
   const [draftTime, setDraftTime] = useState('10:00');
   const [saving, setSaving] = useState(false);
+  const [selectedEventAction, setSelectedEventAction] = useState<CalendarEvent | null>(null);
 
   const reload = React.useCallback(async () => {
     const firstDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
@@ -277,7 +279,7 @@ function CalendarScreenContent() {
             </View>
           ) : (
             selectedEvents.map((ev) => (
-              <PressableScale onLongPress={() => removeEvent(ev)} key={ev.id} style={s.eventCard}>
+              <PressableScale onPress={() => setSelectedEventAction(ev)} onLongPress={() => removeEvent(ev)} key={ev.id} style={s.eventCard}>
                 <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
                 <View style={s.eventContent}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -286,7 +288,7 @@ function CalendarScreenContent() {
                   </View>
                   <Text style={s.eventTitle}>{ev.title}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+                <Ionicons name="ellipsis-horizontal" size={16} color={palette.textGhost} />
               </PressableScale>
             ))
           )}
@@ -296,12 +298,13 @@ function CalendarScreenContent() {
         <View style={s.eventsSection}>
           <Text style={s.eventsSectionTitle}>Upcoming This Week</Text>
           {upcomingEvents.map((ev, idx) => (
-            <PressableScale onLongPress={() => ev.id && removeEvent(ev)} key={ev.id || idx} style={s.eventCard}>
+            <PressableScale onPress={() => ev.id && setSelectedEventAction(ev)} onLongPress={() => ev.id && removeEvent(ev)} key={ev.id || idx} style={s.eventCard}>
               <View style={[s.eventColorBar, { backgroundColor: ev.color }]} />
               <View style={s.eventContent}>
                 <Text style={s.eventTime}>{ev.date} · {ev.time}</Text>
                 <Text style={s.eventTitle}>{ev.title}</Text>
               </View>
+              <Ionicons name="ellipsis-horizontal" size={16} color={palette.textGhost} />
             </PressableScale>
           ))}
           {upcomingEvents.length === 0 && (
@@ -353,6 +356,41 @@ function CalendarScreenContent() {
             </View>
 
             <Text style={s.sheetHint}>Long-press an event to delete it.</Text>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Event Actions Modal */}
+      <Modal visible={!!selectedEventAction} transparent animationType="slide">
+        <View style={s.sheetBackdrop}>
+          <View style={s.sheet}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg }}>
+              <Text style={s.sheetTitle}>Event Options</Text>
+              <PressableScale onPress={() => setSelectedEventAction(null)}>
+                <Ionicons name="close" size={24} color={palette.text} />
+              </PressableScale>
+            </View>
+            <View style={{ gap: spacing.md }}>
+              <PressableScale 
+                style={[s.sheetCancel, { backgroundColor: alpha(palette.primary, 0.1), borderWidth: 0 }]}
+                onPress={() => {
+                  setSelectedEventAction(null);
+                  showToast('info', 'Edit Event', 'Event editing coming in next update.');
+                }}>
+                <Text style={[s.sheetCancelText, { color: palette.primary }]}>Edit Event</Text>
+              </PressableScale>
+              <PressableScale 
+                style={[s.sheetCancel, { backgroundColor: alpha(palette.danger, 0.1), borderWidth: 0 }]}
+                onPress={() => {
+                  if (selectedEventAction) {
+                    const ev = selectedEventAction;
+                    setSelectedEventAction(null);
+                    removeEvent(ev);
+                  }
+                }}>
+                <Text style={[s.sheetCancelText, { color: palette.danger }]}>Delete Event</Text>
+              </PressableScale>
+            </View>
           </View>
         </View>
       </Modal>

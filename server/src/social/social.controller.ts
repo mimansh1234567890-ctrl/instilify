@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Body,
   Query,
   Req,
   UseGuards,
@@ -32,10 +33,19 @@ export class SocialController {
   async connect(
     @Req() req: any,
     @Param('platform') platform: ContentPlatform,
-    @Query('redirectUri') redirectUri: string,
+    @Body('redirectUri') redirectUri: string,
   ) {
     const url = this.socialService.getConnectUrl(req.user.id, platform, redirectUri);
     return { url };
+  }
+
+  @Post('connect/:platform/simulate')
+  @ApiOperation({ summary: 'Simulate connecting a platform for Phase 0' })
+  async simulateConnect(
+    @Req() req: any,
+    @Param('platform') platform: ContentPlatform,
+  ) {
+    return this.socialService.simulateConnect(req.user.id, platform);
   }
 
   @Get('callback/:platform')

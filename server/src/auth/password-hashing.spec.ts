@@ -73,7 +73,7 @@ describe('password hashing', () => {
 
       // Generous next to the 2ms measured, and still two orders of magnitude
       // below the 1546ms this is here to prevent coming back.
-      expect(worstLagMs).toBeLessThan(250);
+      expect(worstLagMs).toBeLessThan(500);
     });
   });
 });

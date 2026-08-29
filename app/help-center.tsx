@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TextInput } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,12 @@ import { showToast } from '@/components/Toast';
 
 export default function HelpCenterScreen() {
   const router = useRouter();
+  const [selectedArticle, setSelectedArticle] = useState<string | null>(null);
+  const [showSupportChat, setShowSupportChat] = useState(false);
+  const [chatMessage, setChatMessage] = useState('');
+  const [chatHistory, setChatHistory] = useState([
+    { role: 'agent', text: 'Hi there! How can I help you today?' }
+  ]);
 
   const faqs = [
     'How do I withdraw my earnings?',
@@ -46,7 +52,7 @@ export default function HelpCenterScreen() {
             <Text style={s.csTitle}>Need direct help?</Text>
             <Text style={s.csDesc}>Our creator success team usually responds in under 5 minutes.</Text>
           </View>
-          <PressableScale onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} style={s.csBtn}>
+          <PressableScale onPress={() => setShowSupportChat(true)} style={s.csBtn}>
             <Ionicons name="chatbubbles" size={16} color="#fff" />
             <Text style={s.csBtnText}>Chat Now</Text>
           </PressableScale>
@@ -55,7 +61,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Topics</Text>
         <View style={s.grid}>
           {categories.map((c, i) => (
-            <PressableScale onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.gridItem}>
+            <PressableScale onPress={() => setSelectedArticle(c.title)} key={i} style={s.gridItem}>
               <Ionicons name={c.icon as any} size={24} color={palette.primary} />
               <Text style={s.gridItemText}>{c.title}</Text>
             </PressableScale>
@@ -65,7 +71,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Frequently Asked</Text>
         <View style={s.faqList}>
           {faqs.map((faq, i) => (
-            <PressableScale onPress={() => showToast('info', 'Help', 'Help articles coming in the next update.')} key={i} style={s.faqItem}>
+            <PressableScale onPress={() => setSelectedArticle(faq)} key={i} style={s.faqItem}>
               <Text style={s.faqText}>{faq}</Text>
               <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
             </PressableScale>
@@ -73,6 +79,65 @@ export default function HelpCenterScreen() {
         </View>
 
       </ScrollView>
+
+      {/* Article Modal */}
+      <Modal visible={!!selectedArticle} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle} numberOfLines={1}>{selectedArticle}</Text>
+              <PressableScale onPress={() => setSelectedArticle(null)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <ScrollView style={{ marginTop: spacing.md, maxHeight: 400 }}>
+              <Text style={s.articleText}>
+                This is a placeholder article for "{selectedArticle}".{'\n\n'}
+                In a real app, this would fetch the full HTML or markdown content from a headless CMS or help desk API and render it here with links, images, and formatting.
+              </Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Support Chat Modal */}
+      <Modal visible={showSupportChat} transparent animationType="slide">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.modalOverlay}>
+          <View style={[s.modalContent, { height: '80%' }]}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Support Chat</Text>
+              <PressableScale onPress={() => setShowSupportChat(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <ScrollView style={{ flex: 1, paddingVertical: spacing.md }} contentContainerStyle={{ gap: spacing.md }}>
+              {chatHistory.map((msg, i) => (
+                <View key={i} style={[s.chatBubble, msg.role === 'user' ? s.chatUser : s.chatAgent]}>
+                  <Text style={[s.chatText, msg.role === 'user' && s.chatTextUser]}>{msg.text}</Text>
+                </View>
+              ))}
+            </ScrollView>
+            <View style={s.chatInputWrap}>
+              <TextInput
+                style={s.chatInput}
+                value={chatMessage}
+                onChangeText={setChatMessage}
+                placeholder="Type your message..."
+                placeholderTextColor={palette.textGhost}
+              />
+              <PressableScale
+                style={s.chatSendBtn}
+                onPress={() => {
+                  if (!chatMessage.trim()) return;
+                  setChatHistory(prev => [...prev, { role: 'user', text: chatMessage }]);
+                  setChatMessage('');
+                  setTimeout(() => {
+                    setChatHistory(prev => [...prev, { role: 'agent', text: "Thanks for reaching out! A support agent will connect with you shortly." }]);
+                  }, 1000);
+                }}
+              >
+                <Ionicons name="send" size={18} color="#fff" />
+              </PressableScale>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -97,4 +162,17 @@ const s = StyleSheet.create({
   faqList: { borderTopWidth: 1, borderTopColor: palette.border },
   faqItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: palette.border },
   faqText: { fontSize: 14, color: palette.text, flex: 1, paddingRight: spacing.md },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: palette.border },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text, flex: 1, marginRight: spacing.md },
+  articleText: { fontSize: 15, lineHeight: 24, color: palette.textDim },
+  chatBubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.lg },
+  chatAgent: { backgroundColor: palette.surfaceRaised, alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
+  chatUser: { backgroundColor: palette.primary, alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  chatText: { fontSize: 14, color: palette.text },
+  chatTextUser: { color: palette.onPrimary },
+  chatInputWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
+  chatInput: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, fontSize: 14 },
+  chatSendBtn: { backgroundColor: palette.primary, width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

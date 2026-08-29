@@ -250,7 +250,7 @@ export class DiscoverService {
     const min = Math.floor(profile.totalFollowers * 0.7);
     const max = Math.floor(profile.totalFollowers * 1.5);
 
-    return this.prisma.creatorProfile.findMany({
+    const creators = await this.prisma.creatorProfile.findMany({
       where: {
         userId: { not: userId },
         niche: profile.niche,
@@ -259,6 +259,13 @@ export class DiscoverService {
       take: 5,
       include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
       orderBy: { totalFollowers: 'desc' }
+    });
+
+    return creators.map(c => {
+      const diff = Math.abs(c.totalFollowers - profile.totalFollowers);
+      const percentDiff = profile.totalFollowers ? diff / profile.totalFollowers : 0;
+      const matchScore = Math.max(70, Math.floor(100 - (percentDiff * 100)));
+      return { ...c, matchScore };
     });
   }
 

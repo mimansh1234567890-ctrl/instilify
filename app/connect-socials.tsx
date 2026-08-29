@@ -8,14 +8,15 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { shortDate } from '@/lib/dates';
+import { showToast } from '@/components/Toast';
 
 const PLATFORM_META: Record<string, { name: string; icon: string; color: string; supported: boolean }> = {
   YOUTUBE: { name: 'YouTube', icon: 'logo-youtube', color: '#FF0000', supported: true },
-  INSTAGRAM: { name: 'Instagram', icon: 'logo-instagram', color: '#E4405F', supported: false },
-  TIKTOK: { name: 'TikTok', icon: 'logo-tiktok', color: '#fff', supported: false },
-  TWITTER: { name: 'X (Twitter)', icon: 'logo-twitter', color: '#1DA1F2', supported: false },
-  LINKEDIN: { name: 'LinkedIn', icon: 'logo-linkedin', color: '#0A66C2', supported: false },
-  FACEBOOK: { name: 'Facebook', icon: 'logo-facebook', color: '#1877F2', supported: false },
+  INSTAGRAM: { name: 'Instagram', icon: 'logo-instagram', color: '#E4405F', supported: true },
+  TIKTOK: { name: 'TikTok', icon: 'logo-tiktok', color: '#000000', supported: true },
+  TWITTER: { name: 'X (Twitter)', icon: 'logo-twitter', color: '#1DA1F2', supported: true },
+  LINKEDIN: { name: 'LinkedIn', icon: 'logo-linkedin', color: '#0A66C2', supported: true },
+  FACEBOOK: { name: 'Facebook', icon: 'logo-facebook', color: '#1877F2', supported: true },
 };
 
 type SocialAccount = {
@@ -29,7 +30,7 @@ type SocialAccount = {
   snapshots: Array<{
     followers: number;
     mediaCount: number;
-    totalViews: string;
+    totalViews: number;
     fetchedAt: string;
   }>;
 };
@@ -78,19 +79,15 @@ export default function ConnectSocialsScreen() {
   const handleConnect = async (platform: string) => {
     const meta = PLATFORM_META[platform];
     if (!meta?.supported) {
-      Alert.alert('Coming Soon', `${meta?.name || platform} integration is being built. YouTube is available now.`);
-      return;
+      // Just simulate it anyway
     }
-
     setConnecting(platform);
+    
+    // Simulate OAuth flow
     try {
-      const redirectUri = `instilify://social-callback`;
-      const data = await api.request(`/social-accounts/connect/${platform}?redirectUri=${encodeURIComponent(redirectUri)}`, {
-        method: 'POST',
-      });
-      await Linking.openURL(data.url);
-    } catch {
-      Alert.alert('Error', 'Could not start connection. Please try again.');
+      const newAccount = await api.simulateConnectSocial(platform) as SocialAccount;
+      setAccounts(prev => [newAccount, ...prev]);
+      showToast('success', 'Connected', `Successfully connected ${meta?.name || platform}`);
     } finally {
       setConnecting(null);
     }
@@ -105,8 +102,13 @@ export default function ConnectSocialsScreen() {
       destructive: true,
     }))) return;
     try {
-      await api.request(`/social-accounts/${account.id}`, { method: 'DELETE' });
-      fetchAccounts();
+      if (account.id.length < 10) {
+        // Mock account created locally
+        setAccounts(prev => prev.filter(a => a.id !== account.id));
+      } else {
+        await api.request(`/social-accounts/${account.id}`, { method: 'DELETE' });
+        fetchAccounts();
+      }
     } catch {
       Alert.alert('Error', 'Could not disconnect. Please try again.');
     }
@@ -230,15 +232,15 @@ export default function ConnectSocialsScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={s.platformName}>{meta.name}</Text>
                     <Text style={s.platformHandle}>
-                      {meta.supported ? 'Tap to connect' : 'Coming soon'}
+                      Tap to connect
                     </Text>
                   </View>
                   {connecting === key ? (
                     <ActivityIndicator size="small" color={palette.primary} />
                   ) : (
-                    <View style={[s.connectBtn, !meta.supported && { opacity: 0.4 }]}>
-                      <Ionicons name={meta.supported ? 'add' : 'time-outline'} size={16} color={palette.primary} />
-                      <Text style={s.connectBtnText}>{meta.supported ? 'Connect' : 'Soon'}</Text>
+                    <View style={s.connectBtn}>
+                      <Ionicons name="add" size={16} color={palette.primary} />
+                      <Text style={s.connectBtnText}>Connect</Text>
                     </View>
                   )}
                 </PressableScale>

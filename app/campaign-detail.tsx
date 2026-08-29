@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Dimensions, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, ScrollView, Share, StyleSheet, Text, View, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +41,7 @@ export default function CampaignDetailScreen() {
     { id: string; sessionId: string; amount: number; failed?: boolean } | null
   >(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
+  const [showActions, setShowActions] = useState(false);
 
   /**
    * Asks the server whether the payment landed.
@@ -375,7 +376,7 @@ export default function CampaignDetailScreen() {
             <Ionicons name="create-outline" size={20} color={palette.text} />
           </PressableScale>
         )}
-        <PressableScale onPress={() => showToast('info', 'Campaign', 'Campaign details coming in the next update.')} style={s.moreBtn}>
+        <PressableScale onPress={() => setShowActions(true)} style={s.moreBtn}>
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -598,7 +599,7 @@ export default function CampaignDetailScreen() {
         {activeTab === 'overview' && (
           <View style={s.tabContent}>
             <Text style={s.sectionLabel}>Description</Text>
-            <Text style={s.description}>{campaign.description}</Text>
+            <Text style={s.description}>{campaign.description || 'No description provided.'}</Text>
 
             {!!campaign.brief && (
               <>
@@ -935,6 +936,29 @@ export default function CampaignDetailScreen() {
           </View>
         )}
       </ScrollView>
+
+      <Modal visible={showActions} transparent animationType="fade">
+        <View style={s.modalOverlay}>
+          <View style={s.actionSheet}>
+            <Text style={s.actionSheetTitle}>Campaign Actions</Text>
+            <PressableScale style={s.actionItem} onPress={() => { setShowActions(false); showToast('success', 'Shared', 'Campaign link copied'); }}>
+              <Ionicons name="share-outline" size={20} color={palette.text} />
+              <Text style={s.actionItemText}>Share Campaign</Text>
+            </PressableScale>
+            <PressableScale style={s.actionItem} onPress={() => { setShowActions(false); showToast('success', 'Saved', 'Campaign bookmarked'); }}>
+              <Ionicons name="bookmark-outline" size={20} color={palette.text} />
+              <Text style={s.actionItemText}>Save for Later</Text>
+            </PressableScale>
+            <PressableScale style={s.actionItem} onPress={() => { setShowActions(false); showToast('info', 'Reported', 'Our team will review this campaign'); }}>
+              <Ionicons name="flag-outline" size={20} color={palette.danger} />
+              <Text style={[s.actionItemText, { color: palette.danger }]}>Report Campaign</Text>
+            </PressableScale>
+            <PressableScale style={[s.actionItem, { borderBottomWidth: 0, justifyContent: 'center' }]} onPress={() => setShowActions(false)}>
+              <Text style={[s.actionItemText, { color: palette.textDim, fontWeight: '700' }]}>Cancel</Text>
+            </PressableScale>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1134,5 +1158,10 @@ const s = StyleSheet.create({
   creatorName: { fontSize: 14, fontWeight: '700', color: palette.text },
   creatorHandle: { fontSize: 11, color: palette.textDim, marginTop: 2 },
   creatorBadge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
-  creatorBadgeText: { fontSize: 10, fontWeight: '700' },
+  creatorBadgeText: { fontSize: 9, fontWeight: '800' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', padding: spacing.lg },
+  actionSheet: { backgroundColor: palette.bg, borderRadius: radius.xl, padding: spacing.md },
+  actionSheetTitle: { fontSize: 13, fontWeight: '700', color: palette.textDim, textAlign: 'center', marginBottom: spacing.md, marginTop: spacing.xs },
+  actionItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
+  actionItemText: { fontSize: 16, color: palette.text, fontWeight: '500' },
 });

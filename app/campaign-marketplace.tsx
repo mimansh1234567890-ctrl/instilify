@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, TextInput, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -60,6 +60,22 @@ export default function CampaignMarketplace() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
+  const [savedBriefs, setSavedBriefs] = useState<Set<string>>(new Set());
+
+  const toggleSave = (id: string) => {
+    setSavedBriefs(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+        showToast('info', 'Removed', 'Campaign removed from saved');
+      } else {
+        next.add(id);
+        showToast('success', 'Saved', 'Campaign saved for later');
+      }
+      return next;
+    });
+  };
 
   const [minBudget, setMinBudget] = useState('');
 
@@ -106,7 +122,7 @@ export default function CampaignMarketplace() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <Text style={s.headerTitle}>Campaign Marketplace</Text>
-        <PressableScale onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.backBtn}>
+        <PressableScale onPress={() => setShowFilters(true)} style={s.backBtn}>
           <Ionicons name="options-outline" size={18} color={palette.text} />
         </PressableScale>
       </View>
@@ -222,14 +238,47 @@ export default function CampaignMarketplace() {
                     <Ionicons name="arrow-forward" size={14} color={palette.onPrimary} />
                   </LinearGradient>
                 </PressableScale>
-                <PressableScale onPress={() => showToast('info', 'Marketplace', 'Marketplace filters coming in the next update.')} style={s.saveBtn}>
-                  <Ionicons name="bookmark-outline" size={18} color={palette.textDim} />
+                <PressableScale onPress={() => toggleSave(brief.id)} style={s.saveBtn}>
+                  <Ionicons name={savedBriefs.has(brief.id) ? "bookmark" : "bookmark-outline"} size={18} color={savedBriefs.has(brief.id) ? palette.primary : palette.textDim} />
                 </PressableScale>
               </View>
             </PressableScale>
           ))}
         </View>
       </ScrollView>
+
+      {/* Advanced Filters Modal */}
+      <Modal visible={showFilters} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Filters</Text>
+              <PressableScale onPress={() => setShowFilters(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <View style={{ gap: spacing.lg }}>
+              <View>
+                <Text style={s.filterLabel}>Platforms</Text>
+                <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.sm }}>
+                  {['Instagram', 'YouTube', 'TikTok', 'X'].map(p => (
+                    <View key={p} style={s.filterOption}><Text style={s.filterOptionText}>{p}</Text></View>
+                  ))}
+                </View>
+              </View>
+              <View>
+                <Text style={s.filterLabel}>Content Format</Text>
+                <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.sm }}>
+                  {['Video', 'Photo', 'Story', 'Reel', 'Short'].map(p => (
+                    <View key={p} style={s.filterOption}><Text style={s.filterOptionText}>{p}</Text></View>
+                  ))}
+                </View>
+              </View>
+            </View>
+            <PressableScale style={s.applyFilterBtn} onPress={() => { setShowFilters(false); showToast('success', 'Filters Applied'); }}>
+              <Text style={s.applyFilterText}>Apply Filters</Text>
+            </PressableScale>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -281,4 +330,13 @@ const s = StyleSheet.create({
   applyBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: radius.lg },
   applyBtnText: { fontSize: 13, fontWeight: '700', color: palette.onPrimary },
   saveBtn: { width: 42, height: 42, borderRadius: radius.lg, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  filterLabel: { fontSize: 13, fontWeight: '600', color: palette.textDim },
+  filterOption: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surfaceRaised },
+  filterOptionText: { fontSize: 12, color: palette.text },
+  applyFilterBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center', marginTop: spacing.xl },
+  applyFilterText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
 });

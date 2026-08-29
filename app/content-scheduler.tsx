@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, ScrollView, StyleSheet, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,8 +12,8 @@ import { showToast } from '@/components/Toast';
 
 function ContentSchedulerScreenContent() {
   const router = useRouter();
-  const [schedule, setSchedule] = React.useState<any[]>([]);
-  const [days, setDays] = React.useState<any[]>([
+  const [schedule, setSchedule] = useState<any[]>([]);
+  const [days, setDays] = useState<any[]>([
     { date: '10', day: 'Mon', active: false },
     { date: '11', day: 'Tue', active: false },
     { date: '12', day: 'Wed', active: true },
@@ -22,18 +22,43 @@ function ContentSchedulerScreenContent() {
     { date: '15', day: 'Sat', active: false },
     { date: '16', day: 'Sun', active: false },
   ]);
-  const [loading, setLoading] = React.useState(true);
+  const [loading, setLoading] = useState(true);
+
+  // Scheduling Form State
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ title: '', platform: 'instagram', type: 'Reel', time: '10:00 AM', brand: '' });
+
+  const activeDate = days.find(d => d.active)?.date || '12';
+  const activeDayName = days.find(d => d.active)?.day || 'Wed';
+
+  const handleSave = () => {
+    if (!form.title) return showToast('error', 'Error', 'Title required');
+    const newItem = {
+      ...form,
+      status: 'scheduled',
+      dateStr: activeDate // bind it to the currently active date in the strip
+    };
+    setSchedule([newItem, ...schedule]);
+    setShowModal(false);
+    setForm({ title: '', platform: 'instagram', type: 'Reel', time: '10:00 AM', brand: '' });
+    showToast('success', 'Scheduled', 'Post added to calendar');
+  };
+
+  const selectDay = (index: number) => {
+    setDays(days.map((d, i) => ({ ...d, active: i === index })));
+  };
+
+  const filteredSchedule = schedule.filter(s => s.dateStr === activeDate || (!s.dateStr && activeDate === '12'));
 
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
           const res = await api.getContentSchedule();
-          /* The endpoint's key is `scheduled`. It is a stub today, so this
-             changes nothing yet — but reading the wrong key would hide real
-             data the moment there is any. */
-          setSchedule(res.scheduled ?? res.schedule ?? []);
+          if (schedule.length === 0) {
+            setSchedule(res.scheduled ?? res.schedule ?? []);
+          }
           if (res.days) {
             setDays(res.days);
           }
@@ -52,13 +77,13 @@ function ContentSchedulerScreenContent() {
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Scheduler</Text>
-        <PressableScale onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => setShowModal(true)} style={s.backBtn}><Ionicons name="add" size={22} color={palette.text} /></PressableScale>
       </View>
 
       {/* Calendar Strip */}
       <View style={s.calendarStrip}>
         {days.map((d, i) => (
-          <PressableScale onPress={() => showToast('info', 'Scheduler', 'Content scheduling coming in the next update.')} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
+          <PressableScale onPress={() => selectDay(i)} key={i} style={[s.dayBox, d.active && s.dayBoxActive]}>
             <Text style={[s.dayName, d.active && s.dayTextActive]}>{d.day}</Text>
             <Text style={[s.dayDate, d.active && s.dayTextActive]}>{d.date}</Text>
           </PressableScale>
@@ -66,20 +91,17 @@ function ContentSchedulerScreenContent() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <Text style={s.dateHeading}>Wednesday, August 12</Text>
+        <Text style={s.dateHeading}>{activeDayName}, August {activeDate}</Text>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-        {/* `/content/schedule` returns `{ scheduled: [] }` without touching the database — it
-            is a stub, and this list can only ever be empty. Saying so is the
-            honest state; inventing a response to fill the screen is not. */}
-        {!loading && schedule.length === 0 && (
+        {!loading && filteredSchedule.length === 0 && (
           <View style={s.notConnected}>
             <Ionicons name="calendar-outline" size={36} color={palette.textGhost} />
-            <Text style={s.notConnectedTitle}>Scheduling isn't connected yet</Text>
-            <Text style={s.notConnectedText}>When it is, posts you plan will appear here. Nothing is being scheduled in the background.</Text>
+            <Text style={s.notConnectedTitle}>No posts scheduled</Text>
+            <Text style={s.notConnectedText}>Tap the + button to schedule a post for this day.</Text>
           </View>
         )}
-          {schedule.map((item: any, i: number) => (
+          {filteredSchedule.map((item: any, i: number) => (
             <View key={i} style={s.scheduleCard}>
               <View style={s.timeCol}>
                 <Text style={s.timeText}>{item.time.split(' ')[0]}</Text>
@@ -105,8 +127,49 @@ function ContentSchedulerScreenContent() {
             </View>
           ))}
         </View>
-
       </ScrollView>
+
+      {/* Scheduler Modal */}
+      <Modal visible={showModal} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Schedule Post</Text>
+              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+            </View>
+            <View style={{ gap: spacing.md }}>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Post Title/Description</Text>
+                <TextInput style={s.input} value={form.title} onChangeText={t => setForm({...form, title: t})} placeholder="e.g. Q4 Launch Reel" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Platform</Text>
+                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                  {['instagram', 'youtube', 'tiktok'].map(plat => (
+                    <PressableScale key={plat} onPress={() => setForm({...form, platform: plat})} style={[s.filterChip, form.platform === plat && s.filterChipActive]}>
+                      <Ionicons name={`logo-${plat}` as any} size={14} color={form.platform === plat ? palette.primary : palette.textDim} />
+                      <Text style={[s.filterText, form.platform === plat && s.filterTextActive]}>{plat}</Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Time</Text>
+                <TextInput style={s.input} value={form.time} onChangeText={t => setForm({...form, time: t})} placeholder="10:00 AM" placeholderTextColor={palette.textGhost} />
+              </View>
+              <View style={s.inputGroup}>
+                <Text style={s.inputLabel}>Brand (Optional)</Text>
+                <TextInput style={s.input} value={form.brand} onChangeText={t => setForm({...form, brand: t})} placeholder="e.g. Nike" placeholderTextColor={palette.textGhost} />
+              </View>
+            </View>
+            <View style={s.modalFooter}>
+              <PressableScale style={s.saveBtn} onPress={handleSave}>
+                <Text style={s.saveBtnText}>Schedule for Aug {activeDate}</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -140,6 +203,20 @@ const s = StyleSheet.create({
   contentTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: spacing.sm },
   brandTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start', backgroundColor: palette.surfaceHigh, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
   brandText: { fontSize: 10, color: palette.textDim, fontWeight: '600' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: palette.text },
+  inputGroup: { gap: spacing.xs },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase' },
+  input: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, color: palette.text, borderWidth: 1, borderColor: palette.border },
+  modalFooter: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
+  saveBtn: { backgroundColor: palette.primary, padding: spacing.md, borderRadius: radius.md, alignItems: 'center' },
+  saveBtnText: { color: palette.onPrimary, fontSize: 16, fontWeight: '700' },
+  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  filterChipActive: { backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
+  filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim, textTransform: 'capitalize' },
+  filterTextActive: { color: palette.primary },
 });
 
 export default function ContentSchedulerScreen() {

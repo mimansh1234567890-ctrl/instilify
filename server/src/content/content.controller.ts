@@ -58,6 +58,11 @@ class AICaptionPromptDto {
   @IsString() @Length(1, 50) platform: string;
 }
 
+class UploadDocumentDto {
+  @IsString() name: string;
+  @IsString() type: string;
+}
+
 
 /**
  * The verified work record.
@@ -132,37 +137,43 @@ export class ContentController {
   @Get('content/library')
   @ApiOperation({ summary: 'Library of content assets' })
   async getLibrary(@Req() req: any) {
-    return { assets: [] };
+    return this.content.getLibrary(req.user.id);
   }
 
   @Get('content/performance')
   @ApiOperation({ summary: 'Content performance metrics' })
   async getPerformance(@Req() req: any) {
-    return { metrics: [] };
+    return this.content.getPerformance(req.user.id);
   }
 
   @Get('content/reviews')
   @ApiOperation({ summary: 'Content pending review' })
   async getReviews(@Req() req: any) {
-    return { reviews: [] };
+    return this.content.getReviews(req.user.id);
   }
 
   @Get('content/schedule')
   @ApiOperation({ summary: 'Scheduled content calendar' })
   async getSchedule(@Req() req: any) {
-    return { scheduled: [] };
+    return this.content.getSchedule(req.user.id);
   }
 
   @Get('content/documents')
   @ApiOperation({ summary: 'Legal and campaign documents' })
   async getDocuments(@Req() req: any) {
-    return { documents: [] };
+    return this.content.getDocuments(req.user.id);
+  }
+
+  @Post('content/documents')
+  @ApiOperation({ summary: 'Upload a document' })
+  async uploadDocument(@Req() req: any, @Body() body: UploadDocumentDto) {
+    return this.content.uploadDocument(req.user.id, body.name, body.type);
   }
 
   @Get('content/files')
   @ApiOperation({ summary: 'Raw files and assets' })
   async getFiles(@Req() req: any) {
-    return { files: [] };
+    return this.content.getFiles(req.user.id);
   }
 
   /**

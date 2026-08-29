@@ -10,6 +10,8 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 
 const { width } = Dimensions.get('window');
 
@@ -48,12 +50,60 @@ function RevenueAnalyticsScreenContent() {
   const topClients = data?.topClients || [];
   const revenueStreams = data?.revenueStreams || [];
 
+  const exportData = async () => {
+    try {
+      setLoading(true);
+      const html = `
+        <html>
+          <head>
+            <style>
+              body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 40px; color: #333; }
+              h1 { color: #000; font-size: 24px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+              h2 { font-size: 18px; margin-top: 30px; }
+              table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+              th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+              th { background-color: #f4f4f4; color: #333; font-weight: bold; text-transform: uppercase; font-size: 12px; }
+              td { font-size: 14px; }
+            </style>
+          </head>
+          <body>
+            <h1>Revenue Analytics (${period})</h1>
+            
+            <h2>Key Performance Indicators</h2>
+            <table>
+              <tr><th>Metric</th><th>Value</th><th>Change (YoY)</th></tr>
+              ${kpis.map((k: any) => `<tr><td>${k.label}</td><td>${k.value}</td><td>${k.change}</td></tr>`).join('')}
+            </table>
+            
+            <h2>Top Clients</h2>
+            <table>
+              <tr><th>Rank</th><th>Client</th><th>Deals</th><th>Revenue</th></tr>
+              ${topClients.map((c: any, i: number) => `<tr><td>#${i + 1}</td><td>${c.name}</td><td>${c.deals}</td><td>${c.revenue}</td></tr>`).join('')}
+            </table>
+            
+            <h2>Platform Breakdown</h2>
+            <table>
+              <tr><th>Platform</th><th>Revenue</th><th>Percentage</th></tr>
+              ${platformBreakdown.map((p: any) => `<tr><td>${p.platform}</td><td>${p.revenue}</td><td>${p.pct}%</td></tr>`).join('')}
+            </table>
+          </body>
+        </html>
+      `;
+      const { uri } = await Print.printToFileAsync({ html });
+      await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf', dialogTitle: 'Export Revenue Analytics' });
+    } catch (e) {
+      showToast('error', 'Export Failed', 'Could not generate report');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <Text style={s.headerTitle}>Revenue Analytics</Text>
-        <PressableScale onPress={() => showToast('info', 'Revenue', 'Revenue export coming in the next update.')} style={s.backBtn}><Ionicons name="download-outline" size={18} color={palette.text} /></PressableScale>
+        <PressableScale onPress={exportData} style={s.backBtn}><Ionicons name="download-outline" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
