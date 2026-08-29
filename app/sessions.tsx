@@ -261,7 +261,9 @@ const s = StyleSheet.create({
   body: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   centre: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl },
   muted: { color: palette.textMuted, fontSize: 14, textAlign: 'center', maxWidth: 300 },
-  link: { color: palette.blue, fontSize: 14, fontWeight: '500', marginTop: spacing.sm },
+  /* Was the only blue on this screen; the same link elsewhere is the brand
+     accent. */
+  link: { color: palette.primary, fontSize: 14, fontWeight: '500', marginTop: spacing.sm },
   card: {
     backgroundColor: palette.surfaceRaised,
     borderRadius: radius.md,

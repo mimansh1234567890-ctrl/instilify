@@ -403,7 +403,12 @@ export default function SecuritySettingsScreen() {
 const s = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   flexOne: { flex: 1 },
-  link: { color: palette.blue, fontSize: 14, fontWeight: '500', marginTop: spacing.sm },
+  /* The accent, not a hue of its own. These two were the only blue on the
+     screen — no icon, no tint, nothing else agreeing with them — while the
+     same link on login is `palette.primary`. The two-factor screens keep
+     their blue, where it is a shield, a tint and a link that belong
+     together. */
+  link: { color: palette.primary, fontSize: 14, fontWeight: '500', marginTop: spacing.sm },
   action: {
     marginTop: spacing.md,
     backgroundColor: palette.brand,
@@ -413,7 +418,7 @@ const s = StyleSheet.create({
   },
   actionText: { color: palette.onPrimary, fontSize: 14, fontWeight: '600' },
   actionQuiet: { paddingVertical: spacing.md, marginTop: spacing.xs },
-  actionQuietText: { color: palette.blue, fontSize: 14, fontWeight: '600' },
+  actionQuietText: { color: palette.primary, fontSize: 14, fontWeight: '600' },
   actionDanger: { color: palette.danger, fontSize: 14, fontWeight: '600' },
   codesBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   codesSheet: { width: '100%', maxWidth: 360, backgroundColor: palette.surfaceHigh, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, padding: spacing.lg },
