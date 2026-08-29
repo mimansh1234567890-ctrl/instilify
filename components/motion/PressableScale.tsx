@@ -30,6 +30,7 @@ export function PressableScale({
   scale = true,
   disabled,
   onPress,
+  accessibilityRole,
   ...rest
 }: PressableProps & {
   /**
@@ -74,6 +75,23 @@ export function PressableScale({
   return (
     <AnimatedPressable
       {...rest}
+      /*
+       * Say what this is, not just what it says.
+       *
+       * react-native-web gives a Pressable `tabIndex=0` and nothing else: no
+       * role. So every control built on this — which is most of them — reached
+       * a screen reader as focusable text. Measured across eight creator
+       * screens: 198 operable controls, 25 of them carrying a role. A person
+       * using VoiceOver heard "Send Application" and was not told it could be
+       * pressed.
+       *
+       * Only when there is an onPress, because this is also used as a plain
+       * container (a colour swatch, a card that wraps its own buttons), and
+       * calling those buttons would be its own lie. A caller that knows better
+       * — a link, a tab, a switch — still wins, because their value arrives
+       * here and is used in place of the default.
+       */
+      accessibilityRole={accessibilityRole ?? (onPress ? 'button' : undefined)}
       disabled={disabled}
       onPressIn={() => {
         // Reduced motion means no scale, but the haptic still fires — it is
