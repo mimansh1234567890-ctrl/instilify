@@ -143,11 +143,23 @@ export class GamificationService {
     const awarded: string[] = [];
     for (const badge of badges) {
       if (earned.has(badge.id)) continue;
-      const criteria = badge.criteria as Record<string, number>;
-      if (!criteria || typeof criteria !== 'object') continue;
+      const criteria = badge.criteria as Record<string, number> | null;
+      /*
+       * `Badge.criteria` is `Json @default("{}")`, so a badge written without
+       * one arrives here as an empty object, not null. The loop below then had
+       * nothing to check and left `qualifies` at its initial `true`, awarding
+       * the badge to every account whose check ran, whatever it had done.
+       *
+       * No criteria means no way to have earned it, so it is withheld. The
+       * catalogue types every badge's criteria against the stat keys, which is
+       * what keeps a real badge from landing in this branch by accident.
+       */
+      const thresholds =
+        criteria && typeof criteria === 'object' ? Object.entries(criteria) : [];
+      if (thresholds.length === 0) continue;
 
       let qualifies = true;
-      for (const [key, threshold] of Object.entries(criteria)) {
+      for (const [key, threshold] of thresholds) {
         const val = (stats as any)[key];
         if (val === undefined || val < threshold) { qualifies = false; break; }
       }

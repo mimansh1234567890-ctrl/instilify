@@ -4,6 +4,9 @@
    .env the whole time — the guard below was reading an empty string, not a
    production URL. scripts/demo-account.ts loads it the same way. */
 import 'dotenv/config';
+/* The two services below are `@Injectable()`, so their decorators need the
+   metadata polyfill Nest normally installs at bootstrap. */
+import 'reflect-metadata';
 
 import {
   PrismaClient,
@@ -18,6 +21,9 @@ import {
   DisputeStatus
 } from '@prisma/client';
 import { BADGE_CATALOGUE } from '../src/gamification/badge-catalogue';
+import { GamificationService } from '../src/gamification/gamification.service';
+import { ReputationService } from '../src/reviews/reputation.service';
+import type { PrismaService } from '../src/common/prisma.service';
 import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -67,14 +73,14 @@ async function main() {
 
   const brand = await prisma.user.upsert({
     where: { email: 'brand@instilify.com' },
-    update: brandIdentity,
+    update: { ...brandIdentity, verified: false },
     create: {
       email: 'brand@instilify.com',
       passwordHash: password,
       ...brandIdentity,
       role: UserRole.BRAND,
       provider: AuthProvider.EMAIL,
-      verified: true,
+      verified: false,
     },
   });
 
@@ -95,7 +101,7 @@ async function main() {
 
   const staff = await prisma.user.upsert({
     where: { email: 'staff@instilify.com' },
-    update: {},
+    update: { verified: false },
     create: {
       email: 'staff@instilify.com',
       passwordHash: password,
@@ -104,33 +110,48 @@ async function main() {
       bio: 'Platform Staff',
       role: UserRole.ADMIN,
       provider: AuthProvider.EMAIL,
-      verified: true,
+      verified: false,
     },
   });
 
   const creators = [];
   const creatorsData = [
-    { email: 'sarah@instilify.com', name: 'Sarah Chen', handle: 'sarahcreates', niche: 'Lifestyle', followers: 2400000, engagement: 4.8, rate: 250000 },
-    { email: 'alex@instilify.com', name: 'Alex Rivera', handle: 'alexrivera', niche: 'Tech', followers: 890000, engagement: 6.2, rate: 120000 },
-    { email: 'priya@instilify.com', name: 'Priya Sharma', handle: 'priyastyle', niche: 'Fashion', followers: 1800000, engagement: 5.1, rate: 300000 },
-    { email: 'marcus@instilify.com', name: 'Marcus Johnson', handle: 'marcusfits', niche: 'Fitness', followers: 560000, engagement: 7.8, rate: 80000 },
-    { email: 'yuki@instilify.com', name: 'Yuki Tanaka', handle: 'yukieats', niche: 'Food', followers: 1200000, engagement: 5.5, rate: 180000 },
-    { email: 'david@instilify.com', name: 'David Kim', handle: 'davidfilms', niche: 'Film', followers: 3100000, engagement: 3.9, rate: 500000 },
+    { email: 'sarah@instilify.com', name: 'Sarah Chen', handle: 'sarahcreates', niche: 'Lifestyle', followers: 2400000, engagement: 4.8, rate: 250000, provider: AuthProvider.EMAIL },
+    { email: 'alex@instilify.com', name: 'Alex Rivera', handle: 'alexrivera', niche: 'Tech', followers: 890000, engagement: 6.2, rate: 120000, provider: AuthProvider.GOOGLE },
+    { email: 'priya@instilify.com', name: 'Priya Sharma', handle: 'priyastyle', niche: 'Fashion', followers: 1800000, engagement: 5.1, rate: 300000, provider: AuthProvider.EMAIL },
+    { email: 'marcus@instilify.com', name: 'Marcus Johnson', handle: 'marcusfits', niche: 'Fitness', followers: 560000, engagement: 7.8, rate: 80000, provider: AuthProvider.GOOGLE },
+    { email: 'yuki@instilify.com', name: 'Yuki Tanaka', handle: 'yukieats', niche: 'Food', followers: 1200000, engagement: 5.5, rate: 180000, provider: AuthProvider.EMAIL },
+    { email: 'david@instilify.com', name: 'David Kim', handle: 'davidfilms', niche: 'Film', followers: 3100000, engagement: 3.9, rate: 500000, provider: AuthProvider.GOOGLE },
   ];
 
   for (const c of creatorsData) {
+    /* `verified` was `c.followers > 1000000`, which made the tick on a discover
+       card mean "claims over a million followers" — an endorsement of the two
+       self-reported numbers printed directly beneath it. The server writes this
+       column in exactly one place: signing up with Google, which records that
+       Google confirmed the email address. Seeding it from a follower count made
+       the seed a second, contradictory writer, and app/discover.tsx labels the
+       tick "Email confirmed at sign-up" on the strength of the first one.
+
+       So the demo accounts carry the provider that would actually have set it.
+       The fiction stays fiction, but the flag now means the one thing it means
+       everywhere else. Google accounts get no password hash, because the real
+       sign-up path never sets one. */
+    const viaGoogle = c.provider === AuthProvider.GOOGLE;
     const user = await prisma.user.upsert({
       where: { email: c.email },
-      update: {},
+      /* `update: {}` would leave every database seeded before this change
+         holding the old flag — the same trap the brand rename hit above. */
+      update: { provider: c.provider, verified: viaGoogle, passwordHash: viaGoogle ? null : password },
       create: {
         email: c.email,
-        passwordHash: password,
+        passwordHash: viaGoogle ? null : password,
         name: c.name,
         handle: c.handle,
         bio: `${c.niche} creator on Instilify ✨`,
         role: UserRole.CREATOR,
-        provider: AuthProvider.EMAIL,
-        verified: c.followers > 1000000,
+        provider: c.provider,
+        verified: viaGoogle,
       },
     });
 
@@ -147,7 +168,6 @@ async function main() {
         platforms: [ContentPlatform.INSTAGRAM, ContentPlatform.TIKTOK, ContentPlatform.YOUTUBE],
         locationCountry: 'India',
         locationCity: 'Mumbai',
-        trustScore: 75 + Math.floor(Math.random() * 25),
       },
     });
 
@@ -155,26 +175,6 @@ async function main() {
   }
 
   // ── Badges ──
-  const badgeTopCreator = await prisma.badge.upsert({
-    where: { name: 'Top 1% Creator' },
-    update: {},
-    create: {
-      name: 'Top 1% Creator',
-      description: 'Achieved top 1% engagement on the platform.',
-      category: 'achievement',
-    },
-  });
-
-  const badgeVerified = await prisma.badge.upsert({
-    where: { name: 'Verified Talent' },
-    update: {},
-    create: {
-      name: 'Verified Talent',
-      description: 'Passed identity and portfolio verification.',
-      category: 'trust',
-    },
-  });
-
   /* Criteria keys are typed against the service's stat keys — see
      src/gamification/badge-catalogue.ts for why that matters. */
   for (const b of BADGE_CATALOGUE) {
@@ -185,14 +185,26 @@ async function main() {
     });
   }
 
-  await prisma.userBadge.createMany({
-    data: [
-      { userId: creators[0].id, badgeId: badgeTopCreator.id },
-      { userId: creators[0].id, badgeId: badgeVerified.id },
-      { userId: creators[1].id, badgeId: badgeVerified.id },
-    ],
-    skipDuplicates: true,
+  /* The catalogue is the only source of badges. Two once lived nowhere else but
+     this seed — "Top 1% Creator" and "Verified Talent" — carrying no criteria
+     at all, which meant `checkAndAward` skipped them forever and the only way
+     to hold one was for the seed to hand it over. Pruning stops a database
+     seeded before this change from keeping credentials the product has no way
+     to award, and it is narrow by construction: a badge in the catalogue is
+     never touched. */
+  const catalogued = BADGE_CATALOGUE.map((b) => b.name);
+  const stale = await prisma.badge.findMany({
+    where: { name: { notIn: catalogued } },
+    select: { id: true, name: true },
   });
+  if (stale.length) {
+    const ids = stale.map((b) => b.id);
+    /* UserBadge declares no cascade, so the grants have to go first. */
+    const grants = await prisma.userBadge.deleteMany({ where: { badgeId: { in: ids } } });
+    await prisma.badge.deleteMany({ where: { id: { in: ids } } });
+    console.log(`   Pruned ${stale.length} uncatalogued badge(s), ${grants.count} grant(s): ${stale.map((b) => b.name).join(', ')}`);
+  }
+
 
   // ── Demo Campaigns ──
   const campaigns = [
@@ -488,6 +500,39 @@ async function main() {
       select: { id: true },
     });
     if (!already) await prisma.notification.create({ data: n });
+  }
+
+  /* Badges and trust scores are EARNED here, never handed out. This seed used
+     to grant "Top 1% Creator — achieved top 1% engagement" to an account with
+     no completed campaigns, and to write a random trustScore between 75 and 99
+     before a single review existed. Both were credentials nobody had done
+     anything for, and both were displayed to users as fact.
+
+     Running the real services instead means the demo database can only show
+     what the seeded history actually justifies, and that it keeps following the
+     criteria if those ever change. `refresh` writes no score when there is
+     nothing to score, and `checkAndAward` skips any badge whose criteria are
+     unmet, so a creator with no history correctly ends up with none. */
+  const reputation = new ReputationService(prisma as unknown as PrismaService);
+  const gamification = new GamificationService(prisma as unknown as PrismaService, reputation);
+
+  /* Reset before recomputing, scoped to the accounts this file creates.
+     `refresh` deliberately writes no score when there is nothing to score, so a
+     number left behind by an earlier seed would survive and then be read as
+     earned; `checkAndAward` only ever inserts, so a badge granted on the
+     strength of that stale number would survive with it. Resetting first is
+     what makes running this seed twice mean the same thing as running it
+     once. */
+  const creatorIds = creators.map((c) => c.id);
+  await prisma.userBadge.deleteMany({ where: { userId: { in: creatorIds } } });
+  await prisma.creatorProfile.updateMany({
+    where: { userId: { in: creatorIds } },
+    data: { trustScore: 50, completionRate: 100, totalCampaigns: 0 },
+  });
+
+  for (const id of creatorIds) {
+    await reputation.refresh(id);
+    await gamification.checkAndAward(id);
   }
 
   console.log('✅ Seed complete!');
