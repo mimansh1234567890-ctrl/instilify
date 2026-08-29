@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { openExternal } from '@/lib/openExternal';
 import { dayKey } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -213,7 +214,7 @@ function DocumentsScreenContent() {
             return (
               <PressableScale
                 onPress={() => {
-                  if (doc.url) Linking.openURL(doc.url);
+                  if (doc.url) openExternal(doc.url).then((r) => { if (!r.opened) showToast('info', 'Link not opened', r.reason); });
                   else showToast('info', 'Nothing to open', 'This document has no file attached yet.');
                 }}
                 accessibilityRole="button"

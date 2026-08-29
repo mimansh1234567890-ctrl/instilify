@@ -36,7 +36,14 @@ class UpdateProfileDto {
 class UpdateBrandProfileDto {
   @IsOptional() @IsString() @Length(0, 120) companyName?: string;
   @IsOptional() @IsString() @Length(0, 60) industry?: string;
-  @IsOptional() @IsString() @Length(0, 200) website?: string;
+  /*
+   * `@IsString() @Length(0, 200)` accepted any scheme at all. Verified through
+   * the API: `javascript:alert(document.cookie)`, `file:///etc/passwd` and
+   * `http://localhost:6380` were all stored with a 200 — and brand-detail.tsx
+   * handed the value to `Linking.openURL` on a profile any creator can open.
+   * `followerProofUrl` two fields below was already validated this way.
+   */
+  @IsOptional() @IsUrl({ protocols: ['http', 'https'], require_protocol: true }) @Length(0, 200) website?: string;
 }
 
 class UpdateCreatorProfileDto {

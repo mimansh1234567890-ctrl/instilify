@@ -9,6 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, radius, spacing } from '@/constants/theme';
 import { api, type BrandTrust } from '@/lib/api';
+import { openExternal } from '@/lib/openExternal';
+import { showToast } from '@/components/Toast';
 import {
   identityLine, paymentView, rateBasis, rateView, reviewsView, showsNewNotice,
 } from '@/lib/trust';
@@ -184,7 +186,10 @@ function Identity({ trust }: { trust: BrandTrust }) {
         <Text style={s.meta}>{identityLine(trust)}</Text>
         {trust.website ? (
           <PressableScale
-            onPress={() => Linking.openURL(trust.website!)}
+            onPress={async () => {
+              const r = await openExternal(trust.website);
+              if (!r.opened) showToast('info', 'Link not opened', r.reason);
+            }}
             accessibilityRole="link"
             hitSlop={8}
           >

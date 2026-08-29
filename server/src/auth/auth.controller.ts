@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, HttpCode, HttpStatus, Query, Req, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
@@ -136,6 +137,18 @@ export class AuthController {
     return this.authService.register(dto);
   }
 
+  /*
+   * The global throttle is 120 requests a minute, which for a password form is
+   * 7,200 guesses an hour from one address. Measured: twelve wrong passwords in
+   * a row all answered 401 with nothing slowing down.
+   *
+   * Twenty a minute still lets a person fumble their password, and the
+   * end-to-end suite signs in 29 times across sixteen minutes, so it has room.
+   * The same limit covers the two password-reset entry points, which are worth
+   * more to an attacker than the login itself: one sends mail to an address
+   * they name, the other guesses a six-digit code.
+   */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email/password' })
@@ -165,6 +178,7 @@ export class AuthController {
     return { message: 'Logged out' };
   }
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset OTP via email' })
@@ -173,6 +187,7 @@ export class AuthController {
     return { message: 'Reset code sent to your email' };
   }
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('verify-otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify password reset OTP' })

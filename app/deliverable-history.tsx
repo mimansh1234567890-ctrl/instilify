@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api, DeliverableVersion } from '@/lib/api';
+import { openExternal } from '@/lib/openExternal';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { setDeliverableFeatured, type FeaturableVersion } from '@/lib/dealActions';
@@ -126,7 +127,10 @@ export default function DeliverableHistoryScreen() {
                   {v.submittedBy?.name ?? 'Creator'} · {new Date(v.createdAt).toLocaleString()}
                 </Text>
 
-                <PressableScale style={s.link} onPress={() => Linking.openURL(v.url)} accessibilityRole="link">
+                <PressableScale style={s.link} onPress={async () => {
+              const r = await openExternal(v.url);
+              if (!r.opened) showToast('info', 'Link not opened', r.reason);
+            }} accessibilityRole="link">
                   <Ionicons name="link-outline" size={15} color={palette.primary} />
                   <Text style={s.linkText} numberOfLines={1}>{v.url}</Text>
                 </PressableScale>
