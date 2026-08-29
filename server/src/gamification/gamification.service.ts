@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 import { BadgeStatKey } from './badge-catalogue';
 import { PrismaService } from '../common/prisma.service';
+import { SocialAccountStatus } from '@prisma/client';
+
 import { ReputationService } from '../reviews/reputation.service';
 
 /**
@@ -49,18 +51,40 @@ export class GamificationService {
    * bug the user could see, and two copies of this block is how that starts.
    */
   private async collectBadgeStats(userId: string): Promise<Record<BadgeStatKey, number>> {
-    const [campaignCount, reviewCount, escrowCount, profile] = await Promise.all([
+    const [campaignCount, reviewCount, escrowCount, profile, connected] = await Promise.all([
       this.prisma.campaignApplication.count({ where: { creatorId: userId, status: 'COMPLETED' } }),
       this.prisma.review.count({ where: { revieweeId: userId } }),
       this.prisma.escrow.count({ where: { creatorId: userId, status: 'RELEASED' } }),
-      this.prisma.creatorProfile.findUnique({ where: { userId }, select: { totalFollowers: true, trustScore: true } }),
+      this.prisma.creatorProfile.findUnique({ where: { userId }, select: { trustScore: true } }),
+      /*
+       * The connected accounts, and the last figure each platform returned.
+       *
+       * Both follower badges say "across connected accounts" in their own
+       * description, and this counted `CreatorProfile.totalFollowers` — a field
+       * in `EDITABLE_CREATOR_FIELDS`, which is to say a number the creator
+       * types into a form. Rendered on a seeded account with no connected
+       * account at all, "Reach 100,000 followers across connected accounts"
+       * showed 100%.
+       *
+       * Nothing connected now means nothing measured, so the badge is not
+       * awarded rather than awarded on a claim. `checkAndAward` only ever
+       * inserts, so this changes what is granted from here and what the
+       * progress bars say; it takes nothing away from anyone who already has
+       * one.
+       */
+      this.prisma.creatorSocialAccount.findMany({
+        where: { userId, status: SocialAccountStatus.CONNECTED },
+        select: {
+          snapshots: { orderBy: { fetchedAt: 'desc' }, take: 1, select: { followers: true } },
+        },
+      }),
     ]);
 
     return {
       completedCampaigns: campaignCount,
       reviews: reviewCount,
       earnings: escrowCount,
-      followers: profile?.totalFollowers ?? 0,
+      followers: connected.reduce((sum, a) => sum + (a.snapshots[0]?.followers ?? 0), 0),
       trustScore: profile?.trustScore ?? 50,
     };
   }
