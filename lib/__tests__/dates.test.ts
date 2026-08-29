@@ -129,3 +129,34 @@ describe('overdueLabel', () => {
     expect(overdueLabel('not a date', now)).toBe('No due date');
   });
 });
+
+describe('no screen formats a day in UTC', () => {
+  const fs = jest.requireActual<{
+    readFileSync(p: string, encoding: string): string;
+    readdirSync(p: string, o: { withFileTypes: true }): { name: string; isDirectory(): boolean }[];
+  }>('fs');
+
+  function walk(dir: string): string[] {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = `${dir}/${e.name}`;
+      if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(full);
+      return /\.tsx?$/.test(e.name) ? [full] : [];
+    });
+  }
+
+  /**
+   * `toISOString().split('T')[0]` reads as "just the date part" and is a UTC
+   * day. In IST that is yesterday until 5:30am. The deal tracker loaded a close
+   * date that way and wrote the form value straight back, so every edit moved
+   * the date one day earlier.
+   */
+  it('uses dayKey rather than slicing an ISO string', () => {
+    const guilty = walk('app')
+      .concat(walk('components'))
+      .filter((f) => {
+        const src = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+        return /toISOString\(\)\s*\.\s*(split\('T'\)\[0\]|slice\(0,\s*10\))/.test(src);
+      });
+    expect(guilty).toEqual([]);
+  });
+});

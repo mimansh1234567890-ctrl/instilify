@@ -8,7 +8,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LoadFailed } from '@/components/LoadFailed';
 import { EmptyState } from '@/components/EmptyState';
 import { api } from '@/lib/api';
-import { shortDate } from '@/lib/dates';
+import { shortDate, dayKey } from '@/lib/dates';
 import { money, parseMoney, toMinor, fromMinor, moneyShort } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
@@ -60,7 +60,10 @@ function DealTrackerScreenContent() {
         value: fromMinor(Number(deal.value || 0)).toString(),
         stage: stageOf(deal),
         probability: (deal.probability || 0).toString(),
-        closeDate: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : ''
+        /* `toISOString()` answers in UTC, so a deal closing at 2am IST loaded as
+           the previous day — and line 80 writes the form value straight back,
+           which moved the date one day earlier on every edit. */
+        closeDate: deal.closeDate ? dayKey(new Date(deal.closeDate)) : ''
       });
     } else {
       setForm({ id: 'new', title: '', value: '', stage: 'prospect', probability: '50', closeDate: '' });

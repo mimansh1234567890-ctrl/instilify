@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { dayKey } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
@@ -85,7 +86,9 @@ function DocumentsScreenContent() {
           name: res.document.name,
           type: res.document.metadata?.docType || newDoc.type,
           status: res.document.metadata?.status || 'verified',
-          date: new Date(res.document.createdAt).toISOString().split('T')[0],
+          /* Local day, not UTC: a document uploaded before 5:30am IST showed
+             yesterday's date. */
+          date: dayKey(new Date(res.document.createdAt)),
           size: `${(res.document.size / 1024 / 1024).toFixed(1)} MB`
         };
         setDocuments([backendDoc, ...documents]);
