@@ -418,7 +418,7 @@ export default function DiscoverScreen() {
              brand to change filters that had nothing to do with it. */
           source === 'offline' ? (
             <View style={s.empty}>
-              <Ionicons name="cloud-offline-outline" size={40} color={palette.textDisabled} />
+              <Ionicons name="cloud-offline-outline" size={40} color={palette.textDim} />
               <Text style={s.emptyTitle}>Couldn't load creators</Text>
               <Text style={s.emptySub}>
                 The server didn't answer. Your filters are fine — pull down to try again.
@@ -426,7 +426,7 @@ export default function DiscoverScreen() {
             </View>
           ) : (
             <View style={s.empty}>
-              <Ionicons name="search-outline" size={40} color={palette.textDisabled} />
+              <Ionicons name="search-outline" size={40} color={palette.textDim} />
               <Text style={s.emptyTitle}>No creators found</Text>
               <Text style={s.emptySub}>Try a different search or clear the category filter.</Text>
               <PressableScale

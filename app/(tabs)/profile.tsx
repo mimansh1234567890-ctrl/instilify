@@ -375,7 +375,7 @@ export default function ProfileScreen() {
                 <Text style={s.menuBadgeText}>{item.badge}</Text>
               </View>
             )}
-            <Ionicons name="chevron-forward" size={16} color={palette.textDisabled} />
+            <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
           </PressableScale>
         ))}
 
@@ -511,5 +511,5 @@ const s = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   logoutText: { color: palette.danger, fontSize: 15, fontWeight: '600' },
-  version: { textAlign: 'center', color: palette.textDisabled, fontSize: 12, marginTop: spacing.xxl, fontWeight: '500' },
+  version: { textAlign: 'center', color: palette.textDim, fontSize: 12, marginTop: spacing.xxl, fontWeight: '500' },
 });

@@ -16,8 +16,33 @@ export const palette = {
   text: '#EDE7E3',
   textMuted: '#B5A9A1',
   textDim: '#9A8F88',
-  textFaint: '#7D746E',
-  textGhost: '#5C5550',
+
+  /**
+   * `textFaint` and `textGhost` are the same colour as `textDim`, and that is
+   * the honest outcome rather than an oversight.
+   *
+   * They used to be #7D746E and #5C5550. Measured against the four grounds
+   * this app paints on, that is 3.45–4.14:1 and 2.15–2.59:1 — neither reaches
+   * the 4.5:1 AA needs for body text, and #5C5550 does not reach the 3:1 that
+   * non-text needs either. Between them they carried 299 call sites: 111
+   * placeholders, 108 text styles (several at 9–12px) and 74 icons.
+   *
+   * A ground this dark simply does not afford six legible steps of warm grey.
+   * Raising the two to AA put them within 0.42 of `textDim`, which is not a
+   * step anyone can see — so they resolve to `textDim` instead of pretending
+   * to be one. The names are kept so those 299 sites did not have to churn.
+   *
+   * The hierarchy below `textMuted` now has to come from size and weight
+   * rather than lightness. That is a design decision worth making
+   * deliberately; `contrast.test.ts` will fail if these are darkened again.
+   */
+  textFaint: '#9A8F88',
+  textGhost: '#9A8F88',
+
+  /**
+   * Reserved for genuinely disabled controls, which WCAG exempts. At 1.52:1
+   * on the raised surface it must never carry text a user is meant to read.
+   */
   textDisabled: '#453F3B',
 
   /**

@@ -187,7 +187,7 @@ export default function CampaignsScreen() {
                 <View style={s.progressTrack}>
                   <View style={[s.progressFill, { width: `${Math.round(item.progress * 100)}%` }]} />
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={palette.textDisabled} />
+                <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
               </View>
             </PressableScale>
           );

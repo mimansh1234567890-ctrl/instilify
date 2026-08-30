@@ -222,7 +222,7 @@ export default function WalletScreen() {
         <View style={s.txCard}>
           {visible.length === 0 ? (
             <View style={s.empty}>
-              <Ionicons name="receipt-outline" size={32} color={palette.textDisabled} />
+              <Ionicons name="receipt-outline" size={32} color={palette.textDim} />
               <Text style={s.emptyText}>No transactions in {range.toLowerCase()}.</Text>
             </View>
           ) : (

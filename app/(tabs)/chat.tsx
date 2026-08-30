@@ -92,7 +92,7 @@ export default function ChatScreen() {
              nobody had made. Nothing is wrong with a new account having no
              messages yet, and it should not be reported as a failed lookup. */
           <View style={s.empty}>
-            <Ionicons name="chatbubble-ellipses-outline" size={40} color={palette.textDisabled} />
+            <Ionicons name="chatbubble-ellipses-outline" size={40} color={palette.textDim} />
             {search.trim() ? (
               <>
                 <Text style={s.emptyTitle}>No conversations found</Text>
