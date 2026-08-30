@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { SocialAccountStatus } from '@prisma/client';
 import { audienceOf } from './audience';
 import { ConfigService } from '@nestjs/config';
 import { fromMinor } from '../common/money';
@@ -352,22 +353,28 @@ export class DiscoverService {
   }
 
   /** Aggregates total reach/followers by platform across all creators */
+  /**
+   * How many creators are on each platform.
+   *
+   * This read every row of CreatorSocialAccount into memory to count them in
+   * JavaScript — its own comment said "in a real scenario we'd use groupBy".
+   * At a hundred thousand creators across several platforms that is hundreds
+   * of thousands of rows crossing the wire to produce half a dozen numbers.
+   *
+   * Only connected accounts count. A disconnected or token-expired account is
+   * not a creator on that platform, and including them inflated every figure
+   * on the screen this feeds.
+   */
   async getPlatformBreakdown() {
-    const socialAccounts = await this.prisma.creatorSocialAccount.findMany({
-      select: { platform: true },
+    const rows = await this.prisma.creatorSocialAccount.groupBy({
+      by: ['platform'],
+      where: { status: SocialAccountStatus.CONNECTED },
+      _count: { _all: true },
     });
-
-    // In a real scenario we'd use groupBy or a raw SQL sum on snapshots
-    // Since follower count isn't directly on social account anymore, we aggregate platform presence
-    const counts = socialAccounts.reduce((acc: Record<string, number>, curr) => {
-      acc[curr.platform] = (acc[curr.platform] || 0) + 1;
-      return acc;
-    }, {});
-
-    return Object.entries(counts).map(([platform, count]) => ({
-      platform,
-      activeCreators: count
-    })).sort((a, b) => b.activeCreators - a.activeCreators);
+  
+    return rows
+      .map((r) => ({ platform: r.platform, activeCreators: r._count._all }))
+      .sort((a, b) => b.activeCreators - a.activeCreators);
   }
 }
 
