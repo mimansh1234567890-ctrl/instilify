@@ -66,3 +66,6 @@ coverage/
 # locally because the files are on disk; CI could not resolve the import at all.
 server/uploads/
 server/backups/
+
+# Written by scripts/a11y/certify.mjs on each run
+scripts/a11y/certify.json
