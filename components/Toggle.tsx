@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, Switch, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { alpha, palette } from '@/constants/theme';
 
@@ -63,9 +63,21 @@ export function Toggle({
    *
    * A 44x44 wrapper rather than a bigger switch: the control keeps the size it
    * is drawn at, and the area a finger has to find grows around it.
+   *
+   * The wrapper has to be pressable for that to be true. A plain View around
+   * the switch changes nothing — the target is whatever actually toggles, and
+   * the audit measured the switch itself at 40x20 with the View in place. It
+   * is deliberately not focusable and not an accessibility node: the switch
+   * inside already is both, and a second stop on the same control would be
+   * one Tab press for nothing.
    */
   return (
-    <View style={s.target}>
+    <Pressable
+      style={s.target}
+      focusable={false}
+      accessible={false}
+      disabled={disabled}
+      onPress={() => onValueChange?.(!value)}>
     <Switch
       value={value}
       onValueChange={onValueChange}
@@ -76,7 +88,7 @@ export function Toggle({
       ios_backgroundColor={palette.surfaceHigh}
       {...web}
     />
-    </View>
+    </Pressable>
   );
 }
 

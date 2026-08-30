@@ -117,18 +117,40 @@ const SURVEY = `
   const all = [...document.querySelectorAll(sel)].filter(visible);
   const leaves = all.filter(el => !all.some(o => o !== el && el.contains(o)));
   const small = [], unnamed = [], glyphOnly = [];
-  for (const el of leaves) {
-    const r = el.getBoundingClientRect();
+  const boxes = leaves.map(el => el.getBoundingClientRect());
+
+  /* WCAG 2.5.8 in full, not just the 24x24 half of it.
+     An undersized target still passes if a 24px-diameter circle centred on it
+     does not overlap the circle of any other target — the spacing exception.
+     A row of switches sitting alone at the end of their rows passes on
+     spacing; a cluster of small controls does not. Grading without this
+     reports failures the standard does not have. */
+  const spacedFrom = (i) => {
+    const a = boxes[i];
+    const ac = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
+    for (let j = 0; j < boxes.length; j++) {
+      if (j === i) continue;
+      const b = boxes[j];
+      const bc = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      const d = Math.hypot(ac.x - bc.x, ac.y - bc.y);
+      if (d < 24) return false;      // the two 24px circles overlap
+    }
+    return true;
+  };
+
+  leaves.forEach((el, i) => {
+    const r = boxes[i];
     const w = Math.round(r.width), h = Math.round(r.height);
     const name = nameOf(el);
     const raw = (el.textContent || '').trim();
     if (w < ${AA_MIN} || h < ${AA_MIN})
-      small.push({ w, h, name: name.slice(0,40), role: el.getAttribute('role')||el.tagName.toLowerCase() });
+      small.push({ w, h, name: name.slice(0,40), role: el.getAttribute('role')||el.tagName.toLowerCase(),
+                   spaced: spacedFrom(i) });
     if (!name) {
       (raw ? glyphOnly : unnamed).push({ w, h, role: el.getAttribute('role')||el.tagName.toLowerCase(),
         raw: [...raw].map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase()).slice(0,3).join(' ') });
     }
-  }
+  });
   const headings = [...document.querySelectorAll('[role="heading"], h1, h2, h3, h4')].filter(visible)
     .map(e => ({ level: e.getAttribute('aria-level') || e.tagName, text: (e.textContent||'').trim().slice(0,40) }));
   const live = [...document.querySelectorAll('[aria-live], [role="alert"], [role="status"]')].length;
