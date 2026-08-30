@@ -1,0 +1,223 @@
+{
+  "$comment": "Phase 22 launch matrix. Every status is one of the evidence words below; nothing here is a summary of a summary. Re-measure before trusting: the commands are in `evidence.command`.",
+  "generated": "2026-08-30",
+  "head": "c6fdc2c",
+  "verdict": "NO-GO",
+  "verdict_reason": "No real money can move. Cashfree credentials are absent, so the provider boundary has never been crossed in any environment. Every other launch axis is GREEN or a stated PARTIAL. The blocker is external, not code.",
+  "vocabulary": [
+    "CODE VERIFIED",
+    "TEST VERIFIED",
+    "E2E VERIFIED",
+    "WEB VERIFIED",
+    "VISUALLY VERIFIED",
+    "INTERACTION VERIFIED",
+    "MEASURED",
+    "NOT MEASURED",
+    "NOT VERIFIED",
+    "BLOCKED",
+    "PRODUCT DECISION REQUIRED"
+  ],
+  "suites": {
+    "app_unit": {
+      "status": "TEST VERIFIED",
+      "suites": 43,
+      "tests": 394,
+      "failures": 0,
+      "command": "npx jest"
+    },
+    "server_unit": {
+      "status": "TEST VERIFIED",
+      "suites": 79,
+      "tests": 1298,
+      "failures": 0,
+      "command": "cd server && npx jest"
+    },
+    "server_e2e": {
+      "status": "E2E VERIFIED",
+      "suites": 40,
+      "tests": 422,
+      "failures": 0,
+      "seconds": 1132,
+      "command": "cd server && npm run test:e2e"
+    },
+    "app_typecheck": {
+      "status": "MEASURED",
+      "result": "clean",
+      "command": "npm run typecheck"
+    },
+    "server_typecheck": {
+      "status": "MEASURED",
+      "result": "clean",
+      "command": "cd server && npm run typecheck"
+    },
+    "server_build": {
+      "status": "MEASURED",
+      "result": "clean",
+      "command": "cd server && npm run build"
+    },
+    "total_tests": 2114
+  },
+  "axes": [
+    {
+      "id": 1,
+      "name": "Real Cashfree payment",
+      "gate": "GO/NO-GO",
+      "status": "BLOCKED",
+      "decision": "NO-GO",
+      "what_is_true": "The escrow money loop — order, webhook signature check, ledger double-entry, hold, release, refund — is exercised end to end against a signing mock. The contract the real provider must satisfy is pinned by tests.",
+      "what_is_not_true": "No request has ever reached Cashfree. Signature verification has never run against a signature Cashfree produced.",
+      "evidence": {
+        "command": "cd server && npx ts-node scripts/preflight.ts",
+        "measured": "CASHFREE_CLIENT_ID and CASHFREE_CLIENT_SECRET unset in every environment on this machine"
+      },
+      "unblocks_when": "Cashfree sandbox credentials exist and one real sandbox order completes with a provider-signed webhook.",
+      "owner": "external"
+    },
+    {
+      "id": 2,
+      "name": "Security regression",
+      "gate": "GO/NO-GO",
+      "status": "TEST VERIFIED",
+      "decision": "GO",
+      "what_is_true": "Hostile-auth e2e suites pass. Account lockout at 10 failures / 15 minutes is intact, and answers identically whether or not an account is locked. Rate limiting is on forgot-password and verify-otp only — deliberately not on login, because a 429 there would leak which accounts exist. Ledger accounts now refuse to be created without an owner where one is required.",
+      "evidence": {
+        "tests": [
+          "server/test/hostile-auth.e2e-spec.ts",
+          "server/test/authorization.e2e-spec.ts",
+          "server/src/auth/__tests__/auth-throttle.spec.ts",
+          "server/src/ledger/__tests__/account-ownership.spec.ts"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "Discovery ranking truthfulness",
+      "gate": "GO/NO-GO",
+      "status": "CODE VERIFIED + TEST VERIFIED",
+      "decision": "GO",
+      "what_is_true": "A follower count sourced from a platform API and a number a creator typed are no longer the same number. `audienceOf` only counts snapshots whose source is PLATFORM_API; the discover card reads 'Followers' when the basis is platform and 'Stated' otherwise. Platform breakdown is counted in the database, not in memory.",
+      "evidence": {
+        "files": [
+          "server/src/discover/audience.ts",
+          "app/discover.tsx"
+        ],
+        "tests": [
+          "server/src/discover/__tests__/audience.spec.ts",
+          "server/src/discover/__tests__/platform-breakdown.spec.ts"
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "name": "Fake or stubbed UI",
+      "gate": "GO/NO-GO",
+      "status": "CODE VERIFIED",
+      "decision": "GO",
+      "what_is_true": "The recurring defect was: an honest mechanism exists and one surface skips it. Found and closed in badges, escrow wording, audience provenance, portfolio, referrals and payout methods. A second shape — a screen reading a key the server never sends — was found and closed in follow-ups, saved campaigns and payment methods; all three had looked like 'no data yet'. Saved campaigns now persist to a table instead of component state.",
+      "evidence": {
+        "tests": [
+          "lib/__tests__/complianceClaims.test.ts",
+          "lib/__tests__/responseShapes.test.ts",
+          "server/src/saved/__tests__/saved.service.spec.ts"
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "name": "Unreachable screens and dead controls",
+      "gate": "GO/NO-GO",
+      "status": "CODE VERIFIED",
+      "decision": "GO",
+      "what_is_true": "Two controls that could not have worked were removed rather than repaired, because nothing behind them existed. A guard test now fails if a declared capability has no route that reaches it.",
+      "evidence": {
+        "tests": [
+          "lib/__tests__/reachableCapabilities.test.ts"
+        ],
+        "commits": [
+          "e1f6b2f"
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "name": "Accessibility",
+      "gate": "quality",
+      "status": "PARTIAL",
+      "decision": "GO with a stated gap",
+      "what_is_true": "react-native-web emits no role for Pressable and nothing for accessibilityState, so ARIA is set directly under Platform.OS === 'web'. ScreenHeader emits a real heading and a 44x44 control.",
+      "what_is_not_true": "ScreenHeader is adopted on 20 of 114 screens. The other 94 have not been audited for heading semantics or target size.",
+      "evidence": {
+        "command": "grep -rl ScreenHeader app --include='*.tsx' | wc -l",
+        "measured": "20 of 114"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Design system",
+      "gate": "quality",
+      "status": "PARTIAL",
+      "decision": "GO with a stated gap",
+      "what_is_true": "constants/theme.ts and constants/type.ts hold the full token set. Before this pass, constants/type.ts was imported by zero files and 89 screens wrote their own header title in 5 different sizes. ScreenHeader is the first shared primitive and takes 20 of them.",
+      "what_is_not_true": "Most screens still style their own title. This is a consistency debt, not a defect.",
+      "evidence": {
+        "files": [
+          "components/ScreenHeader.tsx",
+          "constants/theme.ts",
+          "constants/type.ts"
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "name": "Database indexes",
+      "gate": "quality",
+      "status": "MEASURED",
+      "decision": "GO",
+      "what_is_true": "153 CREATE INDEX statements across 33 migrations. All 15 hot query columns are indexed.",
+      "correction": "Two earlier figures in this audit were wrong and are withdrawn: '68 unindexed columns' (the regex matched nested where fragments) and '12 of 12 hot columns unindexed' (it searched for (ownerId where Postgres writes (\"ownerId\")).",
+      "evidence": {
+        "command": "grep -c 'CREATE INDEX' server/prisma/migrations/*/migration.sql"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Infrastructure",
+      "gate": "GO/NO-GO",
+      "status": "MEASURED",
+      "decision": "NO-GO until configured",
+      "what_is_true": "14 production settings are absent with the dev .env loaded, including both database URLs still pointing at localhost. This is gated, not silent: scripts/preflight.ts exits non-zero and refuses to run migrations, so the irreversible step cannot execute against a misconfigured environment. Liveness and readiness probes exist at /health/live and /health/ready. CI runs a P0 gate of 10 consecutive clean e2e runs.",
+      "missing": [
+        "SENTRY_DSN",
+        "CORS_ORIGIN",
+        "CASHFREE_CLIENT_ID",
+        "CASHFREE_CLIENT_SECRET",
+        "METRICS_TOKEN",
+        "SMTP_HOST",
+        "SMTP_USER",
+        "SMTP_PASS",
+        "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+        "SOCIAL_ENCRYPTION_KEY",
+        "DATABASE_URL (localhost)",
+        "DIRECT_DATABASE_URL (localhost)"
+      ],
+      "owner": "external"
+    },
+    {
+      "id": 10,
+      "name": "Browser QA",
+      "gate": "quality",
+      "status": "WEB VERIFIED (partial)",
+      "decision": "GO with a stated gap",
+      "what_is_true": "Driven in a real browser: signup to profile to apply to offer to accept to escrow creation; follow-up completion; referral application; bookmark persistence; connect-socials error surfacing.",
+      "what_is_not_true": "No cross-browser matrix, no mobile Safari, no screen reader pass.",
+      "correction": "One earlier browser finding — 'the Create one link is dead' — was a harness artifact, not a product defect. A device-metrics override shifted click coordinates by a constant +174px after any scroll. The link was fine. Withdrawn."
+    }
+  ],
+  "what_would_flip_this_to_go": [
+    "Cashfree sandbox credentials, then one real sandbox order settled with a provider-signed webhook.",
+    "The 14 production settings supplied, at which point preflight passes and migrations may run.",
+    "Neither is a code change."
+  ]
+}
