@@ -18,42 +18,10 @@ function TagsSegmentsScreenContent() {
   const [loading, setLoading] = useState(true);
 
   // Modal states
-  const [showTagModal, setShowTagModal] = useState(false);
-  const [newTagName, setNewTagName] = useState('');
   
-  const [showSegModal, setShowSegModal] = useState(false);
-  const [newSegName, setNewSegName] = useState('');
-  const [newSegDesc, setNewSegDesc] = useState('');
   const [selectedSegment, setSelectedSegment] = useState<any>(null);
 
-  /*
-   * The CRM exposes contacts, deals, activities, follow-ups, templates and a
-   * read-only GET /crm/tags. There is no route that creates one, so this
-   * pushes a `tag_` + Date.now() row into local state and the old toast
-   * said "added successfully". It was gone on the next load.
-   */
-  const handleCreateTag = () => {
-    if (!newTagName) return;
-    setTags(prev => [...prev, { id: 'tag_' + Date.now(), name: newTagName, count: 0, color: palette.amber }]);
-    setShowTagModal(false);
-    setNewTagName('');
-    showToast('info', 'Tag added here', 'The CRM has no route to store tags yet, so this one lasts for this visit.');
-  };
 
-  /*
-   * The CRM exposes contacts, deals, activities, follow-ups, templates and a
-   * read-only GET /crm/tags. There is no route that creates one, so this
-   * pushes a `segment_` + Date.now() row into local state and the old toast
-   * said "added successfully". It was gone on the next load.
-   */
-  const handleCreateSegment = () => {
-    if (!newSegName) return;
-    setSegments(prev => [...prev, { id: 'seg_' + Date.now(), name: newSegName, desc: newSegDesc || 'Custom segment', contactCount: 0, lastUsed: 'Just now' }]);
-    setShowSegModal(false);
-    setNewSegName('');
-    setNewSegDesc('');
-    showToast('info', 'Segment added here', 'The CRM has no route to store segments yet, so this one lasts for this visit.');
-  };
 
   useFocusEffect(
     React.useCallback(() => {
@@ -88,8 +56,13 @@ function TagsSegmentsScreenContent() {
 
         {/* Tags Section */}
         <View style={s.sectionHeader}>
+          {/* No "add" on this screen. The CRM exposes contacts, deals,
+              activities, follow-ups, templates and a read-only GET /crm/tags —
+              there is no route that creates a tag or a segment. Both buttons
+              used to push a `tag_` + Date.now() row into local state and say
+              "added successfully"; it was gone on the next load. Whether these
+              should persist is a product decision with a migration behind it. */}
           <Text style={s.sectionTitle}>Tags</Text>
-          <PressableScale onPress={() => setShowTagModal(true)}><Text style={s.addText}>+ Add New</Text></PressableScale>
         </View>
         
         <View style={s.tagsGrid}>
@@ -107,7 +80,6 @@ function TagsSegmentsScreenContent() {
         {/* Segments Section */}
         <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
           <Text style={s.sectionTitle}>Smart Segments</Text>
-          <PressableScale onPress={() => setShowSegModal(true)}><Text style={s.addText}>+ Create Segment</Text></PressableScale>
         </View>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
@@ -135,64 +107,8 @@ function TagsSegmentsScreenContent() {
       </ScrollView>
 
       {/* Tag Modal */}
-      <Modal visible={showTagModal} transparent animationType="slide">
-        <View style={s.modalOverlay}>
-          <View style={s.modalContent}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Create Tag</Text>
-              <PressableScale onPress={() => setShowTagModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
-            </View>
-            <View style={s.inputContainer}>
-              <Text style={s.inputLabel}>Tag Name</Text>
-              <TextInput
-                style={s.input}
-                placeholder="e.g. VIP Client"
-                placeholderTextColor={palette.textGhost}
-                value={newTagName}
-                onChangeText={setNewTagName}
-              />
-            </View>
-            <PressableScale style={s.applyBtn} onPress={handleCreateTag}>
-              <Text style={s.applyBtnText}>Create Tag</Text>
-            </PressableScale>
-          </View>
-        </View>
-      </Modal>
 
       {/* Segment Modal */}
-      <Modal visible={showSegModal} transparent animationType="slide">
-        <View style={s.modalOverlay}>
-          <View style={s.modalContent}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Create Segment</Text>
-              <PressableScale onPress={() => setShowSegModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
-            </View>
-            <View style={s.inputContainer}>
-              <Text style={s.inputLabel}>Segment Name</Text>
-              <TextInput
-                style={s.input}
-                placeholder="e.g. High Value Deals"
-                placeholderTextColor={palette.textGhost}
-                value={newSegName}
-                onChangeText={setNewSegName}
-              />
-            </View>
-            <View style={s.inputContainer}>
-              <Text style={s.inputLabel}>Description</Text>
-              <TextInput
-                style={s.input}
-                placeholder="e.g. Deals over $10k"
-                placeholderTextColor={palette.textGhost}
-                value={newSegDesc}
-                onChangeText={setNewSegDesc}
-              />
-            </View>
-            <PressableScale style={s.applyBtn} onPress={handleCreateSegment}>
-              <Text style={s.applyBtnText}>Create Segment</Text>
-            </PressableScale>
-          </View>
-        </View>
-      </Modal>
 
       {/* Edit Segment Modal */}
       <Modal visible={!!selectedSegment} transparent animationType="slide">

@@ -42,8 +42,6 @@ function PortfolioScreenContent() {
 
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newItemTitle, setNewItemTitle] = useState('');
   const [selectedItem, setSelectedItem] = useState<any>(null);
 
   useFocusEffect(
@@ -87,25 +85,6 @@ function PortfolioScreenContent() {
     ? `${(portfolio.reduce((t: number, p: any) => t + Number(p?.engagement ?? 0), 0) / portfolio.length).toFixed(1)}%`
     : '—';
 
-  const handleAddItem = () => {
-    if (!newItemTitle) return;
-    setPortfolio(prev => [
-      ...prev,
-      {
-        id: 'new_' + Date.now(),
-        title: newItemTitle,
-        brand: 'Personal Project',
-        platform: 'Instagram',
-        type: 'post',
-        metrics: { views: '0', likes: '0', engagement: '0%' },
-        color: palette.blue,
-        icon: 'logo-instagram'
-      }
-    ]);
-    setShowAddModal(false);
-    setNewItemTitle('');
-    showToast('success', 'Added to Portfolio', 'Your new item has been added.');
-  };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -120,9 +99,6 @@ function PortfolioScreenContent() {
             style={s.backBtn}
           >
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
-          </PressableScale>
-          <PressableScale onPress={() => setShowAddModal(true)} style={s.backBtn}>
-            <Ionicons name="add" size={22} color={palette.text} />
           </PressableScale>
         </View>
       </View>
@@ -206,42 +182,35 @@ function PortfolioScreenContent() {
           </View>
         )}
 
-        {/* Add CTA */}
-        <PressableScale onPress={() => setShowAddModal(true)} style={s.addCta}>
-          <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addCtaGrad}>
-            <Ionicons name="cloud-upload-outline" size={24} color={palette.onPrimary} />
-            <Text style={s.addCtaTitle}>Add to Portfolio</Text>
-            <Text style={s.addCtaSub}>Upload content or import from social accounts</Text>
-          </LinearGradient>
-        </PressableScale>
-      </ScrollView>
-
-      {/* Add Item Modal */}
-      <Modal visible={showAddModal} transparent animationType="slide">
-        <View style={s.modalOverlay}>
-          <View style={s.modalContent}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Add Portfolio Item</Text>
-              <PressableScale onPress={() => setShowAddModal(false)}>
-                <Ionicons name="close" size={24} color={palette.text} />
-              </PressableScale>
+        {/*
+          * There is no "add" here, and the schema says why:
+          *
+          *   "The portfolio is a view over this flag, never a separate table a
+          *    creator can type into — work they did not do must not be claimable."
+          *
+          * This button opened a modal that took a title and pushed
+          * `{ id: 'new_' + Date.now(), brand: 'Personal Project', platform:
+          * 'Instagram', metrics: zeros }` into local state, then said "Added to
+          * Portfolio — Your new item has been added". Nothing was stored, and had
+          * it been it would have been a piece of work with no campaign behind it.
+          *
+          * The real path already exists: an approved deliverable on a completed
+          * campaign, opted in from the deliverable's own screen.
+          */}
+        <View style={s.addCta}>
+          <View style={s.howCard}>
+            <Ionicons name="information-circle-outline" size={20} color={palette.textDim} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.howTitle}>How work gets here</Text>
+              <Text style={s.howBody}>
+                A piece appears once the brand has approved it and the campaign has finished,
+                and you have chosen to show it. You pick which ones from the deliverable itself.
+              </Text>
             </View>
-            <View style={s.inputContainer}>
-              <Text style={s.inputLabel}>Title</Text>
-              <TextInput
-                style={s.input}
-                placeholder="e.g. Summer Campaign '23"
-                placeholderTextColor={palette.textGhost}
-                value={newItemTitle}
-                onChangeText={setNewItemTitle}
-              />
-            </View>
-            <PressableScale style={s.applyBtn} onPress={handleAddItem}>
-              <Text style={s.applyBtnText}>Add Item</Text>
-            </PressableScale>
           </View>
         </View>
-      </Modal>
+      </ScrollView>
+
 
       {/* Edit Item Modal */}
       <Modal visible={!!selectedItem} transparent animationType="slide">
@@ -321,6 +290,9 @@ const s = StyleSheet.create({
   listViews: { fontSize: 13, fontWeight: '700', color: palette.text },
   listEng: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   addCta: { marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.xl, overflow: 'hidden' },
+  howCard: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg },
+  howTitle: { color: palette.text, fontSize: 15, fontWeight: '600', marginBottom: 4 },
+  howBody: { color: palette.textDim, fontSize: 13, lineHeight: 19 },
   addCtaGrad: { padding: spacing.xl, alignItems: 'center' },
   addCtaTitle: { fontSize: 16, fontWeight: '700', color: palette.onPrimary, marginTop: spacing.sm },
   addCtaSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: spacing.xs },
