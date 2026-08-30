@@ -552,6 +552,8 @@ model User {
   ledgerAccounts LedgerAccount[]
   consentRecords ConsentRecord[]
 
+  savedCampaigns SavedCampaign[]
+
   @@index([email])
   @@index([handle])
   @@index([role])
@@ -892,6 +894,8 @@ model Campaign {
   disputes       Dispute[]
   calendarEvents CalendarEvent[]
   trackingLinks  TrackingLink[]
+
+  savedBy SavedCampaign[]
 
   @@index([brandId])
   @@index([status])
@@ -2498,4 +2502,29 @@ model AudienceSnapshot {
   fetchedAt DateTime         @default(now())
 
   @@index([socialAccountId, fetchedAt(sort: Desc)])
+}
+
+/// A campaign somebody kept to look at again.
+///
+/// The marketplace has had a bookmark control, a Saved screen and a
+/// `GET /saved` endpoint for a while; the only missing piece was somewhere to
+/// put the row, so the control kept a Set in React state and the endpoint
+/// answered with a hardcoded empty array. Nothing in that chain could survive
+/// a reload.
+///
+/// Deliberately its own table rather than a flag on CampaignApplication: a
+/// creator saves a brief long before deciding to apply, and a brand may save
+/// one of its own for later reference. Saving is not applying.
+model SavedCampaign {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  /// One row per person per campaign — saving twice is the same save.
+  @@unique([userId, campaignId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([campaignId])
 }

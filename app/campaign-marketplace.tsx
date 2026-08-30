@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Dimensions, TextInput, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -62,31 +62,51 @@ export default function CampaignMarketplace() {
   const [filter, setFilter] = useState('all');
   const [showFilters, setShowFilters] = useState(false);
   const [savedBriefs, setSavedBriefs] = useState<Set<string>>(new Set());
+  
+  /* Which briefs this person already kept, so the icons are right on arrival. */
+  useEffect(() => {
+    let cancelled = false;
+    api.request('/saved')
+      .then((res: any) => {
+        if (cancelled) return;
+        setSavedBriefs(new Set((res?.saved ?? []).map((x: any) => x.campaign?.id).filter(Boolean)));
+      })
+      .catch(() => { /* The icons simply start empty; nothing is claimed either way. */ });
+    return () => { cancelled = true; };
+  }, []);
 
   /*
-   * Bookmarking a brief keeps it for this visit and nothing longer.
+   * Bookmarks persist now.
    *
-   * It used to say "Campaign saved for later", which is not what happens:
-   * there is no SavedCampaign model, `GET /saved` is a controller that
-   * returns a hardcoded empty array, and app/saved.tsx reads `res.items`
-   * from a response whose only key is `saved`. Nothing in that chain could
-   * store a campaign, so the toast promised a shelf that does not exist.
+   * There was a SavedCampaign-shaped hole here: a bookmark control, a Saved
+   * screen and a `GET /saved` endpoint that returned a hardcoded empty
+   * array, with nowhere to put a row. The control kept a Set in React state
+   * and said "Campaign saved for later", which was a shelf with no floor.
    *
-   * Whether saved campaigns should persist is a product decision with a
-   * schema migration behind it; until it is taken, this says what it does.
+   * The set is still kept locally so the icon flips immediately, and it is
+   * rolled back if the server refuses — an optimistic tick that lies is the
+   * thing this whole screen was guilty of.
    */
-  const toggleSave = (id: string) => {
+  const toggleSave = async (id: string) => {
+    const wasSaved = savedBriefs.has(id);
     setSavedBriefs((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-        showToast('info', 'Bookmark removed', 'It is back in the full list.');
-      } else {
-        next.add(id);
-        showToast('info', 'Bookmarked for this visit', 'Bookmarks are not kept after you leave.');
-      }
+      wasSaved ? next.delete(id) : next.add(id);
       return next;
     });
+    try {
+      await api.request(`/saved/campaigns/${id}`, { method: wasSaved ? 'DELETE' : 'POST' });
+      showToast('info', wasSaved ? 'Bookmark removed' : 'Bookmarked',
+        wasSaved ? 'It is back in the full list.' : 'You will find it under Saved.');
+    } catch (err) {
+      setSavedBriefs((prev) => {
+        const next = new Set(prev);
+        wasSaved ? next.add(id) : next.delete(id);
+        return next;
+      });
+      showToast('error', wasSaved ? 'Could not remove it' : 'Could not bookmark it',
+        err instanceof Error ? err.message : 'Nothing was changed. Try again.');
+    }
   };
 
   const [minBudget, setMinBudget] = useState('');
@@ -255,8 +275,8 @@ export default function CampaignMarketplace() {
                   style={s.saveBtn}
                   accessibilityRole="button"
                   accessibilityLabel={savedBriefs.has(brief.id)
-                    ? `Remove ${brief.title} from bookmarks`
-                    : `Bookmark ${brief.title} for this visit`}>
+                    ? `Remove ${brief.title} from your saved campaigns`
+                    : `Save ${brief.title} to look at later`}>
                   <Ionicons name={savedBriefs.has(brief.id) ? "bookmark" : "bookmark-outline"} size={18} color={savedBriefs.has(brief.id) ? palette.primary : palette.textDim} />
                 </PressableScale>
               </View>

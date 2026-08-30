@@ -71,6 +71,31 @@ export class LedgerService {
     const currency = ref.currency ?? 'INR';
     const userId = ref.userId ?? null;
 
+    /*
+     * An account belongs to a user or to the platform, never to neither.
+     *
+     * `ref.userId ?? null` accepted `undefined` silently, so any caller with a
+     * mistyped or unset variable created a USER_AVAILABLE row owned by nobody.
+     * Nothing would ever find it again — every balance lookup is keyed on the
+     * user — so money posted there would be money in an account that answers to
+     * no one, while the ledger still reconciled to zero globally.
+     *
+     * The dev database holds one: a USER_AVAILABLE with a null userId created
+     * after the migration that swept the previous ones away. It carries no
+     * entries, which is the only reason this is a near miss rather than a loss.
+     *
+     * Failing here is the point. The reverse is worth guarding too: a platform
+     * account carrying a userId would be one user's share of platform revenue.
+     */
+    const userScoped = ref.type === LedgerAccountType.USER_AVAILABLE
+      || ref.type === LedgerAccountType.USER_PENDING;
+    if (userScoped && !userId) {
+      throw new Error(`${ref.type} needs a userId — an account owned by nobody can never be read back`);
+    }
+    if (!userScoped && userId) {
+      throw new Error(`${ref.type} is a platform account and must not carry a userId`);
+    }
+
     const existing = await db.ledgerAccount.findFirst({
       where: { type: ref.type, userId, currency },
       select: { id: true },

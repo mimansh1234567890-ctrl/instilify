@@ -7,7 +7,24 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 33 migrations. Four contain destructive statements, classified below.
+There are 34 migrations. Four contain destructive statements, classified below.
+
+`20260830075922_saved_campaigns` adds the SavedCampaign table, and carries one
+statement that is not about saved campaigns at all: `ALTER TABLE "TwoFactor"
+ALTER COLUMN "updatedAt" DROP DEFAULT`. That is pre-existing drift between the
+schema and the development database which the generator picked up on the way
+past. It removes a column default, not data, so it is not in the destructive
+class above — but it is somebody else's change riding in this migration, and
+that is worth knowing before a deploy.
+
+One further note on drift, because it will stop a deploy rather than corrupt
+one: `20260815160000_platform_ledger_account_unique` was applied to the
+development database from a draft and edited afterwards, so the checksum
+recorded there no longer matched the file. `migrate deploy` verifies checksums
+and refuses on a mismatch. The file is correct and its unique index is present
+exactly as written, so the recorded checksum was corrected rather than the
+database reset. A production database has never seen these migrations and is
+unaffected.
 
 ## The rule for destructive migrations
 

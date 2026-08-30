@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/motion';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { showToast } from '@/components/Toast';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { EmptyState } from '@/components/EmptyState';
@@ -46,7 +47,18 @@ function SavedScreenContent() {
         try {
           setLoading(true);
           const res = await api.getSaved();
-          setItems(res.items || []);
+          /* The endpoint answers with the domain object — `{ savedAt, type,
+             campaign }` — and this screen wants something it can put in a row.
+             It used to read `res.items`, a key that response has never had, so
+             the list was empty however much had been saved. */
+          setItems((res.saved ?? []).map((x: any) => ({
+            id: x.campaign.id,
+            type: 'campaign',
+            title: x.campaign.title,
+            subtitle: x.campaign.brand?.name ?? 'A brand',
+            meta: x.campaign.niche || x.campaign.status,
+            saved: new Date(x.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+          })));
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load saved items', text2: e.message });
         } finally {
@@ -59,9 +71,19 @@ function SavedScreenContent() {
 
   const filtered = filter === 'all' ? items : items.filter(i => i.type === filter);
 
-  const handleRemove = (id: string) => {
+  /* Removing used to drop the row from local state and nothing else, which
+     was invisible only because the list was always empty. */
+  const handleRemove = async (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setItems(prev => prev.filter(i => i.id !== id));
+    const previous = items;
+    setItems((prev) => prev.filter((x) => x.id !== id));
+    try {
+      await api.request(`/saved/campaigns/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      setItems(previous);
+      showToast('error', 'Could not remove it',
+        err instanceof Error ? err.message : 'It is still saved. Try again.');
+    }
   };
 
   return (
