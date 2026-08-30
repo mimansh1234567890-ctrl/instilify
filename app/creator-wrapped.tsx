@@ -127,7 +127,7 @@ function CreatorWrappedScreenContent() {
       <SafeAreaView style={s.stateWrap} edges={['top']}>
         <ScreenTitle hidden>Your year on Instilify</ScreenTitle>
         <View style={s.topBar}>
-          <PressableScale onPress={() => router.back()} style={s.closeBtn}>
+          <PressableScale onPress={() => router.back()} style={s.closeBtn} accessibilityLabel="Close">
             <Ionicons name="close" size={22} color="#fff" />
           </PressableScale>
           <View style={{ flex: 1 }} />
@@ -164,7 +164,7 @@ function CreatorWrappedScreenContent() {
       <LinearGradient colors={current.bg} style={StyleSheet.absoluteFill} />
 
       <View style={s.topBar}>
-        <PressableScale onPress={() => router.back()} style={s.closeBtn}>
+        <PressableScale onPress={() => router.back()} style={s.closeBtn} accessibilityLabel="Close">
           <Ionicons name="close" size={22} color="#fff" />
         </PressableScale>
         <View style={s.progressBar}>
@@ -172,7 +172,7 @@ function CreatorWrappedScreenContent() {
             <View key={i} style={[s.progressDot, i === slide && s.progressDotActive, i < slide && s.progressDotDone]} />
           ))}
         </View>
-        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.closeBtn}>
+        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.closeBtn} accessibilityLabel="Share your year">
           <Ionicons name="share-outline" size={18} color="#fff" />
         </PressableScale>
       </View>
@@ -193,11 +193,11 @@ function CreatorWrappedScreenContent() {
       </View>
 
       <View style={s.navRow}>
-        <PressableScale onPress={() => setSlide(Math.max(0, slide - 1))} style={[s.navBtn, slide === 0 && { opacity: 0.3 }]} disabled={slide === 0}>
+        <PressableScale onPress={() => setSlide(Math.max(0, slide - 1))} style={[s.navBtn, slide === 0 && { opacity: 0.3 }]} disabled={slide === 0} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color="#fff" />
         </PressableScale>
         <Text style={s.slideCounter}>{slide + 1} / {slides.length}</Text>
-        <PressableScale onPress={() => setSlide(Math.min(slides.length - 1, slide + 1))} style={[s.navBtn, slide === slides.length - 1 && { opacity: 0.3 }]} disabled={slide === slides.length - 1}>
+        <PressableScale onPress={() => setSlide(Math.min(slides.length - 1, slide + 1))} style={[s.navBtn, slide === slides.length - 1 && { opacity: 0.3 }]} disabled={slide === slides.length - 1} accessibilityLabel="Next slide">
           <Ionicons name="chevron-forward" size={24} color="#fff" />
         </PressableScale>
       </View>

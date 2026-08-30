@@ -148,12 +148,12 @@ function FollowUpQueueScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Follow-up Queue</ScreenTitle>
         <PressableScale
           onPress={completeAll}
           style={s.backBtn}
-        >
+         accessibilityLabel="Complete every follow-up">
           <Ionicons name="checkmark-done" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -172,7 +172,7 @@ function FollowUpQueueScreenContent() {
             const isDone = completed.includes(task.id);
             return (
               <View key={task.id} style={[s.taskCard, isDone && s.taskCardDone]}>
-                <PressableScale onPress={() => handleComplete(task.id)} style={[s.checkbox, isDone && s.checkboxDone]}>
+                <PressableScale onPress={() => handleComplete(task.id)} style={[s.checkbox, isDone && s.checkboxDone]} accessibilityLabel="Complete this follow-up">
                   {isDone && <Ionicons name="checkmark" size={14} color="#fff" />}
                 </PressableScale>
                 <View style={{ flex: 1, opacity: isDone ? 0.5 : 1 }}>

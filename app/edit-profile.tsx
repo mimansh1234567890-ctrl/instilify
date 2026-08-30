@@ -226,7 +226,7 @@ export default function EditProfileScreen() {
           </View>
         )}
 
-        <PressableScale onPress={save} disabled={saving} style={{ marginTop: spacing.xxl }}>
+        <PressableScale onPress={save} disabled={saving} style={{ marginTop: spacing.xxl }} accessibilityLabel="Save your profile">
           <LinearGradient
             colors={gradients.primary}
             start={{ x: 0, y: 0 }}

@@ -204,7 +204,7 @@ function CalendarScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Calendar</ScreenTitle>
@@ -216,11 +216,11 @@ function CalendarScreenContent() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Month Selector */}
         <View style={s.monthRow}>
-          <PressableScale onPress={() => goMonth(-1)} style={s.monthArrow}>
+          <PressableScale onPress={() => goMonth(-1)} style={s.monthArrow} accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={20} color={palette.text} />
           </PressableScale>
           <Text style={s.monthText}>{MONTHS[currentMonth]} {currentYear}</Text>
-          <PressableScale onPress={() => goMonth(1)} style={s.monthArrow}>
+          <PressableScale onPress={() => goMonth(1)} style={s.monthArrow} accessibilityLabel="Next month">
             <Ionicons name="chevron-forward" size={20} color={palette.text} />
           </PressableScale>
         </View>
@@ -367,7 +367,7 @@ function CalendarScreenContent() {
           <View style={s.sheet}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg }}>
               <Text style={s.sheetTitle}>Event Options</Text>
-              <PressableScale onPress={() => setSelectedEventAction(null)}>
+              <PressableScale onPress={() => setSelectedEventAction(null)} accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={palette.text} />
               </PressableScale>
             </View>

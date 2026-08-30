@@ -151,11 +151,11 @@ export default function CampaignMarketplace() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Campaign Marketplace</ScreenTitle>
-        <PressableScale onPress={() => setShowFilters(true)} style={s.backBtn}>
+        <PressableScale onPress={() => setShowFilters(true)} style={s.backBtn} accessibilityLabel="Filter campaigns">
           <Ionicons name="options-outline" size={18} color={palette.text} />
         </PressableScale>
       </View>
@@ -292,7 +292,7 @@ export default function CampaignMarketplace() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Filters</Text>
-              <PressableScale onPress={() => setShowFilters(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setShowFilters(false)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <View style={{ gap: spacing.lg }}>
               <View>

@@ -163,7 +163,7 @@ function AIAssistantScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <View style={s.headerCenter}>
@@ -175,7 +175,7 @@ function AIAssistantScreenContent() {
             <Text style={s.headerSub}>Always available</Text>
           </View>
         </View>
-        <PressableScale onPress={() => { setMessages(INITIAL_MESSAGES); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.backBtn}>
+        <PressableScale onPress={() => { setMessages(INITIAL_MESSAGES); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }} style={s.backBtn} accessibilityLabel="Start a new conversation">
           <Ionicons name="refresh-outline" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -236,7 +236,7 @@ function AIAssistantScreenContent() {
             onPress={() => sendMessage(input)}
             disabled={!input.trim()}
             style={s.sendBtn}
-          >
+           accessibilityLabel="Send message">
             <LinearGradient
               colors={input.trim() ? gradients.brand : [palette.surfaceHigh, palette.surfaceHigh]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}

@@ -184,7 +184,7 @@ export default function CampaignApplyScreen() {
           </View>
         )}
 
-        <PressableScale onPress={submit} disabled={sending} style={{ marginTop: spacing.xxl }}>
+        <PressableScale onPress={submit} disabled={sending} style={{ marginTop: spacing.xxl }} accessibilityLabel="Send application">
           <LinearGradient
             colors={gradients.primary}
             start={{ x: 0, y: 0 }}

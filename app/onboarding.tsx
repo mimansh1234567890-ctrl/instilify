@@ -109,7 +109,7 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
-        <PressableScale onPress={next}>
+        <PressableScale onPress={next} accessibilityLabel="Continue">
           <LinearGradient
             colors={activeIdx === slides.length - 1 ? gradients.brand : gradients.primary}
             start={{ x: 0, y: 0 }}

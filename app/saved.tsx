@@ -129,7 +129,7 @@ function SavedScreenContent() {
                       <Text style={s.savedSubtitle}>{item.subtitle}</Text>
                       <Text style={s.savedMeta}>{item.meta}</Text>
                     </View>
-                    <PressableScale onPress={() => handleRemove(item.id)} style={s.removeBtn}>
+                    <PressableScale onPress={() => handleRemove(item.id)} style={s.removeBtn} accessibilityLabel="Remove from saved">
                       <Ionicons name="bookmark" size={18} color={palette.primary} />
                     </PressableScale>
                   </View>

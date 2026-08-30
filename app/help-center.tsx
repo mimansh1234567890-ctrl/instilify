@@ -68,7 +68,7 @@ export default function HelpCenterScreen() {
         <Text style={s.sectionTitle}>Frequently Asked</Text>
         <View style={s.faqList}>
           {faqs.map((faq, i) => (
-            <PressableScale onPress={() => setSelectedArticle(faq)} key={i} style={s.faqItem}>
+            <PressableScale onPress={() => setSelectedArticle(faq)} key={i} style={s.faqItem} accessibilityLabel="Read this answer">
               <Text style={s.faqText}>{faq}</Text>
               <Ionicons name="chevron-forward" size={16} color={palette.textDim} />
             </PressableScale>
@@ -83,7 +83,7 @@ export default function HelpCenterScreen() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle} numberOfLines={1}>{selectedArticle}</Text>
-              <PressableScale onPress={() => setSelectedArticle(null)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setSelectedArticle(null)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <ScrollView style={{ marginTop: spacing.md, maxHeight: 400 }}>
               <Text style={s.articleText}>
@@ -101,7 +101,7 @@ export default function HelpCenterScreen() {
           <View style={[s.modalContent, { height: '80%' }]}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Support Chat</Text>
-              <PressableScale onPress={() => setShowSupportChat(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setShowSupportChat(false)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <ScrollView style={{ flex: 1, paddingVertical: spacing.md }} contentContainerStyle={{ gap: spacing.md }}>
               {chatHistory.map((msg, i) => (
@@ -128,7 +128,7 @@ export default function HelpCenterScreen() {
                     setChatHistory(prev => [...prev, { role: 'agent', text: "Thanks for reaching out! A support agent will connect with you shortly." }]);
                   }, 1000);
                 }}
-              >
+               accessibilityLabel="Send your question">
                 <Ionicons name="send" size={18} color="#fff" />
               </PressableScale>
             </View>

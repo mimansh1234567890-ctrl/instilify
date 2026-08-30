@@ -138,9 +138,9 @@ function DealTrackerScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Deal Tracker</ScreenTitle>
-        <PressableScale onPress={() => openForm()} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => openForm()} style={s.backBtn} accessibilityLabel="New deal"><Ionicons name="add" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -259,7 +259,7 @@ function DealTrackerScreenContent() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>{form.id === 'new' ? 'New Deal' : 'Edit Deal'}</Text>
-              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setShowModal(false)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
               <View style={s.inputGroup}>

@@ -189,11 +189,11 @@ export default function ContractDetailScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Contract</ScreenTitle>
-        <PressableScale onPress={downloadPdf} style={s.backBtn}>
+        <PressableScale onPress={downloadPdf} style={s.backBtn} accessibilityLabel="Download as PDF">
           <Ionicons name="ellipsis-horizontal" size={18} color={palette.text} />
         </PressableScale>
       </View>
@@ -299,7 +299,7 @@ export default function ContractDetailScreen() {
         {/* The two things a party can actually do. "Request Amendment" was
             a `notReady` stub; the real state machine is send → accept. */}
         {isBrand && contract.status === 'DRAFT' && (
-          <PressableScale onPress={send} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+          <PressableScale onPress={send} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }} accessibilityLabel="Send this contract">
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
               <Ionicons name="paper-plane-outline" size={16} color={palette.onPrimary} />
               <Text style={s.primaryBtnText}>{busy ? 'Sending…' : 'Send for acceptance'}</Text>
@@ -307,7 +307,7 @@ export default function ContractDetailScreen() {
           </PressableScale>
         )}
         {contract.status === 'PENDING_SIGNATURE' && !myAcceptance && (
-          <PressableScale onPress={accept} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }}>
+          <PressableScale onPress={accept} disabled={busy} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden' }} accessibilityLabel="Accept this contract">
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.primaryBtnGrad}>
               <Ionicons name="checkmark-outline" size={16} color={palette.onPrimary} />
               <Text style={s.primaryBtnText}>{busy ? 'Recording…' : 'Accept as written'}</Text>

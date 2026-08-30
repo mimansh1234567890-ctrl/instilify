@@ -216,7 +216,7 @@ function ContentSchedulerScreenContent() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Schedule Post</Text>
-              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setShowModal(false)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <View style={{ gap: spacing.md }}>
               <View style={s.inputGroup}>

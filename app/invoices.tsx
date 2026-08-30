@@ -131,11 +131,11 @@ export default function InvoicesScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Invoices</ScreenTitle>
-        <PressableScale onPress={() => router.push('/invoice-create')}>
+        <PressableScale onPress={() => router.push('/invoice-create')} accessibilityLabel="New invoice">
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="add" size={20} color={palette.onPrimary} />
           </LinearGradient>

@@ -92,7 +92,7 @@ function CaptionGeneratorScreenContent() {
         </ScrollView>
 
         {/* Generate Button */}
-        <PressableScale onPress={handleGenerate} style={{ marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' }}>
+        <PressableScale onPress={handleGenerate} style={{ marginHorizontal: spacing.lg, marginTop: spacing.xl, borderRadius: radius.lg, overflow: 'hidden' }} accessibilityLabel="Generate captions">
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.generateBtn}>
             <Ionicons name="sparkles" size={18} color={palette.onPrimary} />
             <Text style={s.generateBtnText}>{generating ? 'Generating...' : 'Generate Captions'}</Text>
@@ -109,9 +109,9 @@ function CaptionGeneratorScreenContent() {
                   <View style={s.captionHeader}>
                     <Text style={s.captionNumber}>Option {i + 1}</Text>
                     <View style={s.captionActions}>
-                      <PressableScale onPress={() => copyText(caption)} style={s.captionAction}><Ionicons name="copy-outline" size={14} color={palette.primary} /></PressableScale>
-                      <PressableScale onPress={() => { copyText(caption); showToast('success', 'Copied', 'Caption copied — paste and edit anywhere.'); }} style={s.captionAction}><Ionicons name="create-outline" size={14} color={palette.amber} /></PressableScale>
-                      <PressableScale onPress={() => { copyText(caption); showToast('success', 'Saved', 'Caption copied to clipboard.'); }} style={s.captionAction}><Ionicons name="heart-outline" size={14} color={palette.pink} /></PressableScale>
+                      <PressableScale onPress={() => copyText(caption)} style={s.captionAction} accessibilityLabel="Copy this caption"><Ionicons name="copy-outline" size={14} color={palette.primary} /></PressableScale>
+                      <PressableScale onPress={() => { copyText(caption); showToast('success', 'Copied', 'Caption copied — paste and edit anywhere.'); }} style={s.captionAction} accessibilityLabel="Copy and edit"><Ionicons name="create-outline" size={14} color={palette.amber} /></PressableScale>
+                      <PressableScale onPress={() => { copyText(caption); showToast('success', 'Saved', 'Caption copied to clipboard.'); }} style={s.captionAction} accessibilityLabel="Copy and save"><Ionicons name="heart-outline" size={14} color={palette.pink} /></PressableScale>
                     </View>
                   </View>
                   <Text style={s.captionText}>{caption}</Text>

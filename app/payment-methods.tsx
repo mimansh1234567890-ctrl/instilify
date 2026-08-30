@@ -103,7 +103,7 @@ function PaymentMethodsScreenContent() {
             * /payout-account, and the server says as much in the note it returns
             * with this list: the details live with the payment provider, not here.
             */}
-          <PressableScale onPress={() => router.push('/payout-account')} style={s.addCard}>
+          <PressableScale onPress={() => router.push('/payout-account')} style={s.addCard} accessibilityLabel="Add a payout account">
             <Ionicons name="add-circle-outline" size={22} color={palette.primary} />
             <Text style={s.addText}>
               {methods.length ? 'Change payout destination' : 'Set up a payout destination'}

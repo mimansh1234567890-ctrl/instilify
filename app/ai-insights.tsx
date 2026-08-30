@@ -83,9 +83,9 @@ function AIInsightsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>AI Insights</ScreenTitle>
-        <PressableScale onPress={handleRefresh} style={s.backBtn} hitSlop={4}><Ionicons name="refresh" size={18} color={palette.text} /></PressableScale>
+        <PressableScale onPress={handleRefresh} style={s.backBtn} hitSlop={4} accessibilityLabel="Refresh insights"><Ionicons name="refresh" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

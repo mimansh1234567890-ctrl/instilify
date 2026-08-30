@@ -280,7 +280,7 @@ export default function NewCampaignScreen() {
                 keyboardType="number-pad"
                 style={[s.input, { width: 58, textAlign: 'center' }]}
               />
-              <PressableScale onPress={() => removeDeliverable(i)} hitSlop={8}>
+              <PressableScale onPress={() => removeDeliverable(i)} hitSlop={8} accessibilityLabel="Remove this deliverable">
                 <Ionicons name="close-circle" size={20} color={palette.textDim} />
               </PressableScale>
             </View>

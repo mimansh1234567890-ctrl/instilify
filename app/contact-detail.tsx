@@ -84,7 +84,7 @@ function ContactDetailScreenContent() {
 
   const statusColors: Record<string, string> = { active: palette.mint, won: palette.mint, lost: palette.danger, prospect: palette.amber };
 
-  if (loading) return <SafeAreaView style={s.container}><View style={s.header}><PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale></View></SafeAreaView>;
+  if (loading) return <SafeAreaView style={s.container}><View style={s.header}><PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale></View></SafeAreaView>;
   /**
    * Something to read, instead of nothing at all.
    *
@@ -131,14 +131,14 @@ function ContactDetailScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>{id === 'new' ? 'New Contact' : isEditing ? 'Edit Contact' : 'Contact'}</ScreenTitle>
         {isEditing ? (
-          <PressableScale onPress={handleSave} style={[s.backBtn, { backgroundColor: alpha(palette.primary, 0.15) }]} disabled={saving}>
+          <PressableScale onPress={handleSave} style={[s.backBtn, { backgroundColor: alpha(palette.primary, 0.15) }]} disabled={saving} accessibilityLabel="Save this contact">
             <Ionicons name="checkmark" size={18} color={palette.primary} />
           </PressableScale>
         ) : (
-          <PressableScale onPress={() => setIsEditing(true)} style={s.backBtn}>
+          <PressableScale onPress={() => setIsEditing(true)} style={s.backBtn} accessibilityLabel="Edit this contact">
             <Ionicons name="create-outline" size={18} color={palette.text} />
           </PressableScale>
         )}

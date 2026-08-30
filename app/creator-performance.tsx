@@ -88,7 +88,7 @@ export default function CreatorPerformanceScreen() {
     <SafeAreaView style={s.safe} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Creator Performance</ScreenTitle>

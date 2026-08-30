@@ -93,7 +93,7 @@ function TagsSegmentsScreenContent() {
                   <Text style={s.segName}>{seg.name}</Text>
                   <Text style={s.segDesc}>{seg.desc}</Text>
                 </View>
-                <PressableScale onPress={() => setSelectedSegment(seg)}>
+                <PressableScale onPress={() => setSelectedSegment(seg)} accessibilityLabel="Segment actions">
                   <Ionicons name="ellipsis-horizontal" size={18} color={palette.textDim} />
                 </PressableScale>
               </View>
@@ -116,7 +116,7 @@ function TagsSegmentsScreenContent() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Edit Segment</Text>
-              <PressableScale onPress={() => setSelectedSegment(null)}>
+              <PressableScale onPress={() => setSelectedSegment(null)} accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={palette.text} />
               </PressableScale>
             </View>

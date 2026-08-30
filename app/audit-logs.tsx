@@ -107,9 +107,9 @@ function AuditLogsScreenBody() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Security Logs</ScreenTitle>
-        <PressableScale onPress={exportLogs} style={s.backBtn}><Ionicons name="download-outline" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={exportLogs} style={s.backBtn} accessibilityLabel="Export the audit log"><Ionicons name="download-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

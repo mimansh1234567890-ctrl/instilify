@@ -251,7 +251,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={s.bellBtn}
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/search'); }}
-              activeOpacity={0.7}>
+              activeOpacity={0.7} accessibilityLabel="Search">
               <Ionicons name="search-outline" size={22} color={palette.text} />
             </TouchableOpacity>
             {/* Notification Bell */}

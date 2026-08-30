@@ -207,7 +207,7 @@ export default function NegotiateScreen() {
                   style={s.nextBtn}
                   onPress={() =>
                     router.push({ pathname: '/campaign-detail', params: { id: String(campaignId) } })
-                  }>
+                  } accessibilityLabel="Send counter offer">
                   <Ionicons name="arrow-forward-circle" size={18} color="#fff" />
                   <Text style={s.nextBtnText}>
                     {canRunCampaigns ? 'Go to campaign to fund it' : 'Open the campaign'}

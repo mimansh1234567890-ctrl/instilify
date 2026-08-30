@@ -66,7 +66,7 @@ function InvoiceCreateScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Create Invoice</ScreenTitle>
@@ -101,7 +101,7 @@ function InvoiceCreateScreenContent() {
             <View key={i} style={[s.lineItem, i > 0 && { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: spacing.md, marginTop: spacing.md }]}>
               <View style={s.lineItemTop}>
                 <TextInput style={[s.input, { flex: 1 }]} value={item.description} onChangeText={v => { const n = [...items]; n[i].description = v; setItems(n); }} placeholder="Description" placeholderTextColor={palette.textGhost} />
-                <PressableScale onPress={() => removeItem(i)} style={s.removeBtn}>
+                <PressableScale onPress={() => removeItem(i)} style={s.removeBtn} accessibilityLabel="Remove this line item">
                   <Ionicons name="trash-outline" size={14} color={palette.danger} />
                 </PressableScale>
               </View>
@@ -173,7 +173,7 @@ function InvoiceCreateScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.draftBtn}>
           <Text style={s.draftBtnText}>Cancel</Text>
         </PressableScale>
-        <PressableScale onPress={handleSend} disabled={sending} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden', opacity: sending ? 0.6 : 1 }}>
+        <PressableScale onPress={handleSend} disabled={sending} style={{ flex: 2, borderRadius: radius.lg, overflow: 'hidden', opacity: sending ? 0.6 : 1 }} accessibilityLabel="Send this invoice">
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sendBtnGrad}>
             <Ionicons name="send" size={16} color={palette.onPrimary} />
             <Text style={s.sendBtnText}>{sending ? 'Sending…' : 'Send Invoice'}</Text>

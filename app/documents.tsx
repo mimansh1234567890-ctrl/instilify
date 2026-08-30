@@ -119,11 +119,11 @@ function DocumentsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Documents</ScreenTitle>
-        <PressableScale onPress={() => setShowUpload(true)} style={s.backBtn}>
+        <PressableScale onPress={() => setShowUpload(true)} style={s.backBtn} accessibilityLabel="Upload a document">
           <Ionicons name="cloud-upload-outline" size={20} color={palette.text} />
         </PressableScale>
       </View>
@@ -257,7 +257,7 @@ function DocumentsScreenContent() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Upload Document</Text>
-              <PressableScale onPress={() => setShowUpload(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setShowUpload(false)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <View style={{ gap: spacing.md }}>
               <View style={s.inputGroup}>

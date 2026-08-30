@@ -92,11 +92,11 @@ export default function InvoiceDetailScreen() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Invoice</ScreenTitle>
-        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
+        <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn} accessibilityLabel="Share this invoice">
           <Ionicons name="share-outline" size={18} color={palette.text} />
         </PressableScale>
       </View>
@@ -165,7 +165,7 @@ export default function InvoiceDetailScreen() {
           <PressableScale
             onPress={() => setStatus('SENT', 'Invoice sent')}
             disabled={busy}
-            style={s.statusBtn}>
+            style={s.statusBtn} accessibilityLabel="Mark as sent">
             <Ionicons name="paper-plane-outline" size={16} color={palette.primary} />
             <Text style={s.statusBtnText}>{busy ? 'Sending…' : 'Send invoice'}</Text>
           </PressableScale>
@@ -174,7 +174,7 @@ export default function InvoiceDetailScreen() {
           <PressableScale
             onPress={() => setStatus('PAID', 'Marked as paid')}
             disabled={busy}
-            style={s.statusBtn}>
+            style={s.statusBtn} accessibilityLabel="Mark as paid">
             <Ionicons name="checkmark-circle-outline" size={16} color={palette.mint} />
             <Text style={[s.statusBtnText, { color: palette.mint }]}>
               {busy ? 'Updating…' : 'Mark as paid'}

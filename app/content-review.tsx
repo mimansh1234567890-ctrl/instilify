@@ -66,7 +66,7 @@ function ContentReviewScreenBody() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Content Review</ScreenTitle>
         <View style={s.pendingBadge}><Text style={s.pendingText}>{content.filter(c => c.status === 'pending').length}</Text></View>
       </View>

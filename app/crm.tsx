@@ -216,7 +216,7 @@ function CRMScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>CRM</ScreenTitle>
@@ -234,7 +234,7 @@ function CRMScreenContent() {
           accessibilityLabel="Follow-up queue">
           <Ionicons name="alarm-outline" size={20} color={palette.text} />
         </PressableScale>
-        <PressableScale onPress={() => router.push('/deal-tracker')} style={s.addBtn}>
+        <PressableScale onPress={() => router.push('/deal-tracker')} style={s.addBtn} accessibilityLabel="Open the deal tracker">
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="person-add" size={18} color={palette.onPrimary} />
           </LinearGradient>

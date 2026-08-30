@@ -58,9 +58,9 @@ function TaxCenterScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Tax Center</ScreenTitle>
-        <PressableScale onPress={() => router.push('/help-center')} style={s.backBtn}><Ionicons name="help-circle-outline" size={18} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.push('/help-center')} style={s.backBtn} accessibilityLabel="Open the help centre"><Ionicons name="help-circle-outline" size={18} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

@@ -117,7 +117,7 @@ export default function CreatorDetailScreen() {
       <ScreenTitle hidden>Creator profile</ScreenTitle>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <PressableScale onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator" hitSlop={4}>
@@ -180,7 +180,7 @@ export default function CreatorDetailScreen() {
               </LinearGradient>
             </PressableScale>
           ) : null}
-          <PressableScale onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]} hitSlop={4}>
+          <PressableScale onPress={message} style={canInvite ? s.secondaryBtn : [s.secondaryBtn, { flex: 1 }]} hitSlop={4} accessibilityLabel="Message this creator">
             <Ionicons name="chatbubble-outline" size={18} color={palette.primary} />
           </PressableScale>
         </View>

@@ -75,7 +75,7 @@ function OutreachTemplatesScreenContent() {
               <View style={s.tempHeader}>
                 <View style={s.tempIcon}><Ionicons name="mail" size={16} color={palette.primary} /></View>
                 <Text style={s.tempName}>{t.name}</Text>
-                <PressableScale onPress={() => { copyText(t.body); showToast('success', 'Copied', 'Template copied to clipboard'); }}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
+                <PressableScale onPress={() => { copyText(t.body); showToast('success', 'Copied', 'Template copied to clipboard'); }} accessibilityLabel="Copy this template"><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
               </View>
               <View style={s.tempBody}>
                 <Text style={s.subjLabel}>Subject</Text>
@@ -103,7 +103,7 @@ function OutreachTemplatesScreenContent() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>New Template</Text>
-              <PressableScale onPress={() => setShowModal(false)}><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
+              <PressableScale onPress={() => setShowModal(false)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={palette.text} /></PressableScale>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
               <View style={s.inputGroup}>

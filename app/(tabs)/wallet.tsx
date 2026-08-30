@@ -219,7 +219,7 @@ export default function WalletScreen() {
                 onPress={() => {
                   setRange(r);
                   setRangeOpen(false);
-                }}>
+                }} accessibilityLabel="Apply this range">
                 <Text style={[s.rangeText, r === range && { color: palette.primarySoft, fontWeight: '700' }]}>{r}</Text>
                 {r === range && <Ionicons name="checkmark" size={16} color={palette.primary} />}
               </PressableScale>

@@ -155,7 +155,7 @@ export default function ForgotPasswordScreen() {
           showsVerticalScrollIndicator={false}>
 
           {/* Back Button */}
-          <PressableScale onPress={() => router.back()} style={s.backBtn}>
+          <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
             <Ionicons name="arrow-back" size={22} color={palette.text} />
           </PressableScale>
 

@@ -58,7 +58,7 @@ export default function TrackingLinksScreen() {
     <SafeAreaView style={s.safeArea} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale hitSlop={2} style={s.backBtn} onPress={() => router.back()}>
+        <PressableScale hitSlop={2} style={s.backBtn} onPress={() => router.back()} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>My Tracking Links</ScreenTitle>
@@ -94,7 +94,7 @@ export default function TrackingLinksScreen() {
                   {!link.active && <Text style={s.inactiveBadge}>INACTIVE</Text>}
                 </View>
                 {!!link.active && (
-                  <PressableScale onPress={() => handleDeactivate(link.id)} style={s.deactivateBtn}>
+                  <PressableScale onPress={() => handleDeactivate(link.id)} style={s.deactivateBtn} accessibilityLabel="Deactivate this link">
                     <Ionicons name="close-circle-outline" size={20} color={palette.textMuted} />
                   </PressableScale>
                 )}

@@ -208,7 +208,7 @@ export default function CampaignsScreen() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Advanced Filters</Text>
-              <PressableScale onPress={() => setShowFilterModal(false)}>
+              <PressableScale onPress={() => setShowFilterModal(false)} accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={palette.text} />
               </PressableScale>
             </View>

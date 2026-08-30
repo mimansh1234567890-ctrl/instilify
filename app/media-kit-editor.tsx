@@ -68,9 +68,9 @@ function MediaKitEditorScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Edit Media Kit</ScreenTitle>
-        <PressableScale onPress={() => router.push('/media-kit')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.push('/media-kit')} style={s.backBtn} accessibilityLabel="Preview your media kit"><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <View style={s.tabs}>

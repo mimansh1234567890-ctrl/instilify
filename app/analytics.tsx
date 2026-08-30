@@ -136,7 +136,7 @@ export default function AnalyticsScreen() {
               onPress={() => {
                 setPeriod(p);
                 setPickerOpen(false);
-              }}>
+              }} accessibilityLabel="Apply this range">
               <Text style={[s.periodItemText, p === period && { color: palette.primarySoft, fontWeight: '700' }]}>{p}</Text>
               {p === period && <Ionicons name="checkmark" size={16} color={palette.primary} />}
             </PressableScale>

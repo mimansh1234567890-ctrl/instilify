@@ -121,7 +121,7 @@ function SearchScreenBody() {
       <ScreenTitle hidden>Search</ScreenTitle>
       {/* Search Bar */}
       <View style={s.searchHeader}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <View style={s.searchWrap}>
@@ -138,7 +138,7 @@ function SearchScreenBody() {
             returnKeyType="search"
           />
           {query.length > 0 && (
-            <PressableScale onPress={() => setQuery('')}>
+            <PressableScale onPress={() => setQuery('')} accessibilityLabel="Clear the search">
               <Ionicons name="close-circle" size={18} color={palette.textDim} />
             </PressableScale>
           )}
@@ -191,7 +191,7 @@ function SearchScreenBody() {
                   <PressableScale onPress={() => setRecentSearches([])}><Text style={s.clearText}>Clear</Text></PressableScale>
                 </View>
                 {recentSearches.map((item, i) => (
-                  <PressableScale key={i} style={s.recentRow} onPress={() => setQuery(item)}>
+                  <PressableScale key={i} style={s.recentRow} onPress={() => setQuery(item)} accessibilityLabel="Search for this again">
                     <Ionicons name="time-outline" size={16} color={palette.textGhost} />
                     <Text style={s.recentText}>{item}</Text>
                     <Ionicons name="arrow-forward-outline" size={14} color={palette.textGhost} />

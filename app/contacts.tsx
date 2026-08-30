@@ -123,11 +123,11 @@ function ContactsScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale hitSlop={4} onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale hitSlop={4} onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Contacts</ScreenTitle>
-        <PressableScale hitSlop={4} style={s.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/contact-detail', params: { id: 'new' } }); }}>
+        <PressableScale hitSlop={4} style={s.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/contact-detail', params: { id: 'new' } }); }} accessibilityLabel="Add a contact">
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>
       </View>
@@ -241,18 +241,18 @@ function ContactsScreenContent() {
                     behind it. The third was an in-app chat with a CRM contact,
                     who is not a user of this platform. */}
                 {!!contact.phone && (
-                  <PressableScale onPress={() => Linking.openURL(`tel:${contact.phone}`)} style={s.actionBtn}>
+                  <PressableScale onPress={() => Linking.openURL(`tel:${contact.phone}`)} style={s.actionBtn} accessibilityLabel="Call this contact">
                     <Ionicons name="call-outline" size={14} color={palette.brand} />
                   </PressableScale>
                 )}
                 {!!contact.email && (
-                  <PressableScale onPress={() => Linking.openURL(`mailto:${contact.email}`)} style={s.actionBtn}>
+                  <PressableScale onPress={() => Linking.openURL(`mailto:${contact.email}`)} style={s.actionBtn} accessibilityLabel="Email this contact">
                     <Ionicons name="mail-outline" size={14} color={palette.brand} />
                   </PressableScale>
                 )}
                 <PressableScale
                   onPress={() => router.push({ pathname: '/contact-detail', params: { id: contact.id } })}
-                  style={s.actionBtn}>
+                  style={s.actionBtn} accessibilityLabel="Open this contact">
                   <Ionicons name="open-outline" size={14} color={palette.textMuted} />
                 </PressableScale>
               </View>

@@ -94,7 +94,7 @@ function ContentPerformanceScreenContent() {
         {/* All Content List */}
         <View style={s.listHeader}>
           <Text style={s.sectionTitle}>All Content</Text>
-          <PressableScale onPress={toggleSort} style={s.sortBtn}>
+          <PressableScale onPress={toggleSort} style={s.sortBtn} accessibilityLabel="Change how posts are sorted">
             <Text style={s.sortText}>{sortBy === 'recent' ? 'Recent' : sortBy === 'views' ? 'Most Views' : 'Engagement'}</Text>
             <Ionicons name="swap-vertical" size={12} color={palette.textDim} />
           </PressableScale>

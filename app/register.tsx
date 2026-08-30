@@ -359,7 +359,7 @@ export default function RegisterScreen() {
             </PressableScale>
 
             {/* Register */}
-            <PressableScale onPress={handleRegister} disabled={loading}>
+            <PressableScale onPress={handleRegister} disabled={loading} accessibilityLabel="Create your account">
               <LinearGradient
                 colors={gradients.primary}
                 start={{ x: 0, y: 0 }}

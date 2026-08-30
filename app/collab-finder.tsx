@@ -39,9 +39,9 @@ function CollabFinderScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
         <ScreenTitle style={s.headerTitle}>Collab Finder</ScreenTitle>
-        <PressableScale onPress={() => showToast('success', 'Filters Applied', 'Showing active collaborations only.')} style={s.backBtn}><Ionicons name="options" size={20} color={palette.text} /></PressableScale>
+        <PressableScale onPress={() => showToast('success', 'Filters Applied', 'Showing active collaborations only.')} style={s.backBtn} accessibilityLabel="Filter collaborators"><Ionicons name="options" size={20} color={palette.text} /></PressableScale>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

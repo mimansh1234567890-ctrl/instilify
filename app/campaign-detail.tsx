@@ -362,7 +362,7 @@ export default function CampaignDetailScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle} numberOfLines={1}>Campaign</ScreenTitle>
@@ -386,7 +386,7 @@ export default function CampaignDetailScreen() {
             <Ionicons name="create-outline" size={20} color={palette.text} />
           </PressableScale>
         )}
-        <PressableScale onPress={() => setShowActions(true)} style={s.moreBtn}>
+        <PressableScale onPress={() => setShowActions(true)} style={s.moreBtn} accessibilityLabel="More campaign actions">
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </PressableScale>
       </View>

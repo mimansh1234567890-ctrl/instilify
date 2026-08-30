@@ -90,7 +90,7 @@ function PortfolioScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Portfolio</ScreenTitle>
@@ -219,7 +219,7 @@ function PortfolioScreenContent() {
           <View style={s.modalContent}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Edit Item</Text>
-              <PressableScale onPress={() => setSelectedItem(null)}>
+              <PressableScale onPress={() => setSelectedItem(null)} accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={palette.text} />
               </PressableScale>
             </View>

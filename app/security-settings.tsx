@@ -321,7 +321,7 @@ export default function SecuritySettingsScreen() {
           onPress={confirmDelete}
           disabled={deleting}
           style={s.dangerCard}
-          accessibilityRole="button">
+          accessibilityRole="button" accessibilityLabel="Delete this account">
           <Ionicons name="trash-outline" size={18} color={palette.danger} />
           <Text style={s.dangerText}>{deleting ? 'Deleting…' : 'Delete account'}</Text>
         </PressableScale>

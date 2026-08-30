@@ -131,7 +131,7 @@ export default function DeliverableHistoryScreen() {
                 <PressableScale style={s.link} onPress={async () => {
               const r = await openExternal(v.url);
               if (!r.opened) showToast('info', 'Link not opened', r.reason);
-            }} accessibilityRole="link">
+            }} accessibilityRole="link" accessibilityLabel="Open this deliverable">
                   <Ionicons name="link-outline" size={15} color={palette.primary} />
                   <Text style={s.linkText} numberOfLines={1}>{v.url}</Text>
                 </PressableScale>

@@ -284,7 +284,7 @@ export default function ProfileSetupScreen() {
       <Text style={s.stepTitle}>Add a profile photo</Text>
       <Text style={s.stepDesc}>Help people recognize you {isCreator ? '— brands love seeing your face!' : '— show your brand identity!'}</Text>
 
-      <PressableScale onPress={pickAvatar} style={s.avatarPicker}>
+      <PressableScale onPress={pickAvatar} style={s.avatarPicker} accessibilityLabel="Choose a profile photo">
         {avatar ? (
           <Image source={{ uri: avatar }} style={s.avatarImage} />
         ) : (
@@ -402,7 +402,7 @@ export default function ProfileSetupScreen() {
                   <PressableScale
                     key={p.value}
                     onPress={() => togglePlatform(p.value)}
-                    style={[s.platformCard, active && s.platformActive]}>
+                    style={[s.platformCard, active && s.platformActive]} accessibilityLabel="Select this platform">
                     <Ionicons name={p.icon} size={24} color={active ? palette.primary : palette.textGhost} />
                     <Text style={[s.platformLabel, active && s.platformLabelActive]}>{p.label}</Text>
                     {active && (

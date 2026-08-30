@@ -65,7 +65,7 @@ function RateCardScreenContent() {
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Rate Card</ScreenTitle>
@@ -74,7 +74,7 @@ function RateCardScreenContent() {
             screen that is empty for everyone, so whoever received it got a
             sentence about nothing. */}
         {rates.length > 0 ? (
-          <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
+          <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn} accessibilityLabel="Share your rate card">
             <Ionicons name="share-outline" size={18} color={palette.text} />
           </PressableScale>
         ) : (

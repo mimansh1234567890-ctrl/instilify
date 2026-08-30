@@ -151,7 +151,7 @@ export default function ContractsScreen() {
     <SafeAreaView style={s.container} edges={['top']}>
       {/* Header */}
       <View style={s.header}>
-        <PressableScale onPress={() => router.back()} style={s.backBtn}>
+        <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Contracts</ScreenTitle>
@@ -165,7 +165,7 @@ export default function ContractsScreen() {
           * along. So a creator with no contracts could draft one and a
           * creator with any contracts could not.
           */}
-        <PressableScale onPress={() => router.push('/contract-create')} style={s.addBtn} hitSlop={8}>
+        <PressableScale onPress={() => router.push('/contract-create')} style={s.addBtn} hitSlop={8} accessibilityLabel="New contract">
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>
       </View>

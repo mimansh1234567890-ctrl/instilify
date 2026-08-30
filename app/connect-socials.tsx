@@ -232,10 +232,10 @@ export default function ConnectSocialsScreen() {
                             <View style={s.connectedBadge}>
                               <Ionicons name="checkmark-circle" size={14} color={palette.mint} />
                             </View>
-                            <PressableScale onPress={() => handleSync(account.id)} style={s.syncBtn}>
+                            <PressableScale onPress={() => handleSync(account.id)} style={s.syncBtn} accessibilityLabel="Sync this account now">
                               <Ionicons name="sync" size={12} color={palette.textDim} />
                             </PressableScale>
-                            <PressableScale onPress={() => handleDisconnect(account)} style={s.disconnectBtn}>
+                            <PressableScale onPress={() => handleDisconnect(account)} style={s.disconnectBtn} accessibilityLabel="Disconnect this account">
                               <Ionicons name="ellipsis-horizontal" size={16} color={palette.textDim} />
                             </PressableScale>
                           </View>
