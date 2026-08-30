@@ -356,6 +356,17 @@ class ApiClient {
     return this.accessToken;
   }
 
+  /**
+   * Whether there is anything left to authenticate with.
+   *
+   * An expired access token alongside a live refresh token is still a session —
+   * the next request renews it. Neither is not, and the caller needs to be able
+   * to tell that apart from "the access token happens to be missing right now".
+   */
+  hasSession() {
+    return Boolean(this.accessToken || this.refreshToken);
+  }
+
   getWsBase() {
     return WS_BASE;
   }

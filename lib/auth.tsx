@@ -146,6 +146,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      /**
+       * A cached user with no tokens is not a session.
+       *
+       * This block used to be skipped entirely when there was no access token,
+       * which left the cached user restored above in place. The route guard
+       * sees a non-null user and lets the person into the app, where every
+       * request answers 401 — observed on the creator dashboard, which
+       * rendered "Demo Creator" and ₹0 across the board while ₹1,425 sat
+       * funded in escrow. Nothing on screen said the session had gone.
+       *
+       * An expired access token with a live refresh token is still a session,
+       * so the question is whether there is anything left to authenticate
+       * with, not whether the access token is present.
+       */
+      if (!api.hasSession()) {
+        if (!cancelled) {
+          setUser(null);
+          setHasProfile(false);
+        }
+        await removeItem(USER_CACHE_KEY);
+        await removeItem(PROFILE_KEY);
+      }
+
       // Verify token with API
       const token = api.getAccessToken();
       if (token) {
