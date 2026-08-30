@@ -61,9 +61,15 @@ export default function HomeScreen() {
   const name = user?.name ?? 'there';
   const greeting = greetingFor(new Date().getHours());
 
-  // Zero is the honest starting point for an account with no history — better
-  // than showing someone else's numbers until the request lands.
-  const { data: balance } = useServerData(
+  /* Zero is the honest starting point for an account with no history, and it
+     is a false statement about an account whose request failed.
+
+     The fallback below is both, so it may only be shown as fact once the
+     server has actually answered. A creator with a lapsed session was reading
+     "₹0 held for you" off this screen while ₹1,425 sat funded in escrow for
+     them — every request 401ing, nothing on screen saying so. `balanceLoaded`
+     is what separates the two cases. */
+  const { data: balance, source: balanceSource, loaded: balanceLoaded } = useServerData(
     () => api.getBalance() as Promise<{ available: number; escrow: number; heldForYou: number; totalEarned: number; totalFunded: number }>,
     { available: 0, escrow: 0, heldForYou: 0, totalEarned: 0, totalFunded: 0 }
   );
@@ -101,7 +107,15 @@ export default function HomeScreen() {
 
   const metrics: Metric[] = [
     /* A brand's wallet holds what it has put in, not what it has made. */
-    { label: canRunCampaigns ? 'Funded' : 'Earnings', value: moneyShort(heroTotal), change: `${moneyShort(available)} available`, icon: 'wallet', color: palette.mint },
+    /* Same rule as the hero: the tile shows a figure only once the server has
+       answered, because "₹0 Earnings" reads as a fact about the account. */
+    {
+      label: canRunCampaigns ? 'Funded' : 'Earnings',
+      value: balanceLoaded ? moneyShort(heroTotal) : '—',
+      change: balanceLoaded ? `${moneyShort(available)} available` : 'Not loaded',
+      icon: 'wallet',
+      color: palette.mint,
+    },
     { label: canRunCampaigns ? 'Your campaigns' : 'Open campaigns', value: String(campaignCount), change: '', icon: 'rocket', color: palette.primary },
   ];
 
@@ -280,22 +294,37 @@ export default function HomeScreen() {
                     places, so they now match. This headline appears only here,
                     contradicts nothing, and stays abbreviated because a lakh
                     written in full does not fit the type size. */}
-              <Text style={s.heroValue}>{moneyShort(heroTotal)}</Text>
-              <View style={s.heroBottomRow}>
-                <View style={s.heroStat}>
-                  <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
-                  <Text style={s.heroStatText}>{money(available)} available</Text>
+              {/* An em dash rather than ₹0 whenever the figure did not come
+                  from the server. Zero is a claim about someone's money and
+                  this card is the place they check it. */}
+              <Text style={s.heroValue}>{balanceLoaded ? moneyShort(heroTotal) : '—'}</Text>
+              {balanceLoaded ? (
+                <View style={s.heroBottomRow}>
+                  <View style={s.heroStat}>
+                    <View style={[s.heroDot, { backgroundColor: palette.mint }]} />
+                    <Text style={s.heroStatText}>{money(available)} available</Text>
+                  </View>
+                  <View style={s.heroStat}>
+                    <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
+                    {/* A brand's money is "in escrow" — out of their hands. A
+                        creator's is "held for you" — on its way to them. Same
+                        account, opposite meanings. */}
+                    <Text style={s.heroStatText}>
+                      {money(inEscrow)} {canRunCampaigns ? 'in escrow' : 'held for you'}
+                    </Text>
+                  </View>
                 </View>
-                <View style={s.heroStat}>
-                  <View style={[s.heroDot, { backgroundColor: palette.amber }]} />
-                  {/* A brand's money is "in escrow" — out of their hands. A
-                      creator's is "held for you" — on its way to them. Same
-                      account, opposite meanings. */}
+              ) : (
+                <View style={s.heroBottomRow}>
                   <Text style={s.heroStatText}>
-                    {money(inEscrow)} {canRunCampaigns ? 'in escrow' : 'held for you'}
+                    {balanceSource === 'loading'
+                      ? 'Loading your balance…'
+                      : balanceSource === 'expired'
+                        ? 'Sign in again to see your balance'
+                        : 'Could not reach the server'}
                   </Text>
                 </View>
-              </View>
+              )}
             </GlassCard>
           </PressableScale>
         </Appear>
