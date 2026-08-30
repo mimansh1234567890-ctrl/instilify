@@ -1414,6 +1414,7 @@ class ApiClient {
 
   // ── Misc (Phase 8) ──
   getMediaKit() { return this.request('/profile/media-kit'); }
+  saveMediaKit(blocks: any[]) { return this.request('/profile/media-kit', { method: 'PUT', body: { blocks } }); }
   getRateCard() { return this.request('/profile/rate-card'); }
   getPortfolio() { return this.request('/profile/portfolio'); }
   getReports() { return this.request('/reports'); }

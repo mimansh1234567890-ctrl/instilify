@@ -25,6 +25,12 @@ function mockPrisma() {
       findUnique: jest.fn(),
       findMany: jest.fn(),
     },
+    contentPublication: {
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
+    content: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   } as any;
 }
 

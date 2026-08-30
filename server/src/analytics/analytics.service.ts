@@ -225,6 +225,7 @@ export class AnalyticsService {
   /**
    * Competitor Analysis
    * Finds creators in the same niche and compares their metrics.
+   * Posts-per-week is derived from actual ContentPublication records.
    */
   async getCompetitorAnalysis(userId: string) {
     const you = await this.prisma.creatorProfile.findUnique({
@@ -244,12 +245,35 @@ export class AnalyticsService {
       include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
     });
 
+    // Count publications in the last 7 days for each creator
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+    const allUserIds = [userId, ...competitors.map(c => c.userId)];
+    const pubCounts = await this.prisma.contentPublication.groupBy({
+      by: ['contentId'],
+      where: {
+        publishedAt: { gte: oneWeekAgo },
+        content: { creatorId: { in: allUserIds } },
+      },
+    });
+
+    // Map content back to creator to count posts per creator
+    const contentToCreator = await this.prisma.content.findMany({
+      where: { id: { in: pubCounts.map(p => p.contentId) } },
+      select: { id: true, creatorId: true },
+    });
+    const creatorPostCounts: Record<string, number> = {};
+    for (const c of contentToCreator) {
+      creatorPostCounts[c.creatorId] = (creatorPostCounts[c.creatorId] || 0) + 1;
+    }
+
     return {
       you: {
         name: you.user.name,
         followers: you.totalFollowers,
         er: you.avgEngagement,
-        posts: 0, // Mock posts per week
+        posts: creatorPostCounts[userId] || 0,
       },
       competitors: competitors.map(c => ({
         name: c.user.name,
@@ -257,7 +281,7 @@ export class AnalyticsService {
         avatar: c.user.avatarUrl ? c.user.avatarUrl[0] : c.user.name[0],
         followers: c.totalFollowers,
         er: c.avgEngagement,
-        posts: Math.floor(Math.random() * 15) + 5, // Mock posts per week
+        posts: creatorPostCounts[c.userId] || 0,
       })),
     };
   }

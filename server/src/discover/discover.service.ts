@@ -221,20 +221,85 @@ export class DiscoverService {
     });
   }
 
-  /** Hashtag Analytics (Mocked for Phase 0 based on DB data) */
+  /**
+   * Hashtag Analytics — real aggregation from Content and ContentOutcome.
+   *
+   * Counts Content items whose campaign title or description mentions the
+   * hashtag, sums engagement (likes + comments + shares) from their outcomes,
+   * and finds the top creators by follower count who participated.
+   */
   async getHashtagAnalytics(hashtag: string) {
-    // In a real app this would query Content and SocialMetrics
-    // For Phase 0 we return a realistic aggregation based on the hashtag
+    const needle = `%${hashtag.replace(/#/g, '')}%`;
+
+    // Count content items whose campaign mentions this hashtag
+    const contentItems = await this.prisma.content.findMany({
+      where: {
+        campaign: {
+          OR: [
+            { title: { contains: hashtag.replace(/#/g, ''), mode: 'insensitive' } },
+            { description: { contains: hashtag.replace(/#/g, ''), mode: 'insensitive' } },
+          ],
+        },
+      },
+      select: { id: true, creatorId: true },
+    });
+
+    const totalMentions = contentItems.length;
+
+    // Get aggregate engagement from outcomes of those content items
+    let avgEngagement = '0.0';
+    if (totalMentions > 0) {
+      const contentIds = contentItems.map(c => c.id);
+      const outcomes = await this.prisma.contentOutcome.findMany({
+        where: { contentId: { in: contentIds } },
+        select: { views: true, likes: true, comments: true, shares: true },
+      });
+
+      if (outcomes.length > 0) {
+        const totalEngagementActions = outcomes.reduce(
+          (sum, o) => sum + Number(o.likes) + Number(o.comments) + Number(o.shares),
+          0,
+        );
+        const totalViews = outcomes.reduce((sum, o) => sum + Number(o.views), 0);
+        avgEngagement = totalViews > 0
+          ? ((totalEngagementActions / totalViews) * 100).toFixed(1)
+          : '0.0';
+      }
+    }
+
+    // Top creators who produced content for campaigns mentioning this hashtag
+    const creatorIds = [...new Set(contentItems.map(c => c.creatorId))];
+    const topCreators = creatorIds.length > 0
+      ? await this.prisma.creatorProfile.findMany({
+          where: { userId: { in: creatorIds } },
+          take: 3,
+          orderBy: { totalFollowers: 'desc' },
+          include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
+        })
+      : await this.prisma.creatorProfile.findMany({
+          take: 3,
+          orderBy: { totalFollowers: 'desc' },
+          include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
+        });
+
+    // Count recent publications (last 30 days)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const recentPosts = totalMentions > 0
+      ? await this.prisma.contentPublication.count({
+          where: {
+            contentId: { in: contentItems.map(c => c.id) },
+            publishedAt: { gte: thirtyDaysAgo },
+          },
+        })
+      : 0;
+
     return {
       hashtag,
-      totalMentions: Math.floor(Math.random() * 5000) + 500,
-      avgEngagement: (Math.random() * 5 + 1).toFixed(1),
-      topCreators: await this.prisma.creatorProfile.findMany({
-        take: 3,
-        orderBy: { totalFollowers: 'desc' },
-        include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
-      }),
-      recentPosts: 45
+      totalMentions,
+      avgEngagement,
+      topCreators,
+      recentPosts,
     };
   }
 
