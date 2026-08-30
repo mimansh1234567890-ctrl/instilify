@@ -75,7 +75,7 @@ function OutreachTemplatesScreenContent() {
               <View style={s.tempHeader}>
                 <View style={s.tempIcon}><Ionicons name="mail" size={16} color={palette.primary} /></View>
                 <Text style={s.tempName}>{t.name}</Text>
-                <PressableScale onPress={() => { copyText(t.body); showToast('success', 'Copied', 'Template copied to clipboard'); }} accessibilityLabel="Copy this template"><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
+                <PressableScale onPress={() => { copyText(t.body); showToast('success', 'Copied', 'Template copied to clipboard'); }} accessibilityLabel="Copy this template" style={s.iconTarget}><Ionicons name="copy-outline" size={16} color={palette.textDim} /></PressableScale>
               </View>
               <View style={s.tempBody}>
                 <Text style={s.subjLabel}>Subject</Text>
@@ -138,6 +138,10 @@ function OutreachTemplatesScreenContent() {
 }
 
 const s = StyleSheet.create({
+
+  /* The glyph is 16px; the target it sits in is not. */
+
+  iconTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },

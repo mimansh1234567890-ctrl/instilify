@@ -234,7 +234,10 @@ export default function WithdrawScreen() {
                 </Text>
               </View>
               {!connected && (
-                <PressableScale onPress={() => router.push('/payout-account')}>
+                <PressableScale
+                  onPress={() => router.push('/payout-account')}
+                  accessibilityLabel="Add a payout account"
+                  style={s.addAccountTarget}>
                   <Text style={s.addAccount}>Add</Text>
                 </PressableScale>
               )}
@@ -299,6 +302,8 @@ export default function WithdrawScreen() {
 }
 
 const s = StyleSheet.create({
+
+  addAccountTarget: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: palette.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },

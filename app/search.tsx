@@ -188,7 +188,7 @@ function SearchScreenBody() {
               <View style={s.section}>
                 <View style={s.sectionHeader}>
                   <Text style={s.sectionTitle}>Recent</Text>
-                  <PressableScale onPress={() => setRecentSearches([])}><Text style={s.clearText}>Clear</Text></PressableScale>
+                  <PressableScale onPress={() => setRecentSearches([])} style={s.clearTarget}><Text style={s.clearText}>Clear</Text></PressableScale>
                 </View>
                 {recentSearches.map((item, i) => (
                   <PressableScale key={i} style={s.recentRow} onPress={() => setQuery(item)} accessibilityLabel="Search for this again">
@@ -254,6 +254,8 @@ function SearchScreenBody() {
 }
 
 const s = StyleSheet.create({
+
+  clearTarget: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   container: { flex: 1, backgroundColor: palette.bg },
   searchHeader: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

@@ -1,4 +1,4 @@
-import { Platform, Switch } from 'react-native';
+import { Platform, StyleSheet, Switch, View } from 'react-native';
 
 import { alpha, palette } from '@/constants/theme';
 
@@ -54,7 +54,18 @@ export function Toggle({
       ? ({ activeThumbColor: palette.primary, activeTrackColor: alpha(palette.primary, 0.4) } as object)
       : null;
 
+  /**
+   * The switch itself renders 40x20, which is under the 24px minimum WCAG
+   * 2.5.8 asks of a target. Every call site puts it at the end of a row whose
+   * label is not itself pressable, so the switch is the whole target — seven
+   * of them across settings, privacy and profile were the largest group of
+   * genuine target-size failures in the app.
+   *
+   * A 44x44 wrapper rather than a bigger switch: the control keeps the size it
+   * is drawn at, and the area a finger has to find grows around it.
+   */
   return (
+    <View style={s.target}>
     <Switch
       value={value}
       onValueChange={onValueChange}
@@ -65,5 +76,10 @@ export function Toggle({
       ios_backgroundColor={palette.surfaceHigh}
       {...web}
     />
+    </View>
   );
 }
+
+const s = StyleSheet.create({
+  target: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+});

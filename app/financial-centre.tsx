@@ -101,6 +101,7 @@ export default function FinancialCentreScreen() {
           tintColor={palette.textDim}
         />
       }>
+      <ScreenTitle hidden>Financial centre</ScreenTitle>
       {/* Every route runs under `headerShown: false`, so each screen draws its
           own back control. This one drew none, and on web there is no
           swipe-back gesture. */}

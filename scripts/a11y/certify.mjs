@@ -15,12 +15,26 @@ const [, , email, password, ...routes] = process.argv;
 const AA_MIN = 44;          // WCAG 2.5.8 / platform target size
 const RING_MIN = 3;         // WCAG 1.4.11 non-text contrast, for the focus indicator
 
-const page = await attach();
-for (const d of ['Page', 'Runtime', 'DOM']) await page.send(d + '.enable');
-await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-console.log('signed in →', await signIn(page, APP, email, password));
+/**
+ * A fresh tab, signed in.
+ *
+ * Over a hundred routes one tab stops answering CDP — 42 routes in a row
+ * failed on Page.navigate in one run while Metro was still serving in under a
+ * second, so it is the tab that gives out, not the machine. Rather than
+ * dropping those routes, a route that fails gets a new tab and one more go.
+ */
+async function newPage() {
+  const p = await attach();
+  for (const d of ['Page', 'Runtime', 'DOM']) await p.send(d + '.enable');
+  await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await signIn(p, APP, email, password);
+  return p;
+}
+
+let page = await newPage();
+console.log('signed in');
 
 async function tab() {
   for (const type of ['keyDown', 'keyUp'])
@@ -127,6 +141,25 @@ const SURVEY = `
 
 const out = [];
 for (const route of routes) {
+  /* One route that hangs must not lose the other 108. A timed-out route is
+     recorded as such and the run continues — a dropped route would silently
+     shrink the denominator every number here is measured against. */
+  try {
+    await auditRoute(route);
+  } catch (first) {
+    try {
+      try { await page.close(); } catch {}
+      page = await newPage();
+      await auditRoute(route);
+      console.log(' '.repeat(26), '(that route needed a fresh tab)');
+    } catch (second) {
+      out.push({ route, error: String(second.message).slice(0, 120) });
+      console.log(route.padEnd(26), 'FAILED TWICE —', String(second.message).slice(0, 50));
+    }
+  }
+}
+
+async function auditRoute(route) {
   await page.goto(APP + route, 4200);
   const survey = await page.evaluate(SURVEY);
 
@@ -194,6 +227,7 @@ for (const route of routes) {
     String(survey.headings.length).padStart(2) + ' hd',
     trap ? 'TRAP' : '', mouseRing ? 'MOUSE-RING' : '');
 }
+
 writeFileSync(new URL('./certify.json', import.meta.url), JSON.stringify(out, null, 2));
 console.log('\nwrote certify.json');
 await page.close();
