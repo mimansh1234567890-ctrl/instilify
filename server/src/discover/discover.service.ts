@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { audienceOf } from './audience';
 import { ConfigService } from '@nestjs/config';
 import { fromMinor } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
@@ -101,7 +102,23 @@ export class DiscoverService {
       this.prisma.creatorProfile.count({ where }),
     ]);
 
-    return { creators, total, page, totalPages: Math.ceil(total / limit) };
+    /*
+     * Both figures, told apart.
+     *
+     * `totalFollowers` is typed into a form; a snapshot on a connected account
+     * is reported by the platform. The response carried both and distinguished
+     * them nowhere, so the card printed the self-reported one under FOLLOWERS
+     * beside a tick that only means an email was confirmed at sign-up.
+     *
+     * `audienceOf` decides once, here, rather than in every caller — and it has
+     * no fallback that quietly borrows the other number.
+     */
+    const withAudience = creators.map((c: any) => ({
+      ...c,
+      audience: audienceOf({ totalFollowers: c.totalFollowers, accounts: c.user?.socialAccounts }),
+    }));
+
+    return { creators: withAudience, total, page, totalPages: Math.ceil(total / limit) };
   }
 
   /** AI-powered creator matching based on campaign brief. */

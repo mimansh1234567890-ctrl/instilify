@@ -31,6 +31,10 @@ export type Creator = {
   name: string;
   handle: string;
   followers: string;
+  /* Whether `followers` is a platform-reported figure or one the creator typed
+     in. Discovery labels the number by this, because the two used to share the
+     word FOLLOWERS. */
+  followersBasis?: 'platform' | 'self-reported' | 'none';
   engagement: string;
   rate: string;
   niche: string;

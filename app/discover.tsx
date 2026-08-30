@@ -37,6 +37,7 @@ type ServerCreator = {
   niche?: string | null;
   category?: string | null;
   totalFollowers?: number | null;
+  audience?: { verifiedFollowers: number | null; selfReportedFollowers: number; basis: 'platform' | 'self-reported' | 'none' } | null;
   avgEngagement?: number | null;
   ratePerPost?: number | null;
 };
@@ -61,7 +62,12 @@ function creatorFromServer(c: ServerCreator, i: number): Creator {
     id: c.user?.id ?? c.userId,
     name: c.user?.name ?? 'Creator',
     handle: c.user?.handle ? `@${c.user.handle}` : '@creator',
-    followers: compact(c.totalFollowers ?? 0),
+    /* Both figures come down separately now — `audience.verifiedFollowers` is
+       summed from provider snapshots on connected accounts, `selfReported` is
+       what the creator typed. There is no fallback that borrows one for the
+       other, so the label below can say which this is. */
+    followers: compact(c.audience?.verifiedFollowers ?? c.audience?.selfReportedFollowers ?? c.totalFollowers ?? 0),
+    followersBasis: (c.audience?.basis ?? 'self-reported') as 'platform' | 'self-reported' | 'none',
     engagement: `${(c.avgEngagement ?? 0).toFixed(1)}%`,
     // Server stores rate in cents.
     rate: money(fromMinor(c.ratePerPost ?? 0)),
@@ -478,7 +484,12 @@ export default function DiscoverScreen() {
             <View style={s.creatorStats}>
               <View style={s.creatorStat}>
                 <Text style={s.statVal}>{item.followers}</Text>
-                <Text style={s.statLbl}>Followers</Text>
+                {/* A number the creator typed must not sit under the same word as one a
+                    platform reported. Nothing is verified today — the database holds no
+                    connected accounts and no snapshots — so every card says so. */}
+                <Text style={s.statLbl}>
+                  {item.followersBasis === 'platform' ? 'Followers' : 'Stated'}
+                </Text>
               </View>
               <View style={[s.creatorStat, { borderLeftWidth: 1, borderLeftColor: palette.border }]}>
                 <Text style={[s.statVal, { color: palette.mint }]}>{item.engagement}</Text>
