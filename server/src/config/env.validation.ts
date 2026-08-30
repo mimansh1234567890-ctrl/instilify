@@ -28,15 +28,31 @@ export const MAX_PLATFORM_FEE_BPS = 3_000;
 
 const DEV_PLACEHOLDERS = [
   'changeme',
-  'change_me',
   'secret',
-  'dev-secret',
-  'test-secret',
-  'instilify_dev_2026',
+  'devsecret',
+  'testsecret',
+  'placeholder',
+  'example',
+  'instilifydev2026',
 ];
 
+/**
+ * Separators are stripped before matching.
+ *
+ * The list used to hold `change_me` and `changeme` as separate entries, and
+ * the one placeholder this repository actually ships —
+ * `change-me-in-production-...` in `server/.env.example` — matched neither.
+ * It is 50 characters, so the length check passed it too: copying the example
+ * file and setting NODE_ENV=production booted the server with a signing key
+ * published in the repository.
+ *
+ * Matching on the stem alone means a new spelling of the same placeholder
+ * cannot reopen the hole. `env-example-secrets.spec.ts` reads the real
+ * `.env.example` and asserts every value in it is still rejected, so the guard
+ * cannot drift from the file it is guarding against.
+ */
 function looksLikeDevSecret(value: string): boolean {
-  const v = value.toLowerCase();
+  const v = value.toLowerCase().replace(/[^a-z0-9]/g, '');
   return DEV_PLACEHOLDERS.some((p) => v.includes(p));
 }
 
@@ -125,6 +141,11 @@ export function validateEnv(config: Env): Env {
       // a weak one -- the length has to be enforced here rather than assumed.
       errors.push('TWO_FACTOR_ENCRYPTION_KEY must be at least 32 characters');
     }
+    if (twoFactorKey && looksLikeDevSecret(twoFactorKey)) {
+      // Same reasoning as JWT_SECRET: a key an operator pasted from an example
+      // is a key an attacker already has.
+      errors.push('TWO_FACTOR_ENCRYPTION_KEY looks like a development placeholder');
+    }
     if (twoFactorKey && twoFactorKey === jwtSecret) {
       // Reusing the signing secret means one leak compromises both the session
       // layer and the factor meant to survive it.
@@ -142,6 +163,9 @@ export function validateEnv(config: Env): Env {
     const socialKey = config.SOCIAL_ENCRYPTION_KEY ?? '';
     if (socialKey && socialKey.length < 32) {
       errors.push('SOCIAL_ENCRYPTION_KEY must be at least 32 characters');
+    }
+    if (socialKey && looksLikeDevSecret(socialKey)) {
+      errors.push('SOCIAL_ENCRYPTION_KEY looks like a development placeholder');
     }
     if (socialKey && (socialKey === jwtSecret || socialKey === twoFactorKey)) {
       errors.push('SOCIAL_ENCRYPTION_KEY must not be the same value as JWT_SECRET or TWO_FACTOR_ENCRYPTION_KEY');
