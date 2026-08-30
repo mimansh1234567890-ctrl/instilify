@@ -20,6 +20,7 @@ import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { duration, stagger } from '@/constants/motion';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -141,6 +142,7 @@ export default function LoginScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Sign in</ScreenTitle>
       {/* Background orbs with pulse */}
       <Animated.View style={[s.orb, { top: -80, left: -60, backgroundColor: alpha(palette.primary, 0.08), opacity: logoOpacity }]} />
       <Animated.View style={[s.orb, { bottom: 100, right: -80, width: 300, height: 300, backgroundColor: alpha(palette.brandStrong, 0.05), opacity: logoOpacity }]} />

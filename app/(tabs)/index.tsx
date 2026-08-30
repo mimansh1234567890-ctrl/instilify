@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { fromMinor, money, moneyShort } from '@/lib/money';
 
 import { GlassCard } from '@/components/GlassCard';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 const CARD_W = (width - 52) / 2;
@@ -235,6 +236,7 @@ export default function HomeScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Home</ScreenTitle>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
         {/* ═══ HEADER ═══ */}
         <Appear index={0} from="above" style={{ ...s.header, paddingTop: insets.top + 14 }}>

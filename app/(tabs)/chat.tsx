@@ -9,6 +9,7 @@ import { Appear, PressableScale } from '@/components/motion';
 import { initials, type Conversation } from '@/constants/mockData';
 import { palette , radius, spacing} from '@/constants/theme';
 import { useChat } from '@/lib/chat';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -31,6 +32,7 @@ export default function ChatScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Messages</ScreenTitle>
       {/* Search */}
       <Appear index={0} style={s.searchBar}>
         <Ionicons name="search" size={18} color={palette.textGhost} />

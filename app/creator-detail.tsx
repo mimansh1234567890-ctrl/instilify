@@ -23,6 +23,7 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { moneyShort } from '../lib/money';
 import { useRole } from '@/lib/useRole';
 import { useAuth } from '@/lib/auth';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -113,6 +114,7 @@ export default function CreatorDetailScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
+      <ScreenTitle hidden>Creator profile</ScreenTitle>
       {/* Header */}
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}>

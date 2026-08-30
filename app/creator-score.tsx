@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { alpha, palette , spacing} from '@/constants/theme';
 import { api, Reputation } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * "What affects my score?", answered directly.
@@ -55,6 +56,7 @@ export default function CreatorScoreScreen() {
 
   return (
     <ScrollView style={s.container} contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}>
+      <ScreenTitle hidden>Creator score</ScreenTitle>
       <PressableScale onPress={() => router.back()} hitSlop={8} style={s.back} accessibilityLabel="Back">
         <Ionicons name="chevron-back" size={24} color={palette.text} />
       </PressableScale>

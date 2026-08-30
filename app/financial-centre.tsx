@@ -18,6 +18,7 @@ import { palette , spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { money, fromMinor } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * One place where the money is.
@@ -64,6 +65,7 @@ export default function FinancialCentreScreen() {
   if (loading) {
     return (
       <View style={[s.container, s.centre]}>
+        <ScreenTitle hidden>Financial centre</ScreenTitle>
         <ActivityIndicator color={palette.primary} />
       </View>
     );

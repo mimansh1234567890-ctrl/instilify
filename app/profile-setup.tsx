@@ -26,6 +26,7 @@ import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
 import { setBiometricEnabled, isBiometricAvailable, getBiometricType } from '@/lib/biometric';
 import { SYMBOL, parseMoney, toMinor } from '../lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const NICHES = [
   { label: 'Lifestyle', icon: 'sparkles-outline' as const },
@@ -513,6 +514,7 @@ export default function ProfileSetupScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Set up your profile</ScreenTitle>
       <View style={[s.orb, { top: -100, right: -80, backgroundColor: alpha(palette.primary, 0.06) }]} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>

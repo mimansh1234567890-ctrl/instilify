@@ -11,6 +11,7 @@ import { fromMinor, moneyShort } from '@/lib/money';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width, height: screenHeight } = Dimensions.get('window');
 
@@ -124,6 +125,7 @@ function CreatorWrappedScreenContent() {
   if (loading || slides.length === 0) {
     return (
       <SafeAreaView style={s.stateWrap} edges={['top']}>
+        <ScreenTitle hidden>Your year on Instilify</ScreenTitle>
         <View style={s.topBar}>
           <PressableScale onPress={() => router.back()} style={s.closeBtn}>
             <Ionicons name="close" size={22} color="#fff" />

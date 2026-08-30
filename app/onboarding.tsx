@@ -12,6 +12,7 @@ import { showToast } from '@/components/Toast';
 
 import { alpha, gradients, palette, type Gradient , spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width, height } = Dimensions.get('window');
 
@@ -64,6 +65,7 @@ export default function OnboardingScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Welcome to Instilify</ScreenTitle>
       <PressableScale style={[s.skipBtn, { top: insets.top + 8 }]} onPress={finish}>
         <Text style={s.skipText}>Skip</Text>
       </PressableScale>

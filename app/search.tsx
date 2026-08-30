@@ -12,6 +12,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -52,9 +53,7 @@ export default function SearchScreen() {
    * The note left in its place said the screen was gated. Nothing gated it —
    * the export returned the body either way — and the search was live by then.
    */
-  return (
-    <SearchScreenBody />
-  );
+  return <SearchScreenBody />;
 }
 
 function SearchScreenBody() {
@@ -119,6 +118,7 @@ function SearchScreenBody() {
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
+      <ScreenTitle hidden>Search</ScreenTitle>
       {/* Search Bar */}
       <View style={s.searchHeader}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}>

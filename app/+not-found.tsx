@@ -5,12 +5,14 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function NotFoundScreen() {
   const router = useRouter();
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Page not found</ScreenTitle>
       <View style={s.iconWrap}>
         <Ionicons name="compass-outline" size={34} color={palette.primary} />
       </View>

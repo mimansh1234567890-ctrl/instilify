@@ -13,6 +13,7 @@ import { type CampaignStatus } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useCampaigns } from '@/lib/campaigns';
 import { useRole } from '@/lib/useRole';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const FILTERS = ['All', 'Active', 'Open', 'Draft', 'Done'] as const;
 
@@ -46,6 +47,7 @@ export default function CampaignsScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Campaigns</ScreenTitle>
       {/* A creator's "campaigns" are the ones they applied to or were invited
           to, which lived nowhere until now. Brands see this tab as the
           campaigns they run, so the entry is role-scoped rather than a second

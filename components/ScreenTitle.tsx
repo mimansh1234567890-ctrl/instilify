@@ -28,9 +28,24 @@ export function ScreenTitle({
   style,
   level = 1,
   numberOfLines,
+  hidden,
 }: {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
+  /**
+   * For a screen whose name is only in the tab bar.
+   *
+   * The five tab screens open on a balance card, a list, a conversation —
+   * none of them draws its own name, because the tab underneath already says
+   * it. A tab is not a heading, so a screen reader arriving there by heading
+   * navigation found nothing at all.
+   *
+   * Rendered at 1x1 with its overflow clipped rather than with `opacity: 0` or
+   * `display: none`, both of which take it out of the accessibility tree along
+   * with the pixels. This is the one case where invisible text is the honest
+   * option: the name is already on screen, just not in a form that carries.
+   */
+  hidden?: boolean;
   /**
    * Almost always 1: this is the screen's own name, the top of its outline.
    * Raise it only where the screen genuinely sits inside another heading.
@@ -40,7 +55,7 @@ export function ScreenTitle({
 }) {
   return (
     <Text
-      style={style}
+      style={hidden ? SR_ONLY : style}
       numberOfLines={numberOfLines}
       accessibilityRole="header"
       {...(Platform.OS === 'web' ? { role: 'heading', 'aria-level': level } : null)}>
@@ -48,3 +63,13 @@ export function ScreenTitle({
     </Text>
   );
 }
+
+/** Present to a screen reader, 1x1 and clipped on screen. */
+const SR_ONLY = {
+  position: 'absolute' as const,
+  width: 1,
+  height: 1,
+  overflow: 'hidden' as const,
+  top: 0,
+  left: 0,
+};

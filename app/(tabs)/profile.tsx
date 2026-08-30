@@ -16,6 +16,7 @@ import { showToast } from '@/components/Toast';
 import { isBiometricAvailable, isBiometricEnabled, setBiometricEnabled, getBiometricType } from '@/lib/biometric';
 import { api, type Reputation } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -305,6 +306,7 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={s.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 50 }}>
+      <ScreenTitle hidden>Profile</ScreenTitle>
       {/* Profile Header */}
       <Appear index={0} style={s.header}>
         <View style={s.avatarOuter}>

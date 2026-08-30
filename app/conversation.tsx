@@ -18,6 +18,7 @@ import { PressableScale } from '@/components/motion';
 import { initials, type Message } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useChat } from '@/lib/chat';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function ConversationScreen() {
   const router = useRouter();
@@ -62,6 +63,7 @@ export default function ConversationScreen() {
       // Wrapping the whole screen (not just the input bar) is what actually
       // lifts the message list clear of the keyboard.
       keyboardVerticalOffset={0}>
+      <ScreenTitle hidden>Conversation</ScreenTitle>
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
         <PressableScale

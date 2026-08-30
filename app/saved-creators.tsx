@@ -10,6 +10,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The retention loop: campaign completed → creator saved → creator remembered
@@ -73,6 +74,7 @@ export default function SavedCreatorsScreen() {
       style={s.container}
       contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={palette.textDim} />}>
+      <ScreenTitle hidden>Saved creators</ScreenTitle>
       {/* There was no way out of this screen.
           Every route in this app runs under `headerShown: false`, so each one
           draws its own back control — and this one drew none. On web there is

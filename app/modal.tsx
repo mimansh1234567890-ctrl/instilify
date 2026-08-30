@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/motion';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Generic themed detail sheet.
@@ -25,6 +26,7 @@ export default function ModalScreen() {
 
   return (
     <View style={[s.container, { paddingBottom: insets.bottom + 24 }]}>
+      <ScreenTitle hidden>Details</ScreenTitle>
       <View style={s.grabber} />
 
       <View style={[s.iconWrap, { backgroundColor: alpha(accent, 0.12) }]}>

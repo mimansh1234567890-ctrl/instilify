@@ -19,6 +19,7 @@ import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -144,6 +145,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Reset your password</ScreenTitle>
       <View style={[s.orb, { top: -100, left: -80, backgroundColor: alpha(palette.primary, 0.06) }]} />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>

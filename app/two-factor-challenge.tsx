@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 import { palette , radius, spacing} from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The second half of signing in.
@@ -88,6 +89,7 @@ export default function TwoFactorChallengeScreen() {
       style={s.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <ScreenTitle hidden>Two-factor verification</ScreenTitle>
       <ScrollView
         contentContainerStyle={[s.body, { paddingTop: insets.top + 32, paddingBottom: 48 }]}
         keyboardShouldPersistTaps="handled"

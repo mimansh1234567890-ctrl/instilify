@@ -20,6 +20,7 @@ import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -163,6 +164,7 @@ export default function RegisterScreen() {
 
   return (
     <View style={s.container}>
+      <ScreenTitle hidden>Create an account</ScreenTitle>
       <View style={[s.orb, { top: -100, right: -80, backgroundColor: alpha(palette.brandStrong, 0.05) }]} />
       <View style={[s.orb, { bottom: 50, left: -100, width: 350, height: 350, backgroundColor: alpha(palette.primary, 0.06) }]} />
 

@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { useRole } from '@/lib/useRole';
 import { fromMinor, money, moneyShort } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -139,6 +140,7 @@ export default function WalletScreen() {
 
   return (
     <ScrollView style={s.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScreenTitle hidden>Wallet</ScreenTitle>
       {/* Balance Card */}
       <Appear index={0} style={s.balanceWrap}>
         <LinearGradient colors={gradients.balance} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balanceCard}>

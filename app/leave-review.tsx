@@ -9,6 +9,7 @@ import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Review the other side of a finished deal.
@@ -74,6 +75,7 @@ export default function LeaveReviewScreen() {
   if (!eligible.canReview) {
     return (
       <View style={[s.container, s.centre, { padding: 32 }]}>
+        <ScreenTitle hidden>Leave a review</ScreenTitle>
         <Ionicons name="lock-closed-outline" size={30} color={palette.textDim} />
         <Text style={s.blockedTitle}>Not available</Text>
         <Text style={s.blockedBody}>{eligible.reason}</Text>
