@@ -11,6 +11,7 @@ import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { routeFor } from '@/lib/notificationRoute';
 import { useNotifications } from '@/lib/notifications';
 import { EmptyState } from '@/components/EmptyState';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const typeConfig: Record<NotifType, { icon: keyof typeof Ionicons.glyphMap; color: string }> = {
   payment: { icon: 'cash-outline', color: palette.mint },
@@ -82,7 +83,7 @@ export default function NotificationsScreen() {
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Notifications</Text>
+        <ScreenTitle style={s.headerTitle}>Notifications</ScreenTitle>
         {unreadCount > 0 && (
           <View style={s.unreadBadge}>
             <Text style={s.unreadText}>{unreadCount}</Text>

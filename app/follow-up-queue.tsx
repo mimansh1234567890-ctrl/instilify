@@ -10,6 +10,7 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { overdueLabel } from '@/lib/dates';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 function FollowUpQueueScreenContent() {
   const router = useRouter();
@@ -148,7 +149,7 @@ function FollowUpQueueScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Follow-up Queue</Text>
+        <ScreenTitle style={s.headerTitle}>Follow-up Queue</ScreenTitle>
         <PressableScale
           onPress={completeAll}
           style={s.backBtn}

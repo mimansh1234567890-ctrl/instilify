@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, moneyShort, toMinor } from '@/lib/money';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -153,7 +154,7 @@ export default function CampaignMarketplace() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Campaign Marketplace</Text>
+        <ScreenTitle style={s.headerTitle}>Campaign Marketplace</ScreenTitle>
         <PressableScale onPress={() => setShowFilters(true)} style={s.backBtn}>
           <Ionicons name="options-outline" size={18} color={palette.text} />
         </PressableScale>

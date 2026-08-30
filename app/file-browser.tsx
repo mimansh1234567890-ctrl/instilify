@@ -8,6 +8,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, UploadedFile } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { EmptyState } from '@/components/EmptyState';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 function FileBrowserScreenContent() {
   const router = useRouter();
@@ -57,7 +58,7 @@ function FileBrowserScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Files</Text>
+        <ScreenTitle style={s.headerTitle}>Files</ScreenTitle>
         <View style={s.backBtn} />
       </View>
 

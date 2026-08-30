@@ -17,6 +17,7 @@ import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
 import { palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Changing your password without pretending you have forgotten it.
@@ -98,7 +99,7 @@ export default function ChangePasswordScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Change password</Text>
+        <ScreenTitle style={s.headerTitle}>Change password</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

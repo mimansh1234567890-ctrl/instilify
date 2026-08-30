@@ -14,6 +14,7 @@ import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * A week is seven cells, and each one has a margin on both sides.
@@ -206,7 +207,7 @@ function CalendarScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Calendar</Text>
+        <ScreenTitle style={s.headerTitle}>Calendar</ScreenTitle>
         <PressableScale onPress={openCompose} style={s.backBtn} accessibilityLabel="Add event">
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>

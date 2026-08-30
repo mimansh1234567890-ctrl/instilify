@@ -15,6 +15,7 @@ import { fromMinor, money } from '@/lib/money';
 import { showToast } from '@/components/Toast';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function ContractDetailScreen() {
   const router = useRouter();
@@ -191,7 +192,7 @@ export default function ContractDetailScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Contract</Text>
+        <ScreenTitle style={s.headerTitle}>Contract</ScreenTitle>
         <PressableScale onPress={downloadPdf} style={s.backBtn}>
           <Ionicons name="ellipsis-horizontal" size={18} color={palette.text} />
         </PressableScale>

@@ -11,6 +11,7 @@ import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 function AgencyBillingContent() {
   const router = useRouter();
@@ -44,7 +45,7 @@ function AgencyBillingContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Client Billing</Text>
+        <ScreenTitle style={s.headerTitle}>Client Billing</ScreenTitle>
         {/* The download button had no handler and nothing to export. */}
         <View style={s.addBtn} />
       </View>

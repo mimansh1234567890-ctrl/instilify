@@ -11,6 +11,7 @@ import { api, ApiError, type AgencyDashboard } from '@/lib/api';
 import { fromMinor, moneyShort } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -65,7 +66,7 @@ function AgencyDashboardContent() {
               accessibilityRole="button" accessibilityLabel="Back">
               <Ionicons name="arrow-back" size={22} color={palette.text} />
             </PressableScale>
-            <Text style={s.headerTitle}>Agency HQ</Text>
+            <ScreenTitle style={s.headerTitle}>Agency HQ</ScreenTitle>
           </View>
         </View>
         <View style={s.emptyWrap}>
@@ -95,7 +96,7 @@ function AgencyDashboardContent() {
             accessibilityRole="button" accessibilityLabel="Back">
             <Ionicons name="arrow-back" size={22} color={palette.text} />
           </PressableScale>
-          <Text style={s.headerTitle}>Agency HQ</Text>
+          <ScreenTitle style={s.headerTitle}>Agency HQ</ScreenTitle>
         </View>
         <PressableScale hitSlop={2}
           style={s.iconBtn}

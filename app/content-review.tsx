@@ -10,6 +10,7 @@ import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -66,7 +67,7 @@ function ContentReviewScreenBody() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Content Review</Text>
+        <ScreenTitle style={s.headerTitle}>Content Review</ScreenTitle>
         <View style={s.pendingBadge}><Text style={s.pendingText}>{content.filter(c => c.status === 'pending').length}</Text></View>
       </View>
 

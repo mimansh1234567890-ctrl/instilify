@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 function InvoiceCreateScreenContent() {
   const router = useRouter();
@@ -68,7 +69,7 @@ function InvoiceCreateScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Create Invoice</Text>
+        <ScreenTitle style={s.headerTitle}>Create Invoice</ScreenTitle>
         <View style={s.backBtn} />
       </View>
 
@@ -107,11 +108,15 @@ function InvoiceCreateScreenContent() {
               <View style={s.lineItemBottom}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.inputLabel}>Qty</Text>
-                  <TextInput style={s.inputSmall} value={String(item.qty)} onChangeText={v => { const n = [...items]; n[i].qty = parseInt(v) || 0; setItems(n); }} keyboardType="numeric" />
+                  {/* The visible "Qty" sits beside the field, not on it, so a
+                      screen reader reached an unlabelled number box on an
+                      invoice. Numbered, because there is one of these per
+                      line item. */}
+                  <TextInput style={s.inputSmall} value={String(item.qty)} onChangeText={v => { const n = [...items]; n[i].qty = parseInt(v) || 0; setItems(n); }} keyboardType="numeric" accessibilityLabel={`Quantity, line item ${i + 1}`} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.inputLabel}>Rate (₹)</Text>
-                  <TextInput style={s.inputSmall} value={String(item.rate)} onChangeText={v => { const n = [...items]; n[i].rate = parseInt(v) || 0; setItems(n); }} keyboardType="numeric" />
+                  <TextInput style={s.inputSmall} value={String(item.rate)} onChangeText={v => { const n = [...items]; n[i].rate = parseInt(v) || 0; setItems(n); }} keyboardType="numeric" accessibilityLabel={`Rate in rupees, line item ${i + 1}`} />
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text style={s.inputLabel}>Amount</Text>

@@ -14,6 +14,7 @@ import { api, type EarningsProof } from '@/lib/api';
 import { fromMinor } from '@/lib/money';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * What Instilify can say about you that no other platform can.
@@ -128,7 +129,7 @@ export default function ProofScreen() {
         <PressableScale onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Your record</Text>
+        <ScreenTitle style={s.headerTitle}>Your record</ScreenTitle>
         <View style={{ width: 24 }} />
       </View>
 

@@ -15,6 +15,7 @@ import { fromMinor } from '@/lib/money';
 import { money, moneyShort } from '../lib/money';
 import { EmptyState } from '@/components/EmptyState';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -153,7 +154,7 @@ export default function ContractsScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Contracts</Text>
+        <ScreenTitle style={s.headerTitle}>Contracts</ScreenTitle>
         {/**
           * Drafting is built, so the button is here.
           *

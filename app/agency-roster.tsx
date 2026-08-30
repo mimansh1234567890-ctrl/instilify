@@ -8,6 +8,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api, ApiError, type AgencyRosterEntry } from '@/lib/api';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The creators this agency represents.
@@ -51,7 +52,7 @@ function AgencyRosterContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Talent Roster</Text>
+        <ScreenTitle style={s.headerTitle}>Talent Roster</ScreenTitle>
         {/* No add button: a creator joins a roster by approving the
             representation themselves, which cannot be done from here. */}
         <View style={s.addBtn} />

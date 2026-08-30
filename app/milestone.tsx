@@ -22,6 +22,7 @@ import { api, DeliverableVersion, Milestone, MilestoneStatus } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { money, fromMinor } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The middle of the deal, which had no screen at all.
@@ -189,9 +190,9 @@ export default function MilestoneScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle} numberOfLines={1}>
+        <ScreenTitle style={s.headerTitle} numberOfLines={1}>
           Milestone
-        </Text>
+        </ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

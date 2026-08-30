@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import { toMinor } from '@/lib/money';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { money, fromMinor } from '../lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -109,7 +110,10 @@ export default function DiscoverScreen() {
    * real or plainly nothing.
    */
   const [creators, setCreators] = useState<Creator[]>([]);
-  const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+  /* `expired` is separate from `offline` for the same reason it is in
+     useServerData: a rejected session and an unreachable server produce the
+     same empty list, and only one of them is fixed by trying again. */
+  const [source, setSource] = useState<'loading' | 'server' | 'offline' | 'expired'>('loading');
   const [maxRate, setMaxRate] = useState('');
   /**
    * The filters the server has always had.
@@ -157,8 +161,12 @@ export default function DiscoverScreen() {
       setCreators(rows);
       setSource('server');
       return rows.length;
-    } catch {
-      if (!signal?.cancelled) setSource('offline');
+    } catch (err) {
+      const rejected =
+        typeof err === 'object' && err !== null && 'isAuthFailure' in err
+          ? Boolean((err as { isAuthFailure?: boolean }).isAuthFailure)
+          : false;
+      if (!signal?.cancelled) setSource(rejected ? 'expired' : 'offline');
       return null;
     }
   }, [query, activeCat, maxRate, minFollowers, platforms, verifiedOnly]);
@@ -220,7 +228,7 @@ export default function DiscoverScreen() {
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Discover Creators</Text>
+        <ScreenTitle style={s.headerTitle}>Discover Creators</ScreenTitle>
         <PressableScale hitSlop={2}
           style={[s.aiBtn, byEngagement && { backgroundColor: alpha(palette.amber, 0.22) }]}
           accessibilityRole="switch"
@@ -416,12 +424,14 @@ export default function DiscoverScreen() {
              had not been applied — and the screen rendered "No creators found /
              Try a different search or clear the category filter", advising a
              brand to change filters that had nothing to do with it. */
-          source === 'offline' ? (
+          source !== 'server' ? (
             <View style={s.empty}>
               <Ionicons name="cloud-offline-outline" size={40} color={palette.textDim} />
               <Text style={s.emptyTitle}>Couldn't load creators</Text>
               <Text style={s.emptySub}>
-                The server didn't answer. Your filters are fine — pull down to try again.
+                {source === 'expired'
+                  ? 'Your session ended. Sign in again — your filters are fine.'
+                  : "The server didn't answer. Your filters are fine — pull down to try again."}
               </Text>
             </View>
           ) : (

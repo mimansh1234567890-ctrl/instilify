@@ -15,6 +15,7 @@ import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function InvoiceDetailScreen() {
   const router = useRouter();
@@ -94,7 +95,7 @@ export default function InvoiceDetailScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Invoice</Text>
+        <ScreenTitle style={s.headerTitle}>Invoice</ScreenTitle>
         <PressableScale onPress={() => shareText('Check this out on Instilify')} style={s.backBtn}>
           <Ionicons name="share-outline" size={18} color={palette.text} />
         </PressableScale>

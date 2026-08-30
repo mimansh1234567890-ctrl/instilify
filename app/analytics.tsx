@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, moneyShort as money } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type Period = '7 days' | '30 days' | '12 months';
 
@@ -115,7 +116,7 @@ export default function AnalyticsScreen() {
           accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Analytics</Text>
+        <ScreenTitle style={s.headerTitle}>Analytics</ScreenTitle>
         {!isLive && (
           <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
         )}

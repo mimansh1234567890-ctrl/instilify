@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 function SubscriptionScreenContent() {
   const router = useRouter();
@@ -43,7 +44,7 @@ function SubscriptionScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Plans</Text>
+        <ScreenTitle style={s.headerTitle}>Plans</ScreenTitle>
         <View style={{ width: 36 }} />
       </View>
 

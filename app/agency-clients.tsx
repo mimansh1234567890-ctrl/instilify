@@ -9,6 +9,7 @@ import { api, ApiError, type AgencyClient } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The brands this agency runs campaigns for.
@@ -49,7 +50,7 @@ function AgencyClientsContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Brand Clients</Text>
+        <ScreenTitle style={s.headerTitle}>Brand Clients</ScreenTitle>
         {/* The add button here had no handler. A brand becomes a client by
             having a campaign run for them, so there is nothing to add from
             this screen. */}

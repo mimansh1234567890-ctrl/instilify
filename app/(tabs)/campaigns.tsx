@@ -72,10 +72,16 @@ export default function CampaignsScreen() {
           answer. This tab renders the seed campaign list off the same flag and
           said nothing, so an offline creator was reading four campaigns that
           do not exist as though they were live listings. */}
-      {source === 'offline' && (
+      {source !== 'server' && source !== 'loading' && (
         <View style={s.offlineRow}>
-          <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
-          <Text style={s.offlineText}>Couldn't reach the server — these are sample campaigns.</Text>
+          <View style={s.demoTag}>
+            <Text style={s.demoTagText}>{source === 'expired' ? 'SIGNED OUT' : 'DEMO'}</Text>
+          </View>
+          <Text style={s.offlineText}>
+            {source === 'expired'
+              ? 'Your session ended — sign in again to see real campaigns.'
+              : "Couldn't reach the server — these are sample campaigns."}
+          </Text>
         </View>
       )}
 

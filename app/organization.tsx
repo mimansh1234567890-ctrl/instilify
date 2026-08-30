@@ -10,6 +10,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { ApiError, api, type Organization } from '@/lib/api';
 import { canManageMembers } from '@/lib/orgRoles';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The organisation itself: what it is, who is in it, and what you may change.
@@ -85,7 +86,7 @@ export default function OrganizationScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
-        <Text style={s.headerTitle} accessibilityRole="header">Organisation</Text>
+        <ScreenTitle style={s.headerTitle}>Organisation</ScreenTitle>
         <View style={{ width: 24 }} />
       </View>
 

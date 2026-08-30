@@ -17,6 +17,7 @@ import { shortDate } from '@/lib/dates';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
 import Toast from 'react-native-toast-message';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /* The server stores `stage` as free text with the vocabulary written only in
    a comment, so it is typed here as what it is. The old union of six uppercase
@@ -218,7 +219,7 @@ function CRMScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>CRM</Text>
+        <ScreenTitle style={s.headerTitle}>CRM</ScreenTitle>
         {/*
           * The follow-up queue had nothing linking to it from anywhere in the
           * app — it was registered in _layout.tsx and reachable only by typing
@@ -259,7 +260,13 @@ function CRMScreenContent() {
           placeholderTextColor={palette.textGhost}
           style={s.searchInput}
         />
-        <PressableScale onPress={() => router.push('/tags-segments')}>
+        {/* An 18px glyph in a box that fitted it exactly: 18x20, which is
+            below the 24x24 WCAG 2.5.8 asks for, and it reached a screen
+            reader as the codepoint U+F301 and nothing else. */}
+        <PressableScale
+          onPress={() => router.push('/tags-segments')}
+          accessibilityLabel="Filter by tags and segments"
+          style={s.filterButton}>
           <Ionicons name="filter" size={18} color={palette.textDim} />
         </PressableScale>
       </View>
@@ -330,6 +337,7 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 10,
     borderWidth: 1, borderColor: palette.border,
   },
+  filterButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   searchInput: { flex: 1, color: palette.text, fontSize: 14 },
   contactCard: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,

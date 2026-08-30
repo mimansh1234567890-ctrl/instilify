@@ -18,6 +18,7 @@ import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadFailed } from '@/components/LoadFailed';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -125,7 +126,7 @@ function ContactsScreenContent() {
         <PressableScale hitSlop={4} onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Contacts</Text>
+        <ScreenTitle style={s.headerTitle}>Contacts</ScreenTitle>
         <PressableScale hitSlop={4} style={s.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/contact-detail', params: { id: 'new' } }); }}>
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>

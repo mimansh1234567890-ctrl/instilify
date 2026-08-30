@@ -20,6 +20,7 @@ import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { moneyShort, parseMoney, toMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const PITCH_MIN = 40;
 const PITCH_MAX = 600;
@@ -114,7 +115,7 @@ export default function CampaignApplyScreen() {
           accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Apply</Text>
+        <ScreenTitle style={s.headerTitle}>Apply</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

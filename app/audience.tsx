@@ -10,6 +10,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { EmptyState } from '@/components/EmptyState';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type SocialAccount = {
   id: string;
@@ -63,7 +64,7 @@ function AudienceScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Audience</Text>
+        <ScreenTitle style={s.headerTitle}>Audience</ScreenTitle>
         <PressableScale onPress={() => router.push('/connect-socials')} style={s.backBtn}>
           <Ionicons name="add" size={22} color={palette.text} />
         </PressableScale>

@@ -11,6 +11,7 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { moneyShort } from '../lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -109,7 +110,7 @@ export default function PayoutsScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Payouts</Text>
+        <ScreenTitle style={s.headerTitle}>Payouts</ScreenTitle>
         <View style={s.backBtn} />
       </View>
 

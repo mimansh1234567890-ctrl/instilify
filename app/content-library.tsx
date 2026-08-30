@@ -15,6 +15,7 @@ import { shortDate } from '@/lib/dates';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 const THUMB_SIZE = (width - spacing.lg * 2 - spacing.sm * 2) / 3;
@@ -129,7 +130,7 @@ const typeIcons: Record<string, { icon: string; color: string }> = {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Content Library</Text>
+        <ScreenTitle style={s.headerTitle}>Content Library</ScreenTitle>
         <View style={s.headerActions}>
           <PressableScale onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />

@@ -29,10 +29,25 @@ export function Toggle({
   value,
   onValueChange,
   disabled,
+  label,
 }: {
   value: boolean;
   onValueChange?: (next: boolean) => void;
   disabled?: boolean;
+  /**
+   * What this switch turns on, said out loud.
+   *
+   * Every call site puts the words in a sibling `<Text>` — "Face ID", "Dark
+   * mode", "Show my rate card". A sighted person reads the row; a screen
+   * reader reached the switch itself and announced "switch, off" with nothing
+   * to say what would change. Measured on /settings: two switches, neither
+   * with a name.
+   *
+   * Optional in the type only because the switch still works without it. It is
+   * not optional in practice, and `Toggle.test.tsx` asserts every call site
+   * passes one.
+   */
+  label?: string;
 }) {
   const web =
     Platform.OS === 'web'
@@ -44,6 +59,7 @@ export function Toggle({
       value={value}
       onValueChange={onValueChange}
       disabled={disabled}
+      accessibilityLabel={label}
       trackColor={{ false: palette.surfaceHigh, true: alpha(palette.primary, 0.4) }}
       thumbColor={value ? palette.primary : palette.textDim}
       ios_backgroundColor={palette.surfaceHigh}

@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Turning on two-factor authentication.
@@ -136,9 +137,9 @@ export default function TwoFactorSetupScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
-        <Text style={s.headerTitle} accessibilityRole="header">
+        <ScreenTitle style={s.headerTitle}>
           Two-factor authentication
-        </Text>
+        </ScreenTitle>
         <View style={{ width: 24 }} />
       </View>
 

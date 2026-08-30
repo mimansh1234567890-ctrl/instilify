@@ -13,6 +13,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * A brand defines a piece of work and hands it to a creator.
@@ -101,7 +102,7 @@ export default function NewMilestoneScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>New milestone</Text>
+        <ScreenTitle style={s.headerTitle}>New milestone</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

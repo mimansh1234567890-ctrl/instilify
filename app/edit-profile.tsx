@@ -19,6 +19,7 @@ import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type Role } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const BIO_LIMIT = 140;
 
@@ -113,7 +114,7 @@ export default function EditProfileScreen() {
           accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Edit Profile</Text>
+        <ScreenTitle style={s.headerTitle}>Edit Profile</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

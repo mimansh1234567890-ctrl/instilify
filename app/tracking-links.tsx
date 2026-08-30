@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import * as Clipboard from 'expo-clipboard';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function TrackingLinksScreen() {
   const router = useRouter();
@@ -60,7 +61,7 @@ export default function TrackingLinksScreen() {
         <PressableScale hitSlop={2} style={s.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>My Tracking Links</Text>
+        <ScreenTitle style={s.headerTitle}>My Tracking Links</ScreenTitle>
         <View style={{ width: 40 }} />
       </View>
 

@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '@/components/Toast';
 import { palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Creating the organisation a team works inside.
@@ -58,7 +59,7 @@ export default function OrganizationCreateScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
-        <Text style={s.headerTitle} accessibilityRole="header">New organisation</Text>
+        <ScreenTitle style={s.headerTitle}>New organisation</ScreenTitle>
         <View style={{ width: 24 }} />
       </View>
 

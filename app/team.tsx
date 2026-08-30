@@ -13,6 +13,7 @@ import { confirm } from '@/lib/confirm';
 import { canManageMembers, outranks } from '@/lib/orgRoles';
 import { EmptyState } from '@/components/EmptyState';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * The server nests the person under `user`; the membership carries the role.
@@ -124,7 +125,7 @@ function TeamScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Team</Text>
+        <ScreenTitle style={s.headerTitle}>Team</ScreenTitle>
         {mayInvite ? (
           <PressableScale
             onPress={() => setShowInvite(!showInvite)}

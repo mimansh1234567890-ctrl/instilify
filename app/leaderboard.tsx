@@ -8,6 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type LeaderEntry = {
   userId: string;
@@ -66,7 +67,7 @@ function LeaderboardScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Leaderboard</Text>
+        <ScreenTitle style={s.headerTitle}>Leaderboard</ScreenTitle>
         <View style={s.backBtn} />
       </View>
 

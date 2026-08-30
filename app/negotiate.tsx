@@ -22,6 +22,7 @@ import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Where the price is actually agreed.
@@ -151,9 +152,9 @@ export default function NegotiateScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle} numberOfLines={1}>
+        <ScreenTitle style={s.headerTitle} numberOfLines={1}>
           {params.title || 'Negotiation'}
-        </Text>
+        </ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

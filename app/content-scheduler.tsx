@@ -10,6 +10,7 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { dayKey } from '@/lib/dates';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * What is on the calendar, and putting something new on it.
@@ -137,7 +138,7 @@ function ContentSchedulerScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Scheduler</Text>
+        <ScreenTitle style={s.headerTitle}>Scheduler</ScreenTitle>
         {/* Icon-only, so it needs a name for anyone who cannot see the glyph. */}
         <PressableScale onPress={() => setShowModal(true)} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Schedule a post"><Ionicons name="add" size={22} color={palette.text} /></PressableScale>
       </View>

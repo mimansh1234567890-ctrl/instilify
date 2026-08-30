@@ -14,6 +14,7 @@ import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -122,7 +123,7 @@ function ProposalsScreenContent() {
             Offer, and the API, the database and the state machine all say
             Offer. The route keeps its old path; a route is not a word a person
             reads. */}
-        <Text style={s.headerTitle}>Offers</Text>
+        <ScreenTitle style={s.headerTitle}>Offers</ScreenTitle>
         {/* The header held a "+" that opened a form asking for a campaign and a
             brand as free text. An offer belongs to an application and carries an
             amount, so that form could not create one — and did not: it pushed a

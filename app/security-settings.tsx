@@ -15,6 +15,7 @@ import { StepUpPrompt } from '@/components/StepUpPrompt';
 import { messageFor, withStepUp, type StepUpInput } from '@/lib/stepUp';
 import { useAuth } from '@/lib/auth';
 import { getBiometricType, isBiometricAvailable, setBiometricEnabled, isBiometricEnabled } from '@/lib/biometric';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * What each prompt says, keyed by the action it is proving.
@@ -198,7 +199,7 @@ export default function SecuritySettingsScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Security</Text>
+        <ScreenTitle style={s.headerTitle}>Security</ScreenTitle>
         <View style={{ width: 36 }} />
       </View>
 
@@ -211,7 +212,7 @@ export default function SecuritySettingsScreen() {
                 <Text style={s.rowTitle}>{biometricLabel}</Text>
                 <Text style={s.rowDesc}>Unlock the app without typing your password.</Text>
               </View>
-              <Toggle value={biometric} onValueChange={toggleBiometric} />
+              <Toggle value={biometric} onValueChange={toggleBiometric} label="Unlock with biometrics" />
             </View>
           ) : (
             <Text style={s.empty}>This device does not support biometric unlock.</Text>

@@ -17,6 +17,7 @@ import {
   agreedSplit, availableAction, dealState, moneyExplanation, moneyHeadline, moneyState, paise,
   timeline, type Cancellation, type EscrowMoney, type RefundView, type Step,
 } from '@/lib/resolution';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * What is happening to this deal, and to the money in it.
@@ -126,7 +127,7 @@ export default function ResolutionScreen() {
         <PressableScale onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Deal resolution</Text>
+        <ScreenTitle style={s.headerTitle}>Deal resolution</ScreenTitle>
         <View style={{ width: 24 }} />
       </View>
 

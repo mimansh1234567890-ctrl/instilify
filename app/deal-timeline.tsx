@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { palette , spacing} from '@/constants/theme';
 import { api, TimelineEvent } from '@/lib/api';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * One deal, as a single story.
@@ -56,7 +57,7 @@ export default function DealTimelineScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle} numberOfLines={1}>{data?.title ?? 'Deal history'}</Text>
+        <ScreenTitle style={s.headerTitle} numberOfLines={1}>{data?.title ?? 'Deal history'}</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

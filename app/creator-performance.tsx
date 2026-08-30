@@ -11,6 +11,7 @@ import { palette, alpha, gradients, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, moneyShort  } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -90,7 +91,7 @@ export default function CreatorPerformanceScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Creator Performance</Text>
+        <ScreenTitle style={s.headerTitle}>Creator Performance</ScreenTitle>
         <View style={{ width: 40 }} />
       </View>
 

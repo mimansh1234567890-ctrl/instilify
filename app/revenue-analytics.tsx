@@ -12,6 +12,7 @@ import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -102,7 +103,7 @@ function RevenueAnalyticsScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Revenue Analytics</Text>
+        <ScreenTitle style={s.headerTitle}>Revenue Analytics</ScreenTitle>
         <PressableScale onPress={exportData} style={s.backBtn}><Ionicons name="download-outline" size={18} color={palette.text} /></PressableScale>
       </View>
 

@@ -14,6 +14,7 @@ import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -138,7 +139,7 @@ function DealTrackerScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Deal Tracker</Text>
+        <ScreenTitle style={s.headerTitle}>Deal Tracker</ScreenTitle>
         <PressableScale onPress={() => openForm()} style={s.backBtn}><Ionicons name="add" size={20} color={palette.text} /></PressableScale>
       </View>
 

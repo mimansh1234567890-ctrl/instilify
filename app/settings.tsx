@@ -18,6 +18,7 @@ import {
   isBiometricEnabled,
   setBiometricEnabled,
 } from '@/lib/biometric';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type SettingItem = {
   icon: string;
@@ -54,7 +55,7 @@ function SettingRow({ item, onToggle }: { item: SettingItem; onToggle?: (v: bool
         {item.sublabel ? <Text style={s.settingSub}>{item.sublabel}</Text> : null}
       </View>
       {item.type === 'toggle' ? (
-        <Toggle value={!!item.value} onValueChange={onToggle} />
+        <Toggle value={!!item.value} onValueChange={onToggle} label={item.label} />
       ) : item.type === 'link' ? (
         <Ionicons name="chevron-forward" size={18} color={palette.textGhost} />
       ) : null}
@@ -142,7 +143,7 @@ export default function SettingsScreen() {
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Settings</Text>
+        <ScreenTitle style={s.headerTitle}>Settings</ScreenTitle>
         <View style={{ width: 36 }} />
       </View>
 

@@ -387,6 +387,7 @@ export default function ProfileScreen() {
           </View>
           <Text style={s.menuLabel}>Reduce motion</Text>
           <Toggle
+            label="Reduce motion"
             value={reducedMotion}
             onValueChange={(v) => { setReducedMotion(v); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
           />
@@ -402,6 +403,7 @@ export default function ProfileScreen() {
             </View>
             <Text style={s.menuLabel}>{biometricType === 'face' ? 'Face ID' : 'Touch ID'}</Text>
             <Toggle
+              label={biometricType === 'face' ? 'Face ID' : 'Touch ID'}
               value={biometricOn}
               onValueChange={async (v) => {
                 await setBiometricEnabled(v);

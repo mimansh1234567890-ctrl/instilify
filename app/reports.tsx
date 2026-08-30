@@ -15,6 +15,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -84,7 +85,7 @@ function ReportsScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Reports</Text>
+        <ScreenTitle style={s.headerTitle}>Reports</ScreenTitle>
         <PressableScale onPress={exportReport} style={s.backBtn}>
           <Ionicons name="download-outline" size={20} color={palette.text} />
         </PressableScale>

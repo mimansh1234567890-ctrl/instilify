@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -170,7 +171,7 @@ function AIAssistantScreenContent() {
             <Ionicons name="sparkles" size={14} color={palette.onPrimary} />
           </LinearGradient>
           <View>
-            <Text style={s.headerTitle}>Instilify AI</Text>
+            <ScreenTitle style={s.headerTitle}>Instilify AI</ScreenTitle>
             <Text style={s.headerSub}>Always available</Text>
           </View>
         </View>

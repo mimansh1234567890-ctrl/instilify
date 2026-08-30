@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { ReasonPrompt } from '@/components/ReasonPrompt';
 import * as Haptics from 'expo-haptics';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -364,7 +365,7 @@ export default function CampaignDetailScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle} numberOfLines={1}>Campaign</Text>
+        <ScreenTitle style={s.headerTitle} numberOfLines={1}>Campaign</ScreenTitle>
         <PressableScale
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

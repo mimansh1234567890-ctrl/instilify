@@ -148,8 +148,14 @@ export default function WalletScreen() {
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={s.balLabel}>Available Balance</Text>
-            {source === 'offline' && (
-              <View style={s.demoTag}><Text style={s.demoTagText}>DEMO</Text></View>
+            {/* `offline` used to be the only failure this tested for. Splitting
+                a rejected session out of it as `expired` silently stopped this
+                tag appearing for the case where the balance is most likely to
+                be wrong, so it tests for anything that is not a real answer. */}
+            {source !== 'server' && source !== 'loading' && (
+              <View style={s.demoTag}>
+                <Text style={s.demoTagText}>{source === 'expired' ? 'SIGNED OUT' : 'DEMO'}</Text>
+              </View>
             )}
           </View>
           <Text style={s.balValue}>{money(fromMinor(balance.available))}</Text>

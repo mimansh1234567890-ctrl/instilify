@@ -167,7 +167,7 @@ export default function PrivacySettingsScreen() {
         <Text style={s.settingTitle}>{title}</Text>
         <Text style={s.settingDesc}>{desc}</Text>
       </View>
-      <Toggle value={value} onValueChange={onToggle} disabled={busy} />
+      <Toggle value={value} onValueChange={onToggle} disabled={busy} label={title} />
     </View>
   );
 

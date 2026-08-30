@@ -15,6 +15,7 @@ import { fromMinor, money } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -67,7 +68,7 @@ function RateCardScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Rate Card</Text>
+        <ScreenTitle style={s.headerTitle}>Rate Card</ScreenTitle>
         {/* Only when there is a rate card to share. It shared the string
             "Check this out on Instilify" — no rates, no link, no name — from a
             screen that is empty for everyone, so whoever received it got a

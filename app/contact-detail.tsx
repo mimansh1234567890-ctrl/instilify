@@ -13,6 +13,7 @@ import Toast from 'react-native-toast-message';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
 import { TextInput } from 'react-native';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -104,7 +105,7 @@ function ContactDetailScreenContent() {
           <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Back">
             <Ionicons name="arrow-back" size={22} color={palette.text} />
           </PressableScale>
-          <Text style={s.headerTitle}>Contact</Text>
+          <ScreenTitle style={s.headerTitle}>Contact</ScreenTitle>
           {/* The header is space-between and normally holds three things; with
               two the title lands hard against the right edge. */}
           <View style={s.backBtn} />
@@ -131,7 +132,7 @@ function ContactDetailScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>{id === 'new' ? 'New Contact' : isEditing ? 'Edit Contact' : 'Contact'}</Text>
+        <ScreenTitle style={s.headerTitle}>{id === 'new' ? 'New Contact' : isEditing ? 'Edit Contact' : 'Contact'}</ScreenTitle>
         {isEditing ? (
           <PressableScale onPress={handleSave} style={[s.backBtn, { backgroundColor: alpha(palette.primary, 0.15) }]} disabled={saving}>
             <Ionicons name="checkmark" size={18} color={palette.primary} />

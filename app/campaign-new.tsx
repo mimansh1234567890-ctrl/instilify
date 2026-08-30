@@ -19,6 +19,7 @@ import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useCampaigns, type CampaignDeliverable } from '@/lib/campaigns';
 import { api } from '@/lib/api';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /** `ContentPlatform` as the server spells it, labelled as a person reads it. */
 const PLATFORMS = [
@@ -153,7 +154,7 @@ export default function NewCampaignScreen() {
           accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>New Campaign</Text>
+        <ScreenTitle style={s.headerTitle}>New Campaign</ScreenTitle>
         <View style={s.backBtn} />
       </View>
 

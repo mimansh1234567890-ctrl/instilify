@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { LoadFailed } from '@/components/LoadFailed';
 import { money, moneyShort } from '../lib/money';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type Invoice = {
   id: string;
@@ -133,7 +134,7 @@ export default function InvoicesScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Invoices</Text>
+        <ScreenTitle style={s.headerTitle}>Invoices</ScreenTitle>
         <PressableScale onPress={() => router.push('/invoice-create')}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.addBtnGrad}>
             <Ionicons name="add" size={20} color={palette.onPrimary} />

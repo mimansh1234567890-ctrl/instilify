@@ -12,6 +12,7 @@ import { showToast } from '@/components/Toast';
 
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 export default function AuditLogsScreen() {
   /**
@@ -107,7 +108,7 @@ function AuditLogsScreenBody() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Security Logs</Text>
+        <ScreenTitle style={s.headerTitle}>Security Logs</ScreenTitle>
         <PressableScale onPress={exportLogs} style={s.backBtn}><Ionicons name="download-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 

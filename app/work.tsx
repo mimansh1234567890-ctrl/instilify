@@ -16,6 +16,7 @@ import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * What this creator owes, and to whom.
@@ -90,7 +91,7 @@ export default function WorkScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Your work</Text>
+        <ScreenTitle style={s.headerTitle}>Your work</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

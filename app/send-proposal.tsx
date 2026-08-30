@@ -19,6 +19,7 @@ import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { proposalPayload, validateProposal } from '@/lib/proposal';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * A brand approaches a creator.
@@ -120,9 +121,9 @@ export default function SendProposalScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle} numberOfLines={1}>
+        <ScreenTitle style={s.headerTitle} numberOfLines={1}>
           Propose to {creatorName ?? 'creator'}
-        </Text>
+        </ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

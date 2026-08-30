@@ -9,6 +9,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 type CampaignStats = {
   campaignId: string;
@@ -70,9 +71,9 @@ function CampaignAnalyticsScreenContent() {
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
         <View style={{ flex: 1, marginHorizontal: spacing.md }}>
-          <Text style={s.headerTitle} numberOfLines={1}>
+          <ScreenTitle style={s.headerTitle} numberOfLines={1}>
             {name ?? stats?.title ?? 'Campaign Analytics'}
-          </Text>
+          </ScreenTitle>
         </View>
         <View style={s.backBtn} />
       </View>

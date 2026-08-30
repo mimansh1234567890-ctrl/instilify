@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { setDeliverableFeatured, type FeaturableVersion } from '@/lib/dealActions';
 import { shortDate } from '@/lib/dates';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Every version of the work, and what was said about each one.
@@ -101,7 +102,7 @@ export default function DeliverableHistoryScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle} numberOfLines={1}>{title || 'Submissions'}</Text>
+        <ScreenTitle style={s.headerTitle} numberOfLines={1}>{title || 'Submissions'}</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

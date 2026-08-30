@@ -16,6 +16,7 @@ import { useServerData } from '@/lib/useServerData';
 import { showToast } from '@/components/Toast';
 import { fromMinor, money, moneyShort } from '../lib/money';
 import { holdingLine } from '../lib/escrowHolding';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -200,7 +201,7 @@ export default function EscrowScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Escrow</Text>
+        <ScreenTitle style={s.headerTitle}>Escrow</ScreenTitle>
         <PressableScale onPress={() => router.push('/disputes')} style={s.backBtn}>
           <Ionicons name="alert-circle-outline" size={20} color={palette.text} />
         </PressableScale>

@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { toMinor } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 function ContractCreateScreenContent() {
   const router = useRouter();
@@ -75,7 +76,7 @@ function ContractCreateScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="close" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>New Contract</Text>
+        <ScreenTitle style={s.headerTitle}>New Contract</ScreenTitle>
         <View style={{ width: 36 }} />
       </View>
 

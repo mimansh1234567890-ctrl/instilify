@@ -43,7 +43,8 @@ type CampaignsState = {
   /** Persists to the server when reachable; always updates locally. */
   addCampaign: (input: NewCampaign) => Promise<Campaign>;
   /** 'server' when the list came from the API, 'offline' when it is seed data. */
-  source: 'loading' | 'server' | 'offline';
+  /** `expired` is a rejected session; `offline` is a server never reached. */
+  source: 'loading' | 'server' | 'offline' | 'expired';
   reload: () => void;
 };
 
@@ -106,7 +107,7 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
   // Survives a reload, so a campaign the user just created is still there.
   // Scoped per account so signing in as someone else never shows their data.
   const [campaigns, setCampaigns] = usePersistedState<Campaign[]>(scopedKey(STORAGE_KEY, user?.email), seed);
-  const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading');
+  const [source, setSource] = useState<'loading' | 'server' | 'offline' | 'expired'>('loading');
   const [nonce, setNonce] = useState(0);
 
   // Real campaigns when the API answers; the persisted/seed list otherwise, so
@@ -133,8 +134,15 @@ export function CampaignsProvider({ children }: { children: ReactNode }) {
         // An empty account is a real answer — don't fall back over it.
         setCampaigns(list);
         setSource('server');
-      } catch {
-        if (!cancelled) setSource('offline');
+      } catch (err) {
+        /* The campaigns tab renders seed listings when this fails, and it says
+           so — but "couldn't reach the server" is the wrong thing to say when
+           the server answered 401. Only one of those is fixed by waiting. */
+        const rejected =
+          typeof err === 'object' && err !== null && 'isAuthFailure' in err
+            ? Boolean((err as { isAuthFailure?: boolean }).isAuthFailure)
+            : false;
+        if (!cancelled) setSource(rejected ? 'expired' : 'offline');
       }
     })();
     return () => {

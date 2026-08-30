@@ -13,6 +13,7 @@ import { showToast } from '@/components/Toast';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Editing a campaign, and closing one.
@@ -107,7 +108,7 @@ export default function CampaignEditScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Close">
           <Ionicons name="close" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Edit campaign</Text>
+        <ScreenTitle style={s.headerTitle}>Edit campaign</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

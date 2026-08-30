@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion';
 import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Where a creator finds out somebody wants to work with them.
@@ -90,7 +91,7 @@ export default function MyApplicationsScreen() {
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Your applications</Text>
+        <ScreenTitle style={s.headerTitle}>Your applications</ScreenTitle>
         <View style={s.iconBtn} />
       </View>
 

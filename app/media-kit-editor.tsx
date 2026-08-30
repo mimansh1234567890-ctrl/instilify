@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -68,7 +69,7 @@ function MediaKitEditorScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>Edit Media Kit</Text>
+        <ScreenTitle style={s.headerTitle}>Edit Media Kit</ScreenTitle>
         <PressableScale onPress={() => router.push('/media-kit')} style={s.backBtn}><Ionicons name="eye-outline" size={20} color={palette.text} /></PressableScale>
       </View>
 

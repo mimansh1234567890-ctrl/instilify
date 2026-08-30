@@ -25,6 +25,7 @@ import {
   orderSessions,
   otherSessionCount,
 } from '@/lib/sessions';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 /**
  * Everything that can currently reach this account.
@@ -139,7 +140,7 @@ export default function SessionsScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
-        <Text style={s.headerTitle} accessibilityRole="header">Signed-in devices</Text>
+        <ScreenTitle style={s.headerTitle}>Signed-in devices</ScreenTitle>
         <View style={{ width: 24 }} />
       </View>
 

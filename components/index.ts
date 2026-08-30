@@ -9,3 +9,4 @@ export { LoadingScreen } from './LoadingScreen';
 export { Skeleton, SkeletonCard, SkeletonMetric } from './motion/Skeleton';
 export { StatusBadge } from './StatusBadge';
 export { ToastProvider, showToast } from './Toast';
+export { ScreenTitle } from './ScreenTitle';

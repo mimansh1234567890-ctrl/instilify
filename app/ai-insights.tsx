@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 
@@ -83,7 +84,7 @@ function AIInsightsScreenContent() {
     <SafeAreaView style={s.container} edges={['top']}>
       <View style={s.header}>
         <PressableScale onPress={() => router.back()} style={s.backBtn}><Ionicons name="arrow-back" size={22} color={palette.text} /></PressableScale>
-        <Text style={s.headerTitle}>AI Insights</Text>
+        <ScreenTitle style={s.headerTitle}>AI Insights</ScreenTitle>
         <PressableScale onPress={handleRefresh} style={s.backBtn} hitSlop={4}><Ionicons name="refresh" size={18} color={palette.text} /></PressableScale>
       </View>
 

@@ -14,6 +14,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 const { width } = Dimensions.get('window');
 const GRID_SIZE = (width - spacing.lg * 2 - spacing.sm) / 2;
@@ -92,7 +93,7 @@ function PortfolioScreenContent() {
         <PressableScale onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <Text style={s.headerTitle}>Portfolio</Text>
+        <ScreenTitle style={s.headerTitle}>Portfolio</ScreenTitle>
         <View style={s.headerActions}>
           <PressableScale
             onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
