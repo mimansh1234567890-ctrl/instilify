@@ -14,7 +14,6 @@ const { width } = Dimensions.get('window');
 
 function PaymentMethodsScreenContent() {
   const router = useRouter();
-  const [defaultMethod, setDefaultMethod] = useState('upi_1');
   const [methods, setMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState('');
@@ -26,8 +25,6 @@ function PaymentMethodsScreenContent() {
           setLoading(true);
           const res = await api.getPaymentMethods();
           setMethods(res.methods || []);
-          const def = res.methods?.find((m: any) => m.isDefault);
-          if (def) setDefaultMethod(def.id);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load methods', text2: e.message });
         } finally {
@@ -39,7 +36,6 @@ function PaymentMethodsScreenContent() {
   );
 
 
-  const typeColors: Record<string, string> = { upi: '#5F259F', bank: palette.blue, paypal: '#003087', card: palette.amber };
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -49,34 +45,50 @@ function PaymentMethodsScreenContent() {
         {/* Info Banner */}
         <View style={s.infoBanner}>
           <Ionicons name="shield-checkmark" size={16} color={palette.mint} />
-          <Text style={s.infoText}>Your payment details are encrypted and stored securely. We never store full account numbers.</Text>
+          <Text style={s.infoText}>Instilify never sees your bank or UPI details. They go to our payment provider, and we keep only its reference.</Text>
         </View>
 
         {/* Methods */}
         <Text style={s.sectionTitle}>Payout Methods</Text>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+          {/*
+            * This card was written for a shape the server has never sent.
+            *
+            * `/wallet/payment-methods` answers with `reference`,
+            * `verifiedWithProvider` and `connectedAt`. The card read `m.type`,
+            * `m.icon`, `m.id`, `m.label`, `m.detail` and `m.verified` — none of
+            * which exist — and `alpha(typeColors[m.type], 0.12)` throws outright on
+            * undefined, so the screen would have crashed for any creator with a
+            * payout account connected. It never has, because no demo account has
+            * one and an empty list never enters the map.
+            *
+            * There is also nothing to choose between: a wallet holds one payout
+            * destination, so the default-selector and its radio are gone.
+            */}
           {methods.map((m: any) => (
-            <PressableScale key={m.id} onPress={() => setDefaultMethod(m.id)} style={[s.methodCard, defaultMethod === m.id && s.methodCardDefault]}>
-              <View style={[s.methodIcon, { backgroundColor: alpha(typeColors[m.type], 0.12) }]}>
-                <Ionicons name={m.icon as any} size={18} color={typeColors[m.type]} />
+            <View key={m.reference} style={s.methodCard}>
+              <View style={[s.methodIcon, { backgroundColor: alpha(palette.primary, 0.12) }]}>
+                <Ionicons name="business-outline" size={18} color={palette.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <View style={s.methodLabelRow}>
-                  <Text style={s.methodLabel}>{m.label}</Text>
-                  {defaultMethod === m.id && (
-                    <View style={s.defaultBadge}><Text style={s.defaultText}>DEFAULT</Text></View>
-                  )}
-                </View>
-                <Text style={s.methodDetail}>{m.detail}</Text>
+                <Text style={s.methodLabel}>Payout destination</Text>
+                <Text style={s.methodDetail}>
+                  Held by our payment provider{m.connectedAt
+                    ? ` · connected ${new Date(m.connectedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                    : ''}
+                </Text>
                 <View style={s.verifiedRow}>
-                  <Ionicons name={m.verified ? 'checkmark-circle' : 'alert-circle'} size={12} color={m.verified ? palette.mint : palette.amber} />
-                  <Text style={[s.verifiedText, { color: m.verified ? palette.mint : palette.amber }]}>{m.verified ? 'Verified' : 'Pending verification'}</Text>
+                  <Ionicons
+                    name={m.verifiedWithProvider ? 'checkmark-circle' : 'alert-circle'}
+                    size={12}
+                    color={m.verifiedWithProvider ? palette.mint : palette.amber}
+                  />
+                  <Text style={[s.verifiedText, { color: m.verifiedWithProvider ? palette.mint : palette.amber }]}>
+                    {m.verifiedWithProvider ? 'Ready to receive payouts' : 'Waiting on the provider'}
+                  </Text>
                 </View>
               </View>
-              <View style={s.radioOuter}>
-                {defaultMethod === m.id && <View style={s.radioInner} />}
-              </View>
-            </PressableScale>
+            </View>
           ))}
 
           {/*
