@@ -250,7 +250,13 @@ export default function CampaignMarketplace() {
                     <Ionicons name="arrow-forward" size={14} color={palette.onPrimary} />
                   </LinearGradient>
                 </PressableScale>
-                <PressableScale onPress={() => toggleSave(brief.id)} style={s.saveBtn}>
+                <PressableScale
+                  onPress={() => toggleSave(brief.id)}
+                  style={s.saveBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={savedBriefs.has(brief.id)
+                    ? `Remove ${brief.title} from bookmarks`
+                    : `Bookmark ${brief.title} for this visit`}>
                   <Ionicons name={savedBriefs.has(brief.id) ? "bookmark" : "bookmark-outline"} size={18} color={savedBriefs.has(brief.id) ? palette.primary : palette.textDim} />
                 </PressableScale>
               </View>
@@ -338,10 +344,15 @@ const s = StyleSheet.create({
   reqChip: { backgroundColor: alpha(palette.blue, 0.08), paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   reqText: { fontSize: 9, color: palette.blue, fontWeight: '600' },
   briefActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  /* Measured on the rendered page: twenty "Apply Now" buttons at 274x38 and
+     twenty bookmark controls at 42x42, six and two pixels under the 44pt
+     minimum. react-native-web does not implement hitSlop on Pressable, so
+     nothing was making up the difference on the web. The bookmark also had no
+     accessible name — twenty identical unnamed controls on one screen. */
   applyBtn: { flex: 1, borderRadius: radius.lg, overflow: 'hidden' },
-  applyBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: radius.lg },
+  applyBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingVertical: 10, borderRadius: radius.lg },
   applyBtnText: { fontSize: 13, fontWeight: '700', color: palette.onPrimary },
-  saveBtn: { width: 42, height: 42, borderRadius: radius.lg, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  saveBtn: { width: 44, height: 44, borderRadius: radius.lg, backgroundColor: palette.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
