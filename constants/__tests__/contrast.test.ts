@@ -95,20 +95,25 @@ describe('where textDisabled is allowed to appear', () => {
   };
 
   it('appears nowhere else in the app', () => {
-    const { execSync } = require('child_process') as typeof import('child_process');
-    const root = require('path').join(__dirname, '..', '..');
+    // Same file-walking shape the other source guards use, so it needs no node
+    // types and no shelling out.
+    const fs = jest.requireActual<{
+      readFileSync(p: string, encoding: string): string;
+      readdirSync(p: string, o: { withFileTypes: true }): { name: string; isDirectory(): boolean }[];
+    }>('fs');
 
-    let out = '';
-    try {
-      out = execSync(
-        `grep -rln "palette\\.textDisabled" app components --include='*.tsx'`,
-        { cwd: root, encoding: 'utf8' },
-      );
-    } catch {
-      out = ''; // grep exits 1 when it matches nothing, which is a pass here
-    }
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = `${dir}/${e.name}`;
+        if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(full);
+        return /\.tsx$/.test(e.name) ? [full] : [];
+      });
 
-    const files = out.split('\n').map((f) => f.trim()).filter(Boolean).sort();
-    expect(files).toEqual(Object.keys(ALLOWED).sort());
+    const found = walk('app')
+      .concat(walk('components'))
+      .filter((f) => fs.readFileSync(f, 'utf8').includes('palette.textDisabled'))
+      .sort();
+
+    expect(found).toEqual(Object.keys(ALLOWED).sort());
   });
 });
