@@ -11,6 +11,7 @@ import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, fromMinor } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * The retention loop: campaign completed → creator saved → creator remembered
@@ -66,7 +67,7 @@ export default function SavedCreatorsScreen() {
   };
 
   if (loading) {
-    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+    return <View style={[s.container, s.centre]}><Loading color={palette.primary} /></View>;
   }
 
   return (

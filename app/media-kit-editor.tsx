@@ -98,8 +98,15 @@ function MediaKitEditorScreenContent() {
                   <View style={s.dragHandle}><Ionicons name="reorder-two" size={20} color={palette.textDim} /></View>
                   <Text style={s.blockName}>{b.type}</Text>
                   <View style={s.blockActions}>
+                    {/* Was a 20x23 box announcing the codepoint for an eye.
+                        The name says which block and which way it will go; the
+                        style gives it a 44x44 target without moving the 20px
+                        glyph. */}
                     {!b.locked && (
-                      <PressableScale onPress={() => toggleVisibility(b.id)}>
+                      <PressableScale
+                        onPress={() => toggleVisibility(b.id)}
+                        style={s.blockToggle}
+                        accessibilityLabel={`${b.visible ? 'Hide' : 'Show'} the ${b.type} block`}>
                         <Ionicons name={b.visible ? "eye-outline" : "eye-off-outline"} size={20} color={b.visible ? palette.text : palette.textGhost} />
                       </PressableScale>
                     )}
@@ -160,6 +167,7 @@ const s = StyleSheet.create({
   blockCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.surfaceRaised, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border },
   dragHandle: { paddingRight: spacing.md },
   blockName: { flex: 1, fontSize: 15, fontWeight: '600', color: palette.text },
+  blockToggle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   blockActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   addBlockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.lg, marginTop: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: alpha(palette.primary, 0.3), borderStyle: 'dashed' },
   addBlockText: { fontSize: 14, fontWeight: '600', color: palette.primary },

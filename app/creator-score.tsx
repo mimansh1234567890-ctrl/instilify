@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/motion';
 import { alpha, palette , spacing} from '@/constants/theme';
 import { api, Reputation } from '@/lib/api';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * "What affects my score?", answered directly.
@@ -51,7 +52,7 @@ export default function CreatorScoreScreen() {
   useEffect(() => { load(); }, [load]);
 
   if (loading) {
-    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+    return <View style={[s.container, s.centre]}><Loading color={palette.primary} /></View>;
   }
 
   return (

@@ -10,6 +10,7 @@ import { showToast } from '@/components/Toast';
 import { palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * Review the other side of a finished deal.
@@ -69,7 +70,7 @@ export default function LeaveReviewScreen() {
   };
 
   if (!eligible) {
-    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+    return <View style={[s.container, s.centre]}><Loading color={palette.primary} /></View>;
   }
 
   if (!eligible.canReview) {
@@ -92,6 +93,7 @@ export default function LeaveReviewScreen() {
 
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScreenTitle hidden>Leave a review</ScreenTitle>
       <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 }}>
         <Text style={s.title}>How did it go?</Text>
         {!!title && <Text style={s.subtitle}>{title}</Text>}

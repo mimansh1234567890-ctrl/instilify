@@ -354,6 +354,7 @@ export default function HomeScreen() {
             const primary = i === 0;
             return (
               <PressableScale key={a.label} style={s.quickBtn} onPress={a.onPress}>
+                <ScreenTitle hidden>Home</ScreenTitle>
                 <View
                   style={[
                     s.quickIcon,

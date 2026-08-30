@@ -12,6 +12,7 @@ import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import * as Clipboard from 'expo-clipboard';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 export default function TrackingLinksScreen() {
   const router = useRouter();
@@ -78,7 +79,7 @@ export default function TrackingLinksScreen() {
         )}
 
         {loading ? (
-          <ActivityIndicator color={palette.primary} style={{ marginTop: spacing.xl }} />
+          <Loading color={palette.primary} style={{ marginTop: spacing.xl }} />
         ) : links.length === 0 ? (
           <View style={s.emptyState}>
             <Ionicons name="link" size={48} color={palette.textMuted} />

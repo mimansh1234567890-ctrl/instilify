@@ -14,6 +14,7 @@ import { showToast } from '@/components/Toast';
 import { ReasonPrompt } from '@/components/ReasonPrompt';
 import * as Haptics from 'expo-haptics';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 const { width } = Dimensions.get('window');
 
@@ -713,7 +714,7 @@ export default function CampaignDetailScreen() {
             )}
 
             {escrows.length > 0 && <Text style={s.sectionLabel}>Money held</Text>}
-            {loading && <ActivityIndicator size="small" color={palette.textDim} style={{ marginTop: spacing.lg }} />}
+            {loading && <Loading size="small" color={palette.textDim} style={{ marginTop: spacing.lg }} />}
             {!loading && escrows.length === 0 && (
               <Text style={s.milestoneMeta}>Nothing is held in escrow for this campaign yet.</Text>
             )}

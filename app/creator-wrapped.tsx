@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 const { width, height: screenHeight } = Dimensions.get('window');
 
@@ -139,7 +140,7 @@ function CreatorWrappedScreenContent() {
         <View style={s.stateBody}>
           {loading ? (
             <>
-              <ActivityIndicator color={palette.brand} />
+              <Loading color={palette.brand} />
               <Text style={s.stateText}>Putting your year together…</Text>
             </>
           ) : (
@@ -161,6 +162,7 @@ function CreatorWrappedScreenContent() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }} edges={['top']}>
+      <ScreenTitle hidden>Your year on Instilify</ScreenTitle>
       <LinearGradient colors={current.bg} style={StyleSheet.absoluteFill} />
 
       <View style={s.topBar}>
@@ -231,8 +233,5 @@ const s = StyleSheet.create({
 });
 
 export default function CreatorWrappedScreen() {
-  return (
-          <CreatorWrappedScreenContent />
-
-  );
+  return <CreatorWrappedScreenContent />;
 }

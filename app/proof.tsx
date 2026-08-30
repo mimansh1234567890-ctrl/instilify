@@ -15,6 +15,7 @@ import { fromMinor } from '@/lib/money';
 import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * What Instilify can say about you that no other platform can.
@@ -194,7 +195,7 @@ export default function ProofScreen() {
           </View>
         ) : proofs === null ? (
           <View style={s.loading}>
-            <ActivityIndicator color={palette.primary} />
+            <Loading color={palette.primary} />
             <Text style={s.loadingText}>Reading your settled deals…</Text>
           </View>
         ) : proofs.length === 0 ? (

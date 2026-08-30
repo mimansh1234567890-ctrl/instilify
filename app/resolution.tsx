@@ -18,6 +18,7 @@ import {
   timeline, type Cancellation, type EscrowMoney, type RefundView, type Step,
 } from '@/lib/resolution';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * What is happening to this deal, and to the money in it.
@@ -141,7 +142,7 @@ export default function ResolutionScreen() {
         </View>
       ) : !escrow || cancellations === null ? (
         <View style={s.centre}>
-          <ActivityIndicator color={palette.primary} />
+          <Loading color={palette.primary} />
           <Text style={s.loadingText}>Reading this deal…</Text>
         </View>
       ) : (

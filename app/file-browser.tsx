@@ -9,6 +9,7 @@ import { api, UploadedFile } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 function FileBrowserScreenContent() {
   const router = useRouter();
@@ -76,7 +77,7 @@ function FileBrowserScreenContent() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={palette.primary} style={{ marginTop: 60 }} />
+        <Loading size="large" color={palette.primary} style={{ marginTop: 60 }} />
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />

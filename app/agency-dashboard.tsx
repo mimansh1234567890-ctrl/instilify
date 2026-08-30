@@ -12,6 +12,7 @@ import { fromMinor, moneyShort } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 const { width } = Dimensions.get('window');
 
@@ -129,7 +130,7 @@ function AgencyDashboardContent() {
 
         <Text style={s.sectionTitle}>Portfolio</Text>
         {loading && !overview ? (
-          <ActivityIndicator color={palette.textDim} style={{ marginVertical: spacing.xl }} />
+          <Loading color={palette.textDim} style={{ marginVertical: spacing.xl }} />
         ) : overview ? (
           <>
             <View style={s.statsGrid}>

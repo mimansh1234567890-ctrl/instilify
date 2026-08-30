@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 function TaxCenterScreenContent() {
   const router = useRouter();
@@ -67,7 +68,7 @@ function TaxCenterScreenContent() {
         {!!fy && <View style={s.fyBadge}><Text style={s.fyText}>FY {fy}</Text></View>}
 
         {loading ? (
-          <View style={s.stateBody}><ActivityIndicator color={palette.brand} /></View>
+          <View style={s.stateBody}><Loading color={palette.brand} /></View>
         ) : income === null ? (
           <View style={s.stateBody}>
             <Ionicons name="cloud-offline-outline" size={36} color={palette.textGhost} />

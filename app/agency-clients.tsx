@@ -10,6 +10,7 @@ import { fromMinor, money } from '@/lib/money';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * The brands this agency runs campaigns for.
@@ -59,7 +60,7 @@ function AgencyClientsContent() {
 
       <ScrollView contentContainerStyle={s.content}>
         {loading && !clients ? (
-          <ActivityIndicator color={palette.textDim} style={{ marginTop: spacing.xl }} />
+          <Loading color={palette.textDim} style={{ marginTop: spacing.xl }} />
         ) : null}
 
         {noOrg ? (

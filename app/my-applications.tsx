@@ -9,6 +9,7 @@ import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * Where a creator finds out somebody wants to work with them.
@@ -82,7 +83,7 @@ export default function MyApplicationsScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (loading) {
-    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+    return <View style={[s.container, s.centre]}><Loading color={palette.primary} /></View>;
   }
 
   return (

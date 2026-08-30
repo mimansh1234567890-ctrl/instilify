@@ -15,6 +15,7 @@ import {
   identityLine, paymentView, rateBasis, rateView, reviewsView, showsNewNotice,
 } from '@/lib/trust';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * Should I work with this brand?
@@ -99,7 +100,7 @@ export default function BrandDetailScreen() {
         </View>
       ) : !trust ? (
         <View style={s.centre}>
-          <ActivityIndicator color={palette.primary} />
+          <Loading color={palette.primary} />
           <Text style={s.loadingText}>Reading this brand’s settled deals…</Text>
         </View>
       ) : (

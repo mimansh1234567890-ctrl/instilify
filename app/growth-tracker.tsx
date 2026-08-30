@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
+import { Loading } from '@/components/Loading';
 
 /**
  * Growth, from the snapshots the platform actually took.
@@ -141,7 +142,7 @@ function GrowthTrackerScreenContent() {
     return (
       <SafeAreaView style={s.container} edges={['top']}>
         {header}
-        <View style={s.stateBody}><ActivityIndicator color={palette.brand} /></View>
+        <View style={s.stateBody}><Loading color={palette.brand} /></View>
       </SafeAreaView>
     );
   }

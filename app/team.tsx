@@ -14,6 +14,7 @@ import { canManageMembers, outranks } from '@/lib/orgRoles';
 import { EmptyState } from '@/components/EmptyState';
 import { showToast } from '@/components/Toast';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * The server nests the person under `user`; the membership carries the role.
@@ -141,7 +142,7 @@ function TeamScreenContent() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={palette.primary} style={{ marginTop: 60 }} />
+        <Loading size="large" color={palette.primary} style={{ marginTop: 60 }} />
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />

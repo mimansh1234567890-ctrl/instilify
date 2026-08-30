@@ -23,6 +23,7 @@ import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { money, fromMinor } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * The middle of the deal, which had no screen at all.
@@ -156,7 +157,8 @@ export default function MilestoneScreen() {
   if (loading) {
     return (
       <View style={[s.container, s.centre]}>
-        <ActivityIndicator color={palette.primary} />
+        <ScreenTitle hidden>Milestone</ScreenTitle>
+        <Loading color={palette.primary} />
       </View>
     );
   }
@@ -164,6 +166,7 @@ export default function MilestoneScreen() {
   if (error || !milestone) {
     return (
       <View style={[s.container, s.centre, { padding: 32 }]}>
+        <ScreenTitle hidden>Milestone</ScreenTitle>
         <Ionicons name="alert-circle-outline" size={30} color={palette.amber} />
         <Text style={s.errorText}>{error}</Text>
         <PressableScale onPress={() => router.back()} style={s.ghostBtn}>
@@ -186,6 +189,7 @@ export default function MilestoneScreen() {
 
   return (
     <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScreenTitle hidden>Milestone</ScreenTitle>
       <View style={[s.header, { paddingTop: insets.top + 10 }]}>
         <PressableScale onPress={() => router.back()} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={palette.text} />

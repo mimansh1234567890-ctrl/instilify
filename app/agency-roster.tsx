@@ -9,6 +9,7 @@ import { api, ApiError, type AgencyRosterEntry } from '@/lib/api';
 import { useFocusEffect } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * The creators this agency represents.
@@ -60,7 +61,7 @@ function AgencyRosterContent() {
 
       <ScrollView contentContainerStyle={s.content}>
         {loading && !roster ? (
-          <ActivityIndicator color={palette.textDim} style={{ marginTop: spacing.xl }} />
+          <Loading color={palette.textDim} style={{ marginTop: spacing.xl }} />
         ) : null}
 
         {noOrg ? (

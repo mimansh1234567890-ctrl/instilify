@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor, money } from '@/lib/money';
 import { showToast } from '@/components/Toast';
+import { Loading } from '@/components/Loading';
 
 /**
  * Disputes, which you could open and then never see again.
@@ -94,7 +95,7 @@ export default function DisputesScreen() {
       <ScreenHeader title="Disputes" />
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40, gap: spacing.sm }}>
-        {source === 'loading' && <ActivityIndicator size="small" color={palette.textDim} />}
+        {source === 'loading' && <Loading size="small" color={palette.textDim} />}
 
         {source !== 'loading' && list.length === 0 && (
           <View style={s.empty}>

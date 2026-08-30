@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * What this creator owes, and to whom.
@@ -80,7 +81,7 @@ export default function WorkScreen() {
   if (loading) {
     return (
       <View style={[s.container, s.centre]}>
-        <ActivityIndicator color={palette.primary} />
+        <Loading color={palette.primary} />
       </View>
     );
   }

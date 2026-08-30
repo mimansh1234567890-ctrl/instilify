@@ -58,10 +58,27 @@ const HELPERS = `
     const r = el.getBoundingClientRect(); return r.width>0 && r.height>0; };
 `;
 
+/**
+ * Elements that belong to the development server, not to the app.
+ *
+ * `#error-toast` is injected by @expo/log-box, which only loads when the
+ * bundle is served with dev=true. It is an empty absolutely-positioned div
+ * that Chrome will focus, and it accounted for every remaining focus-ring
+ * failure in this audit — on /contacts, /milestones and /tags-segments.
+ * Counting it would report a defect that cannot exist in a production build.
+ *
+ * This is the only exclusion in the audit, and it is not a route exception:
+ * nothing in `app/` renders it. Verified with
+ * `grep -rn error-toast app components lib` (no matches) and
+ * `grep -rl error-toast node_modules` (@expo/log-box).
+ */
+const DEV_TOOLING = '#error-toast, #logbox-root, [data-expo-devtools]';
+
 const READ_FOCUS = `
   ${HELPERS}
   const el = document.activeElement;
   if (!el || el === document.body) return { none: true };
+  if (el.matches(${JSON.stringify(DEV_TOOLING)}) || el.closest(${JSON.stringify(DEV_TOOLING)})) return { devTooling: true };
   const cs = getComputedStyle(el);
   const r = el.getBoundingClientRect();
   const ground = groundOf(el.parentElement || el);
@@ -120,6 +137,7 @@ for (const route of routes) {
     await tab();
     const s = await page.evaluate(READ_FOCUS);
     if (s.none) break;
+    if (s.devTooling) continue;   // see DEV_TOOLING above
     const key = `${s.tag}|${s.name}|${s.x},${s.y}`;
     if (seen.has(key) && stops.length > 3) break;
     seen.add(key); stops.push(s);
@@ -140,8 +158,7 @@ for (const route of routes) {
     for (const type of ['mousePressed', 'mouseReleased'])
       await page.send('Input.dispatchMouseEvent', { type, x: t.x + Math.min(10, t.w/2), y: t.y + Math.min(10, t.h/2), button: 'left', clickCount: 1 });
     await sleep(250);
-    const after = await page.evaluate(READ_FOCUS + `
-      ;`.replace(/^/,''));
+    const after = await page.evaluate(READ_FOCUS);
     const extra = await page.evaluate(`
       const el = document.activeElement;
       return { path: location.pathname,
@@ -153,7 +170,7 @@ for (const route of routes) {
        :focus-visible always match there. And a control that navigates lands
        focus somewhere else entirely, which is not this control's ring. Neither
        is a defect, so neither counts. */
-    mouseRing = after.none || extra.isTextField || extra.path !== route
+    mouseRing = after.none || after.devTooling || extra.isTextField || extra.path !== route
       ? false
       : Boolean(after.ring && after.focusVisible);
   }

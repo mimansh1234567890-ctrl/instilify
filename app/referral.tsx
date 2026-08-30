@@ -13,6 +13,7 @@ import { palette, gradients, radius, spacing } from '@/constants/theme';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
 import { api } from '@/lib/api';
+import { Loading } from '@/components/Loading';
 
 /**
  * Wired to the referral module that was here all along.
@@ -82,7 +83,7 @@ export default function ReferralScreen() {
 
       {loading ? (
         <View style={s.stateBody}>
-          <ActivityIndicator color={palette.brand} />
+          <Loading color={palette.brand} />
         </View>
       ) : failed || !code ? (
         <View style={s.stateBody}>

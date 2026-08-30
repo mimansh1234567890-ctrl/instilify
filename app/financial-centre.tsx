@@ -19,6 +19,7 @@ import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { money, fromMinor } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * One place where the money is.
@@ -66,7 +67,7 @@ export default function FinancialCentreScreen() {
     return (
       <View style={[s.container, s.centre]}>
         <ScreenTitle hidden>Financial centre</ScreenTitle>
-        <ActivityIndicator color={palette.primary} />
+        <Loading color={palette.primary} />
       </View>
     );
   }
@@ -74,6 +75,7 @@ export default function FinancialCentreScreen() {
   if (error) {
     return (
       <View style={[s.container, s.centre, { padding: 32 }]}>
+        <ScreenTitle hidden>Financial centre</ScreenTitle>
         <Ionicons name="cloud-offline-outline" size={30} color={palette.amber} />
         <Text style={s.errorText}>{error}</Text>
         <PressableScale onPress={load} style={s.ghostBtn}>

@@ -20,6 +20,7 @@ import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { proposalPayload, validateProposal } from '@/lib/proposal';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * A brand approaches a creator.
@@ -110,7 +111,7 @@ export default function SendProposalScreen() {
   if (loading) {
     return (
       <View style={[s.container, s.centre]}>
-        <ActivityIndicator color={palette.primary} />
+        <Loading color={palette.primary} />
       </View>
     );
   }

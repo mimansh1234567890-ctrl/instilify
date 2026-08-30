@@ -11,6 +11,7 @@ import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { ApiError, api, type Organization } from '@/lib/api';
 import { canManageMembers } from '@/lib/orgRoles';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * The organisation itself: what it is, who is in it, and what you may change.
@@ -96,7 +97,7 @@ export default function OrganizationScreen() {
       >
         {!org && !failed && !noOrg ? (
           <View style={s.centre}>
-            <ActivityIndicator color={palette.textMuted} />
+            <Loading color={palette.textMuted} />
           </View>
         ) : null}
 

@@ -26,6 +26,7 @@ import {
   otherSessionCount,
 } from '@/lib/sessions';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * Everything that can currently reach this account.
@@ -150,7 +151,7 @@ export default function SessionsScreen() {
       >
         {sessions === null && !failed ? (
           <View style={s.centre}>
-            <ActivityIndicator color={palette.textMuted} />
+            <Loading color={palette.textMuted} />
             <Text style={s.muted}>Loading your devices…</Text>
           </View>
         ) : null}
@@ -206,7 +207,7 @@ export default function SessionsScreen() {
                 >
                   {busy ? (
                     <View style={s.row}>
-                      <ActivityIndicator size="small" color={palette.danger} />
+                      <Loading size="small" color={palette.danger} />
                       <Text style={s.rowActionText}>Signing out…</Text>
                     </View>
                   ) : (
@@ -229,7 +230,7 @@ export default function SessionsScreen() {
           >
             {revokingOthers ? (
               <View style={s.row}>
-                <ActivityIndicator size="small" color={palette.danger} />
+                <Loading size="small" color={palette.danger} />
                 <Text style={s.dangerText}>Signing out…</Text>
               </View>
             ) : (

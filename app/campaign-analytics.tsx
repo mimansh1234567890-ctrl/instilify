@@ -10,6 +10,7 @@ import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 type CampaignStats = {
   campaignId: string;
@@ -79,7 +80,7 @@ function CampaignAnalyticsScreenContent() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={palette.primary} style={{ marginTop: 60 }} />
+        <Loading size="large" color={palette.primary} style={{ marginTop: 60 }} />
       ) : error ? (
         <View style={{ alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={40} color={palette.danger} />

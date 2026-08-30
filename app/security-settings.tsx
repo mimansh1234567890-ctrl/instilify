@@ -16,6 +16,7 @@ import { messageFor, withStepUp, type StepUpInput } from '@/lib/stepUp';
 import { useAuth } from '@/lib/auth';
 import { getBiometricType, isBiometricAvailable, setBiometricEnabled, isBiometricEnabled } from '@/lib/biometric';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * What each prompt says, keyed by the action it is proving.
@@ -235,7 +236,7 @@ export default function SecuritySettingsScreen() {
           {twoFactor === null ? (
             <View style={s.rowBetween}>
               <Text style={s.empty}>Checking…</Text>
-              <ActivityIndicator size="small" color={palette.textMuted} />
+              <Loading size="small" color={palette.textMuted} />
             </View>
           ) : twoFactorError ? (
             <View>

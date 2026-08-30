@@ -10,6 +10,7 @@ import 'react-native-reanimated';
 import { palette } from '@/constants/theme';
 import { configureForegroundBehaviour } from '@/lib/push';
 import { useReducedMotion } from '@/components/motion';
+import { inertOffscreenScreens } from '@/lib/inertOffscreen';
 import { screenTransition } from '@/lib/screenTransition';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CampaignsProvider } from '@/lib/campaigns';
@@ -129,6 +130,15 @@ function RootLayoutNav() {
       router.replace('/(tabs)');
     }
   }, [ready, user, hasOnboarded, hasProfile, segments, router]);
+
+  /* After the router has settled on a screen, take the one it just left out of
+     the tab order. See lib/inertOffscreen.ts — the previous screen stays in the
+     document at zero height with all of its controls still focusable. */
+  useEffect(() => {
+    if (!ready) return;
+    const id = setTimeout(inertOffscreenScreens, 350);
+    return () => clearTimeout(id);
+  }, [ready, segments]);
 
   if (!ready) {
     return <LoadingScreen />;

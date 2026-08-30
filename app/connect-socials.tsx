@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { shortDate } from '@/lib/dates';
 import { showToast } from '@/components/Toast';
+import { Loading } from '@/components/Loading';
 
 const PLATFORM_META: Record<string, { name: string; icon: string; color: string; supported: boolean }> = {
   YOUTUBE: { name: 'YouTube', icon: 'logo-youtube', color: '#FF0000', supported: true },
@@ -179,7 +180,7 @@ export default function ConnectSocialsScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
+          <Loading color={palette.primary} style={{ marginTop: 40 }} />
         ) : (
           <>
             {/* Connected accounts */}
@@ -269,7 +270,7 @@ export default function ConnectSocialsScreen() {
                     </Text>
                   </View>
                   {connecting === key ? (
-                    <ActivityIndicator size="small" color={palette.primary} />
+                    <Loading size="small" color={palette.primary} />
                   ) : (
                     <View style={s.connectBtn}>
                       <Ionicons name="add" size={16} color={palette.primary} />

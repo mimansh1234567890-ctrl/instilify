@@ -14,6 +14,7 @@ import { alpha, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * A brand defines a piece of work and hands it to a creator.
@@ -93,7 +94,7 @@ export default function NewMilestoneScreen() {
   };
 
   if (loading) {
-    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+    return <View style={[s.container, s.centre]}><Loading color={palette.primary} /></View>;
   }
 
   return (

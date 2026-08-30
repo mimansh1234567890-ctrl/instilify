@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, moneyShort  } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 const { width } = Dimensions.get('window');
 
@@ -77,7 +78,7 @@ export default function CreatorPerformanceScreen() {
   if (loading) {
     return (
       <SafeAreaView style={s.safe}>
-        <ActivityIndicator color={palette.primary} style={{ marginTop: 100 }} />
+        <Loading color={palette.primary} style={{ marginTop: 100 }} />
       </SafeAreaView>
     );
   }

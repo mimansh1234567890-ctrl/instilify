@@ -14,6 +14,7 @@ import { showToast } from '@/components/Toast';
 import { setDeliverableFeatured, type FeaturableVersion } from '@/lib/dealActions';
 import { shortDate } from '@/lib/dates';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * Every version of the work, and what was said about each one.
@@ -93,7 +94,7 @@ export default function DeliverableHistoryScreen() {
   useEffect(() => { load(); }, [load]);
 
   if (loading) {
-    return <View style={[s.container, s.centre]}><ActivityIndicator color={palette.primary} /></View>;
+    return <View style={[s.container, s.centre]}><Loading color={palette.primary} /></View>;
   }
 
   return (
@@ -159,7 +160,7 @@ export default function DeliverableHistoryScreen() {
                     }
                     style={s.feature}>
                     {featuring === v.id ? (
-                      <ActivityIndicator size="small" color={palette.primary} />
+                      <Loading size="small" color={palette.primary} />
                     ) : (
                       <Ionicons
                         name={v.featuredOnProfile ? 'star' : 'star-outline'}

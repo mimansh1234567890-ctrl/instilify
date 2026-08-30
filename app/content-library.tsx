@@ -132,7 +132,12 @@ const typeIcons: Record<string, { icon: string; color: string }> = {
         </PressableScale>
         <ScreenTitle style={s.headerTitle}>Content Library</ScreenTitle>
         <View style={s.headerActions}>
-          <PressableScale onPress={() => setView(view === 'grid' ? 'list' : 'grid')} style={s.backBtn}>
+          {/* The icon flips, so the label has to flip with it — naming the
+              destination rather than the glyph. */}
+          <PressableScale
+            onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
+            style={s.backBtn}
+            accessibilityLabel={view === 'grid' ? 'Switch to list view' : 'Switch to grid view'}>
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </PressableScale>
           <PressableScale onPress={pickAndUpload} disabled={uploading} style={s.backBtn} accessibilityLabel="Upload a file">

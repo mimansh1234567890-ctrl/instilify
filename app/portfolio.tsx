@@ -98,6 +98,7 @@ function PortfolioScreenContent() {
           <PressableScale
             onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
             style={s.backBtn}
+            accessibilityLabel={view === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
           >
             <Ionicons name={view === 'grid' ? 'list' : 'grid'} size={18} color={palette.text} />
           </PressableScale>

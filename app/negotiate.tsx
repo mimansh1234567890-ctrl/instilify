@@ -23,6 +23,7 @@ import { useAuth } from '@/lib/auth';
 import { money, parseMoney, toMinor, fromMinor } from '@/lib/money';
 import { useRole } from '@/lib/useRole';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { Loading } from '@/components/Loading';
 
 /**
  * Where the price is actually agreed.
@@ -141,7 +142,7 @@ export default function NegotiateScreen() {
   if (loading) {
     return (
       <View style={[s.container, s.centre]}>
-        <ActivityIndicator color={palette.primary} />
+        <Loading color={palette.primary} />
       </View>
     );
   }
