@@ -11,7 +11,18 @@ import { writeFileSync } from 'fs';
  */
 
 const APP = 'http://localhost:8081';
-const [, , email, password, ...routes] = process.argv;
+const argv = process.argv.slice(2);
+
+/**
+ * `--signed-out` audits the routes only a signed-out person can reach.
+ *
+ * /login, /register, /onboarding and /forgot-password redirect away when there
+ * is a session, so measuring them signed in captures a blank frame mid-redirect
+ * — 0 controls, 0 headings, which reads as a defect and is not one. They get
+ * their own pass with the session cleared instead of being dropped.
+ */
+const signedOut = argv.includes('--signed-out');
+const [email, password, ...routes] = argv.filter((a) => a !== '--signed-out');
 const AA_MIN = 44;          // WCAG 2.5.8 / platform target size
 const RING_MIN = 3;         // WCAG 1.4.11 non-text contrast, for the focus indicator
 
@@ -29,12 +40,18 @@ async function newPage() {
   const p = await attach();
   for (const d of ['Page', 'Runtime', 'DOM']) await p.send(d + '.enable');
   await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await signIn(p, APP, email, password);
+  if (signedOut) {
+    await p.goto(APP + '/login', 6000);
+    await p.evaluate(`try { localStorage.clear(); } catch {} return 1;`);
+    await p.goto(APP + '/login', 6000);
+  } else {
+    await signIn(p, APP, email, password);
+  }
   return p;
 }
 
 let page = await newPage();
-console.log('signed in');
+console.log(signedOut ? 'signed out' : 'signed in');
 
 async function tab() {
   for (const type of ['keyDown', 'keyUp'])

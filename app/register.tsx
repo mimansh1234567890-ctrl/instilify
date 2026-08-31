@@ -285,7 +285,14 @@ export default function RegisterScreen() {
                 editable={!loading}
                 style={s.input}
               />
-              <PressableScale onPress={() => setShowPw(!showPw)} style={s.eyeBtn}>
+              {/* /login named this one; these two were missed, and a
+                  signed-in audit could not see them at all — both screens
+                  redirect away when there is a session. */}
+              <PressableScale
+                onPress={() => setShowPw(!showPw)}
+                style={s.eyeBtn}
+                accessibilityRole="button"
+                accessibilityLabel={showPw ? 'Hide password' : 'Show password'}>
                 <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={18} color={palette.textGhost} />
               </PressableScale>
             </View>
@@ -434,7 +441,7 @@ const s = StyleSheet.create({
   inputValid: { borderColor: alpha(palette.mint, 0.4) },
   inputIcon: { marginRight: 10 },
   input: { flex: 1, color: palette.text, fontSize: 15, paddingVertical: 14 },
-  eyeBtn: { padding: spacing.xs },
+  eyeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
   strengthSection: { marginBottom: spacing.lg, marginTop: -4 },
   strengthBars: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
