@@ -1,7 +1,7 @@
 {
   "$comment": "Phase 22 launch matrix. Every status is one of the evidence words below; nothing here is a summary of a summary. Re-measure before trusting: the commands are in `evidence.command`.",
-  "generated": "2026-08-30",
-  "head": "c6fdc2c",
+  "generated": "2026-08-31",
+  "head": "877b079",
   "verdict": "NO-GO",
   "verdict_reason": "No real money can move. Cashfree credentials are absent, so the provider boundary has never been crossed in any environment. Every other launch axis is GREEN or a stated PARTIAL. The blocker is external, not code.",
   "vocabulary": [
@@ -79,13 +79,14 @@
       "gate": "GO/NO-GO",
       "status": "TEST VERIFIED",
       "decision": "GO",
-      "what_is_true": "Hostile-auth e2e suites pass. Account lockout at 10 failures / 15 minutes is intact, and answers identically whether or not an account is locked. Rate limiting is on forgot-password and verify-otp only — deliberately not on login, because a 429 there would leak which accounts exist. Ledger accounts now refuse to be created without an owner where one is required.",
+      "what_is_true": "Hostile-auth e2e suites pass. Account lockout at 10 failures / 15 minutes is intact, and answers identically whether or not an account is locked. Rate limiting is on forgot-password and verify-otp only — deliberately not on login, because a 429 there would leak which accounts exist. Ledger accounts now refuse to be created without an owner where one is required. The one placeholder secret this repository ships (change-me-in-production-... in server/.env.example) cleared both the length check and the dev-placeholder list, so copying the example file and setting NODE_ENV=production booted the server with a signing key published in the repo. Separators are now stripped before matching, and the test reads the real .env.example.",
       "evidence": {
         "tests": [
           "server/test/hostile-auth.e2e-spec.ts",
           "server/test/authorization.e2e-spec.ts",
           "server/src/auth/__tests__/auth-throttle.spec.ts",
-          "server/src/ledger/__tests__/account-ownership.spec.ts"
+          "server/src/ledger/__tests__/account-ownership.spec.ts",
+          "server/src/config/__tests__/env-example-secrets.spec.ts"
         ]
       }
     },
@@ -141,15 +142,24 @@
     {
       "id": 6,
       "name": "Accessibility",
-      "gate": "quality",
-      "status": "PARTIAL",
-      "decision": "GO with a stated gap",
-      "what_is_true": "react-native-web emits no role for Pressable and nothing for accessibilityState, so ARIA is set directly under Platform.OS === 'web'. ScreenHeader emits a real heading and a 44x44 control.",
-      "what_is_not_true": "ScreenHeader is adopted on 20 of 114 screens. The other 94 have not been audited for heading semantics or target size.",
+      "gate": "GO/NO-GO",
+      "status": "WEB VERIFIED",
+      "decision": "GO",
+      "what_is_true": "109 of 109 routes walked with dispatched Tab keys in a real browser. 0 focus-ring failures, 0 rings under 3:1, 0 rings shown on a mouse press alone, 0 keyboard traps, 0 unnamed controls, 0 unlabelled form inputs, 0 routes without a heading, 0 WCAG 2.5.8 target-size failures, and a live region on every route.",
+      "what_is_not_true": "No screen reader was run. The audit reads the DOM a screen reader reads, so it knows whether there is something to announce, not whether VoiceOver or NVDA announces it well. Chrome only, 390x844 only, web only — the native builds share the props but nothing here measures them. 227 controls sit under the 44x44 platform guideline while clearing 2.5.8.",
       "evidence": {
-        "command": "grep -rl ScreenHeader app --include='*.tsx' | wc -l",
-        "measured": "20 of 114"
-      }
+        "command": "node scripts/a11y/certify.mjs creator@demo.instilify.test demopassword123 $(node scripts/a11y/routes.mjs | tr '\\n' ' ')   # plus --signed-out for the four public routes",
+        "document": "docs/accessibility-certification.md",
+        "tests": [
+          "components/__tests__/focusVisible.test.tsx",
+          "components/__tests__/Toggle.test.tsx",
+          "components/__tests__/ScreenTitle.test.tsx",
+          "components/__tests__/Loading.test.tsx",
+          "constants/__tests__/contrast.test.ts"
+        ],
+        "measured": "109 routes, 750 interactive controls, 762 tab stops, 0 failures on every axis"
+      },
+      "correction": "An earlier pass in this audit reported 770 controls with no focus ring. That was wrong: it focused elements with el.focus(), which does not put Chrome into :focus-visible. The true count was zero, and the real defect was that the ring came from Chrome's default at 2.11-3.16:1 against this app's surfaces."
     },
     {
       "id": 7,
@@ -157,7 +167,7 @@
       "gate": "quality",
       "status": "PARTIAL",
       "decision": "GO with a stated gap",
-      "what_is_true": "constants/theme.ts and constants/type.ts hold the full token set. Before this pass, constants/type.ts was imported by zero files and 89 screens wrote their own header title in 5 different sizes. ScreenHeader is the first shared primitive and takes 20 of them.",
+      "what_is_true": "constants/theme.ts and constants/type.ts hold the full token set. Before this pass, constants/type.ts was imported by zero files and 89 screens wrote their own header title in 5 different sizes. ScreenHeader is the first shared primitive and takes 20 of them. ScreenTitle now carries the heading semantics on 69 screens and ScreenHeader on 20, so every screen in the app has one; Loading and Toggle are shared primitives with the accessibility work in one place.",
       "what_is_not_true": "Most screens still style their own title. This is a consistency debt, not a defect.",
       "evidence": {
         "files": [
@@ -213,11 +223,26 @@
       "what_is_true": "Driven in a real browser: signup to profile to apply to offer to accept to escrow creation; follow-up completion; referral application; bookmark persistence; connect-socials error surfacing.",
       "what_is_not_true": "No cross-browser matrix, no mobile Safari, no screen reader pass.",
       "correction": "One earlier browser finding — 'the Create one link is dead' — was a harness artifact, not a product defect. A device-metrics override shifted click coordinates by a constant +174px after any scroll. The link was fine. Withdrawn."
+    },
+    {
+      "id": 11,
+      "name": "The app states only what it knows",
+      "gate": "GO/NO-GO",
+      "status": "WEB VERIFIED",
+      "decision": "GO",
+      "what_is_true": "Found by driving the running app: every request on the creator dashboard was answering 401, there was no token in storage, and the screen rendered a full dashboard anyway -- cached name, 0 available, 0 held for you, 0 open campaigns -- while the server was returning heldForYou: 142500 and the database held one FUNDED escrow of Rs 1,500 on Autumn kit launch. useServerData now separates a rejected session from an unreachable server and reports whether the value came from the server at all; the hero and earnings tile show an em dash and say why. A cached user with no tokens is no longer treated as a session.",
+      "evidence": {
+        "tests": [
+          "lib/__tests__/useServerData.test.tsx",
+          "lib/__tests__/staleSession.test.ts"
+        ],
+        "measured": "verified in the browser at the same expired session: the screen reads an em dash and 'Sign in again to see your balance'"
+      }
     }
   ],
   "what_would_flip_this_to_go": [
     "Cashfree sandbox credentials, then one real sandbox order settled with a provider-signed webhook.",
     "The 14 production settings supplied, at which point preflight passes and migrations may run.",
-    "Neither is a code change."
+    "Neither is a code change. Accessibility, which was PARTIAL, is now measured GO."
   ]
 }

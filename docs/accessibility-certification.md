@@ -1,16 +1,28 @@
 # Accessibility certification
 
-**ACCESSIBILITY: PARTIAL**
+**ACCESSIBILITY: GO**
 
-Measured in a real browser against the running app at `4e689eb`. Nothing below
+Measured in a real browser against the running app at `877b079`. Nothing below
 is inferred from reading source. Every number is reproducible:
 
 ```bash
+# the app as a signed-in creator
 node scripts/a11y/certify.mjs creator@demo.instilify.test demopassword123 \
   $(node scripts/a11y/routes.mjs | tr '\n' ' ')
+
+# the four routes only a signed-out person can reach
+node scripts/a11y/certify.mjs --signed-out x x \
+  /login /register /onboarding /forgot-password
 ```
 
-That writes `scripts/a11y/certify.json`; the counts here are sums over it.
+Each writes `scripts/a11y/certify.json`; the counts here are the two merged.
+The second pass is not optional — those four routes redirect away when there
+is a session, so auditing them signed in measures a blank frame mid-redirect.
+It found the password toggles on /register and /forgot-password announcing as
+the codepoint for an eye, which the signed-in pass structurally could not see.
+
+Control counts move a little between runs — a screen with data renders more
+than the same screen without it. The failure counts do not.
 `scripts/a11y/README.md` describes what each measurement does and what it
 cannot see.
 
@@ -19,10 +31,10 @@ cannot see.
 | | |
 | --- | --- |
 | Routes audited | **109 of 109** |
-| Interactive controls | 812 |
-| Keyboard tab stops walked | 821 |
-| Form inputs | 64 |
-| Headings found | 188 |
+| Interactive controls | 750 |
+| Keyboard tab stops walked | 762 |
+| Form inputs | 69 |
+| Headings found | 144 |
 
 Route list comes from `scripts/a11y/routes.mjs`, which enumerates `app/` — so
 it cannot drift from what the app actually serves. No route is excluded.
@@ -37,21 +49,21 @@ it cannot drift from what the app actually serves. No route is excluded.
 | Keyboard traps | WCAG 2.1.2 | **0** |
 | Unnamed interactive controls | WCAG 4.1.2 | **0** |
 | Accessible name is an icon glyph | WCAG 4.1.2 | **0** |
-| Unlabelled form inputs | WCAG 3.3.2 | **0 of 64** |
-| Routes with no heading | WCAG 1.3.1 | **1** |
+| Unlabelled form inputs | WCAG 3.3.2 | **0 of 69** |
+| Routes with no heading | WCAG 1.3.1 | **0** |
 | Target size | WCAG 2.5.8 | **0 failures** |
 | Live region present | WCAG 4.1.3 | 109 of 109 routes |
 
 ### Target size, in full
 
-222 controls sit under the 44×44 platform guideline. That is not the
+227 controls sit under the 44×44 platform guideline. That is not the
 conformance bar. WCAG 2.5.8 asks 24×24 and carries two exceptions, both of
 which the audit implements rather than assumes:
 
-- 23 controls are under 24×24.
-- 16 are text inline in a sentence, whose size is set by the
+- 24 controls are under 24×24.
+- 17 are text inline in a sentence, whose size is set by the
   surrounding line-height — the *inline* exception.
-- 23 have no other target within a 24px circle centred on them — the
+- 24 have no other target within a 24px circle centred on them — the
   *spacing* exception.
 - **0 genuinely fail.**
 
@@ -61,7 +73,7 @@ counted as a failure.
 
 ## What was wrong, and what fixed it
 
-**No focus indicator of its own.** All 812 focusable controls fell
+**No focus indicator of its own.** All 750 focusable controls fell
 back to Chrome's default `outline: auto 1px rgb(0, 95, 204)`, which measures
 3.16:1 on the app's ground, 2.97 / 2.84 / 2.63:1 on its three surfaces and
 2.11:1 on a filled primary button — under the 3:1 a focus indicator needs
@@ -159,7 +171,7 @@ no Safari, no mobile Safari, no desktop width.
 builds share the components and the `accessibilityRole` / `accessibilityLabel`
 props, so most of the work carries — but nothing here measures them.
 
-**The 44×44 guideline.** 222 controls sit under it while clearing 2.5.8.
+**The 44×44 guideline.** 227 controls sit under it while clearing 2.5.8.
 Worth closing; not a conformance failure.
 
 **One exclusion.** `#error-toast`, injected by `@expo/log-box`, which loads only
