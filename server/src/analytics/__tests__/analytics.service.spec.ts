@@ -123,6 +123,43 @@ describe('AnalyticsService', () => {
       }
     });
 
+    /**
+     * This bug was found by the suite failing on 31 August and nowhere else.
+     *
+     * `setMonth(getMonth() - i)` on the 31st walks into months that have no
+     * 31st — 31 June rolls forward to 1 July — so two iterations produced the
+     * same key and the Map came back short. A brand asking for twelve months
+     * of revenue got eight, with whole months missing and nothing reported.
+     *
+     * Pinning the clock means it is caught on every day of the month, not on
+     * the three when it happens to show.
+     */
+    it.each([
+      ['the 31st, walking back through months that have no 31st', '2026-08-31T12:00:00Z'],
+      ['the 30th, walking back through February', '2026-03-30T12:00:00Z'],
+      ['the 29th of a leap February', '2028-02-29T12:00:00Z'],
+      ['the 1st, where nothing can overflow', '2026-08-01T12:00:00Z'],
+    ])('returns one bucket per month asked for, on %s', async (_when, iso) => {
+      jest.useFakeTimers().setSystemTime(new Date(iso));
+      try {
+        const db = mockPrisma();
+        db.transaction.findMany.mockResolvedValue([]);
+        const { service } = build(db);
+
+        for (const months of [3, 6, 12]) {
+          const result = await service.getMonthlyRevenue('user-1', months);
+          expect(result).toHaveLength(months);
+          // Distinct, and consecutive — a gap is the same defect wearing
+          // a different shape.
+          const keys = result.map((r: { month: string }) => r.month);
+          expect(new Set(keys).size).toBe(months);
+          expect([...keys].sort()).toEqual(keys);
+        }
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('returns empty buckets when there are no transactions', async () => {
       const db = mockPrisma();
       db.transaction.findMany.mockResolvedValue([]);

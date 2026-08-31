@@ -53,9 +53,27 @@ export class AnalyticsService {
     };
   }
 
+  /**
+   * Revenue by month, and every month asked for.
+   *
+   * `setMonth(getMonth() - i)` on a Date that is the 31st does not walk back
+   * one month at a time: 31 August minus two months is 31 June, which does not
+   * exist, so it rolls forward to 1 July. Run on the 29th, 30th or 31st this
+   * produced duplicate keys and a Map shorter than `months` — a brand asking
+   * for a year of revenue was handed seven or eight buckets with whole months
+   * silently missing, and no error anywhere.
+   *
+   * Anchoring on the first of the month removes the overflow entirely: every
+   * month has a first.
+   */
   async getMonthlyRevenue(userId: string, months = 12) {
-    const startDate = new Date();
-    startDate.setMonth(startDate.getMonth() - months);
+    /** The first of the month, `back` months ago. */
+    const monthStart = (back: number) => {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth() - back, 1);
+    };
+
+    const startDate = monthStart(months);
 
     const transactions = await this.prisma.transaction.findMany({
       where: { userId, status: TransactionStatus.COMPLETED, createdAt: { gte: startDate } },
@@ -65,8 +83,7 @@ export class AnalyticsService {
     // Group by month
     const monthly = new Map<string, bigint>();
     for (let i = 0; i < months; i++) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - i);
+      const d = monthStart(i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       monthly.set(key, 0n);
     }
