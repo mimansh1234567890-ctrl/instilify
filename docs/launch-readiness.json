@@ -1,7 +1,7 @@
 {
   "$comment": "Phase 22 launch matrix. Every status is one of the evidence words below; nothing here is a summary of a summary. Re-measure before trusting: the commands are in `evidence.command`.",
   "generated": "2026-08-31",
-  "head": "877b079",
+  "head": "3d34486",
   "verdict": "NO-GO",
   "verdict_reason": "No real money can move. Cashfree credentials are absent, so the provider boundary has never been crossed in any environment. Every other launch axis is GREEN or a stated PARTIAL. The blocker is external, not code.",
   "vocabulary": [
@@ -20,16 +20,17 @@
   "suites": {
     "app_unit": {
       "status": "TEST VERIFIED",
-      "suites": 43,
-      "tests": 394,
+      "suites": 50,
+      "tests": 489,
       "failures": 0,
       "command": "npx jest"
     },
     "server_unit": {
       "status": "TEST VERIFIED",
-      "suites": 79,
-      "tests": 1298,
+      "suites": 80,
+      "tests": 1308,
       "failures": 0,
+      "skipped": 2,
       "command": "cd server && npx jest"
     },
     "server_e2e": {
@@ -37,7 +38,7 @@
       "suites": 40,
       "tests": 422,
       "failures": 0,
-      "seconds": 1132,
+      "seconds": 778,
       "command": "cd server && npm run test:e2e"
     },
     "app_typecheck": {
@@ -55,7 +56,15 @@
       "result": "clean",
       "command": "cd server && npm run build"
     },
-    "total_tests": 2114
+    "total_tests": 2219,
+    "accessibility": {
+      "status": "WEB VERIFIED",
+      "routes": 109,
+      "controls": 750,
+      "tab_stops": 762,
+      "failures": 0,
+      "command": "node scripts/a11y/certify.mjs … (both passes; see docs/accessibility-certification.md)"
+    }
   },
   "axes": [
     {
