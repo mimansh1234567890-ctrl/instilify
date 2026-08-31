@@ -77,6 +77,13 @@ export function Toggle({
       focusable={false}
       accessible={false}
       disabled={disabled}
+      /* react-native-web gives a Pressable tabIndex 0 whenever it has an
+         onPress, and ignores `focusable={false}` while doing it — measured as
+         seven unnamed 44x44 tab stops on /settings, /privacy-settings and
+         /profile, one beside each switch. The attribute has to be set
+         directly. Not aria-hidden: that would take the switch inside out of
+         the accessibility tree with it. */
+      {...(Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : null)}
       onPress={() => onValueChange?.(!value)}>
     <Switch
       value={value}
