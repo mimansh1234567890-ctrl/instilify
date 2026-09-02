@@ -8,7 +8,22 @@ export type SignInResult =
   | { twoFactorRequired: true; pendingToken: string }
   | { twoFactorRequired: false };
 
-export type Role = 'CREATOR' | 'BRAND';
+/**
+ * Every role the server can send, not only the two a person picks at sign-up.
+ *
+ * This was `'CREATOR' | 'BRAND'`, and `prisma/schema.prisma` has five. So an
+ * agency or a staff account arrived typed as something it is not, and any
+ * comparison against the other three was a type error rather than a check —
+ * which is how the app ended up with no concept of staff at all while thirteen
+ * `/ops` endpoints sat behind a guard nothing could reach.
+ *
+ * `SelectableRole` is the narrower thing sign-up and the profile editor mean:
+ * the two sides of the marketplace a person can choose to be. Nobody signs up
+ * as an admin.
+ */
+export type Role = 'CREATOR' | 'BRAND' | 'AGENCY' | 'ADMIN' | 'SUPER_ADMIN';
+
+export type SelectableRole = Extract<Role, 'CREATOR' | 'BRAND'>;
 
 export const DEFAULT_BIO = 'Building something great on Instilify.';
 
@@ -61,7 +76,8 @@ type AuthState = {
   pushState: PushRegistration | null;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   completeTwoFactor: (pendingToken: string, proof: { code?: string; recoveryCode?: string }) => Promise<void>;
-  signUp: (name: string, email: string, password: string, role: Role) => Promise<void>;
+  /** Only the two sides of the marketplace: nobody signs up as an agency or as staff. */
+  signUp: (name: string, email: string, password: string, role: SelectableRole) => Promise<void>;
   googleAuth: (idToken: string) => Promise<{ twoFactorRequired: boolean; pendingToken?: string; isNew: boolean }>;
   signOut: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -277,7 +293,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [attachPush],
   );
 
-  const signUp = useCallback(async (name: string, email: string, password: string, role: Role) => {
+  const signUp = useCallback(async (name: string, email: string, password: string, role: SelectableRole) => {
     setLoading(true);
     try {
       await api.register(name, email, password, role);

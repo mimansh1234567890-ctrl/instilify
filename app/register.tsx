@@ -17,7 +17,7 @@ import {
 import { Logomark } from '@/components/Logomark';
 import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
-import { useAuth, type Role } from '@/lib/auth';
+import { useAuth, type SelectableRole } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { ScreenTitle } from '@/components/ScreenTitle';

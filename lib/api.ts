@@ -896,6 +896,83 @@ class ApiClient {
     return this.request(`/disputes/${id}/resolve`, { method: 'POST', body: award });
   }
 
+  // ── Operations (staff only) ──
+
+  /**
+   * The `/ops` surface. Thirteen endpoints that existed with nothing in front
+   * of them — the app could not call one of them.
+   *
+   * Everything here is a read or a retry of something already built to be
+   * safely re-run. There is no manual ledger entry and no balance write,
+   * because the server deliberately offers none: corrections go through the
+   * same services everyone else uses. A client method that implied otherwise
+   * would be a promise the server will not keep.
+   */
+
+  /** What is stuck, in the only terms that matter. */
+  opsOverview() { return this.request('/ops/overview'); }
+
+  /** Platform position by account type, and whether the ledger balances. */
+  opsLedger() { return this.request('/ops/ledger'); }
+
+  /**
+   * Platform fees, derived from ledger postings.
+   *
+   * The payload carries `providerFees` and `netPlatformRevenue` as sentences
+   * rather than numbers when settlement fees have not been recorded. Show what
+   * it says; do not subtract anything yourself.
+   */
+  opsRevenue(range?: { from?: string; to?: string; currency?: string }) {
+    const q = new URLSearchParams(
+      Object.entries(range ?? {}).filter(([, v]) => v) as [string, string][],
+    ).toString();
+    return this.request(`/ops/revenue${q ? `?${q}` : ''}`);
+  }
+
+  /** Money invariants beyond double-entry balance. Moves nothing. */
+  opsIntegrity() { return this.request('/ops/integrity'); }
+
+  /** Whether the secrets in the database still decrypt. Not a balance check. */
+  opsRestoreCheck() { return this.request('/ops/restore-check'); }
+
+  opsStuckRefunds(take?: number) {
+    return this.request(`/ops/refunds/stuck${take ? `?take=${take}` : ''}`);
+  }
+  opsStuckPayouts(take?: number) {
+    return this.request(`/ops/payouts/stuck${take ? `?take=${take}` : ''}`);
+  }
+  opsFailedWebhooks() { return this.request('/ops/webhooks/failed'); }
+  opsAgeingEscrows(take?: number) {
+    return this.request(`/ops/escrows/ageing${take ? `?take=${take}` : ''}`);
+  }
+
+  /**
+   * Every action below takes a reason, because the server requires one.
+   *
+   * The question asked six months later is never "what happened" — the audit
+   * row answers that — it is "why did someone do this", and nobody remembers.
+   */
+  opsRetryRefund(id: string, reason: string) {
+    return this.request(`/ops/refunds/${id}/retry`, { method: 'POST', body: { reason } });
+  }
+  opsRetryTask(id: string, reason: string) {
+    return this.request(`/ops/tasks/${id}/retry`, { method: 'POST', body: { reason } });
+  }
+  opsReplayWebhook(id: string, reason: string) {
+    return this.request(`/ops/webhooks/${id}/replay`, { method: 'POST', body: { reason } });
+  }
+
+  /** What can be paused, and what currently is. */
+  opsSwitches() { return this.request('/ops/switches'); }
+  /**
+   * Takes effect within about five seconds across instances. This stops new
+   * activity; it does not touch money already held, and it is not an
+   * authorisation boundary.
+   */
+  opsSetSwitch(key: string, paused: boolean) {
+    return this.request(`/ops/switches/${key}`, { method: 'POST', body: { paused } });
+  }
+
   // ── Milestones ──
 
   /**

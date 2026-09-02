@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { initials } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
-import { useAuth, type Role } from '@/lib/auth';
+import { useAuth, type Role, type SelectableRole } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { ScreenTitle } from '@/components/ScreenTitle';
 
@@ -26,9 +26,20 @@ const BIO_LIMIT = 140;
 /** Role values are the server's enum (`CREATOR` / `BRAND`); the label is what
  *  the user reads. Keeping both in one table means no case-mapping at the
  *  call site — that mismatch is what broke this screen's types. */
+/**
+ * Every role an account can hold, not only the two a person picks.
+ *
+ * This listed CREATOR and BRAND, and the row below renders whichever entry
+ * matches. An agency or a staff account matched nothing, so "Account type"
+ * appeared with an empty box under it — the screen quietly had no answer for
+ * accounts it does not let you change anyway.
+ */
 const ROLES: { value: Role; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: 'CREATOR', label: 'Creator', icon: 'color-palette-outline' as const },
   { value: 'BRAND', label: 'Brand', icon: 'business-outline' as const },
+  { value: 'AGENCY', label: 'Agency', icon: 'people-outline' as const },
+  { value: 'ADMIN', label: 'Staff', icon: 'shield-outline' as const },
+  { value: 'SUPER_ADMIN', label: 'Staff', icon: 'shield-outline' as const },
 ];
 
 export default function EditProfileScreen() {
@@ -39,7 +50,12 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name ?? '');
   const [handle, setHandle] = useState(user?.handle ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
-  // Read-only: the server decides this, and it is not a profile field.
+  /* Read-only: the server decides this, and it is not a profile field.
+
+     Typed as the full Role rather than the selectable pair. An agency or a
+     staff account has a role the two-way picker below cannot represent, and
+     defaulting them to CREATOR would have shown them the wrong one of the two
+     as if they had chosen it. */
   const role: Role = user?.role ?? 'CREATOR';
   /**
    * A brand cannot fund an escrow without one.
