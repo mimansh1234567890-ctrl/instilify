@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { Toggle } from '@/components/Toggle';
 import { useAuth } from '@/lib/auth';
+import { useStaff } from '@/lib/useStaff';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import { registerForPush } from '@/lib/push';
@@ -64,6 +65,7 @@ function SettingRow({ item, onToggle }: { item: SettingItem; onToggle?: (v: bool
 }
 
 export default function SettingsScreen() {
+  const { isStaff } = useStaff();
   const router = useRouter();
   const { signOut, pushState } = useAuth();
 
@@ -148,6 +150,27 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
+        {/* The only way into the staff area.
+            /ops has had thirteen endpoints behind a StaffGuard since it
+            landed and the app could reach none of them, partly because there
+            was nowhere to go. Shown only to accounts the guard would let
+            through, so it is not an advertisement of the surface's existence
+            to everyone else. */}
+        {isStaff ? (
+          <>
+            <Text style={s.sectionTitle}>Operations</Text>
+            <View style={s.section}>
+              <SettingRow item={{
+                icon: 'construct-outline',
+                label: 'Operations',
+                sublabel: 'Queues, ledger, disputes and switches',
+                type: 'link',
+                onPress: () => router.push('/admin'),
+              }} />
+            </View>
+          </>
+        ) : null}
+
         {/* Account */}
         <Text style={s.sectionTitle}>Account</Text>
         <View style={s.section}>

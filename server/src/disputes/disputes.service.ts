@@ -565,5 +565,27 @@ export class DisputesService {
     filer: { select: { id: true, name: true, handle: true, avatarUrl: true } },
     target: { select: { id: true, name: true, handle: true, avatarUrl: true } },
     campaign: { select: { id: true, title: true } },
+    /**
+     * What is still held, so an award can be checked before it is sent.
+     *
+     * `resolve` requires the split to add up to exactly what remains, and the
+     * dispute payload carried no amount at all — so the only way to learn the
+     * figure was to submit a wrong one and read the rejection. Staff were
+     * being asked to divide a number they had not been shown.
+     *
+     * A projection, not a change to how any of it is calculated: these are the
+     * same fields the escrow already stores.
+     */
+    escrow: {
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        platformFee: true,
+        creatorAmount: true,
+        releasedAmount: true,
+        currency: true,
+      },
+    },
   };
 }

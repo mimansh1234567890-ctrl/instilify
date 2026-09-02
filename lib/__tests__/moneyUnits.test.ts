@@ -131,3 +131,28 @@ describe('minor units', () => {
     expect(suspects).toEqual([]);
   });
 });
+
+describe('percentFromBps', () => {
+  /**
+   * A rate is not an amount. This exists because writing `bps / 100` inline
+   * reads exactly like the rupee/paise conversion above and the guard in this
+   * file flags it as one — correctly, since it cannot tell them apart.
+   */
+  const { percentFromBps } = require('../money') as typeof import('../money');
+
+  it.each([
+    [500, '5%'],
+    [0, '0%'],
+    [1000, '10%'],
+    [250, '2.50%'],
+    [3000, '30%'],
+    [1, '0.01%'],
+  ])('reads %d basis points as %s', (bps, expected) => {
+    expect(percentFromBps(bps)).toBe(expected);
+  });
+
+  it('does not invent a rate it was not given', () => {
+    expect(percentFromBps(NaN)).toBe('—');
+    expect(percentFromBps(Infinity)).toBe('—');
+  });
+});

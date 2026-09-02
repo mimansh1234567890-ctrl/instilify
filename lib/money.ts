@@ -66,3 +66,18 @@ export function fromMinor(paise: number): number {
   if (!Number.isFinite(paise)) return 0;
   return paise / 100;
 }
+
+/**
+ * Basis points → a percentage a person can read.
+ *
+ * A rate is not an amount, and this is not the rupee/paise boundary above —
+ * but it is the same shape of hundred, which is exactly why it belongs beside
+ * it. `PLATFORM_FEE_BPS` is 500 and means 5%; written inline as `bps / 100` it
+ * reads like a money conversion, and `moneyUnits.test.ts` flags it as one.
+ * Naming it removes both the ambiguity and the false positive.
+ */
+export function percentFromBps(bps: number): string {
+  if (!Number.isFinite(bps)) return '—';
+  const pct = bps / 100;
+  return `${Number.isInteger(pct) ? pct : pct.toFixed(2)}%`;
+}

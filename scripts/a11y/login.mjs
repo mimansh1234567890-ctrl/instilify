@@ -3,6 +3,24 @@ export async function signIn(page, APP, email, password) {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await page.goto(`${APP}/login`, 9000);
 
+  /* A browser profile that has never seen the app lands on /onboarding, and
+     /login redirects there — `hasOnboarded` is false. Skipping it is what a
+     person does; without this the probe reported "password field never
+     appeared" on any fresh profile. */
+  const onboarding = await page.evaluate(`
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 20; i++) {
+      if (location.pathname.startsWith('/onboarding')) break;
+      await sleep(500);
+    }
+    if (!location.pathname.startsWith('/onboarding')) return false;
+    const skip = [...document.querySelectorAll('[tabindex="0"],button')]
+      .find(b => /^skip$/i.test((b.textContent || '').replace(/\\s+/g, ' ').trim()));
+    if (skip) { skip.click(); await sleep(2500); }
+    return true;
+  `);
+  if (onboarding) await page.goto(`${APP}/login`, 9000);
+
   const filled = await page.evaluate(`
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const set = (el, v) => {
