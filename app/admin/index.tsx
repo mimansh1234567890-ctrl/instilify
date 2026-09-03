@@ -137,6 +137,8 @@ export default function AdminOverview() {
               { href: '/admin/ledger', icon: 'library', label: 'Financial ledger', hint: 'Platform position by account, and revenue' },
               { href: '/admin/queues', icon: 'construct', label: 'Queues', hint: 'Stuck refunds and payouts, failed webhooks, ageing escrows' },
               { href: '/admin/disputes', icon: 'hammer', label: 'Dispute resolution', hint: 'Award what is held, and say why' },
+              { href: '/admin/accounts', icon: 'people', label: 'Accounts', hint: 'Search, verify, suspend' },
+              { href: '/admin/announce', icon: 'megaphone', label: 'Announcement', hint: 'One message to everyone who can sign in' },
               { href: '/admin/integrity', icon: 'shield-checkmark', label: 'Integrity & restore', hint: 'Money invariants, and whether secrets still decrypt' },
               { href: '/admin/switches', icon: 'toggle', label: 'Switches', hint: 'Pause funding, payouts or sign-ups' },
             ].map((l) => (

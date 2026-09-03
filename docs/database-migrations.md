@@ -7,7 +7,13 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 34 migrations. Four contain destructive statements, classified below.
+There are 35 migrations. Four contain destructive statements, classified below.
+
+`20260902234449_account_suspension` is the most recent and adds five nullable
+columns to `User` — `suspendedAt`, `suspendedReason`, `suspendedBy`,
+`verifiedAt`, `verifiedBy`. Additive only: no existing row changes, and the
+columns are read by `jwt.strategy.ts` on every request, which is what makes a
+suspension take effect immediately rather than when a token expires.
 
 `20260830075922_saved_campaigns` adds the SavedCampaign table, and carries one
 statement that is not about saved campaigns at all: `ALTER TABLE "TwoFactor"

@@ -34,9 +34,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: { sub: string; email: string; role: string }) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, role: true, orgId: true, deletedAt: true },
+      select: { id: true, email: true, role: true, orgId: true, deletedAt: true, suspendedAt: true },
     });
-    if (!user || user.deletedAt) throw new UnauthorizedException();
+    /**
+     * Suspension is enforced here, beside deletion, for the same reason the
+     * role is read here: this runs on every request, so suspending an account
+     * stops it now rather than whenever its access token happens to expire.
+     *
+     * The refusal is the same `UnauthorizedException` a deleted or unknown
+     * account gets. Telling a suspended caller that they are specifically
+     * suspended, on every endpoint, hands them a probe.
+     */
+    if (!user || user.deletedAt || user.suspendedAt) throw new UnauthorizedException();
 
     /**
      * `orgId` rides along for the same reason as the role: it decides what an

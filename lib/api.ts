@@ -962,6 +962,37 @@ class ApiClient {
     return this.request(`/ops/webhooks/${id}/replay`, { method: 'POST', body: { reason } });
   }
 
+  /**
+   * Accounts, for staff.
+   *
+   * Suspension is enforced in `jwt.strategy.ts` on every request, not recorded
+   * as a label — so the call below stops the account now rather than when its
+   * token expires.
+   */
+  opsSearchUsers(params?: { q?: string; role?: string; take?: number }) {
+    const q = new URLSearchParams(
+      Object.entries(params ?? {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]),
+    ).toString();
+    return this.request(`/ops/users${q ? `?${q}` : ''}`);
+  }
+  opsSuspendUser(id: string, reason: string) {
+    return this.request(`/ops/users/${id}/suspend`, { method: 'POST', body: { reason } });
+  }
+  opsUnsuspendUser(id: string, reason: string) {
+    return this.request(`/ops/users/${id}/unsuspend`, { method: 'POST', body: { reason } });
+  }
+  opsSetVerified(id: string, verified: boolean, reason: string) {
+    return this.request(`/ops/users/${id}/verified`, { method: 'POST', body: { verified, reason } });
+  }
+
+  /**
+   * An announcement to everyone who can sign in. Written once; there is no
+   * way to take it back, which is why the server reserves it for SUPER_ADMIN.
+   */
+  opsAnnounce(body: { title: string; body: string; role?: string }) {
+    return this.request('/ops/announcements', { method: 'POST', body });
+  }
+
   /** What can be paused, and what currently is. */
   opsSwitches() { return this.request('/ops/switches'); }
   /**

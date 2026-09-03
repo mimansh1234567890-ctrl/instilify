@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { IsBoolean, IsString, Length } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperationsService } from './operations.service';
@@ -8,6 +8,7 @@ import { RestoreCheckService } from './restore-check.service';
 import { Switch, SwitchesService } from './switches.service';
 import { RevenueService } from './revenue.service';
 import { Staff, StaffGuard } from './staff.guard';
+import { AccountsService } from './accounts.service';
 
 /**
  * A reason is mandatory on every action.
@@ -37,6 +38,22 @@ class SwitchDto {
   paused!: boolean;
 }
 
+class VerifyDto extends ReasonDto {
+  @IsBoolean() verified!: boolean;
+}
+
+/**
+ * An announcement reaches everyone who can sign in, so it is written once and
+ * cannot be edited afterwards — the reason it demands a title and a body
+ * rather than accepting a bare string.
+ */
+class AnnounceDto {
+  @IsString() @Length(3, 120) title!: string;
+  @IsString() @Length(3, 1000) body!: string;
+  /** Narrow it to one role, or omit for everyone. */
+  @IsOptional() @IsString() role?: string;
+}
+
 @ApiExcludeController()
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, StaffGuard)
@@ -47,7 +64,54 @@ export class OperationsController {
     private ops: OperationsService,
     private revenue: RevenueService,
     private restoreCheck: RestoreCheckService,
+    private accounts: AccountsService,
   ) {}
+
+  /**
+   * Accounts.
+   *
+   * Suspension is the only thing here that changes what a person can do, and
+   * it is enforced in `jwt.strategy.ts` on every request rather than recorded
+   * as a label — a flag that only shows in this list would let staff believe
+   * an account was stopped while it kept working.
+   */
+  @Get('users')
+  @Staff('READ')
+  searchUsers(
+    @Query('q') q?: string,
+    @Query('role') role?: string,
+    @Query('take') take?: string,
+  ) {
+    return this.accounts.search(q, role, take ? Number(take) : undefined);
+  }
+
+  @Post('users/:id/suspend')
+  @Staff('OPERATOR')
+  suspendUser(@Param('id') id: string, @Req() req: any, @Body() body: ReasonDto) {
+    return this.accounts.suspend(id, req.user.id, body.reason);
+  }
+
+  @Post('users/:id/unsuspend')
+  @Staff('OPERATOR')
+  unsuspendUser(@Param('id') id: string, @Req() req: any, @Body() body: ReasonDto) {
+    return this.accounts.unsuspend(id, req.user.id, body.reason);
+  }
+
+  @Post('users/:id/verified')
+  @Staff('OPERATOR')
+  setVerified(@Param('id') id: string, @Req() req: any, @Body() body: VerifyDto) {
+    return this.accounts.setVerified(id, req.user.id, body.verified, body.reason);
+  }
+
+  /**
+   * Reserved for SUPER_ADMIN: it writes a row for every account on the
+   * platform and cannot be taken back once sent.
+   */
+  @Post('announcements')
+  @Staff('SUPER_ADMIN')
+  announce(@Req() req: any, @Body() body: AnnounceDto) {
+    return this.accounts.announce(req.user.id, body);
+  }
 
   /**
    * What the platform has earned, for staff only.

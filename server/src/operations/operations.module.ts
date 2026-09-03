@@ -4,6 +4,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { IntegrityModule } from '../integrity/integrity.module';
 import { RefundsModule } from '../refunds/refunds.module';
 import { OperationsController } from './operations.controller';
+import { AccountsService } from './accounts.service';
 import { OperationsService } from './operations.service';
 import { RestoreCheckService } from './restore-check.service';
 import { SwitchesModule } from './switches.module';
@@ -15,6 +16,6 @@ import { StaffGuard } from './staff.guard';
 @Module({
   imports: [PaymentsModule, IntegrityModule, RefundsModule, SwitchesModule],
   controllers: [OperationsController],
-  providers: [OperationsService, RevenueService, RestoreCheckService, StaffGuard],
+  providers: [AccountsService, OperationsService, RevenueService, RestoreCheckService, StaffGuard],
 })
 export class OperationsModule {}

@@ -262,6 +262,22 @@ export class AuthService {
     await this.redis.del(failKey);
 
     /**
+     * A suspended account cannot sign in, and is not told why.
+     *
+     * Checked after the password so a wrong password on a suspended account
+     * costs the same as a wrong password on any other — otherwise the refusal
+     * arriving faster is itself the answer. `jwt.strategy.ts` refuses the same
+     * way on every request, so an existing token stops working at once rather
+     * than lasting until it expires.
+     *
+     * Deleted accounts fall out earlier: `findFirst` above already excludes
+     * nothing, so this is the one place both are decided for a fresh sign-in.
+     */
+    if (user.suspendedAt || user.deletedAt) {
+      throw new UnauthorizedException(INVALID);
+    }
+
+    /**
      * A correct password is the first factor, not the session.
      *
      * Issuing tokens here and asking for a code afterwards would make the

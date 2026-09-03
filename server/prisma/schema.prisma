@@ -443,6 +443,24 @@ model User {
   provider     AuthProvider  @default(EMAIL)
   providerId   String?
   verified     Boolean       @default(false)
+  /** Who vouched for `verified`, and when. A badge nobody can trace is a claim. */
+  verifiedAt   DateTime?
+  verifiedBy   String?
+
+  /**
+   * Suspension, enforced at the token rather than recorded as a label.
+   *
+   * `jwt.strategy.ts` re-reads the user on every request, so setting this
+   * takes effect immediately instead of whenever an access token happens to
+   * expire. A flag that only shows in an admin list would be worse than no
+   * flag: staff would believe an account was stopped while it kept working.
+   *
+   * Separate from `deletedAt`. Deletion is the person's own choice and is
+   * permanent; suspension is ours and is meant to be undone.
+   */
+  suspendedAt     DateTime?
+  suspendedReason String?
+  suspendedBy     String?
   onboarded    Boolean       @default(false)
   timezone     String        @default("UTC")
   locale       String        @default("en")
