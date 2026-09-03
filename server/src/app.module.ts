@@ -54,6 +54,7 @@ import { ReportsModule } from './reports/reports.module';
 import { ProposalsModule } from './proposals/proposals.module';
 import { AffiliateModule } from './affiliate/affiliate.module';
 import { SavedModule } from './saved/saved.module';
+import { SeedingModule } from './seeding/seeding.module';
 import { AgencyModule } from './agency/agency.module';
 import { validateEnv } from './config/env.validation';
 
@@ -115,6 +116,7 @@ import { validateEnv } from './config/env.validation';
     ProposalsModule,
     AffiliateModule,
     SavedModule,
+    SeedingModule,
     AgencyModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

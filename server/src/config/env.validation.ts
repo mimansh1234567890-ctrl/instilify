@@ -172,6 +172,34 @@ export function validateEnv(config: Env): Env {
     }
 
     /**
+     * Shipping addresses are encrypted under their own key — when seeding is
+     * used at all.
+     *
+     * Not required at boot, unlike the other two. Product seeding is a
+     * campaign type a deployment may never touch, and `ShippingService`
+     * refuses to store an address without this rather than writing one in the
+     * clear — so an unset key turns the feature off rather than degrading it.
+     * `deploy-preflight` warns, so an operator who wanted seeding is told at
+     * deploy time rather than by a brand.
+     *
+     * If it is set, it has to be as good as the others, and its own: a leak of
+     * the social key must not also yield every creator's home address.
+     */
+    const shippingKey = config.SHIPPING_ENCRYPTION_KEY ?? '';
+    if (shippingKey) {
+      if (shippingKey.length < 32) {
+        errors.push('SHIPPING_ENCRYPTION_KEY must be at least 32 characters');
+      }
+      if (looksLikeDevSecret(shippingKey)) {
+        errors.push('SHIPPING_ENCRYPTION_KEY looks like a development placeholder');
+      }
+      if (shippingKey === jwtSecret || shippingKey === twoFactorKey || shippingKey === socialKey) {
+        errors.push('SHIPPING_ENCRYPTION_KEY must not repeat another key');
+      }
+    }
+
+
+    /**
      * Redis is not a cache here.
      *
      * It holds pending-auth tickets, step-up proofs, password-reset OTPs and

@@ -141,6 +141,22 @@ export function preflight(env: Record<string, string | undefined>): Finding[] {
     });
   }
 
+  /**
+   * A warning, not an error: product seeding is a campaign type a deployment
+   * may never use, and the server boots fine without it.
+   *
+   * Said out loud all the same. Without this an operator who does intend to
+   * run seeding campaigns finds out from a brand who could not send a parcel,
+   * which is the worst moment to learn it.
+   */
+  if (!env.SHIPPING_ENCRYPTION_KEY?.trim()) {
+    findings.push({
+      level: 'warning',
+      message:
+        'SHIPPING_ENCRYPTION_KEY is not set — product seeding will refuse to store addresses',
+    });
+  }
+
   return findings.filter(
     (f, i, all) => all.findIndex((o) => o.message === f.message) === i,
   );

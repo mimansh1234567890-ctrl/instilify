@@ -41,3 +41,4 @@ process.env.CASHFREE_CLIENT_SECRET =
  * make an enrolment written in one test undecryptable in the next.
  */
 process.env.TWO_FACTOR_ENCRYPTION_KEY ??= 'e2e-two-factor-encryption-key-not-a-real-secret';
+process.env.SHIPPING_ENCRYPTION_KEY ??= 'e2e-shipping-encryption-key-not-a-real-secret';
