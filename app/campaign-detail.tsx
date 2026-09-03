@@ -415,6 +415,17 @@ export default function CampaignDetailScreen() {
           <PressableScale
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push({ pathname: '/pipeline', params: { campaignId: String(id) } });
+            }}
+            style={s.moreBtn}
+            accessibilityLabel="Applicant pipeline">
+            <Ionicons name="git-branch-outline" size={20} color={palette.text} />
+          </PressableScale>
+        )}
+        {canRunCampaigns && (
+          <PressableScale
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               router.push({ pathname: '/campaign-edit', params: { id: String(id) } });
             }}
             style={s.moreBtn}
