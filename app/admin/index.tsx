@@ -139,6 +139,7 @@ export default function AdminOverview() {
               { href: '/admin/disputes', icon: 'hammer', label: 'Dispute resolution', hint: 'Award what is held, and say why' },
               { href: '/admin/accounts', icon: 'people', label: 'Accounts', hint: 'Search, verify, suspend' },
               { href: '/admin/reports', icon: 'flag', label: 'Reports', hint: 'What people have reported, most urgent first' },
+              { href: '/admin/health', icon: 'pulse', label: 'Marketplace health', hint: 'Fill rate, time to first match, activation — from rows, not a tracking script' },
               { href: '/admin/announce', icon: 'megaphone', label: 'Announcement', hint: 'One message to everyone who can sign in' },
               { href: '/admin/integrity', icon: 'shield-checkmark', label: 'Integrity & restore', hint: 'Money invariants, and whether secrets still decrypt' },
               { href: '/admin/switches', icon: 'toggle', label: 'Switches', hint: 'Pause funding, payouts or sign-ups' },

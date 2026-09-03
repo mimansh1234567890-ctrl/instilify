@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { absMinor, ratio } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
-import { TransactionStatus, CampaignStatus } from '@prisma/client';
+import { TransactionStatus, CampaignStatus, UserRole } from '@prisma/client';
 import { reliabilityFrom, type Reliability } from './reliability';
+import { productMetrics, type ProductMetrics } from './product-metrics';
 
 @Injectable()
 export class AnalyticsService {
@@ -413,6 +414,106 @@ export class AnalyticsService {
     });
 
     return { windowDays: days, platforms, state: 'ok' as const };
+  }
+
+  /**
+   * Whether the marketplace is working, from rows rather than a tracking script.
+   *
+   * The arithmetic and every honesty rule live in `product-metrics.ts`. This is
+   * the gathering, and the only judgement in it is which campaigns have had a
+   * fair chance to fill.
+   */
+  async productMetrics(): Promise<ProductMetrics> {
+    const now = new Date();
+
+    /**
+     * Published, and past the point where filling was still possible.
+     *
+     * A campaign published this morning has an honest fill rate of zero and it
+     * means nothing. Counting live ones would make the headline a function of
+     * how many launched this week, which is the opposite of a health metric.
+     */
+    const hadAChance = {
+      publishedAt: { not: null },
+      OR: [
+        { applicationDeadline: { lt: now } },
+        { status: { in: [CampaignStatus.COMPLETED, CampaignStatus.CANCELLED] } },
+      ],
+    };
+
+    const [closed, stillOpen, published, brands, creators] = await Promise.all([
+      this.prisma.campaign.findMany({
+        where: hadAChance,
+        select: { maxCreators: true, acceptedCount: true },
+      }),
+      this.prisma.campaign.count({
+        where: { publishedAt: { not: null }, NOT: hadAChance },
+      }),
+      /**
+       * Every published campaign with its first accepted application.
+       *
+       * `take: 1` inside the include, ordered by when it was reviewed: the
+       * first yes is the one that ends the brand's wait. An application that
+       * is still pending is not a match, however old it is.
+       */
+      this.prisma.campaign.findMany({
+        where: { publishedAt: { not: null } },
+        select: {
+          publishedAt: true,
+          applications: {
+            where: { status: 'ACCEPTED', reviewedAt: { not: null } },
+            select: { reviewedAt: true },
+            orderBy: { reviewedAt: 'asc' },
+            take: 1,
+          },
+        },
+        take: 5_000,
+      }),
+      this.prisma.user.count({ where: { role: UserRole.BRAND, deletedAt: null } }),
+      this.prisma.user.count({ where: { role: UserRole.CREATOR, deletedAt: null } }),
+    ]);
+
+    /**
+     * Activated, on the strict reading.
+     *
+     * A brand that funded, not one that drafted a campaign — funding is the
+     * moment money was committed and the moment the product either works or
+     * does not. A creator who was accepted, not one who applied: applying is
+     * effort with no outcome, and counting it would let the number climb while
+     * nobody got paid.
+     */
+    const [activeBrands, activeCreators] = await Promise.all([
+      this.prisma.escrow
+        .findMany({
+          where: { fundedAt: { not: null } },
+          select: { brandId: true },
+          distinct: ['brandId'],
+        })
+        .then((rows) => rows.length),
+      this.prisma.campaignApplication
+        .findMany({
+          where: { status: 'ACCEPTED' },
+          select: { creatorId: true },
+          distinct: ['creatorId'],
+        })
+        .then((rows) => rows.length),
+    ]);
+
+    const HOUR = 3_600_000;
+    const matched = published.filter((c) => c.applications.length > 0);
+
+    return productMetrics({
+      filled: closed.map((c) => ({ wanted: c.maxCreators, got: c.acceptedCount })),
+      stillOpen,
+      matchHours: matched
+        .map((c) => (c.applications[0].reviewedAt!.getTime() - c.publishedAt!.getTime()) / HOUR)
+        // A match timestamped before publication is repaired data, not a fast
+        // marketplace. Dropping it is safer than letting it pull a median.
+        .filter((hours) => hours >= 0),
+      unmatched: published.length - matched.length,
+      brands: { signedUp: brands, activated: activeBrands },
+      creators: { signedUp: creators, activated: activeCreators },
+    });
   }
 
   /**

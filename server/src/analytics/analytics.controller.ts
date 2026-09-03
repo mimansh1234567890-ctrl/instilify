@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Staff, StaffGuard } from '../operations/staff.guard';
 import { AnalyticsService } from './analytics.service';
 import { AIInsightsService } from './ai-insights.service';
 
@@ -35,6 +36,22 @@ export class AnalyticsController {
   @Get('reliability/:userId')
   async getReliability(@Param('userId') userId: string) {
     return this.analyticsService.getReliability(userId);
+  }
+
+  /**
+   * Whether the marketplace is working — staff only.
+   *
+   * Fill rate, time to first match and activation are the three numbers this
+   * business runs on, and they are about the platform rather than about any
+   * one account. Behind `StaffGuard` rather than `@Roles(ADMIN)`, because
+   * `RolesGuard` waves staff through every `@Roles` check and so `@Roles(ADMIN)`
+   * reads as a guard while acting as a suggestion.
+   */
+  @Get('product-metrics')
+  @UseGuards(StaffGuard)
+  @Staff('READ')
+  async productMetrics() {
+    return this.analyticsService.productMetrics();
   }
 
   @Get('revenue')

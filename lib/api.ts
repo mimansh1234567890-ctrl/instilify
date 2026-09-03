@@ -65,6 +65,27 @@ export type AuthSession = {
  * deciding how the app formats currency.
  */
 /**
+ * Whether the marketplace is working.
+ *
+ * `value` is null when there is nothing to divide, and `of` is the denominator
+ * so a rate over three campaigns cannot pass as a trend.
+ */
+export type MetricRate = { value: number | null; of: number; reason: string | null };
+export type MetricDuration = { medianHours: number | null; samples: number; reason: string | null };
+
+export type ProductMetrics = {
+  /** Slots filled over slots asked for, weighted by campaign size. */
+  fillRate: MetricRate;
+  fullyFilled: MetricRate;
+  timeToFirstMatch: MetricDuration;
+  /** Brands that funded an escrow, over brands that signed up. */
+  brandActivation: MetricRate;
+  /** Creators accepted onto a campaign, over creators that signed up. */
+  creatorActivation: MetricRate;
+  caveats: string[];
+};
+
+/**
  * Which categories of push a person will accept.
  *
  * There is no `pushPayment` or `pushEscrow`, and that is the design rather
@@ -1390,6 +1411,17 @@ class ApiClient {
     if (status) q.set('status', status);
     if (take) q.set('take', String(take));
     return this.request(`/ops/reports${q.toString() ? `?${q}` : ''}`);
+  }
+
+  /**
+   * Whether the marketplace is working — staff only.
+   *
+   * Fill rate, time to first match, activation. Every figure is nullable and
+   * carries a reason: "0% fill rate" over a product nobody has used is a lie,
+   * and it is the kind that ends up in a deck.
+   */
+  opsProductMetrics(): Promise<ProductMetrics> {
+    return this.request('/analytics/product-metrics');
   }
 
   opsDecideReport(id: string, status: 'UPHELD' | 'DISMISSED' | 'REVIEWING', resolution: string) {
