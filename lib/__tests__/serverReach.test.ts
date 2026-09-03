@@ -182,6 +182,15 @@ const NOT_FOR_THE_APP: Record<string, string> = {
    * and both are already reachable. A page opened by a recipient is not a gap
    * in the app.
    */
+  /*
+   * The checkout hand-off. The app fetches the *link* — GET
+   * /wallet/escrow/:escrowId/checkout — and then opens this page in a browser
+   * tab or the system browser, where Cashfree's own SDK takes over. It is
+   * never fetched through the API client, and a bearer token would not reach
+   * it if it were.
+   */
+  '/pay/:escrowId': 'opened in a browser from a signed link; Cashfree’s SDK runs on the page',
+
   '/agreements/:campaignId': 'opened from a signed, expiring link by whoever it was forwarded to',
   '/receipts/:escrowId': 'opened from a signed, expiring link by whoever it was forwarded to',
 };

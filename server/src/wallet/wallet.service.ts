@@ -278,6 +278,64 @@ export class WalletService {
    * then wrote a second escrow against it. The funding key is now stored and
    * unique, and an existing row is returned instead.
    */
+  /**
+   * A fresh payment session for an escrow that is already waiting to be paid.
+   *
+   * The same move the retry branch of `fundEscrow` makes: `createIntent` with
+   * the attempt's own `fundingKey`, so the provider sees the order it already
+   * has rather than a second one. Sessions expire, which is why nothing stores
+   * one — it is minted when somebody is about to pay.
+   *
+   * Lives here rather than in the checkout service because this is where the
+   * provider and the funding key are, and a second place that knows how to
+   * open an order is a second place that can get it wrong.
+   */
+  async paymentSessionFor(escrowId: string, brandUserId: string): Promise<string> {
+    const escrow = await this.prisma.escrow.findUnique({
+      where: { id: escrowId },
+      select: {
+        id: true, brandId: true, creatorId: true, campaignId: true,
+        status: true, amount: true, fundingKey: true,
+      },
+    });
+    // Same refusal for someone else's escrow as for one that does not exist.
+    if (!escrow || escrow.brandId !== brandUserId) throw new NotFoundException('Escrow not found');
+    if (escrow.status !== EscrowStatus.PENDING_PAYMENT) {
+      throw new BadRequestException('This escrow is not waiting for payment.');
+    }
+
+    const brand = await this.prisma.user.findUnique({
+      where: { id: brandUserId },
+      select: { phone: true, email: true },
+    });
+    if (!brand?.phone) {
+      // The provider rejects an order without one, and a brand should hear
+      // which detail is missing rather than a provider error.
+      throw new BadRequestException(
+        'Add a phone number to your account — the payment provider requires one.',
+      );
+    }
+
+    const intent = await this.payments.createIntent({
+      money: { amount: escrow.amount, currency: 'INR' },
+      idempotencyKey: escrow.fundingKey ?? escrow.id,
+      metadata: {
+        campaignId: escrow.campaignId,
+        userId: brandUserId,
+        creatorUserId: escrow.creatorId,
+        escrowId: escrow.id,
+        type: 'escrow',
+        customerPhone: brand.phone,
+        ...(brand.email && { customerEmail: brand.email }),
+      },
+    });
+
+    if (!intent.clientSecret) {
+      throw new BadRequestException('The provider did not return a payment session.');
+    }
+    return intent.clientSecret;
+  }
+
   async fundEscrow(campaignId: string, brandUserId: string, creatorUserId: string, amount: number) {
     if (!Number.isInteger(amount)) {
       throw new BadRequestException('Amount must be a whole number of paise');

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Dimensions, ScrollView, Share, StyleSheet, Text, View, Modal } from 'react-native';
+import { ActivityIndicator, Dimensions, Platform, ScrollView, Share, StyleSheet, Text, View, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { showToast } from '@/components/Toast';
 import { ReasonPrompt } from '@/components/ReasonPrompt';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Loading } from '@/components/Loading';
 
@@ -62,6 +63,46 @@ export default function CampaignDetailScreen() {
    * sit for a long time, and a screen quietly retrying in the background is
    * how a phone's battery goes missing. The brand taps when they are back.
    */
+  const [openingCheckout, setOpeningCheckout] = useState(false);
+
+  /**
+   * Hands off to Cashfree.
+   *
+   * The link is minted server-side, signed and short-lived. It is opened
+   * rather than embedded because the page runs the provider's own SDK, and
+   * the same URL works in a browser tab, in the system browser on iOS and
+   * Android, and in a WebView — one mechanism, instead of a native module that
+   * cannot run in Expo Go.
+   *
+   * Coming back from it proves nothing. The escrow becomes FUNDED when
+   * Cashfree's webhook says so, which is why `checkPayment` still exists and
+   * why this asks the server rather than assuming.
+   */
+  const openCheckout = async () => {
+    if (!pendingEscrow) return;
+    setOpeningCheckout(true);
+    try {
+      const { url } = await api.getCheckoutLink(pendingEscrow.id);
+      if (Platform.OS === 'web') {
+        // Same tab: the return URL brings them back, and a popup is the thing
+        // a browser blocks.
+        window.location.assign(url);
+      } else {
+        await WebBrowser.openBrowserAsync(url);
+        // They may have paid, cancelled, or just closed it. Ask.
+        await checkPayment();
+      }
+    } catch (err) {
+      showToast(
+        'error',
+        'Could not open payment',
+        err instanceof Error ? err.message : 'Nothing has been charged.',
+      );
+    } finally {
+      setOpeningCheckout(false);
+    }
+  };
+
   const checkPayment = async () => {
     if (!pendingEscrow) return;
     setCheckingPayment(true);
@@ -553,12 +594,28 @@ export default function CampaignDetailScreen() {
               </Text>
               <Text style={s.pendingBody}>
                 {pendingEscrow.failed
-                  ? 'The provider told us the payment was not completed, so nothing has been held and the creator has not been told to start. You can try funding again.'
-                  : 'Card and UPI checkout is not built into the app yet, so this escrow is waiting for payment. Nothing is released to the creator until it arrives.'}
+                  ? 'The provider told us the payment was not completed, so nothing has been held and the creator has not been told to start. You can try again.'
+                  : 'Nothing is held, and nothing reaches the creator, until this is paid.'}
               </Text>
+              {/* The step that did not exist. The link is minted server-side,
+                  signed, and lasts ten minutes; the page it opens runs
+                  Cashfree's own SDK. Coming back from it proves nothing —
+                  their webhook does — which is why the check below stays. */}
+              <PressableScale
+                onPress={openCheckout}
+                disabled={openingCheckout}
+                style={[s.pendingBtn, s.payBtn]}
+                accessibilityRole="button"
+                accessibilityLabel={`Pay ${money(fromMinor(pendingEscrow.amount))} now`}>
+                <Text style={[s.pendingBtnText, s.payBtnText]}>
+                  {openingCheckout
+                    ? 'Opening secure payment…'
+                    : `Pay ${money(fromMinor(pendingEscrow.amount))}`}
+                </Text>
+              </PressableScale>
               <PressableScale onPress={checkPayment} disabled={checkingPayment} style={s.pendingBtn}>
                 <Text style={s.pendingBtnText}>
-                  {checkingPayment ? 'Checking…' : pendingEscrow.failed ? 'Check again' : 'I have paid — check now'}
+                  {checkingPayment ? 'Checking…' : 'Already paid — check now'}
                 </Text>
               </PressableScale>
             </View>
@@ -1070,6 +1127,8 @@ export default function CampaignDetailScreen() {
 }
 
 const s = StyleSheet.create({
+  payBtn: { backgroundColor: palette.primary },
+  payBtnText: { color: palette.onPrimary },
   rulesBlock: { marginHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.md },
   rulesHeading: { color: palette.text, fontSize: 15, fontWeight: '700' },
   container: { flex: 1, backgroundColor: palette.bg },

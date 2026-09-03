@@ -772,6 +772,22 @@ class ApiClient {
   }
 
   /**
+   * A link the brand can open to pay this escrow.
+   *
+   * Signed and short-lived — the page it opens carries no bearer token, so
+   * the signature on the URL is what authorises it. Refused once the escrow
+   * is funded, because a second payment is money that has to be given back.
+   */
+  getCheckoutLink(escrowId: string) {
+    return this.request(`/wallet/escrow/${escrowId}/checkout`) as Promise<{
+      url: string;
+      expiresAt: string;
+      amountMinor: string;
+      currency: string;
+    }>;
+  }
+
+  /**
    * Whether this deal can be funded, and what is missing if not.
    *
    * Reasons rather than a boolean, because a brand needs to know what to fix:
