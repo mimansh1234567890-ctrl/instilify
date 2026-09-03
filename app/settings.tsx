@@ -10,6 +10,8 @@ import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { Toggle } from '@/components/Toggle';
 import { useAuth } from '@/lib/auth';
 import { useStaff } from '@/lib/useStaff';
+import { api } from '@/lib/api';
+import { useServerData } from '@/lib/useServerData';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import { registerForPush } from '@/lib/push';
@@ -68,6 +70,19 @@ export default function SettingsScreen() {
   const { isStaff } = useStaff();
   const router = useRouter();
   const { signOut, pushState } = useAuth();
+
+  /* Counted, not asserted. `loaded` is what stops a failed request reading as
+     "nothing connected" — the same distinction the creator dashboard now makes
+     about money. */
+  const { data: socials, loaded: socialsLoaded } = useServerData(
+    () => api.getSocialAccounts() as Promise<unknown[]>,
+    [] as unknown[],
+  );
+  const connectedLabel = !socialsLoaded
+    ? 'Instagram, YouTube, TikTok'
+    : socials.length === 0
+      ? 'None connected yet'
+      : `${socials.length} connected`;
 
   /**
    * These were two `useState(true)` toggles that persisted nothing and
@@ -248,13 +263,27 @@ export default function SettingsScreen() {
           <SettingRow item={{ icon: 'text-outline', label: 'Font Size', sublabel: 'Default', type: 'link' }} />
         </View>
 
-        {/* Integrations */}
+        {/* Integrations.
+
+            Four rows used to sit here with no onPress and a hardcoded status:
+            "Instagram · Connected", "TikTok · Not connected". Both halves were
+            wrong. They went nowhere, and the words were string literals — the
+            screen told every account its Instagram was connected, including
+            accounts that had never connected anything.
+
+            /connect-socials is the screen that actually does this, reading
+            GET /social-accounts. One row that goes there beats four that
+            describe a state nobody checked. Google Analytics went with them:
+            nothing in the codebase integrates it. */}
         <Text style={s.sectionTitle}>Integrations</Text>
         <View style={s.section}>
-          <SettingRow item={{ icon: 'logo-instagram', label: 'Instagram', sublabel: 'Connected', type: 'link' }} />
-          <SettingRow item={{ icon: 'logo-youtube', label: 'YouTube', sublabel: 'Not connected', type: 'link' }} />
-          <SettingRow item={{ icon: 'logo-tiktok', label: 'TikTok', sublabel: 'Not connected', type: 'link' }} />
-          <SettingRow item={{ icon: 'logo-google', label: 'Google Analytics', type: 'link' }} />
+          <SettingRow item={{
+            icon: 'link-outline',
+            label: 'Connected accounts',
+            sublabel: connectedLabel,
+            type: 'link',
+            onPress: () => router.push('/connect-socials'),
+          }} />
         </View>
 
         {/* About */}

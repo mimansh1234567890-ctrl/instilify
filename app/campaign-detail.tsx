@@ -247,6 +247,28 @@ export default function CampaignDetailScreen() {
         showToast('info', 'Agree a price first', 'Open the negotiation and settle an amount before funding.');
         return;
       }
+
+      /**
+       * Ask what is missing before sending money anywhere.
+       *
+       * `/wallet/escrow/ready` was written for exactly this moment — its own
+       * summary says "asked before showing a Fund button", and it returns
+       * reasons rather than a boolean "because the brand needs to know what
+       * to fix". Nothing had ever called it, so a brand without a phone
+       * number on their account, or one who had not accepted the creator yet,
+       * pressed Fund and got a failure with no idea which of those it was.
+       */
+      const readiness: any = await api.getEscrowReadiness(String(id), app.creatorId);
+      const blockers: string[] = readiness?.reasons ?? [];
+      if (blockers.length > 0) {
+        showToast(
+          'info',
+          blockers.length === 1 ? 'One thing first' : `${blockers.length} things first`,
+          blockers.join(' · '),
+        );
+        return;
+      }
+
       const res: any = await api.fundEscrow(String(id), app.creatorId, minor);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 

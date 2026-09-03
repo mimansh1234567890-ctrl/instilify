@@ -36,27 +36,30 @@ const pick = (r: Row, keys: string[]) => {
   return undefined;
 };
 
+const attemptsOf = (r: Row) => (r.attempts != null ? `${r.attempts} attempts` : null);
+
 const amountOf = (r: Row) => {
   const v = pick(r, ['amount', 'amountMinor', 'creatorAmount']);
   return v == null ? null : money(fromMinor(Number(v)));
 };
 
 const whenOf = (r: Row) => {
-  const v = pick(r, ['createdAt', 'requestedAt', 'fundedAt', 'lastAttemptAt']);
+  const v = pick(r, ['createdAt', 'requestedAt', 'fundedAt', 'lastAttemptAt', 'runAt']);
   return v ? shortDate(String(v)) : null;
 };
 
 export default function AdminQueues() {
   const { canOperate, canReplayWebhooks } = useStaff();
-  const [pending, setPending] = useState<{ kind: 'refund' | 'webhook'; id: string } | null>(null);
+  const [pending, setPending] = useState<{ kind: 'refund' | 'webhook' | 'task'; id: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const refunds = useServerData(() => api.opsStuckRefunds() as Promise<Row[]>, [] as Row[]);
   const payouts = useServerData(() => api.opsStuckPayouts() as Promise<Row[]>, [] as Row[]);
   const webhooks = useServerData(() => api.opsFailedWebhooks() as Promise<Row[]>, [] as Row[]);
   const ageing = useServerData(() => api.opsAgeingEscrows() as Promise<Row[]>, [] as Row[]);
+  const tasks = useServerData(() => api.opsDeadTasks() as Promise<Row[]>, [] as Row[]);
 
-  const all = [refunds, payouts, webhooks, ageing];
+  const all = [refunds, payouts, webhooks, ageing, tasks];
   const reload = () => all.forEach((q) => q.reload());
   const loading = all.some((q) => q.source === 'loading');
   const anyFailed = all.some((q) => !q.loaded && q.source !== 'loading');
@@ -66,6 +69,7 @@ export default function AdminQueues() {
     setBusy(true);
     try {
       if (pending.kind === 'refund') await api.opsRetryRefund(pending.id, reason);
+      else if (pending.kind === 'task') await api.opsRetryTask(pending.id, reason);
       else await api.opsReplayWebhook(pending.id, reason);
       showToast('success', 'Sent', 'The platform will report the outcome as it always does.');
       reload();
@@ -91,7 +95,7 @@ export default function AdminQueues() {
     why: string,
     rows: Row[],
     loaded: boolean,
-    action?: { label: string; allowed: boolean; kind: 'refund' | 'webhook' },
+    action?: { label: string; allowed: boolean; kind: 'refund' | 'webhook' | 'task' },
   ) => (
     <View key={title}>
       <Text style={s.section}>{title}</Text>
@@ -113,12 +117,12 @@ export default function AdminQueues() {
             <View key={id} style={s.row}>
               <View style={s.rowText}>
                 <Text style={s.rowLabel}>
-                  {String(pick(r, ['status', 'event', 'state']) ?? 'Unknown state')}
+                  {String(pick(r, ['status', 'event', 'state', 'kind']) ?? 'Unknown state')}
                   {amount ? ` · ${amount}` : ''}
                 </Text>
                 <Text style={s.rowHint} numberOfLines={2}>
-                  {String(pick(r, ['reason', 'error', 'failureReason', 'campaignTitle']) ?? id)}
-                  {when ? ` · ${when}` : ''}
+                  {String(pick(r, ['reason', 'error', 'lastError', 'failureReason', 'campaignTitle']) ?? id)}
+                  {attemptsOf(r) ? ` · ${attemptsOf(r)}` : ''}{when ? ` · ${when}` : ''}
                 </Text>
               </View>
               {action ? (
@@ -180,21 +184,38 @@ export default function AdminQueues() {
           'Nothing has been funded and left holding.',
           ageing.data, ageing.loaded,
         )}
+        {/* The overview counts these and links here. It did so before this
+            section existed, which made that count a link to nothing. */}
+        {section(
+          'Scheduled tasks dead',
+          'Nothing was retried to exhaustion and given up on.',
+          tasks.data, tasks.loaded,
+          { label: 'Requeue', allowed: canOperate, kind: 'task' },
+        )}
 
         <Text style={s.footnote}>
           Retrying a refund re-sends one the provider never answered. Replaying a webhook asks the
-          platform to process an event again. Both are safe to repeat by construction, and neither
-          moves money by hand — there is no way to do that here, on purpose.
+          platform to process an event again. Requeuing a job runs it from the start. All three are
+          safe to repeat by construction, and none of them moves money by hand — there is no way to
+          do that here, on purpose.
         </Text>
       </ScrollView>
 
       <ReasonPrompt
         visible={pending !== null}
-        title={pending?.kind === 'refund' ? 'Retry this refund?' : 'Replay this webhook?'}
+        title={
+          pending?.kind === 'refund'
+            ? 'Retry this refund?'
+            : pending?.kind === 'task'
+              ? 'Requeue this job?'
+              : 'Replay this webhook?'
+        }
         description={
           pending?.kind === 'refund'
             ? 'The refund is re-sent to the provider. Recorded against your account with the reason you give.'
-            : 'The event is processed again. Recorded against your account with the reason you give.'
+            : pending?.kind === 'task'
+              ? 'The job runs again from the start. Handlers are idempotent by design, so a repeat is safe. Recorded with the reason you give.'
+              : 'The event is processed again. Recorded against your account with the reason you give.'
         }
         placeholder="Why are you doing this?"
         confirmLabel={busy ? 'Sending…' : 'Send'}

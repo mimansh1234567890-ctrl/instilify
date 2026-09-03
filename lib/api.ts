@@ -771,6 +771,20 @@ class ApiClient {
     return this.request(`/wallet/escrow/${escrowId}/status`);
   }
 
+  /**
+   * Whether this deal can be funded, and what is missing if not.
+   *
+   * Reasons rather than a boolean, because a brand needs to know what to fix:
+   * a missing phone number, a creator who has not been accepted, a milestone
+   * total that does not match. The endpoint was written to be asked before a
+   * Fund button is offered and nothing had ever called it, so every one of
+   * those arrived as a failed request instead.
+   */
+  getEscrowReadiness(campaignId: string, creatorUserId: string) {
+    const q = new URLSearchParams({ campaignId, creatorUserId }).toString();
+    return this.request(`/wallet/escrow/ready?${q}`);
+  }
+
   getReleasable(escrowId: string): Promise<{
     escrowId: string;
     /** Paise still held for the creator. */
@@ -1035,6 +1049,15 @@ class ApiClient {
     return this.request(`/ops/payouts/stuck${take ? `?take=${take}` : ''}`);
   }
   opsFailedWebhooks() { return this.request('/ops/webhooks/failed'); }
+  /**
+   * Jobs that gave up. Each one is work that was supposed to happen and did not.
+   *
+   * `opsRetryTask` existed with nothing to retry from: the overview counted
+   * dead tasks and linked to a queue that did not list them.
+   */
+  opsDeadTasks(take?: number) {
+    return this.request(`/ops/tasks/dead${take ? `?take=${take}` : ''}`);
+  }
   opsAgeingEscrows(take?: number) {
     return this.request(`/ops/escrows/ageing${take ? `?take=${take}` : ''}`);
   }

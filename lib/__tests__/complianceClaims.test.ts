@@ -54,3 +54,30 @@ describe('regulatory and provider claims', () => {
     expect(files.filter((f) => rails.test(copy(fs.readFileSync(f, 'utf8'))))).toEqual([]);
   });
 });
+
+describe('the integrations list', () => {
+  /**
+   * Four rows sat in settings with no onPress and a hardcoded status:
+   * "Instagram · Connected", "TikTok · Not connected". Both halves were
+   * wrong. They went nowhere, and the words were string literals — the screen
+   * told every account its Instagram was connected, including accounts that
+   * had never connected anything.
+   */
+  const fs = jest.requireActual<{ readFileSync(p: string, e: string): string }>('fs');
+  const settings = fs.readFileSync('app/settings.tsx', 'utf8');
+
+  it('does not claim a platform is connected without asking the server', () => {
+    expect(settings).not.toMatch(/sublabel:\s*'Connected'/);
+    expect(settings).not.toMatch(/sublabel:\s*'Not connected'/);
+  });
+
+  it('sends the row somewhere that can actually connect one', () => {
+    expect(settings).toContain("router.push('/connect-socials')");
+  });
+
+  it('tells a failed request apart from nothing being connected', () => {
+    // Without this the row says "None connected yet" whenever the request
+    // fails, which is the same fabrication in the other direction.
+    expect(settings).toContain('socialsLoaded');
+  });
+});
