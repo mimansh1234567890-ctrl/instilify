@@ -40,8 +40,19 @@ function serverRoutes(): Route[] {
   const out: Route[] = [];
   for (const file of walk('server/src').filter((f) => /\.controller\.ts$/.test(f))) {
     const src = fs.readFileSync(file, 'utf8');
-    const controller = /@Controller\(\s*'([^']*)'\s*\)/.exec(src)?.[1];
-    if (controller === undefined) continue;
+    /**
+     * A bare `@Controller()` is a prefix of nothing, not a file to skip.
+     *
+     * Ten controllers here declare it that way and put the full path on each
+     * route — content, offers, milestones, reviews, receipts and five more.
+     * The first version of this required a quoted argument and `continue`d
+     * without one, so those ten were never examined at all. The guard reported
+     * a clean sweep of about two thirds of the server, which is the most
+     * expensive kind of green.
+     */
+    const decorator = /@Controller\(\s*(?:'([^']*)')?\s*\)/.exec(src);
+    if (!decorator) continue;
+    const controller = decorator[1] ?? '';
     for (const m of src.matchAll(/@(Get|Post|Patch|Put|Delete)\(\s*(?:'([^']*)')?\s*\)/g)) {
       const sub = (m[2] ?? '').replace(/^\//, '');
       out.push({
@@ -55,28 +66,47 @@ function serverRoutes(): Route[] {
 }
 
 /**
- * Everything the app could send, as one blob.
+ * Everything the app could send, with its template holes flattened.
  *
- * Matched on the literal part of a route rather than the whole shape: the
- * client builds paths with nested template literals — `` `/wallet/transactions${page
- * ? `?page=${page}` : ''}` `` — which no reasonable regex parses. The prefix
- * before the first `:param` is a literal the client must contain somewhere.
+ * The client builds paths with nested template literals — `` `/wallet/transactions${page
+ * ? `?page=${page}` : ''}` `` — which no reasonable regex parses into segments.
+ * Replacing every `${...}` with a single placeholder makes the *shape*
+ * comparable without having to understand the expression inside.
  */
 function clientSource(): string {
   return ['lib', 'app', 'components']
     .flatMap((d) => walk(d))
     .filter((f) => /\.tsx?$/.test(f))
     .map((f) => fs.readFileSync(f, 'utf8'))
-    .join('\n');
+    .join('\n')
+    // Innermost first, repeatedly, so nested holes collapse too.
+    .replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '\u0001');
 }
 
-function literalPrefix(routePath: string): string {
-  const kept: string[] = [];
-  for (const seg of routePath.split('/').filter(Boolean)) {
-    if (seg.startsWith(':')) break;
-    kept.push(seg);
-  }
-  return '/' + kept.join('/');
+/**
+ * A route's whole shape, as a pattern the flattened client source must match.
+ *
+ * The first version of this matched only the literal prefix before the first
+ * `:param`, and that was too weak to be worth having: `/content/:id/licences`
+ * reduced to `/content`, which the client contains for a dozen other reasons —
+ * so a fully built licensing API with no screen in front of it passed the
+ * guard. A guard that passes what it exists to catch is worse than none,
+ * because it is also believed.
+ *
+ * Every segment is required now, in order. A `:param` matches the placeholder
+ * a template hole flattened to, or a literal id the client happens to inline.
+ */
+function routePattern(routePath: string): RegExp {
+  const body = routePath
+    .split('/')
+    .filter(Boolean)
+    .map((seg) =>
+      seg.startsWith(':')
+        ? '(?:\\u0001|[A-Za-z0-9._-]+)'
+        : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    )
+    .join('/');
+  return new RegExp('/' + body + '(?![A-Za-z0-9._-])');
 }
 
 /**
@@ -106,12 +136,51 @@ const SUPERSEDED: Record<string, string> = {
  * "we haven't got to it yet". A route waiting for a screen belongs in the
  * failure list, not here.
  */
+/**
+ * Routes the client reaches, but builds with a variable where the route has a
+ * literal — so no pattern can see them.
+ *
+ * `api.decideCancellation` sends `` `/cancellations/${id}/${decision}` ``. The
+ * word "accept" never appears in the client, and demanding it would only push
+ * someone to write three near-identical methods to satisfy a test.
+ */
+const REACHED_DYNAMICALLY: Record<string, string> = {
+  '/cancellations/:id/accept': 'api.decideCancellation builds the last segment from `decision`',
+  '/cancellations/:id/reject': 'api.decideCancellation builds the last segment from `decision`',
+  '/cancellations/:id/withdraw': 'api.decideCancellation builds the last segment from `decision`',
+};
+
+/**
+ * Server capability with no surface in the app — recorded, not excused.
+ *
+ * Every entry is a thing the product can do and cannot be asked to do. They
+ * are listed so the guard fails on the *next* one rather than drowning in
+ * these, and the count is asserted so the list cannot quietly grow. Removing
+ * an entry because it was built is the expected direction of travel; the test
+ * fails if one is listed and turns out to be reachable, so a fixed gap cannot
+ * sit here pretending to be open.
+ */
+const NO_SURFACE_YET: Record<string, string> = {
+  '/campaigns/:campaignId/content': 'the content a campaign produced',
+  '/content/:id/publications': 'recording that a post went live, which starts every licence clock',
+  '/content/:id/licences': 'agreeing usage rights — ORGANIC, BOOST, WHITELIST, BUYOUT — with a territory and a term',
+  '/licences/:id/renew': 'extending a term as a new licence, leaving the old one intact',
+  '/content/:id/outcomes': 'the views and engagement a post actually got',
+  '/content/:id/featured': 'pinning a piece of content on a profile',
+  '/agreements/:campaignId': 'the agreed terms of a deal, as a document',
+  '/receipts/:escrowId': 'a receipt for money that moved',
+  '/gamification/score/:userId': "another creator's reputation score; the app only asks for its own",
+};
+
 const NOT_FOR_THE_APP: Record<string, string> = {
   '/health/live': 'the orchestrator, to decide whether to restart the container',
   '/health/ready': 'the load balancer, to decide whether to send traffic',
   '/metrics': 'the metrics scraper, with its own token',
   '/webhooks/cashfree': 'the payment provider, calling us',
   '/social-accounts/callback/:platform': 'the OAuth provider redirecting a browser, not a fetch',
+  '/proof/:id': 'opened as a public page without a login, not fetched by the app',
+  '/t/:code/convert': "the brand's own checkout reporting a conversion",
+  '/files/:key': 'referenced as a URL in an image or download, not through the API client',
 };
 
 describe('what the server can do that the app cannot', () => {
@@ -126,8 +195,14 @@ describe('what the server can do that the app cannot', () => {
 
   it('has no route that is unreachable and unexplained', () => {
     const unreachable = routes
-      .filter((r) => !client.includes(literalPrefix(r.path)))
-      .filter((r) => !(r.path in NOT_FOR_THE_APP) && !(r.path in SUPERSEDED))
+      .filter((r) => !routePattern(r.path).test(client))
+      .filter(
+        (r) =>
+          !(r.path in NOT_FOR_THE_APP) &&
+          !(r.path in SUPERSEDED) &&
+          !(r.path in REACHED_DYNAMICALLY) &&
+          !(r.path in NO_SURFACE_YET),
+      )
       .map((r) => `${r.verb} ${r.path}  (${r.file})`);
 
     expect(unreachable).toEqual([]);
@@ -136,7 +211,7 @@ describe('what the server can do that the app cannot', () => {
   it('lists nothing under NOT_FOR_THE_APP that the app turns out to call', () => {
     // The allowlist decays the other way too: a route that gains a caller
     // should stop being described as one nothing calls.
-    const stale = Object.keys(NOT_FOR_THE_APP).filter((p) => client.includes(literalPrefix(p)));
+    const stale = Object.keys(NOT_FOR_THE_APP).filter((p) => routePattern(p).test(client));
     expect(stale).toEqual([]);
   });
 
@@ -144,9 +219,26 @@ describe('what the server can do that the app cannot', () => {
     // A route that is renamed or deleted leaves its excuse behind, and the
     // excuse then silently covers nothing.
     const known = new Set(routes.map((r) => r.path));
-    const ghosts = [...Object.keys(NOT_FOR_THE_APP), ...Object.keys(SUPERSEDED)]
-      .filter((p) => !known.has(p));
+    const ghosts = [
+      ...Object.keys(NOT_FOR_THE_APP),
+      ...Object.keys(SUPERSEDED),
+      ...Object.keys(REACHED_DYNAMICALLY),
+      ...Object.keys(NO_SURFACE_YET),
+    ].filter((p) => !known.has(p));
     expect(ghosts).toEqual([]);
+  });
+
+  it('has not grown the list of capability with no surface', () => {
+    // Nine, at the time of writing, and the number is asserted rather than
+    // described so a tenth has to be a decision somebody makes on purpose.
+    expect(Object.keys(NO_SURFACE_YET)).toHaveLength(9);
+  });
+
+  it('lists nothing under NO_SURFACE_YET that has since been built', () => {
+    // The direction of travel is entries leaving. One that is reachable and
+    // still listed makes the whole list untrustworthy.
+    const built = Object.keys(NO_SURFACE_YET).filter((p) => routePattern(p).test(client));
+    expect(built).toEqual([]);
   });
 
   it('still has the endpoints that supersede the ones listed as superseded', () => {
