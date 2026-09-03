@@ -455,6 +455,31 @@ export class AffiliateService {
     };
   }
 
+  /**
+   * Each accrual with the date it becomes payable.
+   *
+   * `earningsFor` returns totals by status, which answers "how much" and not
+   * "when" — and when is the question a creator planning their month is
+   * actually asking. Terminal states are left out: a reversed commission is
+   * not incoming, and a released one has already arrived.
+   */
+  async upcomingFor(creatorId: string) {
+    return this.prisma.commissionAccrual.findMany({
+      where: {
+        creatorId,
+        status: { in: [CommissionStatus.PENDING, CommissionStatus.CONFIRMED] },
+      },
+      orderBy: { payableAt: 'asc' },
+      select: {
+        id: true,
+        status: true,
+        commissionMinor: true,
+        payableAt: true,
+        campaign: { select: { id: true, title: true } },
+      },
+    });
+  }
+
   /** The codes a creator holds, with what each has actually driven. */
   async codesFor(creatorId: string) {
     return this.prisma.promoCode.findMany({

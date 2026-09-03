@@ -1055,6 +1055,13 @@ class ApiClient {
   }
   getMyAffiliateEarnings() { return this.request('/affiliate/me/earnings'); }
   getMyPromoCodes() { return this.request('/affiliate/me/codes'); }
+  /**
+   * Each commission still to arrive, with the date it clears.
+   *
+   * `getMyAffiliateEarnings` answers how much. This answers when, which is
+   * the question a creator planning their month is actually asking.
+   */
+  getMyUpcomingCommissions() { return this.request('/affiliate/me/upcoming'); }
 
   // ── Product seeding ──
 

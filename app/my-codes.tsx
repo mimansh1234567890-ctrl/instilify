@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -52,6 +53,7 @@ const STATUS: Record<string, { label: string; colour: string }> = {
 };
 
 export default function MyCodesScreen() {
+  const router = useRouter();
   const earnings = useServerData(
     () => api.getMyAffiliateEarnings() as Promise<Earnings>,
     null as Earnings | null,
@@ -101,6 +103,15 @@ export default function MyCodesScreen() {
               <Text style={s.heroNote}>
                 Past the brand&apos;s refund window. It is released with the campaign&apos;s escrow.
               </Text>
+              {/* The question this screen does not answer: when. */}
+              <PressableScale
+                style={s.whenLink}
+                accessibilityRole="button"
+                accessibilityLabel="See everything coming in, and when"
+                onPress={() => router.push('/incoming')}>
+                <Text style={s.whenText}>See when everything lands</Text>
+                <Ionicons name="chevron-forward" size={14} color={palette.primary} />
+              </PressableScale>
             </View>
 
             <View style={s.states}>
@@ -218,6 +229,8 @@ export default function MyCodesScreen() {
 }
 
 const s = StyleSheet.create({
+  whenLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  whenText: { color: palette.primary, fontSize: 13.5, fontWeight: '700' },
   container: { flex: 1, backgroundColor: palette.bg },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl * 2, gap: spacing.sm },
   hero: { padding: spacing.xl, borderRadius: radius.lg, backgroundColor: palette.surface },
