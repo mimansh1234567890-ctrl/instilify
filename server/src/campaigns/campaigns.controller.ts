@@ -180,6 +180,19 @@ export class CampaignsController {
     return this.campaignsService.update(id, req.user.id, body);
   }
 
+  /**
+   * Run the same brief again.
+   *
+   * Always creates a DRAFT, and deliberately does not carry the dates: a
+   * duplicate that went live on creation would be published without anybody
+   * re-reading it, with an application deadline already in the past.
+   */
+  @Roles(UserRole.BRAND)
+  @Post(':id/duplicate')
+  async duplicate(@Param('id') id: string, @Req() req: any) {
+    return this.campaignsService.duplicate(id, req.user.id);
+  }
+
   // Only creators apply to campaigns.
   @Roles(UserRole.CREATOR)
   @Post(':id/apply')

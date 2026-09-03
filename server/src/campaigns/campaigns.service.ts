@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { copyTitle, duplicateData } from './duplicate';
 import { AuditService } from '../audit/audit.service';
 import { clampTake } from '../common/pagination';
 import { DealNotifier } from '../notifications/deal-notifier.service';
@@ -821,6 +822,45 @@ export class CampaignsService {
         amount,
         dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       },
+    });
+  }
+
+  /**
+   * Run the same brief again.
+   *
+   * A brand running a campaign monthly retyped the whole brief every month —
+   * deliverables, dos and donts, requirements, platforms — all of it sitting on
+   * the campaign that just finished.
+   *
+   * What carries over and what does not is decided in `duplicate.ts` rather
+   * than here, because the interesting part is the list: spreading the row
+   * would copy `budgetSpent` and `acceptedCount`, and a brand-new campaign
+   * showing money already spent against creators who have never heard of it is
+   * worse than no duplicate button at all.
+   */
+  async duplicate(id: string, brandId: string) {
+    const source = await this.prisma.campaign.findUnique({ where: { id } });
+    // The same refusal for someone else's campaign as for one that does not
+    // exist: a brand should not learn which ids are real by probing.
+    if (!source || source.brandId !== brandId) throw new NotFoundException('Campaign not found');
+
+    const [owner, siblings] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: brandId }, select: { orgId: true } }),
+      // Only this brand's titles, and only the ones that could collide.
+      this.prisma.campaign.findMany({
+        where: { brandId, title: { startsWith: source.title.replace(/\s*\(copy(?: \d+)?\)\s*$/i, '').trim() } },
+        select: { title: true },
+      }),
+    ]);
+
+    return this.prisma.campaign.create({
+      data: duplicateData(source as unknown as Record<string, unknown>, {
+        brandId,
+        // Read from the person duplicating, not copied: they may have joined
+        // or left an organisation since the original was created.
+        orgId: owner?.orgId ?? null,
+        title: copyTitle(source.title, siblings.map((c) => c.title)),
+      }),
     });
   }
 }

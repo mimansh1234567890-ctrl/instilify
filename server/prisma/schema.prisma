@@ -588,6 +588,8 @@ model User {
 
   savedCampaigns SavedCampaign[]
 
+  notificationPreference NotificationPreference?
+
   // Safety
   reportsMade     AbuseReport[] @relation("abuseReporter")
   reportsAbout    AbuseReport[] @relation("abuseSubject")
@@ -2930,6 +2932,44 @@ model SavedCampaign {
   @@unique([userId, campaignId])
   @@index([userId, createdAt(sort: Desc)])
   @@index([campaignId])
+}
+
+/// What a person is willing to be interrupted about.
+///
+/// ── Push only, and deliberately so ────────────────────────────────────
+///
+/// The in-app notification is always written. It is the record — where
+/// somebody goes to find out what happened to a deal they had money in — and
+/// a preference that could erase the record would mean a person unable to
+/// discover their own history. What a preference governs is the *interruption*:
+/// the push that lights up a phone.
+///
+/// ── The two categories with no column ─────────────────────────────────
+///
+/// PAYMENT and ESCROW are absent on purpose, and the absence is the
+/// enforcement rather than a check somewhere that could be forgotten. This
+/// platform holds people's money; the notification that money moved is the one
+/// that lets somebody notice a release they did not expect, and it is exactly
+/// the one a scammer would want silenced. Every other category is theirs to
+/// turn off.
+///
+/// Absent means default, and the default is on, so a row is only written once
+/// somebody changes something.
+model NotificationPreference {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  pushCampaign    Boolean @default(true)
+  pushApplication Boolean @default(true)
+  pushMessage     Boolean @default(true)
+  pushContract    Boolean @default(true)
+  pushReview      Boolean @default(true)
+  pushMilestone   Boolean @default(true)
+  pushSystem      Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ═══════════════════════════════════════════

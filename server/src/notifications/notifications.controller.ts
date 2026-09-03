@@ -1,8 +1,27 @@
-import { Controller, Get, Put, Param, Query, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Body, Controller, Get, Put, Param, Query, UseGuards, Req } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { IsBoolean, IsOptional } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 import { NotificationType } from '@prisma/client';
+
+/**
+ * Every field optional: a client sends only what it is changing.
+ *
+ * No `pushPayment` or `pushEscrow`. They are not in the table, so a request
+ * carrying them is refused by `forbidNonWhitelisted` rather than accepted and
+ * quietly ignored — a setting that appears to save and does nothing is worse
+ * than one that is not offered.
+ */
+class UpdatePushPreferencesDto {
+  @IsOptional() @IsBoolean() pushCampaign?: boolean;
+  @IsOptional() @IsBoolean() pushApplication?: boolean;
+  @IsOptional() @IsBoolean() pushMessage?: boolean;
+  @IsOptional() @IsBoolean() pushContract?: boolean;
+  @IsOptional() @IsBoolean() pushReview?: boolean;
+  @IsOptional() @IsBoolean() pushMilestone?: boolean;
+  @IsOptional() @IsBoolean() pushSystem?: boolean;
+}
 
 @ApiTags('notifications')
 @ApiBearerAuth()
@@ -30,5 +49,29 @@ export class NotificationsController {
   @Put('read-all')
   async markAllRead(@Req() req: any) {
     return this.notificationsService.markAllRead(req.user.id);
+  }
+
+  /**
+   * What a person is willing to be interrupted about.
+   *
+   * Push only. The in-app record is always written, because it is where
+   * somebody goes to find out what happened to a deal they had money in.
+   * Payment and escrow are not in the response at all — see
+   * `push-preferences.ts`.
+   */
+  @Get('preferences')
+  @ApiOperation({ summary: 'Which categories may send you a push' })
+  preferences(@Req() req: any) {
+    return this.notificationsService.preferences(req.user.id);
+  }
+
+  @Put('preferences')
+  @ApiOperation({
+    summary: 'Turn a category of push on or off',
+    description:
+      'Send only the keys you are changing. Payment and escrow cannot be turned off.',
+  })
+  updatePreferences(@Req() req: any, @Body() body: UpdatePushPreferencesDto) {
+    return this.notificationsService.updatePreferences(req.user.id, body);
   }
 }

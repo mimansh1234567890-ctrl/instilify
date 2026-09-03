@@ -38,6 +38,7 @@ export default function CampaignDetailScreen() {
   const [releasingId, setReleasingId] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [fundingId, setFundingId] = useState<string | null>(null);
+  const [duplicating, setDuplicating] = useState(false);
 
   const [remote, setRemote] = useState<any>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -78,6 +79,29 @@ export default function CampaignDetailScreen() {
    * Cashfree's webhook says so, which is why `checkPayment` still exists and
    * why this asks the server rather than assuming.
    */
+  /**
+   * Run the same brief again.
+   *
+   * Lands on the new campaign's edit screen rather than its detail page,
+   * because a duplicate is never finished: the dates are deliberately not
+   * carried over — an application deadline copied from last month has already
+   * passed — so the first thing a brand has to do is set them.
+   */
+  const duplicateThis = async () => {
+    if (duplicating) return;
+    setDuplicating(true);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const copy = await api.duplicateCampaign(String(id));
+      showToast('success', 'Duplicated', `"${copy.title}" is a draft. Set its dates to publish it.`);
+      router.push({ pathname: '/campaign-edit', params: { id: copy.id } });
+    } catch (err) {
+      showToast('error', 'Could not duplicate', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
   const openCheckout = async () => {
     if (!pendingEscrow) return;
     setOpeningCheckout(true);
@@ -473,6 +497,14 @@ export default function CampaignDetailScreen() {
             style={s.moreBtn}
             accessibilityLabel="Edit campaign">
             <Ionicons name="create-outline" size={20} color={palette.text} />
+          </PressableScale>
+        )}
+        {canRunCampaigns && (
+          <PressableScale
+            onPress={duplicateThis}
+            style={s.moreBtn}
+            accessibilityLabel="Duplicate this campaign as a new draft">
+            <Ionicons name="copy-outline" size={20} color={palette.text} />
           </PressableScale>
         )}
         {/* Only on an affiliate campaign: a commission screen on a fixed-fee

@@ -4,6 +4,8 @@ import { PrismaService } from '../common/prisma.service';
 import { NotificationType } from '@prisma/client';
 import Expo, { ExpoPushMessage } from 'expo-server-sdk';
 
+import { pushAllowed } from './push-preferences';
+
 @Injectable()
 export class NotificationsService {
   private readonly log = new Logger(NotificationsService.name);
@@ -16,14 +18,32 @@ export class NotificationsService {
     this.expo = new Expo({ accessToken: config.get('EXPO_ACCESS_TOKEN') });
   }
 
-  /** Create an in-app notification and optionally send push. */
+  /**
+   * Create an in-app notification and, if they want it, push.
+   *
+   * The record is written either way. A preference governs the interruption,
+   * never the history — see `push-preferences.ts` for why, and for the two
+   * categories that cannot be turned off.
+   */
   async create(userId: string, type: NotificationType, title: string, body: string, data?: any) {
     const notification = await this.prisma.notification.create({
       data: { userId, type, title, body, data },
     });
 
     // Send push notification
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { pushToken: true } });
+    const [user, preferences] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { pushToken: true } }),
+      this.prisma.notificationPreference.findUnique({
+        where: { userId },
+        select: {
+          pushCampaign: true, pushApplication: true, pushMessage: true,
+          pushContract: true, pushReview: true, pushMilestone: true, pushSystem: true,
+        },
+      }),
+    ]);
+
+    if (!pushAllowed(type, preferences)) return notification;
+
     if (user?.pushToken && Expo.isExpoPushToken(user.pushToken)) {
       const message: ExpoPushMessage = {
         to: user.pushToken,
@@ -41,6 +61,60 @@ export class NotificationsService {
     }
 
     return notification;
+  }
+
+  /**
+   * On for everything, which is what an account with no row has.
+   *
+   * PAYMENT and ESCROW are absent here as they are absent from the table: the
+   * screen has nothing to draw a switch from, so it cannot draw one that does
+   * nothing.
+   */
+  static readonly PUSH_DEFAULTS = {
+    pushCampaign: true,
+    pushApplication: true,
+    pushMessage: true,
+    pushContract: true,
+    pushReview: true,
+    pushMilestone: true,
+    pushSystem: true,
+  };
+
+  /** What this user has chosen, falling back to the defaults. */
+  async preferences(userId: string) {
+    const row = await this.prisma.notificationPreference.findUnique({ where: { userId } });
+    return Object.fromEntries(
+      Object.entries(NotificationsService.PUSH_DEFAULTS).map(([key, fallback]) => [
+        key,
+        (row as Record<string, unknown> | null)?.[key] ?? fallback,
+      ]),
+    ) as typeof NotificationsService.PUSH_DEFAULTS;
+  }
+
+  /**
+   * Saves a partial change.
+   *
+   * Upserts because the row is created lazily — an account only gets one when
+   * it first turns something off, so the common case never writes. Only the
+   * keys actually sent are applied, so a client that knows about six of these
+   * cannot reset the seventh by omission.
+   */
+  async updatePreferences(
+    userId: string,
+    patch: Partial<typeof NotificationsService.PUSH_DEFAULTS>,
+  ) {
+    const allowed = new Set(Object.keys(NotificationsService.PUSH_DEFAULTS));
+    const changes = Object.fromEntries(
+      Object.entries(patch).filter(([k, v]) => allowed.has(k) && typeof v === 'boolean'),
+    );
+
+    await this.prisma.notificationPreference.upsert({
+      where: { userId },
+      create: { userId, ...changes },
+      update: changes,
+    });
+
+    return this.preferences(userId);
   }
 
   async findAll(userId: string, filters?: { type?: NotificationType; page?: number; limit?: number }) {

@@ -65,6 +65,25 @@ export type AuthSession = {
  * deciding how the app formats currency.
  */
 /**
+ * Which categories of push a person will accept.
+ *
+ * There is no `pushPayment` or `pushEscrow`, and that is the design rather
+ * than an oversight: this platform holds people's money, and the notification
+ * that money moved is the one that lets somebody notice a release they did not
+ * agree to. The server has no column for them either, so a request carrying
+ * one is refused rather than quietly ignored.
+ */
+export type PushPreferences = {
+  pushCampaign: boolean;
+  pushApplication: boolean;
+  pushMessage: boolean;
+  pushContract: boolean;
+  pushReview: boolean;
+  pushMilestone: boolean;
+  pushSystem: boolean;
+};
+
+/**
  * Why somebody is being reported.
  *
  * A closed list because staff sort a queue by it, and because the reason
@@ -772,6 +791,16 @@ class ApiClient {
   createCampaign(data: any) { return this.request('/campaigns', { method: 'POST', body: data }); }
   generateAICampaign(prompt: string) { return this.request('/campaigns/ai/generate', { method: 'POST', body: { prompt } }); }
   updateCampaign(id: string, data: any) { return this.request(`/campaigns/${id}`, { method: 'PUT', body: data }); }
+
+  /**
+   * Run the same brief again.
+   *
+   * Comes back as a DRAFT with no dates: the brief carries over, the old
+   * campaign's spend, applicant counts and deadlines do not.
+   */
+  duplicateCampaign(id: string): Promise<{ id: string; title: string; status: string }> {
+    return this.request(`/campaigns/${id}/duplicate`, { method: 'POST' });
+  }
   applyCampaign(id: string, pitch: string, rate?: number) {
     return this.request(`/campaigns/${id}/apply`, { method: 'POST', body: { pitch, proposedRate: rate } });
   }
@@ -1515,6 +1544,22 @@ class ApiClient {
   getUnreadCount() { return this.request('/notifications/unread-count'); }
   markNotificationRead(id: string) { return this.request(`/notifications/${id}/read`, { method: 'PUT' }); }
   markAllNotificationsRead() { return this.request('/notifications/read-all', { method: 'PUT' }); }
+
+  /**
+   * Which categories may send a push.
+   *
+   * Push only — the in-app record is always written. Payment and escrow are
+   * absent from the response because they cannot be turned off, so the screen
+   * has nothing to draw a switch from.
+   */
+  getPushPreferences(): Promise<PushPreferences> {
+    return this.request('/notifications/preferences');
+  }
+
+  /** Send only the keys being changed. */
+  updatePushPreferences(patch: Partial<PushPreferences>): Promise<PushPreferences> {
+    return this.request('/notifications/preferences', { method: 'PUT', body: patch });
+  }
 
   // ── Discover ──
 

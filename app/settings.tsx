@@ -229,6 +229,15 @@ export default function SettingsScreen() {
               },
             }}
           />
+          <SettingRow
+            item={{
+              icon: 'options-outline',
+              label: 'What we notify you about',
+              sublabel: 'Choose which pushes reach your phone',
+              type: 'link',
+              onPress: () => router.push('/notification-settings'),
+            }}
+          />
           {/* Stated, not offered: deal emails do go out, and there is no
               preference to turn them off yet, so a switch would be a lie. */}
           <SettingRow

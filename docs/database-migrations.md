@@ -7,7 +7,21 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 39 migrations. Four contain destructive statements, classified below.
+There are 41 migrations. Four contain destructive statements, classified below.
+
+`20260904090000_tax_withholdings` adds two enum values, one enum, four columns
+on `Escrow` and two tables, and alters nothing that exists. Every new column is
+`NOT NULL DEFAULT 0`, so an escrow funded before it keeps
+`creatorAmount + platformFee = amount` and stays consistent with the widened
+invariant rather than being reinterpreted under rules it was never priced by.
+The two `ALTER TYPE ... ADD VALUE` statements are safe inside the migration
+transaction because nothing in the same migration writes either label.
+
+`20260903202023_notification_preferences` adds one table and one foreign key.
+It has no column for payment or escrow pushes, and that absence is the
+enforcement rather than a check somewhere that could be forgotten: this
+platform holds people's money, and the push saying money moved is what lets
+somebody notice a release they did not agree to.
 
 `20260903200117_safety_reports_and_blocks` adds two enums, two tables
 (`AbuseReport`, `UserBlock`) and five foreign keys, and alters nothing that
