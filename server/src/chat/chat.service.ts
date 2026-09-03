@@ -2,11 +2,41 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { PrismaService } from '../common/prisma.service';
 import { MessageType } from '@prisma/client';
 
+import { SafetyService } from '../safety/safety.service';
+
 @Injectable()
 export class ChatService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private safety: SafetyService,
+  ) {}
+
+  /**
+   * A block, enforced where it has to be.
+   *
+   * Checked on opening a conversation *and* on every message, which is not
+   * belt and braces: the thread between two people usually predates the
+   * block, and `getOrCreateConversation` returns an existing one without
+   * asking anything. Guarding only the opening would mean a block that worked
+   * on strangers and did nothing about the person actually being blocked.
+   */
+  private async assertNotBlocked(a: string, b: string) {
+    if (await this.safety.blockExistsBetween(a, b)) {
+      /**
+       * The same sentence whichever way the block runs.
+       *
+       * Saying "you have blocked them" to one and "they have blocked you" to
+       * the other tells the blocked person exactly what happened, which is a
+       * notification the blocker did not choose to send. Uniform wording is
+       * the same reasoning the login throttle uses.
+       */
+      throw new ForbiddenException('Messages between you and this account are turned off.');
+    }
+  }
 
   async getOrCreateConversation(userIdA: string, userIdB: string) {
+    await this.assertNotBlocked(userIdA, userIdB);
+
     // Find existing conversation between these two users
     const existing = await this.prisma.conversation.findFirst({
       where: {
@@ -148,6 +178,18 @@ export class ChatService {
 
   async sendMessage(conversationId: string, senderId: string, text: string, mediaUrl?: string) {
     await this.assertMember(conversationId, senderId);
+
+    // Every other member of the thread. A block by any of them stops the
+    // message — in a two-person conversation that is the person opposite, and
+    // in a group it is whoever refused contact.
+    const others = await this.prisma.conversationMember.findMany({
+      where: { conversationId, userId: { not: senderId } },
+      select: { userId: true },
+    });
+    for (const other of others) {
+      await this.assertNotBlocked(senderId, other.userId);
+    }
+
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({
         data: {

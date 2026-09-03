@@ -65,6 +65,63 @@ export type AuthSession = {
  * deciding how the app formats currency.
  */
 /**
+ * Why somebody is being reported.
+ *
+ * A closed list because staff sort a queue by it, and because the reason
+ * decides what happens next: money taken off-platform is a policy matter,
+ * harassment is an urgent one.
+ */
+export type ReportReason =
+  | 'HARASSMENT'
+  | 'SPAM'
+  | 'SCAM'
+  | 'IMPERSONATION'
+  | 'OFF_PLATFORM_PAYMENT'
+  | 'INAPPROPRIATE_CONTENT'
+  | 'OTHER';
+
+export type ReportStatus = 'OPEN' | 'REVIEWING' | 'UPHELD' | 'DISMISSED';
+
+type BriefAccount = {
+  id: string;
+  name: string;
+  handle: string | null;
+  avatarUrl: string | null;
+};
+
+export type MyReport = {
+  id: string;
+  reason: ReportReason;
+  status: ReportStatus;
+  createdAt: string;
+  subject: BriefAccount;
+  /** Never the staff resolution — that is a note about a third party's account. */
+};
+
+export type BlockedAccount = {
+  id: string;
+  reason: string;
+  createdAt: string;
+  blocked: BriefAccount;
+};
+
+/** Staff only. `urgency` is derived per request, never stored. */
+export type ReportQueueEntry = {
+  id: string;
+  reason: ReportReason;
+  detail: string;
+  status: ReportStatus;
+  createdAt: string;
+  conversationId: string | null;
+  campaignId: string | null;
+  urgency: 'urgent' | 'elevated' | 'normal';
+  /** How many reports about this person staff have already upheld. */
+  priorUpheld: number;
+  reporter: { id: string; name: string; handle: string | null };
+  subject: { id: string; name: string; handle: string | null; suspendedAt: string | null };
+};
+
+/**
  * What a creator has been like to work with.
  *
  * Every figure is nullable and carries its own reason when it is null — a new
@@ -1266,6 +1323,48 @@ class ApiClient {
    */
   opsAnnounce(body: { title: string; body: string; role?: string }) {
     return this.request('/ops/announcements', { method: 'POST', body });
+  }
+
+  // ── Safety ──────────────────────────────────────────────────────────
+
+  /**
+   * Report an account to staff.
+   *
+   * Neither side needs a prior relationship: the person who most needs to
+   * report somebody is often the one who has not agreed to work with them.
+   */
+  reportUser(userId: string, body: {
+    reason: ReportReason;
+    detail: string;
+    conversationId?: string;
+    campaignId?: string;
+  }): Promise<{ id: string; status: string; acknowledgement: string }> {
+    return this.request(`/safety/report/${userId}`, { method: 'POST', body });
+  }
+
+  myReports(): Promise<MyReport[]> { return this.request('/safety/reports/mine'); }
+
+  /** Refused while an escrow between you still holds money. */
+  blockUser(userId: string, reason?: string) {
+    return this.request(`/safety/block/${userId}`, { method: 'POST', body: { reason } });
+  }
+
+  unblockUser(userId: string) {
+    return this.request(`/safety/block/${userId}`, { method: 'DELETE' });
+  }
+
+  myBlocks(): Promise<BlockedAccount[]> { return this.request('/safety/blocks'); }
+
+  /** Staff: the report queue, most urgent first. */
+  opsReports(status?: string, take?: number): Promise<ReportQueueEntry[]> {
+    const q = new URLSearchParams();
+    if (status) q.set('status', status);
+    if (take) q.set('take', String(take));
+    return this.request(`/ops/reports${q.toString() ? `?${q}` : ''}`);
+  }
+
+  opsDecideReport(id: string, status: 'UPHELD' | 'DISMISSED' | 'REVIEWING', resolution: string) {
+    return this.request(`/ops/reports/${id}/decide`, { method: 'POST', body: { status, resolution } });
   }
 
   /** What can be paused, and what currently is. */

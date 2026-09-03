@@ -18,14 +18,19 @@ const OWNER = 'user-owner';
 const OUTSIDER = 'user-outsider';
 
 describe('chat is closed to non-members', () => {
-  function makeChat(member: unknown) {
+  function makeChat(member: unknown, blocked = false) {
     const prisma = {
-      conversationMember: { findFirst: jest.fn().mockResolvedValue(member) },
+      conversationMember: {
+        findFirst: jest.fn().mockResolvedValue(member),
+        // Everyone else in the thread, whom sendMessage checks for a block.
+        findMany: jest.fn().mockResolvedValue([{ userId: OUTSIDER }]),
+      },
       message: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
       conversation: { update: jest.fn() },
       $transaction: jest.fn().mockResolvedValue([{ id: 'm-1' }]),
     };
-    return { service: new ChatService(prisma as never), prisma };
+    const safety = { blockExistsBetween: jest.fn().mockResolvedValue(blocked) };
+    return { service: new ChatService(prisma as never, safety as never), prisma, safety };
   }
 
   it('refuses to page through a conversation the caller is not in', async () => {
@@ -44,6 +49,35 @@ describe('chat is closed to non-members', () => {
     const { service } = makeChat({ id: 'cm-1' });
     await expect(service.getMessages('convo-1', OWNER)).resolves.toEqual([]);
     await expect(service.sendMessage('convo-1', OWNER, 'hello')).resolves.toBeTruthy();
+  });
+
+  /**
+   * Membership is not the last word: a block stops a message inside a thread
+   * both people already belong to.
+   *
+   * This is the case that matters. Conversations almost always predate the
+   * block, and `getOrCreateConversation` hands an existing one back without
+   * asking anything — so a block enforced only at the opening would work on
+   * strangers and do nothing about the person actually being blocked.
+   */
+  it('refuses a message into a thread where somebody has blocked somebody', async () => {
+    const { service, prisma } = makeChat({ id: 'cm-1' }, true);
+    await expect(service.sendMessage('convo-1', OWNER, 'hello')).rejects.toThrow(
+      /turned off/i,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('says the same thing whichever way the block runs', async () => {
+    // The blocked person must not learn that they were blocked — that is a
+    // notification the blocker did not choose to send.
+    const { service } = makeChat({ id: 'cm-1' }, true);
+    await expect(service.sendMessage('convo-1', OWNER, 'hi')).rejects.toThrow(
+      'Messages between you and this account are turned off.',
+    );
+    await expect(service.sendMessage('convo-1', OUTSIDER, 'hi')).rejects.toThrow(
+      'Messages between you and this account are turned off.',
+    );
   });
 });
 

@@ -48,11 +48,33 @@ describe('client routes exist on the server', () => {
   const routes: { verb: string; segments: string[] }[] = [];
   for (const file of walk(serverSrc)) {
     const src = fs.readFileSync(file, 'utf8');
-    const base = /@Controller\(\s*'([^']*)'\s*\)/.exec(src)?.[1] ?? '';
+    /**
+     * Every `@Controller` in the file, with where it sits.
+     *
+     * This took the first one only, and three files declare two classes —
+     * receipts, checkout and safety. Every route in the second class was
+     * given the first class's prefix, so `POST /ops/reports/:id/decide` was
+     * recorded as `POST /safety/:id/decide` and the real route was never in
+     * the set at all. The client call that matched it then looked like a call
+     * to a route that does not exist.
+     *
+     * Also matches a bare `@Controller()`, which is a prefix of nothing rather
+     * than a file to skip: ten controllers here put the whole path on each
+     * route.
+     */
+    const controllers = [...src.matchAll(/@Controller\(\s*(?:'([^']*)')?\s*\)/g)].map((c) => ({
+      at: c.index ?? 0,
+      prefix: c[1] ?? '',
+    }));
+    if (controllers.length === 0) continue;
+
     const decorator = /@(Get|Post|Put|Patch|Delete)\(\s*(?:'([^']*)')?\s*\)/g;
     let m: RegExpExecArray | null;
     while ((m = decorator.exec(src)) !== null) {
-      const full = [base, m[2] ?? ''].filter(Boolean).join('/');
+      // The class a route belongs to is the last one declared above it.
+      const owner = controllers.filter((c) => c.at < m!.index).pop();
+      if (!owner) continue;
+      const full = [owner.prefix, m[2] ?? ''].filter(Boolean).join('/');
       routes.push({ verb: m[1].toUpperCase(), segments: full.split('/').filter(Boolean) });
     }
   }

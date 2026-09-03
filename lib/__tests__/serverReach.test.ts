@@ -50,14 +50,32 @@ function serverRoutes(): Route[] {
      * a clean sweep of about two thirds of the server, which is the most
      * expensive kind of green.
      */
-    const decorator = /@Controller\(\s*(?:'([^']*)')?\s*\)/.exec(src);
-    if (!decorator) continue;
-    const controller = decorator[1] ?? '';
+    /**
+     * Every `@Controller` in the file, with where it sits.
+     *
+     * The first version took only the first one, and three files here declare
+     * two classes: receipts, checkout, and safety. Every route in the second
+     * class was given the first class's prefix — so `POST /ops/reports/:id/decide`
+     * was recorded as `POST /safety/:id/decide`, a path that does not exist,
+     * while the real one was never checked at all. A guard that invents routes
+     * is worse than one that misses them, because the invented ones get
+     * excused in the lists below and the excuse then covers nothing.
+     */
+    const controllers = [...src.matchAll(/@Controller\(\s*(?:'([^']*)')?\s*\)/g)].map((m) => ({
+      at: m.index ?? 0,
+      prefix: m[1] ?? '',
+    }));
+    if (controllers.length === 0) continue;
+
     for (const m of src.matchAll(/@(Get|Post|Patch|Put|Delete)\(\s*(?:'([^']*)')?\s*\)/g)) {
+      const at = m.index ?? 0;
+      // The class a route belongs to is the last one declared above it.
+      const owner = controllers.filter((c) => c.at < at).pop();
+      if (!owner) continue;
       const sub = (m[2] ?? '').replace(/^\//, '');
       out.push({
         verb: m[1].toUpperCase(),
-        path: '/' + [controller, sub].filter(Boolean).join('/'),
+        path: '/' + [owner.prefix, sub].filter(Boolean).join('/'),
         file: file.replace('server/src/', ''),
       });
     }

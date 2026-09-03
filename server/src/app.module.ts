@@ -23,6 +23,7 @@ import { TaxModule } from './tax/tax.module';
 import { AiModule } from './ai/ai.module';
 import { ReferralsModule } from './referrals/referrals.module';
 import { TeamsModule } from './teams/teams.module';
+import { SafetyModule } from './safety/safety.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PrismaModule } from './common/prisma.module';
 import { RedisModule } from './common/redis.module';
@@ -107,6 +108,7 @@ import { validateEnv } from './config/env.validation';
     TaxModule,
     ReferralsModule,
     TeamsModule,
+    SafetyModule,
     AiModule,
     PaymentsModule,
     HealthModule,

@@ -452,33 +452,33 @@ model User {
   provider     AuthProvider  @default(EMAIL)
   providerId   String?
   verified     Boolean       @default(false)
-  /** Who vouched for `verified`, and when. A badge nobody can trace is a claim. */
+  /**
+   * Who vouched for `verified`, and when. A badge nobody can trace is a claim.
+   */
   verifiedAt   DateTime?
   verifiedBy   String?
 
   /**
    * Suspension, enforced at the token rather than recorded as a label.
-   *
    * `jwt.strategy.ts` re-reads the user on every request, so setting this
    * takes effect immediately instead of whenever an access token happens to
    * expire. A flag that only shows in an admin list would be worse than no
    * flag: staff would believe an account was stopped while it kept working.
-   *
    * Separate from `deletedAt`. Deletion is the person's own choice and is
    * permanent; suspension is ours and is meant to be undone.
    */
   suspendedAt     DateTime?
   suspendedReason String?
   suspendedBy     String?
-  onboarded    Boolean       @default(false)
-  timezone     String        @default("UTC")
-  locale       String        @default("en")
-  pushToken    String?
-  lastSeenAt   DateTime?
-  metadata     Json          @default("{}")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  deletedAt    DateTime?
+  onboarded       Boolean   @default(false)
+  timezone        String    @default("UTC")
+  locale          String    @default("en")
+  pushToken       String?
+  lastSeenAt      DateTime?
+  metadata        Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
 
   // Relations
   orgMemberships OrgMember[]
@@ -562,7 +562,7 @@ model User {
   socialAccounts CreatorSocialAccount[] @relation("socialAccounts")
 
   // Attribution tracking links
-  trackingLinks TrackingLink[] @relation("trackingLinkCreator")
+  trackingLinks      TrackingLink[]      @relation("trackingLinkCreator")
   affiliateOverrides AffiliateOverride[] @relation("affiliateOverrideCreator")
   promoCodes         PromoCode[]         @relation("promoCodeCreator")
   commissions        CommissionAccrual[] @relation("commissionCreator")
@@ -587,6 +587,13 @@ model User {
   consentRecords ConsentRecord[]
 
   savedCampaigns SavedCampaign[]
+
+  // Safety
+  reportsMade     AbuseReport[] @relation("abuseReporter")
+  reportsAbout    AbuseReport[] @relation("abuseSubject")
+  reportsReviewed AbuseReport[] @relation("abuseReviewer")
+  blocksMade      UserBlock[]   @relation("blockMaker")
+  blocksAgainst   UserBlock[]   @relation("blockTarget")
 
   @@index([email])
   @@index([handle])
@@ -870,25 +877,24 @@ model BrandProfile {
 // ═══════════════════════════════════════════
 
 model Campaign {
-  id                  String            @id @default(uuid())
-  orgId               String?
-  org                 Organization?     @relation(fields: [orgId], references: [id])
-  brandId             String
-  brand               User              @relation("campaignOwner", fields: [brandId], references: [id])
-  title               String
-  slug                String?           @unique
-  description         String
-  brief               String            @default("")
-  requirements        String            @default("")
-  budgetTotal         BigInt
-  budgetPerCreator    BigInt?
-  budgetSpent         BigInt            @default(0)
-  currency            String            @default("INR")
-  status              CampaignStatus    @default(DRAFT)
+  id               String         @id @default(uuid())
+  orgId            String?
+  org              Organization?  @relation(fields: [orgId], references: [id])
+  brandId          String
+  brand            User           @relation("campaignOwner", fields: [brandId], references: [id])
+  title            String
+  slug             String?        @unique
+  description      String
+  brief            String         @default("")
+  requirements     String         @default("")
+  budgetTotal      BigInt
+  budgetPerCreator BigInt?
+  budgetSpent      BigInt         @default(0)
+  currency         String         @default("INR")
+  status           CampaignStatus @default(DRAFT)
 
   /**
    * What kind of campaign this is.
-   *
    * There was none: every campaign was a fixed fee and the code assumed it.
    * FIXED_FEE is the default so every row that existed is already correct
    * and nothing was backfilled.
@@ -1763,12 +1769,10 @@ model Conversion {
 
   /**
    * Two ways a sale reaches us, one table to read it from.
-   *
    * A link is clicked; a code is typed at a checkout this platform never
    * sees. Exactly one of these is set — enforced in the service, because
    * Prisma cannot express "one or the other" and a CHECK constraint here
    * would not be visible to anyone reading this file.
-   *
    * Both were made nullable together. Every row that existed before promo
    * codes has a trackingLinkId, so nothing was backfilled.
    */
@@ -1792,7 +1796,6 @@ model Conversion {
 
   /**
    * One conversion per external event per channel.
-   *
    * Two constraints rather than one, because Postgres treats NULLs as
    * distinct: with a nullable trackingLinkId a single unique would stop
    * enforcing the moment promo rows arrived, and a brand replaying a
@@ -1811,13 +1814,11 @@ model Conversion {
 
 /**
  * What a creator earns on an affiliate campaign.
- *
  * Basis points, never a percentage float. `ReferralCode.commissionRate` is
  * a Float and that is a defect waiting for the right number: 20% of
  * ₹1,999.99 does not land on a paisa. The platform fee learned this
  * already — `PLATFORM_FEE_BPS` is 500 — and nothing new is going to repeat
  * it.
- *
  * The pool figures matter as much as the rate. An affiliate creator is
  * owed money that exists, held in escrow like every other obligation on
  * this platform, rather than an invoice a brand may decide not to pay.
@@ -1835,7 +1836,6 @@ model AffiliateTerms {
 
   /**
    * How long a confirmed sale waits before it can be paid.
-   *
    * A refund window. Paying a commission the day a sale lands means
    * clawing it back from a creator who has already spent it.
    */
@@ -1847,13 +1847,11 @@ model AffiliateTerms {
 
   /**
    * The ceiling a brand accepts, in paise — NOT money it has paid in.
-   *
    * This was called `fundedPoolMinor` and described as what the brand had
    * actually put in. It was not: nothing funds it, and the escrow path
    * requires a named creator, which an affiliate pool by definition does not
    * have. Naming it "funded" made the model claim something the platform was
    * not doing, which is the exact defect this codebase keeps removing.
-   *
    * What it honestly is: a commitment. Accruals stop at it, so a brand cannot
    * run up an open-ended bill and a creator is never shown a number climbing
    * past what the brand agreed to. The money itself moves when a confirmed
@@ -1892,7 +1890,6 @@ model AffiliateOverride {
 
 /**
  * A code a buyer types at the brand's own checkout.
- *
  * The second attribution channel, not a second attribution system: a
  * redemption becomes a `Conversion` exactly as a click-through sale does,
  * so revenue roll-ups read one table that cannot disagree with itself.
@@ -1911,7 +1908,6 @@ model PromoCode {
 
   /**
    * The buyer's discount, for display only.
-   *
    * This platform does not apply it — the brand's checkout does — so these
    * record what the creator was told to promise, not something enforced
    * here. Saying otherwise on a screen would be a promise nobody can keep.
@@ -1948,13 +1944,11 @@ enum PromoCodeStatus {
 
 /**
  * What a creator is owed for one attributed sale.
- *
  * Deliberately an accrual and not a payment. The money spine — escrow,
  * ledger, refunds, fees, payouts — is tested, and it must not grow a
  * second way in. This records what is owed; releasing it goes through the
  * escrow release that already exists, reusing that double entry rather
  * than inventing one beside it.
- *
  * The three figures are kept together so a dispute can be answered without
  * recomputing anything: what the sale was, the rate applied, and the exact
  * paise that produces.
@@ -2007,14 +2001,12 @@ enum CommissionStatus {
 
 /**
  * Where a creator's parcel goes.
- *
  * The most sensitive thing this platform holds: it is where a person
  * lives. The identifying columns are encrypted at rest under their own key
  * — the same treatment social tokens and two-factor secrets already get —
  * because nothing here is ever searched or sorted on, so encryption costs
  * this feature nothing and a leak of the plaintext would cost a creator a
  * great deal.
- *
  * `country` and `state` stay readable: logistics and tax group by them,
  * and neither identifies anyone on their own.
  */
@@ -2046,7 +2038,6 @@ model ShippingAddress {
 
 /**
  * One product, sent to one creator, for one campaign.
- *
  * `addressSnapshot` is a copy and not a foreign key, on purpose. A creator
  * who moves house must not silently rewrite where last month's parcel was
  * sent — and a dispute about a parcel that never arrived is unanswerable
@@ -2452,29 +2443,29 @@ model Offer {
 /// revision overwrote what came before. The revision counter survived and the
 /// evidence did not — which is exactly what a dispute needs to look at.
 model MilestoneDeliverable {
-  id                String            @id @default(uuid())
+  id                String               @id @default(uuid())
   milestoneId       String
-  milestone         Milestone         @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  milestone         Milestone            @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
   version           Int
   url               String
-  note              String            @default("")
+  note              String               @default("")
   submittedById     String
-  submittedBy       User              @relation("deliverableAuthor", fields: [submittedById], references: [id])
+  submittedBy       User                 @relation("deliverableAuthor", fields: [submittedById], references: [id])
   /// The verdict on *this* version, not on the milestone as a whole.
-  status            DeliverableStatus @default(SUBMITTED)
+  status            DeliverableStatus    @default(SUBMITTED)
   /// What the brand said when sending this version back, kept with the version
   /// it refers to rather than overwritten on the milestone.
-  reviewComments    String            @default("")
+  reviewComments    String               @default("")
   reviewedById      String?
-  reviewedBy        User?             @relation("deliverableReviewer", fields: [reviewedById], references: [id])
+  reviewedBy        User?                @relation("deliverableReviewer", fields: [reviewedById], references: [id])
   reviewedAt        DateTime?
   /// Whether the creator has chosen to show this on their public card.
   ///
   /// Off by default and never inferred. A deliverable is work a brand paid for,
   /// so publishing it is the creator's decision and nobody else's — and only
   /// once the campaign is finished, which the query enforces separately.
-  featuredOnProfile Boolean           @default(false)
-  createdAt         DateTime          @default(now())
+  featuredOnProfile Boolean              @default(false)
+  createdAt         DateTime             @default(now())
   content           Content?
   comments          DeliverableComment[]
 
@@ -2939,4 +2930,96 @@ model SavedCampaign {
   @@unique([userId, campaignId])
   @@index([userId, createdAt(sort: Desc)])
   @@index([campaignId])
+}
+
+// ═══════════════════════════════════════════
+// SAFETY
+// ═══════════════════════════════════════════
+
+/// Why somebody was reported.
+///
+/// A closed list rather than free text, because staff have to be able to sort
+/// a queue by it and because the reasons decide what happens next: a payment
+/// taken off-platform is a policy matter, harassment is an urgent one.
+enum ReportReason {
+  HARASSMENT
+  SPAM
+  SCAM
+  IMPERSONATION
+  /// Asked to pay or be paid outside Instilify, which voids escrow protection
+  /// for both sides.
+  OFF_PLATFORM_PAYMENT
+  INAPPROPRIATE_CONTENT
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  /// Staff agreed with the reporter.
+  UPHELD
+  DISMISSED
+}
+
+/// One person reporting another to staff.
+///
+/// Deliberately separate from `Dispute`, which is about money in a specific
+/// escrow and has its own resolution path that can move funds. This is about
+/// conduct, resolves to a decision rather than a payment, and can be raised by
+/// someone who has never had a deal with the person at all.
+model AbuseReport {
+  id         String @id @default(uuid())
+  reporterId String
+  reporter   User   @relation("abuseReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  subjectId  String
+  subject    User   @relation("abuseSubject", fields: [subjectId], references: [id], onDelete: Cascade)
+
+  reason ReportReason
+  /// What the reporter typed. The only free text staff get, so it is not
+  /// optional in the UI even though the column has a default.
+  detail String       @default("")
+
+  /// Optional pointers to where it happened. Neither is required: somebody can
+  /// be reported from their profile with no conversation and no campaign.
+  conversationId String?
+  campaignId     String?
+
+  status       ReportStatus @default(OPEN)
+  reviewedById String?
+  reviewedBy   User?        @relation("abuseReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  /// What staff decided and why, kept for the next report about the same person.
+  resolution   String       @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// No unique key on (reporter, subject): the same person doing the same
+  /// thing twice is two reports, and collapsing them would hide a pattern.
+  @@index([subjectId, status])
+  @@index([status, createdAt])
+  @@index([reporterId])
+}
+
+/// One person refusing contact from another.
+///
+/// One-directional by design. A block is the blocker's decision about their own
+/// inbox, and mirroring it would let somebody silence the person who blocked
+/// them. Enforcement is in ChatService, in both directions of the conversation,
+/// so neither party can message the other once either has blocked.
+model UserBlock {
+  id        String @id @default(uuid())
+  blockerId String
+  blocker   User   @relation("blockMaker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User   @relation("blockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  /// Optional note the blocker wrote for themselves.
+  reason String @default("")
+
+  createdAt DateTime @default(now())
+
+  /// Blocking twice is the same block.
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }

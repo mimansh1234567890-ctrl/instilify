@@ -227,6 +227,24 @@ export default function PrivacySettingsScreen() {
                 busy={saving === 'allowDirectMessages'}
                 onToggle={() => toggle('allowDirectMessages')}
               />
+
+              {/* The per-person version of the toggle above, and the only way
+                  back from a block — without a list it is a setting somebody
+                  applies in a bad moment and then cannot find again. */}
+              <PressableScale
+                onPress={() => router.push('/blocked-accounts')}
+                style={s.linkRow}
+                accessibilityRole="button"
+                accessibilityLabel="Blocked accounts"
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.linkTitle}>Blocked accounts</Text>
+                  <Text style={s.linkDesc}>
+                    People you have stopped messages with, and how to undo it.
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={palette.textDim} />
+              </PressableScale>
             </View>
           </>
         ) : null}
@@ -278,6 +296,15 @@ const s = StyleSheet.create({
   backBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.sm },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+  },
+  linkTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
+  linkDesc: { color: palette.textDim, fontSize: 13, lineHeight: 18, marginTop: 2 },
   sectionGroup: { backgroundColor: palette.surfaceRaised, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.border },
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: palette.border },
   settingTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: spacing.xs },

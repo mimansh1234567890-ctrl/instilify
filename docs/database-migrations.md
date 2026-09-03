@@ -7,7 +7,15 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 38 migrations. Four contain destructive statements, classified below.
+There are 39 migrations. Four contain destructive statements, classified below.
+
+`20260903200117_safety_reports_and_blocks` adds two enums, two tables
+(`AbuseReport`, `UserBlock`) and five foreign keys, and alters nothing that
+exists. The only `DELETE` in it is `ON DELETE CASCADE` inside those foreign
+keys, which is a rule for future deletions rather than a statement that removes
+anything: a report or a block belongs to the accounts it names and has no
+meaning once either is gone. `reviewedById` is `ON DELETE SET NULL` instead —
+a staff member leaving must not take the decision record with them.
 
 `20260903131121_deliverable_comments` adds one table and three foreign keys and
 touches nothing that exists. Notes on a draft are attached to the deliverable

@@ -5,7 +5,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { PressableScale } from '@/components/motion';
-import { api } from '@/lib/api';
+import { api, type ReportReason } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import { ReportSheet } from '@/components/ReportSheet';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
 import { showToast } from '@/components/Toast';
@@ -125,6 +127,60 @@ export default function CreatorDetailScreen() {
     categories: [p?.niche, p?.category].filter(Boolean) as string[],
   };
 
+  /**
+   * Reporting and blocking, behind one control.
+   *
+   * Two separate buttons in a profile header would put "block" one mis-tap
+   * from "save", so both live inside one sheet. Not an action sheet, which is
+   * iOS-only — the hole `lib/confirm.ts` was written to close — but the
+   * report sheet itself, with blocking offered above the reasons as the
+   * faster remedy that needs nobody's approval.
+   */
+  const [reporting, setReporting] = useState(false);
+  const [sendingReport, setSendingReport] = useState(false);
+
+  const openSafety = () => setReporting(true);
+
+  const doBlock = async () => {
+    setReporting(false);
+    const ok = await confirm({
+      title: `Block ${creator.name}?`,
+      message:
+        'Neither of you will be able to message the other. You can undo this from Privacy settings.',
+      confirmLabel: 'Block',
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await api.blockUser(creator.id);
+      showToast('success', 'Blocked', 'Messages between you are turned off.');
+    } catch (err) {
+      /*
+       * The refusal that matters is the escrow one, and its message explains
+       * what to do instead. Showing the server's sentence rather than a
+       * generic failure is the whole reason it was written carefully.
+       */
+      showToast(
+        'error',
+        'Could not block',
+        err instanceof Error ? err.message : 'Try again.',
+      );
+    }
+  };
+
+  const sendReport = async (reason: ReportReason, detail: string) => {
+    setSendingReport(true);
+    try {
+      const res = await api.reportUser(creator.id, { reason, detail });
+      setReporting(false);
+      showToast('success', 'Report sent', res.acknowledgement);
+    } catch (err) {
+      showToast('error', 'Could not send', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setSendingReport(false);
+    }
+  };
+
   /** Opens a real conversation with this creator. */
   const message = async () => {
     if (!creator.id) return;
@@ -144,9 +200,23 @@ export default function CreatorDetailScreen() {
         <PressableScale onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={palette.text} />
         </PressableScale>
-        <PressableScale onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator" hitSlop={4}>
-          <Ionicons name="bookmark-outline" size={20} color={palette.text} />
-        </PressableScale>
+        <View style={s.headerActions}>
+          <PressableScale onPress={toggleSave} style={s.backBtn} accessibilityLabel="Save creator" hitSlop={4}>
+            <Ionicons name="bookmark-outline" size={20} color={palette.text} />
+          </PressableScale>
+          {/* Never on your own profile — reporting yourself is refused by the
+              server, and offering it would only be a control that fails. */}
+          {creator.id && creator.id !== user?.id ? (
+            <PressableScale
+              onPress={openSafety}
+              style={s.backBtn}
+              accessibilityLabel="Report or block this account"
+              hitSlop={4}
+            >
+              <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
+            </PressableScale>
+          ) : null}
+        </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -352,6 +422,15 @@ export default function CreatorDetailScreen() {
           </View>
         )}
       </ScrollView>
+
+      <ReportSheet
+        visible={reporting}
+        subjectName={creator.name || 'this account'}
+        submitting={sendingReport}
+        onSubmit={sendReport}
+        onBlock={doBlock}
+        onCancel={() => setReporting(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -383,6 +462,7 @@ const s = StyleSheet.create({
   reviewText: { color: palette.textMuted, fontSize: 13, lineHeight: 20, marginTop: 6 },
   reply: { marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
   replyLabel: { color: palette.textDim, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
