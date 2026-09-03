@@ -7,6 +7,7 @@ const input = (over: Partial<MetricsInput> = {}): MetricsInput => ({
   unmatched: 0,
   brands: { signedUp: 0, activated: 0 },
   creators: { signedUp: 0, activated: 0 },
+  matchClockStartsAtCreation: false,
   ...over,
 });
 
@@ -69,6 +70,19 @@ describe('time to first match', () => {
   it('reports the median, so one abandoned campaign does not define the wait', () => {
     const m = productMetrics(input({ matchHours: [2, 3, 4, 5, 900] }));
     expect(m.timeToFirstMatch.medianHours).toBe(4);
+  });
+
+  it('says so when the clock started at creation rather than publication', () => {
+    // Nothing writes `Campaign.publishedAt`, so the wait includes however long
+    // a brief sat in draft. The figure reads worse than the truth, which is
+    // the safe direction — but only if somebody is told.
+    const m = productMetrics(input({ matchHours: [2, 3, 4], matchClockStartsAtCreation: true }));
+    expect(m.caveats.join(' ')).toMatch(/measured from when the campaign was created/);
+  });
+
+  it('does not mention the clock when there is nothing to measure', () => {
+    const m = productMetrics(input({ matchClockStartsAtCreation: true }));
+    expect(m.caveats.join(' ')).not.toMatch(/measured from/);
   });
 
   it('says when campaigns that matched nobody are absent from it', () => {

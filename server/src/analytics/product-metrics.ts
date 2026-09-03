@@ -78,6 +78,19 @@ export type MetricsInput = {
   unmatched: number;
   brands: { signedUp: number; activated: number };
   creators: { signedUp: number; activated: number };
+  /**
+   * Whether the match clock started when the campaign was created rather than
+   * when it went live.
+   *
+   * True today, and said out loud rather than left in a comment:
+   * `Campaign.publishedAt` exists in the schema and nothing anywhere writes
+   * it — verified against the development database, where 8 campaigns and 4
+   * ACTIVE ones have zero non-null values between them. Filtering on it would
+   * make every figure here structurally empty, which is the worst outcome: a
+   * metric that can never fire looks identical to a marketplace with no
+   * activity.
+   */
+  matchClockStartsAtCreation: boolean;
 };
 
 function rate(numerator: number, denominator: number, nothing: string): Rate {
@@ -149,6 +162,21 @@ export function productMetrics(input: MetricsInput): ProductMetrics {
       `${unmatched} published campaign${unmatched === 1 ? ' has' : 's have'} matched nobody at all. ` +
         'Those are absent from the median rather than counted as slow, so the figure below is ' +
         'the wait for campaigns that worked.',
+    );
+  }
+
+  /**
+   * The clock's start, stated whenever it is not the publish moment.
+   *
+   * A wait measured from creation includes however long the brief sat in
+   * draft, so the figure reads worse than the truth. That is the safe
+   * direction — but only if somebody is told, because otherwise it is read as
+   * how slow the marketplace is.
+   */
+  if (input.matchClockStartsAtCreation && matchHours.length > 0) {
+    caveats.push(
+      'The wait is measured from when the campaign was created, not when it went live — ' +
+        'nothing records a publish time yet, so a brief that sat in draft counts that time too.',
     );
   }
 

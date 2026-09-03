@@ -726,6 +726,22 @@ export class CampaignsService {
         where: { id },
         data: {
           status,
+          /**
+           * The decision is stamped, not only the glance.
+           *
+           * `reviewedAt` was written in exactly one place — when a brand first
+           * *opens* a pending application and it moves to VIEWED — and never
+           * again. So the column recorded when somebody looked and nothing
+           * recorded when they decided: eight ACCEPTED applications in the
+           * development database, none of them with a `reviewedAt`.
+           *
+           * That made "how long does a brand wait for its first creator"
+           * unanswerable, which is one of the three numbers a marketplace is
+           * run on. Moving the stamp forward on a decision is safe because
+           * nothing reads the earlier meaning — the only reader anywhere is
+           * the metric that needed this.
+           */
+          reviewedAt: new Date(),
           ...(status === ApplicationStatus.REJECTED && reason?.trim()
             ? { rejectionReason: reason.trim().slice(0, 500) }
             : {}),

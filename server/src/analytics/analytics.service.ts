@@ -427,14 +427,33 @@ export class AnalyticsService {
     const now = new Date();
 
     /**
-     * Published, and past the point where filling was still possible.
+     * "Published" is read as "not a draft", and the clock starts at creation.
+     *
+     * `Campaign.publishedAt` exists in the schema and **nothing writes it** —
+     * every `publishedAt` elsewhere in the server belongs to
+     * `ContentPublication`, a different model. Checked against the development
+     * database while building this: 8 campaigns, 4 of them ACTIVE, and zero
+     * non-null values. Filtering on it, which the first version of this did,
+     * made every figure here structurally empty — and a metric that can never
+     * fire looks exactly like a marketplace with no activity, which is the one
+     * reading that must never be produced by accident.
+     *
+     * Measuring from `createdAt` includes however long a brief sat in draft,
+     * so the wait reads worse than the truth. That is the safe direction, and
+     * `matchClockStartsAtCreation` makes the screen say so rather than leaving
+     * it in this comment.
+     */
+    const PUBLISHED = { status: { not: CampaignStatus.DRAFT } };
+
+    /**
+     * Past the point where filling was still possible.
      *
      * A campaign published this morning has an honest fill rate of zero and it
      * means nothing. Counting live ones would make the headline a function of
      * how many launched this week, which is the opposite of a health metric.
      */
     const hadAChance = {
-      publishedAt: { not: null },
+      ...PUBLISHED,
       OR: [
         { applicationDeadline: { lt: now } },
         { status: { in: [CampaignStatus.COMPLETED, CampaignStatus.CANCELLED] } },
@@ -447,7 +466,7 @@ export class AnalyticsService {
         select: { maxCreators: true, acceptedCount: true },
       }),
       this.prisma.campaign.count({
-        where: { publishedAt: { not: null }, NOT: hadAChance },
+        where: { ...PUBLISHED, NOT: hadAChance },
       }),
       /**
        * Every published campaign with its first accepted application.
@@ -457,9 +476,9 @@ export class AnalyticsService {
        * is still pending is not a match, however old it is.
        */
       this.prisma.campaign.findMany({
-        where: { publishedAt: { not: null } },
+        where: PUBLISHED,
         select: {
-          publishedAt: true,
+          createdAt: true,
           applications: {
             where: { status: 'ACCEPTED', reviewedAt: { not: null } },
             select: { reviewedAt: true },
@@ -506,13 +525,14 @@ export class AnalyticsService {
       filled: closed.map((c) => ({ wanted: c.maxCreators, got: c.acceptedCount })),
       stillOpen,
       matchHours: matched
-        .map((c) => (c.applications[0].reviewedAt!.getTime() - c.publishedAt!.getTime()) / HOUR)
+        .map((c) => (c.applications[0].reviewedAt!.getTime() - c.createdAt.getTime()) / HOUR)
         // A match timestamped before publication is repaired data, not a fast
         // marketplace. Dropping it is safer than letting it pull a median.
         .filter((hours) => hours >= 0),
       unmatched: published.length - matched.length,
       brands: { signedUp: brands, activated: activeBrands },
       creators: { signedUp: creators, activated: activeCreators },
+      matchClockStartsAtCreation: true,
     });
   }
 

@@ -1,4 +1,18 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+/**
+ * Where the API actually is.
+ *
+ * This read `http://localhost:8080` with no path prefix, and neither half was
+ * right: `main.ts` calls `setGlobalPrefix('api')` and listens on `PORT`,
+ * default 3001. So every request from this dashboard went to a port nothing
+ * was on, and would have 404'd even if something had been — which is why the
+ * ops pages here have never reached a local server.
+ *
+ * `NEXT_PUBLIC_API_URL` is the host only, matching `EXPO_PUBLIC_API_URL` in
+ * the mobile client. The `/api` is added here so a deployment cannot get it
+ * half-right by setting one and forgetting the other.
+ */
+const API_HOST = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/+$/, '');
+const API_URL = `${API_HOST}/api`;
 
 class AdminAPIError extends Error {
   status: number;
