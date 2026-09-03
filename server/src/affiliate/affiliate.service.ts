@@ -1,0 +1,476 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { CampaignType, CommissionStatus, ConversionType, Prisma, PromoCodeStatus } from '@prisma/client';
+import { randomBytes } from 'crypto';
+
+import { AuditService } from '../audit/audit.service';
+import { PrismaService } from '../common/prisma.service';
+import {
+  accrualFor,
+  assertValidBps,
+  commissionOn,
+  payableAt,
+  rateFor,
+  withinAttributionWindow,
+} from './commission';
+
+/**
+ * Affiliate terms, promo codes, and what a sale earns.
+ *
+ * The one rule this service is built around: a creator is only ever told
+ * they are owed money the brand has actually funded. An affiliate
+ * commission that exists as an invoice the brand might honour is the thing
+ * escrow was built to replace, and re-introducing it here for a different
+ * campaign type would undo that.
+ *
+ * So accruals draw against a funded pool, and when the pool runs out the
+ * accrual is capped and the caller is told. Paying accruals out is not done
+ * here at all — it goes through the escrow release that already exists.
+ */
+@Injectable()
+export class AffiliateService {
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
+
+  // ── Terms ───────────────────────────────────────────────────────────
+
+  private async ownedCampaign(campaignId: string, brandId: string) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { id: true, brandId: true, type: true, title: true },
+    });
+    if (!campaign) throw new NotFoundException('No such campaign.');
+    // Same refusal for someone else's campaign as for one that does not
+    // exist: whether a campaign id is real is not a brand's business.
+    if (campaign.brandId !== brandId) throw new NotFoundException('No such campaign.');
+    return campaign;
+  }
+
+  async setTerms(
+    campaignId: string,
+    brandId: string,
+    input: {
+      commissionBps: number;
+      attributionWindowDays?: number;
+      holdDays?: number;
+      minPayoutMinor?: bigint;
+    },
+  ) {
+    const campaign = await this.ownedCampaign(campaignId, brandId);
+    if (campaign.type !== CampaignType.AFFILIATE) {
+      throw new BadRequestException(
+        'Only an affiliate campaign has commission terms. Change the campaign type first.',
+      );
+    }
+    assertValidBps(input.commissionBps);
+
+    const data = {
+      commissionBps: input.commissionBps,
+      ...(input.attributionWindowDays != null
+        ? { attributionWindowDays: input.attributionWindowDays }
+        : {}),
+      ...(input.holdDays != null ? { holdDays: input.holdDays } : {}),
+      ...(input.minPayoutMinor != null ? { minPayoutMinor: input.minPayoutMinor } : {}),
+    };
+
+    const terms = await this.prisma.affiliateTerms.upsert({
+      where: { campaignId },
+      create: { campaignId, ...data },
+      update: data,
+    });
+
+    await this.audit.record({
+      userId: brandId,
+      action: 'affiliate.terms_set',
+      resourceType: 'campaign',
+      resourceId: campaignId,
+      metadata: { commissionBps: input.commissionBps },
+    });
+
+    return terms;
+  }
+
+  async getTerms(campaignId: string) {
+    const terms = await this.prisma.affiliateTerms.findUnique({
+      where: { campaignId },
+      include: { overrides: { select: { creatorId: true, commissionBps: true, reason: true } } },
+    });
+    if (!terms) throw new NotFoundException('This campaign has no affiliate terms.');
+    return terms;
+  }
+
+  async setOverride(
+    campaignId: string,
+    brandId: string,
+    creatorId: string,
+    commissionBps: number,
+    reason: string,
+  ) {
+    await this.ownedCampaign(campaignId, brandId);
+    assertValidBps(commissionBps);
+
+    const terms = await this.prisma.affiliateTerms.findUnique({ where: { campaignId } });
+    if (!terms) throw new BadRequestException('Set the campaign terms before overriding one.');
+
+    const override = await this.prisma.affiliateOverride.upsert({
+      where: { termsId_creatorId: { termsId: terms.id, creatorId } },
+      create: { termsId: terms.id, creatorId, commissionBps, reason },
+      update: { commissionBps, reason },
+    });
+
+    await this.audit.record({
+      userId: brandId,
+      action: 'affiliate.override_set',
+      resourceType: 'campaign',
+      resourceId: campaignId,
+      metadata: { creatorId, commissionBps, reason },
+    });
+
+    return override;
+  }
+
+  // ── Promo codes ─────────────────────────────────────────────────────
+
+  /**
+   * Codes people have to type, read aloud and get right first time.
+   *
+   * No 0/O, 1/I/L. A creator reads their code out in a video and a viewer
+   * types what they heard; a code that is ambiguous out loud costs that
+   * creator the sale, and they never find out why.
+   */
+  private static readonly ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  private randomSuffix(length = 4): string {
+    const bytes = randomBytes(length);
+    let out = '';
+    for (let i = 0; i < length; i++) {
+      out += AffiliateService.ALPHABET[bytes[i] % AffiliateService.ALPHABET.length];
+    }
+    return out;
+  }
+
+  async issueCode(
+    campaignId: string,
+    brandId: string,
+    creatorId: string,
+    options: {
+      preferred?: string;
+      discountBps?: number;
+      discountMinor?: bigint;
+      expiresAt?: Date;
+      maxRedemptions?: number;
+    } = {},
+  ) {
+    await this.ownedCampaign(campaignId, brandId);
+
+    const creator = await this.prisma.user.findUnique({
+      where: { id: creatorId },
+      select: { id: true, handle: true, deletedAt: true, suspendedAt: true },
+    });
+    if (!creator || creator.deletedAt) throw new NotFoundException('No such creator.');
+    if (creator.suspendedAt) {
+      throw new BadRequestException('That account is suspended and cannot be given a code.');
+    }
+
+    /**
+     * Built from the creator's handle so it is theirs to say out loud, with a
+     * random suffix because two campaigns will want the same creator's name.
+     * Retried on collision rather than assumed unique: the code column is
+     * unique platform-wide and a clash is a 500 if nobody handles it.
+     */
+    const base = (options.preferred ?? creator.handle)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 12) || 'CREATOR';
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const code = attempt === 0 && options.preferred ? base : `${base}${this.randomSuffix()}`;
+      try {
+        const promo = await this.prisma.promoCode.create({
+          data: {
+            campaignId,
+            creatorId,
+            code,
+            discountBps: options.discountBps ?? null,
+            discountMinor: options.discountMinor ?? null,
+            expiresAt: options.expiresAt ?? null,
+            maxRedemptions: options.maxRedemptions ?? null,
+          },
+        });
+
+        await this.audit.record({
+          userId: brandId,
+          action: 'affiliate.code_issued',
+          resourceType: 'campaign',
+          resourceId: campaignId,
+          metadata: { creatorId, code },
+        });
+
+        return promo;
+      } catch (e) {
+        const taken =
+          e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+        if (!taken) throw e;
+        // Try again with a different suffix. A caller who asked for a specific
+        // code and cannot have it should be told, not given a different one.
+        if (options.preferred && attempt === 0) {
+          throw new BadRequestException(`The code ${base} is already in use.`);
+        }
+      }
+    }
+    throw new BadRequestException('Could not find an unused code. Try a different name.');
+  }
+
+  async setCodeStatus(codeId: string, brandId: string, status: PromoCodeStatus) {
+    const promo = await this.prisma.promoCode.findUnique({
+      where: { id: codeId },
+      select: { id: true, code: true, campaign: { select: { brandId: true, id: true } } },
+    });
+    if (!promo || promo.campaign.brandId !== brandId) throw new NotFoundException('No such code.');
+
+    const updated = await this.prisma.promoCode.update({ where: { id: codeId }, data: { status } });
+
+    await this.audit.record({
+      userId: brandId,
+      action: 'affiliate.code_status_set',
+      resourceType: 'promoCode',
+      resourceId: codeId,
+      metadata: { code: promo.code, status },
+    });
+
+    return updated;
+  }
+
+  // ── Redemption ──────────────────────────────────────────────────────
+
+  /**
+   * A sale the brand attributes to a code.
+   *
+   * Reported by the brand's own checkout, which means it can arrive twice —
+   * webhooks retry, and a brand backfilling a day of orders will re-send
+   * ones it already sent. So a repeat is a no-op that returns what already
+   * exists rather than an error: a brand should not have to be careful for
+   * a creator not to be paid twice.
+   */
+  async redeem(
+    code: string,
+    input: { externalId: string; revenueMinor: bigint; occurredAt?: Date; metadata?: Prisma.InputJsonValue },
+  ) {
+    const promo = await this.prisma.promoCode.findUnique({
+      where: { code: code.toUpperCase() },
+      include: {
+        campaign: { select: { id: true, affiliateTerms: { include: { overrides: true } } } },
+      },
+    });
+    if (!promo) throw new NotFoundException('No such code.');
+
+    const existing = await this.prisma.conversion.findFirst({
+      where: { promoCodeId: promo.id, externalId: input.externalId },
+      include: { commission: true },
+    });
+    if (existing) return { conversion: existing, accrual: existing.commission, repeated: true };
+
+    if (promo.status !== PromoCodeStatus.ACTIVE) {
+      throw new BadRequestException('That code is not active.');
+    }
+    const occurredAt = input.occurredAt ?? new Date();
+    if (promo.expiresAt && occurredAt > promo.expiresAt) {
+      throw new BadRequestException('That code had expired when the sale happened.');
+    }
+    if (promo.maxRedemptions != null && promo.redemptionCount >= promo.maxRedemptions) {
+      throw new BadRequestException('That code has reached its redemption limit.');
+    }
+    if (input.revenueMinor < 0n) {
+      throw new BadRequestException('A sale cannot be negative. Report a reversal as a clawback.');
+    }
+
+    const terms = promo.campaign.affiliateTerms;
+    if (!terms) throw new BadRequestException('This campaign has no affiliate terms.');
+
+    if (!withinAttributionWindow(promo.createdAt, occurredAt, terms.attributionWindowDays)) {
+      throw new BadRequestException(
+        'That sale is outside the attribution window for this code.',
+      );
+    }
+
+    const override = terms.overrides.find((o) => o.creatorId === promo.creatorId);
+    const bps = rateFor(terms.commissionBps, override?.commissionBps);
+    const earned = commissionOn(input.revenueMinor, bps);
+
+    const decision = accrualFor(earned, {
+      fundedMinor: terms.fundedPoolMinor,
+      accruedMinor: terms.accruedMinor,
+      releasedMinor: terms.releasedMinor,
+    });
+
+    /**
+     * One transaction, because the counters and the accrual have to agree.
+     *
+     * A conversion recorded without its accrual is a sale nobody is paid
+     * for; an accrual without the pool moving is a promise against money
+     * that is still shown as available to the next sale.
+     */
+    return this.prisma.$transaction(async (tx) => {
+      const conversion = await tx.conversion.create({
+        data: {
+          promoCodeId: promo.id,
+          externalId: input.externalId,
+          type: ConversionType.SALE,
+          revenuePaise: input.revenueMinor,
+          metadata: input.metadata ?? {},
+          attributedAt: occurredAt,
+        },
+      });
+
+      await tx.promoCode.update({
+        where: { id: promo.id },
+        data: {
+          redemptionCount: { increment: 1 },
+          revenueMinor: { increment: input.revenueMinor },
+        },
+      });
+
+      if (!decision.accrue) {
+        // The sale is still recorded. A brand whose pool ran dry needs to see
+        // the sales it is not paying for, not lose them.
+        return { conversion, accrual: null, repeated: false, poolEmpty: true, capped: false };
+      }
+
+      const accrual = await tx.commissionAccrual.create({
+        data: {
+          conversionId: conversion.id,
+          campaignId: promo.campaignId,
+          creatorId: promo.creatorId,
+          saleRevenueMinor: input.revenueMinor,
+          commissionBps: bps,
+          commissionMinor: decision.amountMinor,
+          status: CommissionStatus.PENDING,
+          payableAt: payableAt(occurredAt, terms.holdDays),
+        },
+      });
+
+      await tx.affiliateTerms.update({
+        where: { id: terms.id },
+        data: { accruedMinor: { increment: decision.amountMinor } },
+      });
+
+      return {
+        conversion,
+        accrual,
+        repeated: false,
+        poolEmpty: false,
+        capped: decision.capped,
+      };
+    });
+  }
+
+  /**
+   * The brand telling us a sale was reversed.
+   *
+   * The accrual is marked and the pool is given back what it had set aside.
+   * Nothing is recovered from the creator here, because nothing has been
+   * paid: an accrual is not money that has moved. A clawback after release
+   * is a different problem and this deliberately refuses it rather than
+   * pretending to handle it.
+   */
+  async clawBack(code: string, externalId: string, brandId: string, reason: string) {
+    const conversion = await this.prisma.conversion.findFirst({
+      where: { externalId, promoCode: { code: code.toUpperCase() } },
+      include: {
+        commission: true,
+        promoCode: { include: { campaign: { select: { brandId: true } }, } },
+      },
+    });
+    if (!conversion || conversion.promoCode?.campaign.brandId !== brandId) {
+      throw new NotFoundException('No such sale.');
+    }
+    const accrual = conversion.commission;
+    if (!accrual) throw new BadRequestException('That sale earned no commission to reverse.');
+    if (accrual.status === CommissionStatus.CLAWED_BACK) return accrual;
+    if (accrual.status === CommissionStatus.RELEASED) {
+      throw new BadRequestException(
+        'That commission has already been paid. Recovering it is a refund, not a clawback, and has to go through the escrow it was released from.',
+      );
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.commissionAccrual.update({
+        where: { id: accrual.id },
+        data: {
+          status: CommissionStatus.CLAWED_BACK,
+          clawedBackAt: new Date(),
+          clawedBackReason: reason,
+        },
+      });
+      const terms = await tx.affiliateTerms.findUnique({
+        where: { campaignId: accrual.campaignId },
+      });
+      if (terms) {
+        await tx.affiliateTerms.update({
+          where: { id: terms.id },
+          data: { accruedMinor: { decrement: accrual.commissionMinor } },
+        });
+      }
+      return row;
+    });
+
+    await this.audit.record({
+      userId: brandId,
+      action: 'affiliate.commission_clawed_back',
+      resourceType: 'commissionAccrual',
+      resourceId: accrual.id,
+      metadata: { reason, amountMinor: accrual.commissionMinor.toString() },
+    });
+
+    return updated;
+  }
+
+  // ── Reading ─────────────────────────────────────────────────────────
+
+  /** What a creator has earned on affiliate work, and what is payable. */
+  async earningsFor(creatorId: string) {
+    const rows = await this.prisma.commissionAccrual.groupBy({
+      by: ['status'],
+      where: { creatorId },
+      _sum: { commissionMinor: true },
+      _count: true,
+    });
+
+    const by = (s: CommissionStatus) =>
+      rows.find((r) => r.status === s)?._sum.commissionMinor ?? 0n;
+
+    return {
+      pendingMinor: by(CommissionStatus.PENDING),
+      confirmedMinor: by(CommissionStatus.CONFIRMED),
+      releasedMinor: by(CommissionStatus.RELEASED),
+      clawedBackMinor: by(CommissionStatus.CLAWED_BACK),
+      counts: Object.fromEntries(rows.map((r) => [r.status, r._count])),
+    };
+  }
+
+  /** The codes a creator holds, with what each has actually driven. */
+  async codesFor(creatorId: string) {
+    return this.prisma.promoCode.findMany({
+      where: { creatorId },
+      orderBy: { createdAt: 'desc' },
+      include: { campaign: { select: { id: true, title: true } } },
+    });
+  }
+
+  /**
+   * Move accruals past their hold into CONFIRMED.
+   *
+   * Run on a schedule. Separate from redemption because the passage of time
+   * is not an event anybody sends us, and a commission that only becomes
+   * payable when the next sale happens to arrive would leave a creator
+   * waiting on a stranger.
+   */
+  async confirmMatured(now = new Date()) {
+    const { count } = await this.prisma.commissionAccrual.updateMany({
+      where: { status: CommissionStatus.PENDING, payableAt: { lte: now } },
+      data: { status: CommissionStatus.CONFIRMED },
+    });
+    return { confirmed: count };
+  }
+}
