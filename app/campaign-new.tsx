@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BriefRules } from '@/components/BriefRules';
 import { PressableScale } from '@/components/motion';
 import { type CampaignStatus } from '@/constants/mockData';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
@@ -73,6 +74,11 @@ export default function NewCampaignScreen() {
    */
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [deliverables, setDeliverables] = useState<CampaignDeliverable[]>([]);
+  /* `dos` and `donts` have been columns on Campaign the whole time, and the
+     DTO and service have accepted them — nothing collected them. So a brand
+     could not write "mention the code in the first ten seconds", and every
+     one of those arrived as a revision instead. */
+  const [rules, setRules] = useState<{ dos: string[]; donts: string[] }>({ dos: [], donts: [] });
   const [templates, setTemplates] = useState<any[]>([]);
   const [templateId, setTemplateId] = useState<string | null>(null);
 
@@ -129,6 +135,10 @@ export default function NewCampaignScreen() {
       deliverables: deliverables.filter((d) => d.format.trim()).length
         ? deliverables.filter((d) => d.format.trim())
         : undefined,
+      // Omitted rather than sent empty: an empty array would wipe rules the
+      // brand had already set when they save again.
+      dos: rules.dos.length ? rules.dos : undefined,
+      donts: rules.donts.length ? rules.donts : undefined,
     });
     showToast('success', 'Campaign created', `"${form.title}" is now ${status.toLowerCase()}`);
     router.back();
@@ -289,6 +299,10 @@ export default function NewCampaignScreen() {
             <Ionicons name="add" size={16} color={palette.primary} />
             <Text style={s.addDelivText}>Add a deliverable</Text>
           </PressableScale>
+        </Field>
+
+        <Field label="Do's and don'ts">
+          <BriefRules dos={rules.dos} donts={rules.donts} onChange={setRules} />
         </Field>
 
         <View style={s.statusRow}>

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BriefRules } from '@/components/BriefRules';
 import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -588,6 +589,17 @@ export default function CampaignDetailScreen() {
             </PressableScale>
           )}
 
+        {/* The rules on the brief, which the creator has to follow and could
+            not previously see: `dos` and `donts` were columns nothing read.
+            Above the apply CTA on purpose — they change whether someone wants
+            the job, so they belong before the decision, not after it. */}
+        {activeTab === 'overview' && (remote?.dos?.length || remote?.donts?.length) ? (
+          <View style={s.rulesBlock}>
+            <Text style={s.rulesHeading}>What the brand needs</Text>
+            <BriefRules dos={remote?.dos ?? []} donts={remote?.donts ?? []} />
+          </View>
+        ) : null}
+
         {/* One page both sides can point at. Offered as soon as a price is
             agreed, because that is when "what did we actually say" starts
             mattering — not after something goes wrong. */}
@@ -1058,6 +1070,8 @@ export default function CampaignDetailScreen() {
 }
 
 const s = StyleSheet.create({
+  rulesBlock: { marginHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.md },
+  rulesHeading: { color: palette.text, fontSize: 15, fontWeight: '700' },
   container: { flex: 1, backgroundColor: palette.bg },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
