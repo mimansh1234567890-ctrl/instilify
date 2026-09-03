@@ -208,9 +208,25 @@ export class AnalyticsService {
     ]);
 
     const earned = totalEarned._sum.amount ?? 0n;
+
+    /**
+     * Null with no deals, not zero.
+     *
+     * A rate over nothing is undefined, and zero is not the neutral reading of
+     * it: "0% Completion" on a creator's own performance screen says they fail
+     * everything, and the same figure is what a brand weighs before hiring
+     * them. A creator who has finished no deals has not failed any.
+     *
+     * `averageRating` on the next line has always done this. `gamification`
+     * learned it too, in as many words — "a claim about someone". This is the
+     * one place the lesson had not reached, and it is the one the app reads.
+     *
+     * Earnings stay 0n by contrast: a sum over no deals genuinely is zero.
+     * A rate over no deals is not.
+     */
     const completionRate = totalDeals > 0
       ? Math.round((completedDeals / totalDeals) * 100)
-      : 0;
+      : null;
 
     // Aggregate verified audience across all platforms
     const totalFollowers = socialAccounts.reduce((sum: number, sa: any) => {

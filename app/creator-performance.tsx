@@ -20,7 +20,8 @@ type CreatorDash = {
   earned: number;
   totalDeals: number;
   completedDeals: number;
-  completionRate: number;
+  /** Null until there is at least one deal: a rate over nothing is undefined. */
+  completionRate: number | null;
   pendingMilestones: number;
   averageRating: number | null;
   totalFollowers: number;
@@ -113,7 +114,13 @@ export default function CreatorPerformanceScreen() {
             </View>
             <View style={s.earningsStatDivider} />
             <View style={s.earningsStat}>
-              <Text style={s.earningsStatValue}>{d?.completionRate ?? 0}%</Text>
+              {/* An em dash with no deals, the way Avg Rating beside it
+                  already does. "0%" here reads as failing everything, and it
+                  is the figure a brand weighs before hiring — a creator who
+                  has finished no deals has not failed any. */}
+              <Text style={s.earningsStatValue}>
+                {d?.completionRate != null ? `${d.completionRate}%` : '—'}
+              </Text>
               <Text style={s.earningsStatLabel}>Completion</Text>
             </View>
             <View style={s.earningsStatDivider} />
