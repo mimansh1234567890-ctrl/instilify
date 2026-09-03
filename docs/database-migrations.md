@@ -7,7 +7,7 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 35 migrations. Four contain destructive statements, classified below.
+There are 36 migrations. Four contain destructive statements, classified below.
 
 `20260902234449_account_suspension` is the most recent and adds five nullable
 columns to `User` — `suspendedAt`, `suspendedReason`, `suspendedBy`,
@@ -31,6 +31,32 @@ and refuses on a mismatch. The file is correct and its unique index is present
 exactly as written, so the recorded checksum was corrected rather than the
 database reset. A production database has never seen these migrations and is
 unaffected.
+
+## Never point a shadow database at a real one
+
+`prisma migrate diff --from-migrations` needs a shadow database, and it
+**resets and drops whatever you give it**. Passing the development
+`DATABASE_URL` as `--shadow-database-url` therefore empties the development
+database — every user, campaign, escrow and ledger posting — without asking
+and without saying so. That has happened here once, on 3 September 2026,
+while generating the `affiliate_promo_seeding` migration. 151 users, 23
+escrows and 42 ledger postings went; the schema and the seed brought back the
+canonical set, and the accumulated test artifacts of a long session did not
+come back.
+
+Two things follow.
+
+Generate migrations with `prisma migrate dev --create-only`, which manages its
+own shadow database. It needs an interactive terminal; if you have none, give
+`--shadow-database-url` a **separate, disposable** database whose name you have
+read twice — never `instilify`, never `instilify_e2e`.
+
+And recovery is baselining, not a reset. `prisma migrate resolve --applied
+<name>` for each migration puts `_prisma_migrations` back in step with a schema
+that is already correct. Verify afterwards with
+`prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel
+prisma/schema.prisma --script` — an empty result means they agree. That check
+is what caught one migration marked applied here when it had not been.
 
 ## The rule for destructive migrations
 
