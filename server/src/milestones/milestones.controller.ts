@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, IsUrl, Length } from 'class-validator';
 import type { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { parseTimestamp } from './deliverable-comments';
 import { MilestonesService } from './milestones.service';
 
 class SubmitDto {
@@ -37,6 +38,22 @@ function actor(req: Request) {
  * ways, so which of them may do what depends on the milestone, not the route.
  * The service decides.
  */
+/**
+ * `at` is what the reviewer typed, not seconds.
+ *
+ * Parsing lives in `deliverable-comments.ts` so "1:75" is refused rather than
+ * quietly read as 2:15 — which would put the note fifteen seconds from where
+ * they meant, and nobody would find out.
+ */
+class CommentDto {
+  @IsOptional() @IsString() @Length(0, 12) at?: string;
+  @IsString() @Length(1, 2000) body!: string;
+}
+
+class ResolveCommentDto {
+  @IsBoolean() resolved!: boolean;
+}
+
 @ApiTags('milestones')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -113,6 +130,54 @@ export class MilestonesController {
     @Body() body: FeaturedDto,
   ) {
     return this.milestones.setFeatured(deliverableId, req.user.id, body.featured);
+  }
+
+  // ── Notes against a moment in a draft ───────────────────────────────
+
+  @Post('deliverables/:deliverableId/comments')
+  @ApiOperation({
+    summary: 'Leave a note, optionally against a second of the piece',
+    description:
+      'Either party may. "0:14" and "1:02:03" are both accepted; leaving it blank means the note is about the whole piece, which is not the same as second zero.',
+  })
+  addComment(
+    @Param('deliverableId') deliverableId: string,
+    @Req() req: any,
+    @Body() body: CommentDto,
+  ) {
+    /*
+     * The parser is pure logic and throws its own error, which Nest would
+     * turn into a 500 — a server fault for a reviewer typing "1:75". It is a
+     * 400, and the message it carries is the one worth showing.
+     */
+    let atSeconds: number | null;
+    try {
+      atSeconds = parseTimestamp(body.at ?? null);
+    } catch (e) {
+      throw new BadRequestException(e instanceof Error ? e.message : 'That timestamp could not be read.');
+    }
+
+    return this.milestones.addComment(deliverableId, req.user.id, { atSeconds, body: body.body });
+  }
+
+  @Get('deliverables/:deliverableId/comments')
+  @ApiOperation({
+    summary: 'The notes on this version',
+    description:
+      'Ordered for whoever has to act on them: unresolved first, then forward through the piece — not by when they were written.',
+  })
+  comments(@Param('deliverableId') deliverableId: string, @Req() req: any) {
+    return this.milestones.comments(deliverableId, req.user.id);
+  }
+
+  @Post('deliverable-comments/:commentId/resolve')
+  @ApiOperation({ summary: 'Mark a note done, or put it back' })
+  resolveComment(
+    @Param('commentId') commentId: string,
+    @Req() req: any,
+    @Body() body: ResolveCommentDto,
+  ) {
+    return this.milestones.resolveComment(commentId, req.user.id, body.resolved);
   }
 
   @Post('milestones/:id/approve')

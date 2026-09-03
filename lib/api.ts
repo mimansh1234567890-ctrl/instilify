@@ -910,6 +910,35 @@ class ApiClient {
     return this.request(`/disputes/${id}/resolve`, { method: 'POST', body: award });
   }
 
+  // ── Notes on a draft ──
+
+  /**
+   * A note against a moment in a draft.
+   *
+   * `at` is what the reviewer typed — "0:14", "1:02:03", or blank. Blank means
+   * the note is about the whole piece, which is not the same as second zero.
+   * The server refuses "1:75" rather than reading it as 2:15.
+   */
+  addDeliverableComment(deliverableId: string, body: string, at?: string) {
+    return this.request(`/deliverables/${deliverableId}/comments`, {
+      method: 'POST',
+      body: { body, ...(at ? { at } : {}) },
+    });
+  }
+
+  /** Ordered for whoever has to act: unresolved first, then forward through the piece. */
+  getDeliverableComments(deliverableId: string) {
+    return this.request(`/deliverables/${deliverableId}/comments`);
+  }
+
+  /** Either party may. A resolved note is kept, never deleted. */
+  resolveDeliverableComment(commentId: string, resolved: boolean) {
+    return this.request(`/deliverable-comments/${commentId}/resolve`, {
+      method: 'POST',
+      body: { resolved },
+    });
+  }
+
   // ── Content rights ──
 
   /**

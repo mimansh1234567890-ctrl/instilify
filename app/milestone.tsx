@@ -341,6 +341,26 @@ export default function MilestoneScreen() {
             </Text>
           </PressableScale>
         )}
+
+        {/* Notes against a moment in the latest draft. `reviewComments` is one
+            string for a whole version, which cannot say "the logo is cut off
+            at 0:14 and the price is wrong at 0:31" — two problems in two
+            places that a creator would otherwise find by scrubbing. */}
+        {versions.length > 0 && (
+          <PressableScale
+            style={s.historyLink}
+            accessibilityRole="button"
+            accessibilityLabel="Notes on the latest draft"
+            onPress={() =>
+              router.push({
+                pathname: '/draft-notes',
+                params: { deliverableId: versions[0].id },
+              })
+            }>
+            <Ionicons name="chatbox-ellipses-outline" size={16} color={palette.primary} />
+            <Text style={s.historyText}>Notes on the latest draft</Text>
+          </PressableScale>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );

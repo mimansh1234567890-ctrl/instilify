@@ -10,6 +10,7 @@ import { withinISTBusinessHours } from '../scheduler/scheduled-task.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 import { fromMinor } from '../common/money';
+import { orderForCreator } from './deliverable-comments';
 import { canTransition } from './milestone-state';
 
 /**
@@ -370,6 +371,111 @@ export class MilestonesService {
       where: { milestoneId: id },
       orderBy: { version: 'desc' },
       include: { submittedBy: { select: { id: true, name: true, handle: true } } },
+    });
+  }
+
+  // ── Notes against a moment in a draft ───────────────────────────────
+
+  /**
+   * Both parties, and nobody else.
+   *
+   * Same shape as `deliverables` above, and the same refusal: a stranger is
+   * told the deliverable does not exist rather than that they may not see it,
+   * because whether a deliverable id is real is not their business either.
+   */
+  private async deliverableForParty(deliverableId: string, userId: string) {
+    const deliverable = await this.prisma.milestoneDeliverable.findUnique({
+      where: { id: deliverableId },
+      select: {
+        id: true,
+        milestone: { select: { creatorId: true, campaign: { select: { brandId: true } } } },
+      },
+    });
+    if (!deliverable) throw new NotFoundException('Deliverable not found');
+    const { creatorId } = deliverable.milestone;
+    const brandId = deliverable.milestone.campaign.brandId;
+    if (userId !== creatorId && userId !== brandId) {
+      throw new NotFoundException('Deliverable not found');
+    }
+    return { deliverable, creatorId, brandId };
+  }
+
+  /**
+   * A note, optionally against a second of the piece.
+   *
+   * Either side may leave one. A brand asking for a change and a creator
+   * answering "done, but the music is licensed for 30 days" are the same
+   * conversation, and splitting them into two features would put half of it
+   * somewhere the other person does not look.
+   */
+  async addComment(
+    deliverableId: string,
+    userId: string,
+    input: { atSeconds: number | null; body: string },
+  ) {
+    await this.deliverableForParty(deliverableId, userId);
+    const body = input.body.trim();
+    if (!body) throw new BadRequestException('A note needs something in it.');
+
+    const comment = await this.prisma.deliverableComment.create({
+      data: { deliverableId, authorId: userId, atSeconds: input.atSeconds, body },
+      include: { author: { select: { id: true, name: true, handle: true } } },
+    });
+
+    await this.audit.record({
+      userId,
+      action: 'deliverable.commented',
+      resourceType: 'deliverable',
+      resourceId: deliverableId,
+      // The timestamp, not the note. Feedback is between the two parties.
+      metadata: { commentId: comment.id, atSeconds: input.atSeconds },
+    });
+
+    return comment;
+  }
+
+  async comments(deliverableId: string, userId: string) {
+    await this.deliverableForParty(deliverableId, userId);
+    const rows = await this.prisma.deliverableComment.findMany({
+      where: { deliverableId },
+      include: {
+        author: { select: { id: true, name: true, handle: true } },
+        resolvedBy: { select: { id: true, name: true } },
+      },
+    });
+    // Ordered for whoever has to act on them, not by when they were written.
+    return orderForCreator(rows);
+  }
+
+  /**
+   * Marking a note done, which either party may do.
+   *
+   * Not restricted to the author: a creator who has made the change is the
+   * person who knows it is done, and making them wait for the brand to tick
+   * it turns a checklist into a second round of messages.
+   *
+   * Never deleted. A resolved note still explains why v3 differs from v2, and
+   * that record is the reason any of this is stored.
+   */
+  async resolveComment(commentId: string, userId: string, resolved: boolean) {
+    const comment = await this.prisma.deliverableComment.findUnique({
+      where: { id: commentId },
+      select: { id: true, deliverableId: true, resolvedAt: true },
+    });
+    if (!comment) throw new NotFoundException('Note not found');
+    await this.deliverableForParty(comment.deliverableId, userId);
+
+    // Already in the state asked for: return it rather than moving the
+    // timestamp, so two taps do not rewrite when it was done.
+    if (resolved === (comment.resolvedAt !== null)) {
+      return this.prisma.deliverableComment.findUnique({ where: { id: commentId } });
+    }
+
+    return this.prisma.deliverableComment.update({
+      where: { id: commentId },
+      data: resolved
+        ? { resolvedAt: new Date(), resolvedById: userId }
+        : { resolvedAt: null, resolvedById: null },
     });
   }
 

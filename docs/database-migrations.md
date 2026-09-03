@@ -7,7 +7,13 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 37 migrations. Four contain destructive statements, classified below.
+There are 38 migrations. Four contain destructive statements, classified below.
+
+`20260903131121_deliverable_comments` adds one table and three foreign keys and
+touches nothing that exists. Notes on a draft are attached to the deliverable
+*version*, which is why the table hangs off `MilestoneDeliverable` rather than
+`Milestone`: feedback about v1 must not appear on v2 as though it were still
+outstanding.
 
 `20260903120000_commitment_not_funding` renames one column and is hand-written
 for that reason. `prisma migrate diff` generated DROP COLUMN + ADD COLUMN,

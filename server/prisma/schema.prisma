@@ -543,6 +543,8 @@ model User {
   invitesSent          CampaignApplication[]  @relation("applicationInviter")
   deliverables         MilestoneDeliverable[] @relation("deliverableAuthor")
   deliverablesReviewed MilestoneDeliverable[] @relation("deliverableReviewer")
+  deliverableComments  DeliverableComment[]   @relation("deliverableCommenter")
+  commentsResolved     DeliverableComment[]   @relation("deliverableCommentResolver")
 
   // The verified work record.
   contentCreated      Content[]        @relation("contentCreator")
@@ -2474,11 +2476,52 @@ model MilestoneDeliverable {
   featuredOnProfile Boolean           @default(false)
   createdAt         DateTime          @default(now())
   content           Content?
+  comments          DeliverableComment[]
 
   @@unique([milestoneId, version])
   @@index([milestoneId])
   @@index([submittedById])
   @@index([reviewedById])
+}
+
+/// A note against a moment in a draft.
+///
+/// `reviewComments` is one string for a whole version, which works for "not
+/// quite" and fails for the review a brand actually gives: "the logo is cut
+/// off at 0:14, and the price is wrong at 0:31". Those are two problems in two
+/// places, and folding them into one paragraph makes the creator find them
+/// again by scrubbing.
+///
+/// The timestamp is nullable on purpose. Plenty of feedback is about the whole
+/// piece — "too long", "wrong music" — and forcing a moment onto it would
+/// either invent one or push the reviewer to pick a meaningless zero.
+///
+/// Attached to the deliverable *version*, never to the milestone: a comment
+/// about v2 must not appear on v3 as though it were still outstanding. That is
+/// the same reason `reviewComments` lives on the version.
+model DeliverableComment {
+  id            String               @id @default(uuid())
+  deliverableId String
+  deliverable   MilestoneDeliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation("deliverableCommenter", fields: [authorId], references: [id])
+
+  /// Seconds from the start of the piece. Null means it is about the whole thing.
+  atSeconds Int?
+  body      String
+
+  /// Who marked it done, and when. A comment is never deleted — the record of
+  /// what was asked for is the point, and a resolved note still explains why
+  /// v3 differs from v2.
+  resolvedAt   DateTime?
+  resolvedById String?
+  resolvedBy   User?     @relation("deliverableCommentResolver", fields: [resolvedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([deliverableId, atSeconds])
+  @@index([authorId])
 }
 
 /// ─────────────────────────────────────────────────────────────────────
