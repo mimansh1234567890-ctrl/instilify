@@ -5,10 +5,17 @@
  *
  * The brief asked for one: a number identifying fake followers from
  * engagement rates. `AudienceSnapshot` stores followers, following,
- * mediaCount and totalViews. There is no likes column, no comments column,
- * and nothing anywhere in this codebase collects them — so an engagement
- * rate cannot be computed here at all, and a score derived from one would be
- * a number with nothing behind it presented to a brand deciding who to pay.
+ * mediaCount and totalViews — no likes, no comments — so an engagement rate
+ * across someone's audience cannot be computed from it.
+ *
+ * `ContentOutcome` does hold likes, comments, shares and saves, and an
+ * earlier draft of this comment wrongly said nothing in the codebase
+ * collected them. But those are per-post figures for content delivered
+ * through Instilify: a handful of sponsored posts, chosen by the creator to
+ * run here, is not a sample anyone can characterise a whole audience from.
+ * Dividing one by a follower count and calling the result authenticity would
+ * be a number with almost nothing behind it, shown to a brand deciding who
+ * to pay.
  *
  * That is the exact thing this product keeps removing. So this reports what
  * two snapshots genuinely say and names what it cannot see, and the caller
@@ -89,7 +96,7 @@ export function audienceSignals(snapshots: Snapshot[]): AudienceSignals {
   const rows = verified(snapshots);
 
   const limits = [
-    'No likes or comments are collected, so engagement cannot be measured and authenticity cannot be assessed.',
+    'Follower history only. Engagement is recorded per sponsored post, not across this account’s audience, so authenticity cannot be assessed from it.',
   ];
 
   if (rows.length === 0) {

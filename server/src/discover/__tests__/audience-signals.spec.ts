@@ -9,10 +9,13 @@ import {
 /**
  * The brief asked for an authenticity score from engagement rates.
  *
- * `AudienceSnapshot` has no likes or comments column and nothing collects
- * them, so that score would have been invented. These tests pin what the data
- * genuinely supports and, just as importantly, that the limits are always
- * carried alongside it.
+ * `AudienceSnapshot` has no likes or comments column, so an audience-wide
+ * engagement rate cannot be computed from it. `ContentOutcome` does hold
+ * engagement, but only for sponsored posts run through Instilify — a handful
+ * of self-selected posts, which characterises nobody's whole audience.
+ *
+ * These tests pin what the data genuinely supports and, just as importantly,
+ * that the limit is carried alongside every answer.
  */
 
 const day = (n: number) => new Date(Date.UTC(2026, 7, n));
@@ -42,7 +45,7 @@ describe('audienceSignals', () => {
     expect(s.latestFollowers).toBeNull();
   });
 
-  it('always says engagement cannot be measured, however much history there is', () => {
+  it('always says authenticity cannot be assessed, however much history there is', () => {
     // The limit that makes the rest of it honest. It must not disappear once
     // there is enough data to look confident.
     for (const rows of [
