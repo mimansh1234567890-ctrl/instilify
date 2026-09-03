@@ -64,16 +64,54 @@ export type AuthSession = {
  * JavaScript number keeps for integers, and because the server has no business
  * deciding how the app formats currency.
  */
+/**
+ * What a creator has been like to work with.
+ *
+ * Every figure is nullable and carries its own reason when it is null — a new
+ * creator has no record, and a zero would read as a bad one. The server's
+ * `reliability.ts` holds the rules; this is only their shape.
+ */
+export type ReliabilityFigure = {
+  value: number | null;
+  samples: number;
+  /** Present exactly when `value` is null. */
+  reason: string | null;
+};
+
+export type Reliability = {
+  /** Typical hours to answer an offer. */
+  replyHours: ReliabilityFigure;
+  /** Share of deadlines met, 0–1. */
+  onTimeRate: ReliabilityFigure;
+  /** Typical revision rounds per approved milestone. */
+  revisions: ReliabilityFigure;
+  caveats: string[];
+};
+
 export type AgencyOverview = {
-  budgetCommitted: string;
-  budgetSpent: string;
+  /**
+   * Null when the caller's role in the organisation does not include
+   * financials — not zero, and not an error.
+   *
+   * Owners and admins see the figures; everyone below sees the work without
+   * them. `AgencyDashboard.financialsVisible` says which of the two happened,
+   * because a withheld number and an absent one are the same on screen and
+   * only one of them is worth explaining to the person looking.
+   */
+  budgetCommitted: string | null;
+  budgetSpent: string | null;
   campaignsTotal: number;
   campaignsLive: number;
   rosterSize: number;
   deliverablesAwaitingReview: number;
 };
 
-export type AgencyDashboard = { overview: AgencyOverview; scope: string };
+export type AgencyDashboard = {
+  overview: AgencyOverview;
+  /** False for a member below admin. See `AgencyOverview.budgetCommitted`. */
+  financialsVisible: boolean;
+  scope: string;
+};
 
 export type AgencyClient = {
   id: string;
@@ -84,7 +122,8 @@ export type AgencyClient = {
   industry: string | null;
   campaignsTotal: number;
   campaignsLive: number;
-  budgetCommitted: string;
+  /** Null unless the caller's org role includes financials. */
+  budgetCommitted: string | null;
 };
 
 export type AgencyRosterEntry = {
@@ -1582,6 +1621,11 @@ class ApiClient {
   /** The score with every input that produced it. */
   getReputation(userId: string): Promise<Reputation> {
     return this.request(`/users/${userId}/reputation`);
+  }
+
+  /** What a creator has been like to work with, from settled records. */
+  getReliability(userId: string): Promise<Reliability> {
+    return this.request(`/analytics/reliability/${userId}`);
   }
 
   myReputation(): Promise<Reputation> {

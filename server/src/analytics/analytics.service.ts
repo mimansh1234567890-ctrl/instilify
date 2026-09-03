@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { absMinor, ratio } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { TransactionStatus, CampaignStatus } from '@prisma/client';
+import { reliabilityFrom, type Reliability } from './reliability';
 
 @Injectable()
 export class AnalyticsService {
@@ -412,6 +413,61 @@ export class AnalyticsService {
     });
 
     return { windowDays: days, platforms, state: 'ok' as const };
+  }
+
+  /**
+   * How a creator has actually been to work with, from settled records.
+   *
+   * The arithmetic lives in `reliability.ts` and the honesty rules with it.
+   * This is only the gathering: which rows count, and why.
+   */
+  async getReliability(creatorId: string): Promise<Reliability> {
+    const [offers, milestones] = await Promise.all([
+      this.prisma.offer.findMany({
+        where: {
+          // Answered, and answered *by* them: an offer this creator made and
+          // the brand replied to measures the brand.
+          respondedAt: { not: null },
+          proposedById: { not: creatorId },
+          application: { creatorId },
+        },
+        select: { createdAt: true, respondedAt: true },
+        /**
+         * The recent hundred, not the lifetime.
+         *
+         * A brand is asking what working with this person is like now.
+         * Someone who was slow during their first month two years ago and
+         * prompt ever since should not carry that month forever, and a ceiling
+         * also keeps the query bounded for a creator with years of history.
+         */
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.milestone.findMany({
+        where: { creatorId, submittedAt: { not: null } },
+        select: { dueDate: true, submittedAt: true, approvedAt: true, revisionCount: true },
+        orderBy: { submittedAt: 'desc' },
+        take: 100,
+      }),
+    ]);
+
+    const replyMs = offers
+      .map((o) => o.respondedAt!.getTime() - o.createdAt.getTime())
+      // A reply that lands before the offer is clock skew or a repaired row,
+      // not a fast creator. Dropping it is safer than letting it pull a median.
+      .filter((ms) => ms >= 0);
+
+    const withDeadline = milestones.filter((m) => m.dueDate !== null);
+
+    return reliabilityFrom({
+      replyMs,
+      // Positive is early, negative is late.
+      deliveryMs: withDeadline.map((m) => m.dueDate!.getTime() - m.submittedAt!.getTime()),
+      // Only milestones the brand actually signed off. A revision count on
+      // work still in review is not final and would fall as the deal drags on.
+      revisions: milestones.filter((m) => m.approvedAt !== null).map((m) => m.revisionCount),
+      milestonesWithoutDeadline: milestones.length - withDeadline.length,
+    });
   }
 
 }

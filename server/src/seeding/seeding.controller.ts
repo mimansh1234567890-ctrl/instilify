@@ -91,7 +91,9 @@ export class SeedingController {
   // ── Shipments ───────────────────────────────────────────────────────
 
   @Post('campaigns/:campaignId/shipments')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  // BRAND only: sending a product is the paying side of a deal. See the note
+  // on `OrganizationsController` for why AGENCY grants nothing anywhere.
+  @Roles(UserRole.BRAND)
   @ApiOperation({ summary: 'Ask a creator where to send a product' })
   request(
     @Param('campaignId') campaignId: string,
@@ -114,7 +116,9 @@ export class SeedingController {
   }
 
   @Post('shipments/:id/shipped')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  // BRAND only: sending a product is the paying side of a deal. See the note
+  // on `OrganizationsController` for why AGENCY grants nothing anywhere.
+  @Roles(UserRole.BRAND)
   shipped(@Param('id') id: string, @Req() req: Request, @Body() body: ShippedDto) {
     return this.shipping.markShipped(
       id, caller(req), body.carrier, body.trackingNumber, body.trackingUrl ?? '',

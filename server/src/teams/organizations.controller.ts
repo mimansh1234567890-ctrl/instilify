@@ -25,18 +25,34 @@ class UpdateOrgDto {
 }
 
 /**
- * The organisation an agency or brand team works inside.
+ * The organisation a brand team works inside.
  *
- * Open to BRAND as well as AGENCY, matching TeamsController: a brand with two
- * people is the same shape as a small agency, and the product makes no other
- * distinction between them. Creators are excluded because the gate has to agree
- * with the one on team management — otherwise somebody creates an organisation
- * and then cannot administer it.
+ * ── Why AGENCY is no longer listed here ────────────────────────────────
+ *
+ * It used to read `@Roles(UserRole.BRAND, UserRole.AGENCY)`, on the reasoning
+ * that a brand with two people is the same shape as a small agency. That is
+ * true of *teams* and false of agencies, and the difference matters: an agency
+ * represents creators. Its counterparty is the creator, not the brand, and its
+ * revenue is a share of what the creator earns. Granting it the brand's powers
+ * describes the opposite business.
+ *
+ * `Representation` in the schema already encodes the real one — principal,
+ * agent, scoped powers, the principal's consent, a term, and a revocation. That
+ * is the model to build when agencies are built. Until then AGENCY grants
+ * nothing anywhere, which is the honest state: nobody can hold the role
+ * (`REGISTERABLE_ROLES` omits it and no endpoint writes `User.role`), so this
+ * removes no access from anybody. What it removes is the trap — the day the
+ * role becomes registerable, ten routes would have silently handed every agency
+ * a brand's authority over campaigns, teams, budgets and payouts.
+ *
+ * Creators are excluded because the gate has to agree with the one on team
+ * management — otherwise somebody creates an organisation and then cannot
+ * administer it.
  */
 @ApiTags('organizations')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.BRAND, UserRole.AGENCY)
+@Roles(UserRole.BRAND)
 @Controller('organizations')
 export class OrganizationsController {
   constructor(private orgs: OrganizationsService) {}

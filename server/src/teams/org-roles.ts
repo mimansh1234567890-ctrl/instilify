@@ -32,6 +32,44 @@ export function canManageMembers(actorRole: string): boolean {
   return rankOf(actorRole) >= MANAGE_FROM;
 }
 
+/** The rank from which a member may see what the organisation is paid and owes. */
+const FINANCIALS_FROM = rankOf('admin');
+
+/**
+ * Whether a member may see the organisation's money.
+ *
+ * ── What this was fixing ───────────────────────────────────────────────
+ *
+ * The `/agency` routes were guarded by `JwtAuthGuard` alone and scoped by
+ * `req.user.orgId`, so belonging to an organisation was the whole check.
+ * `GET /agency/billing` then returned every invoice raised or received by every
+ * member — counterparties, amounts, what the organisation had billed and what
+ * it was still owed — to anybody who had been invited, `viewer` included. The
+ * dashboard's committed and spent budgets and the per-client budget on
+ * `/agency/clients` were open the same way.
+ *
+ * That is the one boundary inside a team that a brand actually cares about.
+ * Someone brought in to draft campaign briefs has no reason to be able to read
+ * the organisation's receivables, and being able to is the kind of thing that
+ * is only ever noticed after it matters.
+ *
+ * ── Why a second predicate rather than reusing canManageMembers ───────
+ *
+ * The two thresholds are the same rank today and are not the same question:
+ * one is about authority over people, the other about sight of money. Naming
+ * them separately is what lets one move without silently moving the other —
+ * a finance role that cannot hire, or a lead who can hire and cannot see the
+ * numbers, are both ordinary things to want later.
+ *
+ * The operational half of these screens is deliberately left open to everyone:
+ * campaign counts, live work, roster and deliverables awaiting review are what
+ * a member was invited to do. Refusing the whole page to hide one figure would
+ * make the organisation unusable for the people in it.
+ */
+export function canSeeFinancials(actorRole: string): boolean {
+  return rankOf(actorRole) >= FINANCIALS_FROM;
+}
+
 /**
  * Refuses an action against another member unless the actor genuinely outranks
  * them.

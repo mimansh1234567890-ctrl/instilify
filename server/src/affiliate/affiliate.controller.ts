@@ -78,6 +78,16 @@ function caller(req: Request) {
   return (req as unknown as { user: { id: string } }).user.id;
 }
 
+/**
+ * The brand-side routes below are BRAND only.
+ *
+ * They read `@Roles(UserRole.BRAND, UserRole.AGENCY)` when this module was
+ * written, copied from the shipping and teams controllers without asking what
+ * an agency is. An agency represents creators; giving it the power to set
+ * commission rates, issue codes and report sales puts it on the paying side of
+ * a deal it is meant to be paid from. See `OrganizationsController` for the
+ * whole reasoning — nobody can hold the role today, so this changes no access.
+ */
 @ApiTags('affiliate')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -88,7 +98,7 @@ export class AffiliateController {
   // ── The brand's side ────────────────────────────────────────────────
 
   @Post('campaigns/:campaignId/terms')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  @Roles(UserRole.BRAND)
   @ApiOperation({ summary: 'Set the commission terms for an affiliate campaign' })
   setTerms(@Param('campaignId') campaignId: string, @Req() req: Request, @Body() body: TermsDto) {
     return this.affiliate.setTerms(campaignId, caller(req), {
@@ -105,7 +115,7 @@ export class AffiliateController {
   }
 
   @Post('campaigns/:campaignId/overrides')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  @Roles(UserRole.BRAND)
   @ApiOperation({ summary: 'Give one creator a different rate' })
   setOverride(
     @Param('campaignId') campaignId: string,
@@ -122,7 +132,7 @@ export class AffiliateController {
   }
 
   @Post('campaigns/:campaignId/codes')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  @Roles(UserRole.BRAND)
   @ApiOperation({ summary: 'Issue a promo code to a creator' })
   issueCode(
     @Param('campaignId') campaignId: string,
@@ -139,7 +149,7 @@ export class AffiliateController {
   }
 
   @Post('codes/:codeId/status')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  @Roles(UserRole.BRAND)
   setCodeStatus(@Param('codeId') codeId: string, @Req() req: Request, @Body() body: StatusDto) {
     return this.affiliate.setCodeStatus(codeId, caller(req), body.status);
   }
@@ -152,7 +162,7 @@ export class AffiliateController {
    * way to spend a brand's pool from outside.
    */
   @Post('codes/:code/redeem')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  @Roles(UserRole.BRAND)
   @ApiOperation({
     summary: 'Report a sale made with a code',
     description:
@@ -167,7 +177,7 @@ export class AffiliateController {
   }
 
   @Post('codes/:code/clawback')
-  @Roles(UserRole.BRAND, UserRole.AGENCY)
+  @Roles(UserRole.BRAND)
   @ApiOperation({ summary: 'Report that a sale was reversed' })
   clawBack(@Param('code') code: string, @Req() req: Request, @Body() body: ClawbackDto) {
     return this.affiliate.clawBack(code, body.externalId, caller(req), body.reason);

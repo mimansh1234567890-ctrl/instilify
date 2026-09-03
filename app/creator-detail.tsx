@@ -38,8 +38,11 @@ export default function CreatorDetailScreen() {
    *
    * It ignored the route id and rendered Priya Sharma to everyone — the same
    * shape of bug campaign detail had. Counts that the API cannot answer yet
-   * (campaigns run, completion rate, response time, rating) are left out
-   * rather than invented, so nothing here is a number nobody measured.
+   * are left out rather than invented, so nothing here is a number nobody
+   * measured.
+   *
+   * Response time was on that list and is no longer: the timestamps existed
+   * the whole time and nothing read them. See the reliability fetch below.
    */
   const { data: remote } = useServerData(
     () => api.getUser(String(id)) as Promise<any>,
@@ -61,6 +64,27 @@ export default function CreatorDetailScreen() {
   const { data: reviews } = useServerData(
     () => (id ? (api.getReviews(String(id)) as Promise<any[]>) : Promise.resolve([])),
     [] as any[],
+  );
+
+  /**
+   * What working with them is actually like.
+   *
+   * The comment above says response time was "a number nobody measured". It
+   * was being measured all along — `Offer.createdAt` and `Offer.respondedAt`
+   * are both written on every offer — and nothing had ever read the two
+   * together. Same for `Milestone.revisionCount`.
+   *
+   * The on-time figure the endpoint also returns is deliberately not shown
+   * here. "Track record" below already answers on-time, from a different
+   * definition — it asks whether the brand *approved* by the due date, this
+   * asks whether the creator *submitted* by it — and two on-time percentages
+   * disagreeing on one profile is worse than one. That definition also carries
+   * a quarter of the reputation score, so which of the two is right is a
+   * product decision and not a rendering one.
+   */
+  const { data: reliability } = useServerData(
+    () => (id ? api.getReliability(String(id)) : Promise.resolve(null as any)),
+    null as any,
   );
 
   const [savedHere, setSavedHere] = useState(false);
@@ -248,6 +272,52 @@ export default function CreatorDetailScreen() {
                 <RepFact label="Disputes" value={rep.history.disputes} />
               </View>
             )}
+          </View>
+        )}
+
+        {/* Two figures no follower count answers, and the only ones here that
+            describe the experience of working with somebody rather than the
+            size of their audience. Both are medians over settled records, and
+            both say so when there are too few to be typical — a creator with
+            one deal is shown as unknown, never as fast or slow. */}
+        {!!reliability && (
+          <View style={s.repSection}>
+            <Text style={s.sectionTitle}>Working with them</Text>
+            <View style={s.repGrid}>
+              <RepFact
+                label={
+                  reliability.replyHours.value !== null
+                    ? `Typical reply · ${reliability.replyHours.samples} offers`
+                    : 'Typical reply'
+                }
+                value={
+                  reliability.replyHours.value !== null
+                    ? reliability.replyHours.value < 1
+                      ? `${Math.round(reliability.replyHours.value * 60)}m`
+                      : `${reliability.replyHours.value}h`
+                    : '—'
+                }
+              />
+              <RepFact
+                label={
+                  reliability.revisions.value !== null
+                    ? `Revision rounds · ${reliability.revisions.samples} milestones`
+                    : 'Revision rounds'
+                }
+                value={reliability.revisions.value ?? '—'}
+              />
+            </View>
+
+            {/* The reason a figure is missing, in the creator's favour: "no
+                answered offers yet" is a fact about a new account, not a
+                complaint about a slow one. */}
+            {reliability.replyHours.reason ? (
+              <Text style={s.repUnrated}>{reliability.replyHours.reason}</Text>
+            ) : null}
+            {reliability.revisions.reason &&
+            reliability.revisions.reason !== reliability.replyHours.reason ? (
+              <Text style={s.repUnrated}>{reliability.revisions.reason}</Text>
+            ) : null}
           </View>
         )}
 

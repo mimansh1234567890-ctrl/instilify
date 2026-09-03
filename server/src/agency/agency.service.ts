@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { AGENCY_SCOPE } from './agency-copy';
 
 import { PrismaService } from '../common/prisma.service';
+import { canSeeFinancials } from '../teams/org-roles';
 
 /**
  * What an agency can see across the work it runs.
@@ -29,6 +30,27 @@ import { PrismaService } from '../common/prisma.service';
 export class AgencyService {
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * Whether this caller may see the organisation's money.
+   *
+   * Read from the membership row on every request rather than taken from the
+   * token, for the reason `TeamsService.actor` gives: `orgId` on a token says
+   * which organisation somebody belongs to and never what they may do inside
+   * it, and somebody demoted between two requests has to be treated as
+   * demoted.
+   *
+   * Belonging is required as well as ranking. A `User.orgId` pointing at an
+   * organisation with no matching `OrgMember` row is drift rather than
+   * membership, and the safe reading of drift is no.
+   */
+  private async maySeeMoney(orgId: string, userId: string): Promise<boolean> {
+    const member = await this.prisma.orgMember.findUnique({
+      where: { orgId_userId: { orgId, userId } },
+      select: { role: true },
+    });
+    return member !== null && canSeeFinancials(member.role);
+  }
+
   /** The user ids in this organisation, which is what most of these are scoped by. */
   private async memberIds(orgId: string): Promise<string[]> {
     const members = await this.prisma.orgMember.findMany({
@@ -40,8 +62,11 @@ export class AgencyService {
 
   private static readonly LIVE_CAMPAIGNS = ['ACTIVE', 'PAUSED', 'REVIEW'] as const;
 
-  async getDashboard(orgId: string) {
-    const memberIds = await this.memberIds(orgId);
+  async getDashboard(orgId: string, userId: string) {
+    const [memberIds, maySeeMoney] = await Promise.all([
+      this.memberIds(orgId),
+      this.maySeeMoney(orgId, userId),
+    ]);
 
     const [campaigns, liveCampaigns, roster, pendingDeliverables] = await Promise.all([
       /**
@@ -78,11 +103,21 @@ export class AgencyService {
     const spent = campaigns._sum.budgetSpent ?? 0n;
 
     return {
+      /**
+       * Says whether the money below was withheld, rather than leaving the
+       * screen to guess from two nulls.
+       *
+       * A hidden figure and an absent one look identical on a dashboard, and
+       * the difference is the whole point: "your role does not show this" is
+       * something a person can act on, "—" is something they file a bug about.
+       */
+      financialsVisible: maySeeMoney,
       overview: {
         // Two different questions, so two numbers rather than one labelled
         // ambiguously: what has been promised, and what has actually moved.
-        budgetCommitted: committed.toString(),
-        budgetSpent: spent.toString(),
+        // Null for a member below admin — see `canSeeFinancials`.
+        budgetCommitted: maySeeMoney ? committed.toString() : null,
+        budgetSpent: maySeeMoney ? spent.toString() : null,
         campaignsTotal: campaigns._count,
         campaignsLive: liveCampaigns,
         rosterSize: roster,
@@ -99,7 +134,8 @@ export class AgencyService {
    * client list — an agency's relationship with a brand exists in this product
    * only as the work between them.
    */
-  async getClients(orgId: string) {
+  async getClients(orgId: string, userId: string) {
+    const maySeeMoney = await this.maySeeMoney(orgId, userId);
     const campaigns = await this.prisma.campaign.findMany({
       where: { orgId },
       select: {
@@ -143,7 +179,13 @@ export class AgencyService {
     }
 
     return [...byBrand.values()]
-      .map((b) => ({ ...b, budgetCommitted: b.budgetCommitted.toString() }))
+      // What each client is worth is the organisation's commercial position,
+      // not a work detail. Who the clients are and how busy they are stays
+      // open to everyone in the team; the number does not.
+      .map((b) => ({
+        ...b,
+        budgetCommitted: maySeeMoney ? b.budgetCommitted.toString() : null,
+      }))
       .sort((a, b) => b.campaignsLive - a.campaignsLive || b.campaignsTotal - a.campaignsTotal);
   }
 
@@ -207,7 +249,21 @@ export class AgencyService {
    * an invoice a member raised before joining is included, because nothing in
    * the data says otherwise.
    */
-  async getBilling(orgId: string) {
+  async getBilling(orgId: string, userId: string) {
+    /**
+     * Refused outright rather than emptied.
+     *
+     * Everywhere else here the money is nulled and the work is left visible,
+     * because those screens have something to show without it. This one is
+     * money end to end — invoices, counterparties, what is outstanding — so
+     * there is no partial view that is worth rendering, and an empty invoice
+     * list would read as "the organisation has never billed anyone", which is
+     * a lie rather than a redaction.
+     */
+    if (!(await this.maySeeMoney(orgId, userId))) {
+      throw new ForbiddenException('Your role does not include the organisation’s billing');
+    }
+
     const memberIds = await this.memberIds(orgId);
 
     const invoices = await this.prisma.invoice.findMany({

@@ -34,27 +34,48 @@ export class AgencyController {
     return req.user.orgId;
   }
 
+  /**
+   * The caller's id travels with the organisation's on the three routes that
+   * carry money.
+   *
+   * Belonging to the organisation used to be the whole check, so every one of
+   * these answered the same to a `viewer` as to the owner. What each route
+   * does about it is decided in the service, next to the query that produces
+   * the figures, rather than here — a guard on the controller can be satisfied
+   * and then bypassed by the next caller of the service.
+   */
   @Get('dashboard')
-  @ApiOperation({ summary: "Totals across this organisation's campaigns" })
+  @ApiOperation({
+    summary: "Totals across this organisation's campaigns",
+    description: 'Budget figures are null unless your role in the organisation includes financials.',
+  })
   getDashboard(@Req() req: any) {
-    return this.agencyService.getDashboard(this.orgOf(req));
+    return this.agencyService.getDashboard(this.orgOf(req), req.user.id);
   }
 
   @Get('clients')
-  @ApiOperation({ summary: 'The brands this organisation runs campaigns for' })
+  @ApiOperation({
+    summary: 'The brands this organisation runs campaigns for',
+    description: 'Committed budget is null unless your role includes financials.',
+  })
   getClients(@Req() req: any) {
-    return this.agencyService.getClients(this.orgOf(req));
+    return this.agencyService.getClients(this.orgOf(req), req.user.id);
   }
 
   @Get('roster')
   @ApiOperation({ summary: 'The creators this organisation represents' })
   getRoster(@Req() req: any) {
+    // No money in a roster, so no rank needed: this is the work everyone in
+    // the organisation was invited to see.
     return this.agencyService.getRoster(this.orgOf(req));
   }
 
   @Get('billing')
-  @ApiOperation({ summary: 'Invoices raised or received by members' })
+  @ApiOperation({
+    summary: 'Invoices raised or received by members',
+    description: 'Owners and admins only.',
+  })
   getBilling(@Req() req: any) {
-    return this.agencyService.getBilling(this.orgOf(req));
+    return this.agencyService.getBilling(this.orgOf(req), req.user.id);
   }
 }

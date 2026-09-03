@@ -137,13 +137,28 @@ function AgencyDashboardContent() {
               {/* No `change` on any of these: the old screen showed a hardcoded
                   "+12%" to everyone. Nothing here records a previous period, so
                   there is no comparison to make. */}
-              <StatCard label="Budget Committed" value={moneyShort(fromMinor(Number(overview.budgetCommitted)))} />
-              <StatCard label="Budget Spent" value={moneyShort(fromMinor(Number(overview.budgetSpent)))} />
+              {/* The two budget cards are left out rather than shown empty when
+                  the role does not include financials. `Number(null)` is 0, so
+                  rendering them regardless would have put "₹0" where the
+                  organisation's real spend belongs — a number that reads as
+                  fact and is not one. The note below says where they went. */}
+              {overview.budgetCommitted !== null ? (
+                <StatCard label="Budget Committed" value={moneyShort(fromMinor(Number(overview.budgetCommitted)))} />
+              ) : null}
+              {overview.budgetSpent !== null ? (
+                <StatCard label="Budget Spent" value={moneyShort(fromMinor(Number(overview.budgetSpent)))} />
+              ) : null}
               <StatCard label="Campaigns Live" value={String(overview.campaignsLive)} />
               <StatCard label="Campaigns Total" value={String(overview.campaignsTotal)} />
               <StatCard label="Creators Represented" value={String(overview.rosterSize)} />
               <StatCard label="Awaiting Review" value={String(overview.deliverablesAwaitingReview)} />
             </View>
+
+            {data && !data.financialsVisible ? (
+              <Text style={s.scopeNote}>
+                Budget figures are shown to owners and admins. Ask an owner if you need them.
+              </Text>
+            ) : null}
 
             {/* The server says what these numbers cover, and the screen repeats
                 it rather than letting the labels imply something wider. */}

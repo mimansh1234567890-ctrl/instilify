@@ -8,7 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, gradients, radius, spacing } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { api, type Reliability } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, moneyShort  } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
@@ -60,7 +61,18 @@ function formatNumber(n: number): string {
 
 export default function CreatorPerformanceScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const [dash, setDash] = useState<CreatorDash | null>(null);
+  /**
+   * The habits a brand sees on your profile, shown back to you.
+   *
+   * On-time appears here and deliberately not on the brand-facing profile:
+   * "Track record" there already answers on-time from a different definition
+   * (approved by the due date, not submitted by it), and one of the two has to
+   * own that number. This one is the half you control, which is what makes it
+   * worth telling you about — the other half is how fast the brand reviewed.
+   */
+  const [reliability, setReliability] = useState<Reliability | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -75,6 +87,13 @@ export default function CreatorPerformanceScreen() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    // Separate from the dashboard load so a failure here leaves the earnings
+    // on screen rather than blanking the page over a secondary panel.
+    api.getReliability(user.id).then(setReliability).catch(() => {});
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -148,6 +167,52 @@ export default function CreatorPerformanceScreen() {
             </View>
           ))}
         </View>
+
+        {/* How you work, from settled records */}
+        {!!reliability && (
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>How you work</Text>
+            {[
+              {
+                label: 'Typical reply to an offer',
+                figure: reliability.replyHours,
+                render: (v: number) => (v < 1 ? `${Math.round(v * 60)}m` : `${v}h`),
+              },
+              {
+                label: 'Submitted by the deadline',
+                figure: reliability.onTimeRate,
+                render: (v: number) => `${Math.round(v * 100)}%`,
+              },
+              {
+                label: 'Revision rounds per milestone',
+                figure: reliability.revisions,
+                render: (v: number) => String(v),
+              },
+            ].map(({ label, figure, render }) => (
+              <View key={label} style={s.platformRow}>
+                <View style={s.platformInfo}>
+                  <Text style={s.platformName}>{label}</Text>
+                  {/* The reason travels with the blank, so an empty figure
+                      reads as "not known yet" rather than as a bad score. */}
+                  {figure.reason ? <Text style={s.platformHandle}>{figure.reason}</Text> : null}
+                </View>
+                <View style={s.platformStats}>
+                  <Text style={s.platformFollowers}>
+                    {figure.value !== null ? render(figure.value) : '—'}
+                  </Text>
+                  {figure.value !== null ? (
+                    <Text style={s.platformFollowersLabel}>
+                      {figure.samples} {figure.samples === 1 ? 'record' : 'records'}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+            {reliability.caveats.map((c) => (
+              <Text key={c} style={s.platformHandle}>{c}</Text>
+            ))}
+          </View>
+        )}
 
         {/* Platform Breakdown */}
         {!!d && d.platformBreakdown.length > 0 && (

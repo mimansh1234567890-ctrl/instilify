@@ -24,6 +24,19 @@ export class AnalyticsController {
     return this.analyticsService.getCreatorDashboard(req.user.id);
   }
 
+  /**
+   * What a creator has been like to work with.
+   *
+   * Readable by any signed-in account, like reviews and reputation, because it
+   * is the same kind of thing: a record of settled work that the other party
+   * is entitled to see before agreeing to more of it. Nothing here identifies
+   * a counterparty or names a campaign — it is three medians and a count.
+   */
+  @Get('reliability/:userId')
+  async getReliability(@Param('userId') userId: string) {
+    return this.analyticsService.getReliability(userId);
+  }
+
   @Get('revenue')
   async getMonthlyRevenue(@Req() req: any, @Query('months') months?: number) {
     return this.analyticsService.getMonthlyRevenue(req.user.id, months);

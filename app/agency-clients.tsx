@@ -105,10 +105,15 @@ function AgencyClientsContent() {
                 <Text style={s.metricLabel}>Campaigns</Text>
                 <Text style={s.metricVal}>{client.campaignsTotal}</Text>
               </View>
-              <View style={s.metric}>
-                <Text style={s.metricLabel}>Budget Committed</Text>
-                <Text style={s.metricVal}>{money(fromMinor(Number(client.budgetCommitted)))}</Text>
-              </View>
+              {/* Dropped, not zeroed, when the role does not include
+                  financials: `Number(null)` is 0 and "₹0" beside a client's
+                  name is a claim about that client, not a redaction. */}
+              {client.budgetCommitted !== null ? (
+                <View style={s.metric}>
+                  <Text style={s.metricLabel}>Budget Committed</Text>
+                  <Text style={s.metricVal}>{money(fromMinor(Number(client.budgetCommitted)))}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
         ))}

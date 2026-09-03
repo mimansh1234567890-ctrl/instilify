@@ -18,6 +18,15 @@ function AgencyBillingContent() {
   const [data, setData] = useState<AgencyBilling | null>(null);
   const [loading, setLoading] = useState(true);
   const [noOrg, setNoOrg] = useState(false);
+  /**
+   * The organisation's billing is owners and admins only.
+   *
+   * Without its own state a 403 shows an error toast over a blank screen, and
+   * the screen a moment later looks exactly like an organisation that has never
+   * invoiced anybody. "You cannot see this" and "there is nothing here" are
+   * different answers and only one of them is true.
+   */
+  const [notPermitted, setNotPermitted] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -28,6 +37,7 @@ function AgencyBillingContent() {
           setData(res);
         } catch (e: any) {
           if (e instanceof ApiError && e.status === 400) { setNoOrg(true); return; }
+          if (e instanceof ApiError && e.status === 403) { setNotPermitted(true); return; }
           Toast.show({ type: 'error', text1: 'Failed to load billing', text2: e.message });
         } finally {
           setLoading(false);
@@ -56,6 +66,17 @@ function AgencyBillingContent() {
             <Ionicons name="receipt-outline" size={40} color={palette.textDim} />
             <Text style={s.emptyTitle}>You are not in an organisation</Text>
             <Text style={s.emptyBody}>Create one to see your team's billing together.</Text>
+          </View>
+        ) : null}
+
+        {notPermitted ? (
+          <View style={s.empty}>
+            <Ionicons name="lock-closed-outline" size={40} color={palette.textDim} />
+            <Text style={s.emptyTitle}>Billing is limited to owners and admins</Text>
+            <Text style={s.emptyBody}>
+              Your role on this team does not include the organisation's invoices. An owner can
+              change it from the team settings.
+            </Text>
           </View>
         ) : null}
 

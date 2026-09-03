@@ -18,10 +18,14 @@ class UpdateRoleDto {
   @IsString() @IsIn(['owner', 'admin', 'manager', 'member', 'viewer']) role!: string;
 }
 
+/**
+ * AGENCY is deliberately absent — see the note on `OrganizationsController`,
+ * whose gate this one has to agree with.
+ */
 @ApiTags('teams')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.BRAND, UserRole.AGENCY)
+@Roles(UserRole.BRAND)
 @Controller('teams')
 export class TeamsController {
   constructor(private teams: TeamsService) {}

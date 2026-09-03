@@ -163,4 +163,77 @@ describe('agency (e2e)', () => {
     expect(theirs.body.overview.campaignsTotal).toBe(0);
     expect(theirs.body.overview.budgetCommitted).toBe('0');
   });
+
+  /**
+   * Belonging is not the same as being entitled to the money.
+   *
+   * These four routes were guarded by `JwtAuthGuard` and scoped by
+   * `req.user.orgId`, which made membership the entire check. Somebody brought
+   * in as a `viewer` to help write briefs could open `/agency/billing` and read
+   * every invoice anybody in the organisation had raised or received.
+   *
+   * Run over real HTTP with a real invitation rather than in a unit test,
+   * because the thing that failed was not the arithmetic — it was that the
+   * question was never asked between the token and the query.
+   */
+  describe('a member below admin sees the work and not the money', () => {
+    /** Invites somebody at `role` and returns a token that knows the org. */
+    const invite = async (ownerToken: string, email: string, role: string) => {
+      const member = await register(email);
+      await http.post('/teams/invite').set(auth(ownerToken))
+        .send({ email, role }).expect(201);
+      // `User.orgId` is written by the invitation, so the token minted before
+      // it does not carry the organisation. Log in again for one that does.
+      const again = await http.post('/auth/login')
+        .send({ email, password: 'password123' }).expect(200);
+      return { ...member, token: again.body.accessToken as string };
+    };
+
+    it('refuses billing to a viewer and allows it to the owner', async () => {
+      const owner = await withOrg('ag-boundary-owner@instilify.com');
+      const viewer = await invite(owner.token, 'ag-boundary-viewer@instilify.com', 'viewer');
+
+      await http.get('/agency/billing').set(auth(viewer.token)).expect(403);
+
+      // The other half of the assertion. Without it this would pass just as
+      // well against a route that refused everybody.
+      await http.get('/agency/billing').set(auth(owner.token)).expect(200);
+    });
+
+    it('allows billing to an admin', async () => {
+      const owner = await withOrg('ag-boundary-owner2@instilify.com');
+      const admin = await invite(owner.token, 'ag-boundary-admin@instilify.com', 'admin');
+
+      await http.get('/agency/billing').set(auth(admin.token)).expect(200);
+    });
+
+    it('nulls the budgets on the dashboard but still answers', async () => {
+      const owner = await withOrg('ag-boundary-owner3@instilify.com');
+      const viewer = await invite(owner.token, 'ag-boundary-viewer3@instilify.com', 'viewer');
+
+      const dash = await http.get('/agency/dashboard').set(auth(viewer.token)).expect(200);
+
+      expect(dash.body.financialsVisible).toBe(false);
+      expect(dash.body.overview.budgetCommitted).toBeNull();
+      expect(dash.body.overview.budgetSpent).toBeNull();
+
+      // Still usable: the counts they were invited to work with are there.
+      expect(dash.body.overview.campaignsTotal).toBe(0);
+      expect(dash.body.overview.deliverablesAwaitingReview).toBe(0);
+
+      // And the owner is unaffected.
+      const mine = await http.get('/agency/dashboard').set(auth(owner.token)).expect(200);
+      expect(mine.body.financialsVisible).toBe(true);
+      expect(mine.body.overview.budgetCommitted).toBe('0');
+    });
+
+    it('leaves the roster open to everybody in the organisation', async () => {
+      // There is no money in a roster, and gating it would cost a member the
+      // list of creators they work with every day.
+      const owner = await withOrg('ag-boundary-owner4@instilify.com');
+      const viewer = await invite(owner.token, 'ag-boundary-viewer4@instilify.com', 'viewer');
+
+      await http.get('/agency/roster').set(auth(viewer.token)).expect(200);
+    });
+  });
 });
