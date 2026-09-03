@@ -16,15 +16,21 @@ import {
 /**
  * Affiliate terms, promo codes, and what a sale earns.
  *
- * The one rule this service is built around: a creator is only ever told
- * they are owed money the brand has actually funded. An affiliate
- * commission that exists as an invoice the brand might honour is the thing
- * escrow was built to replace, and re-introducing it here for a different
- * campaign type would undo that.
+ * The one rule this service is built around: a creator is never shown a
+ * number climbing past what the brand agreed to.
  *
- * So accruals draw against a funded pool, and when the pool runs out the
- * accrual is capped and the caller is told. Paying accruals out is not done
- * here at all — it goes through the escrow release that already exists.
+ * Accruals stop at the campaign's committed pool, and when it runs out the
+ * accrual is capped and the caller is told.
+ *
+ * That pool is a CEILING, not money held. An affiliate pool has no named
+ * creator to open an escrow against, so nothing can be pre-funded into one
+ * without ledger work this service deliberately does not do. It was called
+ * `fundedPoolMinor` here first, and described as what the brand had put in —
+ * which was not true of anything, and is the exact defect this codebase
+ * keeps taking out of other people's screens.
+ *
+ * The money moves when a confirmed commission is paid, through the same
+ * escrow every other payment on this platform uses. Nothing here moves it.
  */
 @Injectable()
 export class AffiliateService {
@@ -299,7 +305,7 @@ export class AffiliateService {
     const earned = commissionOn(input.revenueMinor, bps);
 
     const decision = accrualFor(earned, {
-      fundedMinor: terms.fundedPoolMinor,
+      fundedMinor: terms.committedPoolMinor,
       accruedMinor: terms.accruedMinor,
       releasedMinor: terms.releasedMinor,
     });

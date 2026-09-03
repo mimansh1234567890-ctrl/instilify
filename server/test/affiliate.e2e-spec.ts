@@ -78,7 +78,7 @@ describe('affiliate commission (e2e)', () => {
     // phase; these tests are about what happens to a sale once money exists.
     await prisma.affiliateTerms.update({
       where: { campaignId: campaign.id },
-      data: { fundedPoolMinor: opts.poolMinor ?? 1_000_000n },
+      data: { committedPoolMinor: opts.poolMinor ?? 1_000_000n },
     });
 
     const code = await http.post(`/affiliate/campaigns/${campaign.id}/codes`)

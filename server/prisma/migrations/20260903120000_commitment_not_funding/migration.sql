@@ -1,0 +1,11 @@
+-- Rename, not drop-and-add.
+--
+-- `prisma migrate diff` generates DROP COLUMN "fundedPoolMinor" followed by
+-- ADD COLUMN "committedPoolMinor", because it compares shapes and cannot see
+-- that one column became the other. That is correct SQL and the wrong
+-- migration: every campaign's ceiling would silently reset to zero, and the
+-- first sign of it would be a creator's commission being capped at nothing.
+--
+-- The column is the same column. The name was wrong — it claimed the brand had
+-- funded money it had not — and a rename is what fixes a name.
+ALTER TABLE "AffiliateTerms" RENAME COLUMN "fundedPoolMinor" TO "committedPoolMinor";

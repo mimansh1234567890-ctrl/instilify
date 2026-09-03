@@ -7,9 +7,17 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 36 migrations. Four contain destructive statements, classified below.
+There are 37 migrations. Four contain destructive statements, classified below.
 
-`20260902234449_account_suspension` is the most recent and adds five nullable
+`20260903120000_commitment_not_funding` renames one column and is hand-written
+for that reason. `prisma migrate diff` generated DROP COLUMN + ADD COLUMN,
+which is correct SQL and the wrong migration: every campaign's commission
+ceiling would have silently reset to zero, and the first sign of it would have
+been a creator's commission capped at nothing. The generator compares shapes
+and cannot see that one column became the other. Verified on the development
+database: ₹5,000 before, ₹5,000 after.
+
+`20260902234449_account_suspension` adds five nullable
 columns to `User` — `suspendedAt`, `suspendedReason`, `suspendedBy`,
 `verifiedAt`, `verifiedBy`. Additive only: no existing row changes, and the
 columns are read by `jwt.strategy.ts` on every request, which is what makes a

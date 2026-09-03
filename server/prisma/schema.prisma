@@ -1843,11 +1843,25 @@ model AffiliateTerms {
   /// than triggering a payout that costs more to send than it is worth.
   minPayoutMinor BigInt @default(0)
 
-  /// Funded, accrued and released, in paise. `fundedPoolMinor` is what the
-  /// brand has actually put in.
-  fundedPoolMinor BigInt @default(0)
-  accruedMinor    BigInt @default(0)
-  releasedMinor   BigInt @default(0)
+  /**
+   * The ceiling a brand accepts, in paise — NOT money it has paid in.
+   *
+   * This was called `fundedPoolMinor` and described as what the brand had
+   * actually put in. It was not: nothing funds it, and the escrow path
+   * requires a named creator, which an affiliate pool by definition does not
+   * have. Naming it "funded" made the model claim something the platform was
+   * not doing, which is the exact defect this codebase keeps removing.
+   *
+   * What it honestly is: a commitment. Accruals stop at it, so a brand cannot
+   * run up an open-ended bill and a creator is never shown a number climbing
+   * past what the brand agreed to. The money itself moves when a confirmed
+   * commission is paid, through the same escrow every other payment uses.
+   */
+  committedPoolMinor BigInt @default(0)
+  /// Owed and not yet paid.
+  accruedMinor       BigInt @default(0)
+  /// Paid, through escrow.
+  releasedMinor      BigInt @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

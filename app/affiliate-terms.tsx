@@ -19,16 +19,21 @@ import { fromMinor, money, percentFromBps } from '@/lib/money';
  * — the server never sees a percentage, and this is the only place the two
  * meet.
  *
- * The pool is shown beside the rate rather than on another screen, because
- * a rate without money behind it is a promise the platform cannot keep, and
- * that is exactly the thing a brand should see while setting one.
+ * The ceiling is shown beside the rate rather than on another screen: a
+ * rate with no limit behind it is an open-ended bill, and that is the thing
+ * a brand should see while setting one.
+ *
+ * It is a ceiling and not money set aside, and the screen says so out loud.
+ * A brand reading a pool figure will assume the money is held unless told
+ * otherwise — this screen called it "funded" first, which was exactly that
+ * assumption written down as fact.
  */
 
 type Terms = {
   commissionBps: number;
   attributionWindowDays: number;
   holdDays: number;
-  fundedPoolMinor: number;
+  committedPoolMinor: number;
   accruedMinor: number;
   releasedMinor: number;
   overrides: { creatorId: string; commissionBps: number; reason: string }[];
@@ -114,9 +119,9 @@ export default function AffiliateTermsScreen() {
     );
   }
 
-  const funded = terms?.fundedPoolMinor ?? 0;
+  const committed = terms?.committedPoolMinor ?? 0;
   const claimed = (terms?.accruedMinor ?? 0) + (terms?.releasedMinor ?? 0);
-  const left = Math.max(0, funded - claimed);
+  const left = Math.max(0, committed - claimed);
 
   return (
     <SafeAreaView style={s.container}>
@@ -135,20 +140,27 @@ export default function AffiliateTermsScreen() {
         {state === 'ok' ? (
           <View style={[s.pool, left === 0 && s.poolEmpty]}>
             <Text style={s.poolLabel}>
-              {left === 0 ? 'Nothing left in the pool' : 'Left to pay commissions from'}
+              {left === 0 ? 'No commission left to commit' : 'Still committable'}
             </Text>
             <Text style={s.poolValue}>{money(fromMinor(left))}</Text>
             <Text style={s.poolNote}>
-              {funded === 0
-                ? 'Nothing has been funded yet. Sales will be recorded, and no creator will be told they are owed anything — the platform does not promise money a brand has not put in.'
-                : `${money(fromMinor(funded))} funded · ${money(fromMinor(terms?.accruedMinor ?? 0))} owed and unpaid · ${money(fromMinor(terms?.releasedMinor ?? 0))} paid out.`}
+              {committed === 0
+                ? 'No ceiling set yet, so nothing accrues. Sales are still recorded, and no creator is told they are owed anything.'
+                : `${money(fromMinor(committed))} committed · ${money(fromMinor(terms?.accruedMinor ?? 0))} owed and unpaid · ${money(fromMinor(terms?.releasedMinor ?? 0))} paid.`}
+            </Text>
+            {/* Said plainly rather than left to be inferred from the word
+                "committed". A brand reading a pool figure will assume it is
+                money set aside unless told otherwise, and it is not. */}
+            <Text style={s.poolCaveat}>
+              This is a ceiling, not money set aside. It caps what creators can be owed; each
+              commission is paid through escrow when it is released.
             </Text>
           </View>
         ) : (
           <View style={s.card}>
             <Text style={s.cardTitle}>No commission set</Text>
             <Text style={s.cardBody}>
-              Set a rate below. Until a pool is funded, sales are recorded and nobody is told they
+              Set a rate below. Until a ceiling is set, sales are recorded and nobody is told they
               are owed anything.
             </Text>
           </View>
@@ -237,6 +249,7 @@ const s = StyleSheet.create({
   poolValue: { color: palette.text, fontSize: 28, fontWeight: '700', marginTop: 4,
                fontVariant: ['tabular-nums'] },
   poolNote: { color: palette.textMuted, fontSize: 12.5, lineHeight: 19, marginTop: 6 },
+  poolCaveat: { color: palette.textDim, fontSize: 12, lineHeight: 18, marginTop: spacing.sm },
   label: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.5,
            textTransform: 'uppercase', marginTop: spacing.xl, marginBottom: spacing.xs },
   rateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
