@@ -182,6 +182,9 @@ export default function SettingsScreen() {
               pays through the provider's checkout each time, and a creator is
               paid to the beneficiary they registered. */}
           <SettingRow item={{ icon: 'card-outline', label: 'Payout account', sublabel: 'Where your earnings are sent', type: 'link', onPress: () => router.push('/payout-account') }} />
+          {/* Beside the payout account, because it is the same kind of thing:
+              where something of yours is sent. */}
+          <SettingRow item={{ icon: 'cube-outline', label: 'Delivery addresses', sublabel: 'Where brands send products', type: 'link', onPress: () => router.push('/shipping-addresses') }} />
           <SettingRow item={{ icon: 'business-outline', label: 'Organization', sublabel: 'Manage team & billing', type: 'link' }} />
         </View>
 

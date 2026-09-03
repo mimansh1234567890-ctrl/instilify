@@ -896,6 +896,99 @@ class ApiClient {
     return this.request(`/disputes/${id}/resolve`, { method: 'POST', body: award });
   }
 
+  // ── Affiliate ──
+
+  /**
+   * Basis points on the wire, matching the server.
+   *
+   * A client that sends 10 meaning 10% against a field that holds 0.1% is a
+   * mistake nobody notices until a payout run, so nothing here takes a
+   * percentage.
+   */
+  setAffiliateTerms(
+    campaignId: string,
+    terms: { commissionBps: number; attributionWindowDays?: number; holdDays?: number; minPayoutMinor?: string },
+  ) {
+    return this.request(`/affiliate/campaigns/${campaignId}/terms`, { method: 'POST', body: terms });
+  }
+  getAffiliateTerms(campaignId: string) {
+    return this.request(`/affiliate/campaigns/${campaignId}/terms`);
+  }
+  setAffiliateOverride(campaignId: string, creatorId: string, commissionBps: number, reason: string) {
+    return this.request(`/affiliate/campaigns/${campaignId}/overrides`, {
+      method: 'POST', body: { creatorId, commissionBps, reason },
+    });
+  }
+  issuePromoCode(
+    campaignId: string,
+    creatorId: string,
+    options: { preferred?: string; discountBps?: number; maxRedemptions?: number; expiresAt?: string } = {},
+  ) {
+    return this.request(`/affiliate/campaigns/${campaignId}/codes`, {
+      method: 'POST', body: { creatorId, ...options },
+    });
+  }
+  setPromoCodeStatus(codeId: string, status: 'ACTIVE' | 'PAUSED' | 'EXPIRED' | 'REVOKED') {
+    return this.request(`/affiliate/codes/${codeId}/status`, { method: 'POST', body: { status } });
+  }
+  /** Safe to repeat: the same externalId returns what exists rather than paying twice. */
+  redeemPromoCode(code: string, externalId: string, revenueMinor: string, occurredAt?: string) {
+    return this.request(`/affiliate/codes/${code}/redeem`, {
+      method: 'POST', body: { externalId, revenueMinor, ...(occurredAt ? { occurredAt } : {}) },
+    });
+  }
+  clawBackSale(code: string, externalId: string, reason: string) {
+    return this.request(`/affiliate/codes/${code}/clawback`, {
+      method: 'POST', body: { externalId, reason },
+    });
+  }
+  getMyAffiliateEarnings() { return this.request('/affiliate/me/earnings'); }
+  getMyPromoCodes() { return this.request('/affiliate/me/codes'); }
+
+  // ── Product seeding ──
+
+  getShippingAddresses() { return this.request('/seeding/addresses'); }
+  addShippingAddress(address: {
+    name: string; line1: string; line2?: string; city: string;
+    state: string; postalCode: string; phone: string; country?: string;
+  }) {
+    return this.request('/seeding/addresses', { method: 'POST', body: address });
+  }
+  setDefaultShippingAddress(id: string) {
+    return this.request(`/seeding/addresses/${id}/default`, { method: 'POST' });
+  }
+  /** Soft-deleted: past shipments keep their own copy of where they went. */
+  removeShippingAddress(id: string) {
+    return this.request(`/seeding/addresses/${id}`, { method: 'DELETE' });
+  }
+
+  requestShipment(
+    campaignId: string,
+    creatorId: string,
+    product: { name: string; description?: string; declaredValueMinor?: string; quantity?: number },
+  ) {
+    return this.request(`/seeding/campaigns/${campaignId}/shipments`, {
+      method: 'POST', body: { creatorId, ...product },
+    });
+  }
+  provideShippingAddress(shipmentId: string, addressId: string) {
+    return this.request(`/seeding/shipments/${shipmentId}/address`, {
+      method: 'POST', body: { addressId },
+    });
+  }
+  markShipped(shipmentId: string, carrier: string, trackingNumber: string, trackingUrl?: string) {
+    return this.request(`/seeding/shipments/${shipmentId}/shipped`, {
+      method: 'POST', body: { carrier, trackingNumber, trackingUrl },
+    });
+  }
+  confirmShipmentReceived(shipmentId: string, notes?: string) {
+    return this.request(`/seeding/shipments/${shipmentId}/confirm`, { method: 'POST', body: { notes } });
+  }
+  getShipment(id: string) { return this.request(`/seeding/shipments/${id}`); }
+  getShipments(as: 'creator' | 'brand' = 'creator') {
+    return this.request(`/seeding/shipments?as=${as}`);
+  }
+
   // ── Operations (staff only) ──
 
   /**

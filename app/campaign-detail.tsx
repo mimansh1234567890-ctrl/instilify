@@ -387,6 +387,20 @@ export default function CampaignDetailScreen() {
             <Ionicons name="create-outline" size={20} color={palette.text} />
           </PressableScale>
         )}
+        {/* Only on an affiliate campaign: a commission screen on a fixed-fee
+            campaign would be a control that cannot do anything, and the
+            server refuses terms on one anyway. */}
+        {canRunCampaigns && remote?.type === 'AFFILIATE' && (
+          <PressableScale
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push({ pathname: '/affiliate-terms', params: { campaignId: String(id) } });
+            }}
+            style={s.moreBtn}
+            accessibilityLabel="Commission terms and the pool behind them">
+            <Ionicons name="pricetag-outline" size={20} color={palette.text} />
+          </PressableScale>
+        )}
         <PressableScale onPress={() => setShowActions(true)} style={s.moreBtn} accessibilityLabel="More campaign actions">
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </PressableScale>

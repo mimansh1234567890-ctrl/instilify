@@ -232,6 +232,20 @@ export default function HomeScreen() {
       label: 'Documents',
       onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/documents'); },
     },
+    /* Both of these have a server behind them and nowhere to reach them
+       from. `reachableCapabilities.test.ts` exists because that has happened
+       before — a referral endpoint nobody could call, while the app told
+       creators they would be credited. */
+    {
+      icon: 'pricetag' as const,
+      label: canRunCampaigns ? 'Promo codes' : 'Affiliate',
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/my-codes'); },
+    },
+    {
+      icon: 'cube' as const,
+      label: 'Parcels',
+      onPress: () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/shipments'); },
+    },
   ];
 
   return (
