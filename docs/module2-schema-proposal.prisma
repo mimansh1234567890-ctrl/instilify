@@ -1,0 +1,319 @@
+// ═══════════════════════════════════════════════════════════════════════
+// MODULE 2 — PHASE 1 PROPOSAL. Nothing here is applied yet.
+//
+// Only what does not already exist. Campaign, Escrow, TrackingLink,
+// Conversion, User and the ledger stay as they are; four of the six things
+// this module asks for are already in the schema and are noted where they
+// would otherwise be duplicated.
+// ═══════════════════════════════════════════════════════════════════════
+
+
+// ── 1. What kind of campaign this is ──────────────────────────────────
+//
+// There is no campaign type today: every campaign is a fixed fee, and the
+// code assumes it. Adding the column with FIXED_FEE as the default means
+// every existing row is already correct and no backfill runs.
+
+enum CampaignType {
+  /// A price agreed up front, funded into escrow. Everything today.
+  FIXED_FEE
+  /// The creator earns a share of revenue they are shown to have driven.
+  AFFILIATE
+  /// The brand ships a product. May carry a fee as well, or none.
+  PRODUCT_SEEDING
+}
+
+// model Campaign {
+//   ...
+//   type CampaignType @default(FIXED_FEE)
+// }
+
+
+// ── 2. Affiliate terms ────────────────────────────────────────────────
+//
+// Basis points, not a percentage float. `ReferralCode.commissionRate` is a
+// Float today and that is a defect waiting to happen — 20.0 % of ₹1,999.99
+// does not land on a paisa, and the platform fee already learned this
+// lesson (PLATFORM_FEE_BPS = 500). Nothing new is going to repeat it.
+//
+// Terms sit on the campaign, with an optional per-creator override,
+// because both happen: a campaign advertises 10% and a specific creator
+// negotiates 15%.
+
+model AffiliateTerms {
+  id         String   @id @default(uuid())
+  campaignId String   @unique
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  /// 1000 = 10%. Integer, so a commission is always an exact number of paise.
+  commissionBps Int
+
+  /// How long after a click or a code use a sale still counts.
+  attributionWindowDays Int @default(30)
+
+  /// Below this, commission accrues but is not paid out on its own — it
+  /// waits for the next release. Stops a ₹4 payout costing more to send
+  /// than it is worth.
+  minPayoutMinor BigInt @default(0)
+
+  /// What the brand has funded for commission. Held in escrow like every
+  /// other campaign obligation, so an affiliate creator is owed money that
+  /// actually exists rather than an invoice the brand may not pay.
+  fundedPoolMinor  BigInt @default(0)
+  accruedMinor     BigInt @default(0)
+  releasedMinor    BigInt @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  overrides AffiliateOverride[]
+
+  @@index([campaignId])
+}
+
+model AffiliateOverride {
+  id            String         @id @default(uuid())
+  termsId       String
+  terms         AffiliateTerms @relation(fields: [termsId], references: [id], onDelete: Cascade)
+  creatorId     String
+  creator       User           @relation("affiliateOverrideCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  commissionBps Int
+  /// Why this creator got different terms. Asked for six months later.
+  reason        String         @default("")
+  createdAt     DateTime       @default(now())
+
+  @@unique([termsId, creatorId])
+  @@index([creatorId])
+}
+
+
+// ── 3. Promo codes ────────────────────────────────────────────────────
+//
+// A second attribution channel, not a second attribution system. A link is
+// clicked; a code is typed at a checkout the platform never sees. Both end
+// in the same place — a Conversion — so roll-ups, CPM and revenue read one
+// table rather than two that can disagree.
+//
+// PROPOSED CHANGE TO AN EXISTING MODEL:
+//   Conversion.trackingLinkId  String   →  String?
+//   Conversion.promoCodeId     (new)       String?
+//   + a check that exactly one of the two is set.
+// Every existing row has a trackingLinkId, so this is additive in practice.
+
+model PromoCode {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("promoCodeCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  /// What the buyer types. Unique platform-wide: two brands issuing PRIYA10
+  /// would make every redemption ambiguous.
+  code String @unique
+
+  /// The buyer's discount, for display. The platform does not apply it —
+  /// the brand's checkout does — so this is what the creator was told to
+  /// promise, not something enforced here.
+  discountBps Int?
+  discountMinor BigInt?
+
+  status    PromoCodeStatus @default(ACTIVE)
+  expiresAt DateTime?
+  /// Null means no cap.
+  maxRedemptions Int?
+
+  /// Cached counters. The Conversion rows are the truth; these exist so a
+  /// list screen does not aggregate on every render, and a reconciliation
+  /// job can prove they still agree.
+  redemptionCount Int    @default(0)
+  revenueMinor    BigInt @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conversions Conversion[]
+
+  @@index([campaignId, creatorId])
+  @@index([code])
+}
+
+enum PromoCodeStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  REVOKED
+}
+
+
+// ── 4. What a creator is owed for a sale ──────────────────────────────
+//
+// Deliberately an accrual, not a payment.
+//
+// Commission is real money and the money spine — escrow, ledger, refunds,
+// fees, payouts — is tested and must not grow a second path into it. So
+// this records what is owed and nothing more; releasing it goes through
+// the escrow release that already exists, in Phase 3, reusing the double
+// entry rather than inventing one.
+//
+// The status column carries the case that matters: a sale that is refunded
+// by the brand after the creator was credited.
+
+model CommissionAccrual {
+  id           String     @id @default(uuid())
+  conversionId String     @unique
+  conversion   Conversion @relation(fields: [conversionId], references: [id], onDelete: Cascade)
+
+  campaignId String
+  creatorId  String
+  creator    User   @relation("commissionCreator", fields: [creatorId], references: [id])
+
+  /// The three numbers, kept together so a dispute can be answered without
+  /// recomputing anything: what the sale was, the rate applied, and the
+  /// exact paise that produces.
+  saleRevenueMinor BigInt
+  commissionBps    Int
+  commissionMinor  BigInt
+
+  status CommissionStatus @default(PENDING)
+
+  /// Set when the brand tells us the sale was reversed.
+  clawedBackAt     DateTime?
+  clawedBackReason String?
+
+  /// Set when this accrual is included in an escrow release.
+  releasedAt DateTime?
+  escrowId   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([creatorId, status])
+  @@index([campaignId, status])
+}
+
+enum CommissionStatus {
+  /// Attributed, inside the return window, not yet payable.
+  PENDING
+  /// Window passed, the sale stood. Payable.
+  CONFIRMED
+  /// Included in a release. The money moved through escrow.
+  RELEASED
+  /// The sale was reversed. Never paid, or recovered from a later accrual.
+  CLAWED_BACK
+}
+
+
+// ── 5. Product seeding ────────────────────────────────────────────────
+//
+// A creator's address is the most sensitive thing this platform would hold
+// — it is where a person lives. Two decisions in the shape below, both
+// worth arguing with:
+//
+//   a) The address is stored once and reused, so a creator types it once
+//      across campaigns.
+//   b) A shipment stores a SNAPSHOT of it, not a foreign key. A creator who
+//      moves must not silently rewrite where last month's parcel went.
+//
+// NOT DECIDED — needs your call: whether the address columns are encrypted
+// at rest under their own key, the way social tokens and 2FA secrets
+// already are. It costs searchability. See the note in the handover.
+
+model ShippingAddress {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation("shippingAddressOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  name       String
+  line1      String
+  line2      String @default("")
+  city       String
+  state      String
+  postalCode String
+  country    String @default("IN")
+  phone      String
+
+  isDefault Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, deletedAt])
+}
+
+model Shipment {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("shipmentCreator", fields: [creatorId], references: [id])
+
+  /// A copy, not a reference. See the note above.
+  addressSnapshot Json
+
+  productName        String
+  productDescription String @default("")
+  /// What the brand says it is worth. Relevant to tax, and to a dispute
+  /// about a parcel that never arrived.
+  declaredValueMinor BigInt @default(0)
+  quantity           Int    @default(1)
+
+  carrier        String @default("")
+  trackingNumber String @default("")
+  trackingUrl    String @default("")
+
+  status ShipmentStatus @default(REQUESTED)
+
+  /// Each transition, with who and when. A parcel dispute is unanswerable
+  /// without it.
+  requestedAt DateTime  @default(now())
+  shippedAt   DateTime?
+  deliveredAt DateTime?
+  /// The creator confirming receipt is different from a carrier saying so.
+  confirmedAt DateTime?
+
+  notes String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([campaignId, status])
+  @@index([creatorId, status])
+}
+
+enum ShipmentStatus {
+  /// The creator has been asked for an address and has not given one.
+  REQUESTED
+  /// Address given; the brand has not shipped.
+  ADDRESS_PROVIDED
+  SHIPPED
+  DELIVERED
+  /// The creator says it arrived. Not the same as the carrier saying so.
+  CONFIRMED
+  RETURNED
+  LOST
+}
+
+
+// ── Already in the schema — NOT proposing these again ──────────────────
+//
+// Custom Deliverable Builder
+//   Campaign.deliverables (Json), .contentTypes, .hashtags, .dos, .donts
+//   already exist and hold exactly what the blueprint asks for. The gap is
+//   UI, not schema.
+//
+// Attribution spine
+//   TrackingLink (shortCode, utm*, click counters) and Conversion
+//   (externalId, revenuePaise) exist and work. Promo codes join them
+//   rather than replacing them.
+//
+// Pipeline stages
+//   ApplicationStatus already carries Applied → Shortlisted → Accepted →
+//   Rejected. A Kanban board is a way of showing that, not new data.
+//
+// Audience Quality Score
+//   `server/src/discover/audience.ts` already separates a platform-verified
+//   follower count from a self-reported one. A bot score is a genuinely new
+//   thing and is NOT in this proposal — it needs per-post engagement
+//   history the platform does not collect yet, and inventing a score from
+//   what is on hand would be a fabricated number.
