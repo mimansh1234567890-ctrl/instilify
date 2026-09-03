@@ -35,3 +35,51 @@ describe('screens read the keys the server actually sends', () => {
     expect(unknown).toEqual([]);
   });
 });
+
+describe('the licence fields /content-rights reads', () => {
+  /**
+   * The recurring defect this file exists for: a screen reading a key the
+   * server never sends. Follow-ups, saved campaigns and payment methods each
+   * looked like "no data yet" for exactly that reason.
+   *
+   * `/campaigns/:id/content` includes licences as whole rows, so the contract
+   * is the Prisma model — and this checks the fields `lib/licence.ts` reaches
+   * for are all really columns on it.
+   */
+  const schema = fs.readFileSync('server/prisma/schema.prisma', 'utf8');
+  const model = schema.slice(
+    schema.indexOf('model ContentLicence {'),
+    schema.indexOf('}', schema.indexOf('model ContentLicence {')),
+  );
+
+  const READ_BY_THE_SCREEN = [
+    'scope',
+    'territory',
+    'durationDays',
+    'startsAt',
+    'expiresAt',
+    'exclusivityDays',
+    'exclusivityScope',
+    'renewable',
+    'renewedFromId',
+  ];
+
+  it('finds the model at all', () => {
+    // Without this a renamed model would make every assertion below vacuous.
+    expect(model).toContain('scope');
+    expect(model.length).toBeGreaterThan(200);
+  });
+
+  it.each(READ_BY_THE_SCREEN)('has a column called %s', (field) => {
+    expect(model).toMatch(new RegExp(`^\\s+${field}\\s`, 'm'));
+  });
+
+  it('includes licences on the campaign content endpoint', () => {
+    // The screen gets them from this one call. If the include is dropped, the
+    // rights section silently renders as "no usage rights agreed", which is a
+    // statement about the deal rather than about the request.
+    const service = fs.readFileSync('server/src/content/content.service.ts', 'utf8');
+    const forCampaign = service.slice(service.indexOf('async forCampaign'));
+    expect(forCampaign.slice(0, 600)).toContain('licences: true');
+  });
+});

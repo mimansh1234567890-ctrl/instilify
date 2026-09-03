@@ -910,6 +910,74 @@ class ApiClient {
     return this.request(`/disputes/${id}/resolve`, { method: 'POST', body: award });
   }
 
+  // ── Content rights ──
+
+  /**
+   * Everything produced on a campaign, with its publications, licences and
+   * outcomes already included — one request, because a licence means nothing
+   * without the publication that started its clock.
+   */
+  getCampaignContent(campaignId: string) {
+    return this.request(`/campaigns/${campaignId}/content`);
+  }
+
+  /**
+   * Where a piece of content went live.
+   *
+   * Reported, not verified — and it starts every licence clock on that
+   * content, because a thirty-day term is thirty days of the post being up,
+   * not thirty days from signing.
+   */
+  addPublication(contentId: string, platform: string, url: string, publishedAt?: string) {
+    return this.request(`/content/${contentId}/publications`, {
+      method: 'POST',
+      body: { platform, url, ...(publishedAt ? { publishedAt } : {}) },
+    });
+  }
+
+  /**
+   * What the brand may do with this content, and until when.
+   *
+   * Only the brand may grant this — they are the party acquiring the rights,
+   * and a creator writing their own terms after the fact would be rewriting
+   * the deal. `durationDays` omitted means no end date.
+   */
+  grantLicence(
+    contentId: string,
+    licence: {
+      scope: 'ORGANIC' | 'BOOST' | 'WHITELIST' | 'BUYOUT';
+      territory?: string;
+      durationDays?: number;
+      exclusivityDays?: number;
+      exclusivityScope?: string;
+      renewable?: boolean;
+    },
+  ) {
+    return this.request(`/content/${contentId}/licences`, { method: 'POST', body: licence });
+  }
+
+  /** A new licence pointing at the old one. The previous term is left exactly as it was. */
+  renewLicence(licenceId: string, durationDays: number) {
+    return this.request(`/licences/${licenceId}/renew`, { method: 'POST', body: { durationDays } });
+  }
+
+  /** A performance snapshot. Snapshots are never overwritten — a correction is another snapshot. */
+  recordOutcome(
+    contentId: string,
+    publicationId: string,
+    metrics: { views?: number; likes?: number; comments?: number; shares?: number; saves?: number; clicks?: number },
+    window?: 'DAY_7' | 'DAY_30' | 'MANUAL',
+  ) {
+    return this.request(`/content/${contentId}/outcomes`, {
+      method: 'POST',
+      body: { publicationId, metrics, ...(window ? { window } : {}) },
+    });
+  }
+
+  setContentFeatured(contentId: string, featured: boolean) {
+    return this.request(`/content/${contentId}/featured`, { method: 'PUT', body: { featured } });
+  }
+
   // ── Affiliate ──
 
   /**

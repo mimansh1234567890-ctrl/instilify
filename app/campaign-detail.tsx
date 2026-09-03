@@ -398,6 +398,19 @@ export default function CampaignDetailScreen() {
           accessibilityLabel="Deal history">
           <Ionicons name="time-outline" size={20} color={palette.text} />
         </PressableScale>
+        {/* Usage rights lived on the server for months with no way in: four
+            endpoints, a scheduler that expires terms, and no screen. Both
+            sides need it — the brand agrees the terms, the creator needs to
+            see what they agreed to. */}
+        <PressableScale
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push({ pathname: '/content-rights', params: { campaignId: String(id) } });
+          }}
+          style={s.moreBtn}
+          accessibilityLabel="Content usage rights">
+          <Ionicons name="ribbon-outline" size={20} color={palette.text} />
+        </PressableScale>
         {canRunCampaigns && (
           <PressableScale
             onPress={() => {

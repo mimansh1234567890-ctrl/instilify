@@ -161,14 +161,6 @@ const REACHED_DYNAMICALLY: Record<string, string> = {
  * sit here pretending to be open.
  */
 const NO_SURFACE_YET: Record<string, string> = {
-  '/campaigns/:campaignId/content': 'the content a campaign produced',
-  '/content/:id/publications': 'recording that a post went live, which starts every licence clock',
-  '/content/:id/licences': 'agreeing usage rights — ORGANIC, BOOST, WHITELIST, BUYOUT — with a territory and a term',
-  '/licences/:id/renew': 'extending a term as a new licence, leaving the old one intact',
-  '/content/:id/outcomes': 'the views and engagement a post actually got',
-  '/content/:id/featured': 'pinning a piece of content on a profile',
-  '/agreements/:campaignId': 'the agreed terms of a deal, as a document',
-  '/receipts/:escrowId': 'a receipt for money that moved',
   '/gamification/score/:userId': "another creator's reputation score; the app only asks for its own",
 };
 
@@ -181,6 +173,17 @@ const NOT_FOR_THE_APP: Record<string, string> = {
   '/proof/:id': 'opened as a public page without a login, not fetched by the app',
   '/t/:code/convert': "the brand's own checkout reporting a conversion",
   '/files/:key': 'referenced as a URL in an image or download, not through the API client',
+
+  /*
+   * These two render HTML for whoever was sent a signed link — an accountant
+   * with no Instilify login, typically. I had them in NO_SURFACE_YET, which
+   * was wrong: the app's way in is the pair of endpoints that mint the link,
+   * GET /campaigns/:campaignId/agreement and GET /wallet/escrow/:escrowId/receipt,
+   * and both are already reachable. A page opened by a recipient is not a gap
+   * in the app.
+   */
+  '/agreements/:campaignId': 'opened from a signed, expiring link by whoever it was forwarded to',
+  '/receipts/:escrowId': 'opened from a signed, expiring link by whoever it was forwarded to',
 };
 
 describe('what the server can do that the app cannot', () => {
@@ -229,9 +232,19 @@ describe('what the server can do that the app cannot', () => {
   });
 
   it('has not grown the list of capability with no surface', () => {
-    // Nine, at the time of writing, and the number is asserted rather than
-    // described so a tenth has to be a decision somebody makes on purpose.
-    expect(Object.keys(NO_SURFACE_YET)).toHaveLength(9);
+    // Nine when this list was written; one now.
+    //
+    // Six were the content lifecycle — campaign content, publications,
+    // licences, renewals, outcomes and featuring — which /content-rights now
+    // reaches. Two were never gaps at all: the agreement and receipt pages
+    // render HTML for whoever was sent a signed link, and the app's way in is
+    // the pair of endpoints that mint those links, both already reachable. I
+    // had miscategorised them.
+    //
+    // The number is asserted rather than described so a second has to be a
+    // decision somebody makes on purpose, and so shrinking it is a deliberate
+    // edit rather than something that drifts.
+    expect(Object.keys(NO_SURFACE_YET)).toHaveLength(1);
   });
 
   it('lists nothing under NO_SURFACE_YET that has since been built', () => {
