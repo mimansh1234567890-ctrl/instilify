@@ -32,6 +32,15 @@ class ProvideAddressDto {
   @IsString() @IsNotEmpty() addressId!: string;
 }
 
+class LostDto {
+  /** What happened, in the reporter's words. Read by the other party. */
+  @IsString() @Length(3, 500) reason!: string;
+}
+
+class ReturnedDto {
+  @IsOptional() @IsString() @Length(0, 500) notes?: string;
+}
+
 class ShippedDto {
   @IsString() @Length(1, 100) carrier!: string;
   @IsString() @Length(1, 100) trackingNumber!: string;
@@ -107,6 +116,39 @@ export class SeedingController {
         body.declaredValueMinor != null ? BigInt(body.declaredValueMinor) : undefined,
       quantity: body.quantity,
     });
+  }
+
+  /**
+   * Reported missing, by either party.
+   *
+   * Both, because each knows something the other cannot: the creator that
+   * nothing arrived, the brand what the courier said. Not `@Roles(BRAND)` for
+   * that reason — a creator watching a parcel they know is gone stay "shipped"
+   * is the state this closes.
+   */
+  @Post('shipments/:id/lost')
+  @ApiOperation({
+    summary: 'Report that a product never arrived',
+    description:
+      'Either party. Moves no money — if the deal cannot go ahead without the product, raise a dispute.',
+  })
+  reportLost(@Param('id') id: string, @Req() req: Request, @Body() body: LostDto) {
+    return this.shipping.reportLost(id, caller(req), body.reason);
+  }
+
+  /**
+   * Marked as back with the brand.
+   *
+   * Guarded in the service rather than by `@Roles(BRAND)`, so a creator gets
+   * the sentence explaining why it is not theirs to say instead of a bare 403.
+   */
+  @Post('shipments/:id/returned')
+  @ApiOperation({
+    summary: 'Mark a product as back with you',
+    description: 'The brand only — it means you physically have it.',
+  })
+  markReturned(@Param('id') id: string, @Req() req: Request, @Body() body: ReturnedDto) {
+    return this.shipping.markReturned(id, caller(req), body.notes ?? '');
   }
 
   @Post('shipments/:id/address')

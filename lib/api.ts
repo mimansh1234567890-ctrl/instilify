@@ -1337,6 +1337,21 @@ class ApiClient {
   confirmShipmentReceived(shipmentId: string, notes?: string) {
     return this.request(`/seeding/shipments/${shipmentId}/confirm`, { method: 'POST', body: { notes } });
   }
+  /**
+   * Report that a product never arrived. Either party.
+   *
+   * Moves no money — `declaredValueMinor` is real and who bears it is a
+   * dispute, which the response points at rather than settling.
+   */
+  reportShipmentLost(shipmentId: string, reason: string): Promise<{ status: string; notice: string }> {
+    return this.request(`/seeding/shipments/${shipmentId}/lost`, { method: 'POST', body: { reason } });
+  }
+
+  /** Mark a product as back with you. The brand only. */
+  markShipmentReturned(shipmentId: string, notes?: string): Promise<{ status: string; notice: string }> {
+    return this.request(`/seeding/shipments/${shipmentId}/returned`, { method: 'POST', body: { notes } });
+  }
+
   getShipment(id: string) { return this.request(`/seeding/shipments/${id}`); }
   getShipments(as: 'creator' | 'brand' = 'creator') {
     return this.request(`/seeding/shipments?as=${as}`);

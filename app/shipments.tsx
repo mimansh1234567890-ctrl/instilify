@@ -10,6 +10,8 @@ import { showToast } from '@/components/Toast';
 import { openExternal } from '@/lib/openExternal';
 import { alpha, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { confirm as confirmDialog } from '@/lib/confirm';
+import { ReasonPrompt } from '@/components/ReasonPrompt';
 import { shortDate } from '@/lib/dates';
 import { useRole } from '@/lib/useRole';
 
@@ -118,6 +120,54 @@ export default function ShipmentsScreen() {
       load();
     } catch (e) {
       showToast('error', 'Not confirmed', e instanceof Error ? e.message : 'The server refused.');
+    } finally { setBusy(null); }
+  };
+
+  /**
+   * "It never arrived", from either side.
+   *
+   * `ShipmentStatus.LOST` existed in the schema and nothing could reach it, so
+   * a parcel that went astray stayed "On its way" forever and a creator was
+   * expected to produce work for a product they never got.
+   *
+   * A reason is required because the server requires one, and because it is
+   * the only thing the other party has to go on: "lost" with no sentence is a
+   * status change somebody has to ring up about.
+   */
+  const [reporting, setReporting] = useState<string | null>(null);
+
+  const reportLost = async (reason: string) => {
+    const shipmentId = reporting;
+    if (!shipmentId) return;
+    setBusy(shipmentId);
+    try {
+      const res = await api.reportShipmentLost(shipmentId, reason);
+      setReporting(null);
+      // The server's sentence, because it is the one that says no money moved
+      // and where money is decided.
+      showToast('info', 'Reported', res.notice);
+      load();
+    } catch (e) {
+      showToast('error', 'Not reported', e instanceof Error ? e.message : 'The server refused.');
+    } finally { setBusy(null); }
+  };
+
+  /** "It came back" — the brand only, because only they can know it. */
+  const markReturned = async (shipmentId: string) => {
+    const ok = await confirmDialog({
+      title: 'Mark this as returned?',
+      message: 'This records that the product is back with you. It changes nothing about the deal or the money held against it.',
+      confirmLabel: 'It came back',
+    });
+    if (!ok) return;
+
+    setBusy(shipmentId);
+    try {
+      const res = await api.markShipmentReturned(shipmentId);
+      showToast('info', 'Recorded', res.notice);
+      load();
+    } catch (e) {
+      showToast('error', 'Not recorded', e instanceof Error ? e.message : 'The server refused.');
     } finally { setBusy(null); }
   };
 
@@ -261,6 +311,35 @@ export default function ShipmentsScreen() {
                   </PressableScale>
                 ) : null}
 
+                {/* Either party may say a parcel never arrived: the creator
+                    knows nothing came, the brand knows what the courier said.
+                    Not offered once the creator has confirmed receipt — the
+                    server refuses that and points at disputes instead. */}
+                {(r.status === 'SHIPPED' || r.status === 'DELIVERED') ? (
+                  <PressableScale
+                    style={[s.secondary, working && s.actionOff]}
+                    disabled={working}
+                    accessibilityRole="button"
+                    accessibilityLabel="Report that this parcel never arrived"
+                    onPress={() => setReporting(r.id)}>
+                    <Text style={s.secondaryText}>It never arrived</Text>
+                  </PressableScale>
+                ) : null}
+
+                {/* The brand only: it means the product is physically back
+                    with them, which nobody else can confirm. */}
+                {as === 'brand' &&
+                (r.status === 'SHIPPED' || r.status === 'DELIVERED' || r.status === 'CONFIRMED') ? (
+                  <PressableScale
+                    style={[s.secondary, working && s.actionOff]}
+                    disabled={working}
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark this product as back with you"
+                    onPress={() => markReturned(r.id)}>
+                    <Text style={s.secondaryText}>It came back</Text>
+                  </PressableScale>
+                ) : null}
+
                 {as === 'brand' && r.status === 'REQUESTED' ? (
                   <Text style={s.waiting}>Waiting on the creator for an address.</Text>
                 ) : null}
@@ -269,6 +348,19 @@ export default function ShipmentsScreen() {
           })
         )}
       </ScrollView>
+      <ReasonPrompt
+        visible={reporting !== null}
+        title="What happened?"
+        description="The other party reads this. Nothing is charged or refunded by reporting it — if the deal cannot go ahead without the product, raise a dispute."
+        placeholder="Tracking stopped in transit, nothing was delivered…"
+        confirmLabel="Report it lost"
+        destructive
+        minLength={3}
+        maxLength={500}
+        submitting={busy === reporting}
+        onSubmit={reportLost}
+        onCancel={() => setReporting(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -299,6 +391,16 @@ const s = StyleSheet.create({
            paddingHorizontal: spacing.md, minHeight: 48, color: palette.text, fontSize: 15 },
   primary: { minHeight: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
              backgroundColor: palette.primary },
+  secondary: {
+    minHeight: 44,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: palette.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  secondaryText: { color: palette.text, fontSize: 14, fontWeight: '600' },
   primaryText: { color: palette.onPrimary, fontWeight: '700', fontSize: 14.5 },
   card: { padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surface },
   cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },

@@ -568,6 +568,7 @@ model User {
   commissions        CommissionAccrual[] @relation("commissionCreator")
   shippingAddresses  ShippingAddress[]   @relation("shippingAddressOwner")
   shipments          Shipment[]          @relation("shipmentCreator")
+  shipmentsReportedLost Shipment[]      @relation("shipmentLostReporter")
 
   // Files
   files File[]
@@ -2078,6 +2079,25 @@ model Shipment {
   /// The creator saying it arrived. Not the same as a carrier saying so,
   /// which is why both exist.
   confirmedAt DateTime?
+
+  /// Back with the brand. Only the brand can say so — a creator cannot know a
+  /// parcel reached somebody else's warehouse.
+  returnedAt DateTime?
+
+  /// Reported missing, and by whom.
+  ///
+  /// Either party may report it, because each knows something the other does
+  /// not: the creator that nothing arrived, the brand what the courier said.
+  /// Who said it matters when the two disagree, so it is stored rather than
+  /// inferred from the status alone.
+  lostAt           DateTime?
+  lostReportedById String?
+  lostReportedBy   User?     @relation("shipmentLostReporter", fields: [lostReportedById], references: [id])
+
+  /// What was said when a shipment ended badly. Kept apart from `notes`, which
+  /// is the creator's note on receipt — merging them would let a confirmation
+  /// and a loss report overwrite each other.
+  resolutionNotes String @default("")
 
   notes String @default("")
 

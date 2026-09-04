@@ -5,6 +5,7 @@ import { ShipmentStatus } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { decryptSecret, encryptSecret } from '../auth/secret-crypto';
 import { PrismaService } from '../common/prisma.service';
+import { mayMarkReturned, mayReportLost, outcomeNotice } from './shipment-outcomes';
 
 /**
  * Where a creator's parcel goes, and what happened to it.
@@ -280,6 +281,83 @@ export class ShippingService {
       where: { id: shipmentId },
       data: { status: ShipmentStatus.CONFIRMED, confirmedAt: new Date(), notes },
     });
+  }
+
+  /**
+   * Reported missing, by either party.
+   *
+   * `ShipmentStatus.LOST` was declared and unreachable, so a parcel that went
+   * astray stayed at SHIPPED forever and a creator was expected to produce
+   * work for a product they never got, with nothing on the record.
+   *
+   * Who reported it is stored. When a courier says delivered and a creator
+   * says nothing came, that disagreement is the whole substance of the case,
+   * and a status alone cannot carry it.
+   *
+   * Moves no money. `declaredValueMinor` is real, and deciding who bears it is
+   * a dispute — which this platform already has, and which the response points
+   * at rather than settling here.
+   */
+  async reportLost(shipmentId: string, userId: string, reason: string) {
+    const shipment = await this.prisma.shipment.findUnique({
+      where: { id: shipmentId },
+      include: { campaign: { select: { brandId: true } } },
+    });
+    // Same refusal for a shipment that is not yours as for one that does not
+    // exist, so ids cannot be probed.
+    const isCreator = shipment?.creatorId === userId;
+    const isBrand = shipment?.campaign.brandId === userId;
+    if (!shipment || (!isCreator && !isBrand)) throw new NotFoundException('No such shipment.');
+
+    const verdict = mayReportLost(shipment.status);
+    if (!verdict.ok) throw new BadRequestException(verdict.reason);
+
+    const updated = await this.prisma.shipment.update({
+      where: { id: shipmentId },
+      data: {
+        status: ShipmentStatus.LOST,
+        lostAt: new Date(),
+        lostReportedById: userId,
+        resolutionNotes: reason.slice(0, 500),
+      },
+    });
+
+    return { ...updated, notice: outcomeNotice(ShipmentStatus.LOST, shipment.declaredValueMinor) };
+  }
+
+  /**
+   * Marked as back with the brand.
+   *
+   * The brand only: it means they physically have it, which nobody else can
+   * confirm — and a creator who could mark it returned could close a shipment
+   * they had actually kept.
+   *
+   * Allowed after CONFIRMED, unlike a loss report. A loaned product received,
+   * used and sent back is the ordinary ending for a loan, and refusing it
+   * would leave that unrecordable.
+   */
+  async markReturned(shipmentId: string, userId: string, notes: string) {
+    const shipment = await this.prisma.shipment.findUnique({
+      where: { id: shipmentId },
+      include: { campaign: { select: { brandId: true } } },
+    });
+    const isBrand = shipment?.campaign.brandId === userId;
+    const isCreator = shipment?.creatorId === userId;
+    if (!shipment || (!isBrand && !isCreator)) throw new NotFoundException('No such shipment.');
+
+    const verdict = mayMarkReturned(shipment.status, isBrand);
+    if (!verdict.ok) throw new BadRequestException(verdict.reason);
+
+    const updated = await this.prisma.shipment.update({
+      where: { id: shipmentId },
+      data: {
+        status: ShipmentStatus.RETURNED,
+        returnedAt: new Date(),
+        resolutionNotes: notes.slice(0, 500),
+      },
+    });
+
+    return { ...updated, notice: outcomeNotice(ShipmentStatus.RETURNED, shipment.declaredValueMinor) };
   }
 
   /**

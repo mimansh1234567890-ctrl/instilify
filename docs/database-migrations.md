@@ -7,7 +7,7 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 41 migrations. Four contain destructive statements, classified below.
+There are 42 migrations. Four contain destructive statements, classified below.
 
 `20260904090000_tax_withholdings` adds two enum values, one enum, four columns
 on `Escrow` and two tables, and alters nothing that exists. Every new column is
@@ -16,6 +16,14 @@ on `Escrow` and two tables, and alters nothing that exists. Every new column is
 invariant rather than being reinterpreted under rules it was never priced by.
 The two `ALTER TYPE ... ADD VALUE` statements are safe inside the migration
 transaction because nothing in the same migration writes either label.
+
+`20260904092510_shipment_lost_and_returned` adds four nullable or defaulted
+columns to `Shipment` and one foreign key, and alters nothing that exists. They
+exist because `ShipmentStatus` had seven values and the service wrote five:
+RETURNED and LOST were declared and unreachable, so a parcel that went astray
+sat at SHIPPED forever with no date and no record of who said what.
+`lostReportedById` is `ON DELETE SET NULL` — an account closing must not take
+the report with it.
 
 `20260903213800_partnership_ad_permissions` adds two enums and one table,
 `AdPermission`, with three foreign keys and no change to anything that exists.
