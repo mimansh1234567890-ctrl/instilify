@@ -10,7 +10,10 @@ import { DealNotifier } from '../deal-notifier.service';
 
 function makeNotifier(opts: { duplicate?: unknown; createThrows?: boolean; recipient?: { email: string; name: string } | null } = {}) {
   const prisma = {
-    notification: { findFirst: jest.fn().mockResolvedValue(opts.duplicate ?? null) },
+    notification: {
+      findFirst: jest.fn().mockResolvedValue(opts.duplicate ?? null),
+      update: jest.fn().mockResolvedValue({}),
+    },
     campaign: { findUnique: jest.fn().mockResolvedValue({ brandId: 'brand-1' }) },
     campaignApplication: { findFirst: jest.fn().mockResolvedValue({ creatorId: 'creator-1' }) },
     user: {
@@ -108,5 +111,45 @@ describe('finding who to tell', () => {
     const { notifier, prisma } = makeNotifier();
     prisma.campaign.findUnique = jest.fn().mockResolvedValue(null);
     await expect(notifier.counterpartyOf('camp-1', 'brand-1')).resolves.toBeNull();
+  });
+});
+
+/**
+ * Whether the announcement actually went.
+ *
+ * `Notification.sentEmail` existed as a column and nothing wrote it, so it read
+ * `false` on every notification ever created. "Was this emailed?" is the first
+ * question asked when somebody says they were never told about a release, and
+ * it had no answer anywhere.
+ */
+describe('recording that the email went', () => {
+  it('marks the notification emailed after a send that returned', async () => {
+    const { notifier, prisma, email } = makeNotifier();
+    await notifier.notify(event as never);
+
+    expect(email.sendDealEvent).toHaveBeenCalled();
+    expect(prisma.notification.update).toHaveBeenCalledWith({
+      where: { id: 'n1' },
+      data: { sentEmail: true },
+    });
+  });
+
+  it('does not mark it emailed when there is no address to send to', async () => {
+    const { notifier, prisma, email } = makeNotifier({ recipient: null });
+    await notifier.notify(event as never);
+
+    expect(email.sendDealEvent).not.toHaveBeenCalled();
+    expect(prisma.notification.update).not.toHaveBeenCalled();
+  });
+
+  it('does not mark it emailed when the send is refused', async () => {
+    // The catch in `notify` swallows this deliberately — the deal matters more
+    // than announcing it — so nothing else would notice a false record here.
+    const { notifier, prisma, email } = makeNotifier();
+    email.sendDealEvent.mockRejectedValueOnce(new Error('mailbox full'));
+
+    await notifier.notify(event as never);
+
+    expect(prisma.notification.update).not.toHaveBeenCalled();
   });
 });

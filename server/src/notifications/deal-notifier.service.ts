@@ -75,10 +75,13 @@ export class DealNotifier {
       });
       if (duplicate) return;
 
-      await this.notifications.create(event.userId, event.type, event.title, event.body, {
-        ...event.data,
-        key: event.key,
-      });
+      const notification = await this.notifications.create(
+        event.userId,
+        event.type,
+        event.title,
+        event.body,
+        { ...event.data, key: event.key },
+      );
 
       /**
        * And an email, because in-app only reaches people already looking.
@@ -99,6 +102,21 @@ export class DealNotifier {
             body: event.body,
             actionUrl: event.actionUrl,
             actionLabel: event.actionLabel,
+          });
+          /**
+           * Recorded only after the send returned.
+           *
+           * `sentEmail` was a column nothing wrote, so it read `false` on
+           * every notification ever created and "was this emailed?" had no
+           * answer — which is the first question asked when somebody says
+           * they were never told about a release. Written here rather than
+           * beside `create`, because that is the only line that knows an
+           * email actually went; `sendDealEvent` throws on a refused send and
+           * the catch below has always swallowed it.
+           */
+          await this.prisma.notification.update({
+            where: { id: notification.id },
+            data: { sentEmail: true },
           });
         }
       }

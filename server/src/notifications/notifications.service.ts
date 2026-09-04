@@ -54,7 +54,31 @@ export class NotificationsService {
         badge: await this.getUnreadCount(userId),
       };
       try {
-        await this.expo.sendPushNotificationsAsync([message]);
+        /**
+         * A ticket, checked — not a call that returned.
+         *
+         * `sendPushNotificationsAsync` resolves happily while handing back a
+         * ticket whose `status` is `error`: an unregistered device, a token
+         * that belongs to another project, a message too large. Recording a
+         * send on "the call did not throw" would mark those delivered.
+         */
+        const [ticket] = await this.expo.sendPushNotificationsAsync([message]);
+        if (ticket?.status === 'ok') {
+          /**
+           * `sentPush` existed as a column and nothing ever wrote it, so it
+           * was `false` on every notification ever created — and "did they get
+           * told?" had no answer anywhere. It answers now, and it means what
+           * it says: Expo accepted this one for delivery. Not that a phone lit
+           * up, which nobody can know from here.
+           */
+          await this.prisma.notification.update({
+            where: { id: notification.id },
+            data: { sentPush: true },
+          });
+        } else if (ticket?.status === 'error') {
+          // The token, never the message: a push token is a credential.
+          this.log.warn(`Push rejected for notification ${notification.id}: ${ticket.details?.error ?? 'unknown'}`);
+        }
       } catch (err) {
         this.log.error(`Push notification failed: ${err}`);
       }
