@@ -52,7 +52,6 @@ import { SocialModule } from './social/social.module';
 import { TrackingModule } from './tracking/tracking.module';
 import { SearchModule } from './search/search.module';
 import { ProfileModule } from './profile/profile.module';
-import { ReportsModule } from './reports/reports.module';
 import { ProposalsModule } from './proposals/proposals.module';
 import { AffiliateModule } from './affiliate/affiliate.module';
 import { SavedModule } from './saved/saved.module';
@@ -116,7 +115,6 @@ import { validateEnv } from './config/env.validation';
     HealthModule,
     SearchModule,
     ProfileModule,
-    ReportsModule,
     ProposalsModule,
     AffiliateModule,
     SavedModule,

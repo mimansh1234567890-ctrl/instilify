@@ -69,7 +69,7 @@ export class AIInsightsService {
       const result = await this.generateWithAI(profile);
       await this.redis.setCache(cacheKey, result, CACHE_TTL_S);
       return result;
-    } catch (err) {
+    } catch {
       this.log.warn(`AI insights generation failed for ${userId}, using fallback`);
       return this.fallbackInsights();
     }
@@ -85,7 +85,7 @@ export class AIInsightsService {
       const result = await this.generateWithAI(profile);
       await this.redis.setCache(cacheKey, result, CACHE_TTL_S);
       return result;
-    } catch (err) {
+    } catch {
       this.log.warn(`AI insights refresh failed for ${userId}, using fallback`);
       return this.fallbackInsights();
     }

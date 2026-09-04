@@ -219,7 +219,6 @@ describe('the profile cache is a cache, never the source', () => {
  */
 describe('the disputes a score counts', () => {
   async function countedStatuses(): Promise<string[]> {
-    const { DisputeStatus } = require('@prisma/client');
     const count = jest.fn().mockResolvedValue(0);
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ id: CREATOR }) },
@@ -233,7 +232,6 @@ describe('the disputes a score counts', () => {
     await service.forCreator(CREATOR);
     expect(count).toHaveBeenCalled();
     const where = (count.mock.calls[0][0] as any).where;
-    void DisputeStatus;
     return where.status.in.map(String);
   }
 

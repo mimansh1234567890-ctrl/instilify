@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'crypto';
-import { EscrowStatus, LedgerAccountType, LedgerDirection, Prisma } from '@prisma/client';
+import { LedgerAccountType, LedgerDirection, Prisma } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';

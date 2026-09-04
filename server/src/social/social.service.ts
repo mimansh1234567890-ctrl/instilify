@@ -305,7 +305,7 @@ export class SocialService {
           const token = decryptSecret(account.accessTokenEnc, this.encryptionKey());
           await provider.revokeToken(token);
         }
-      } catch (err) {
+      } catch {
         // Revocation failure is not a reason to keep credentials around
         this.log.warn(`Provider revocation failed for ${accountId}`);
       }

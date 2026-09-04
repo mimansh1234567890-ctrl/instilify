@@ -9,8 +9,15 @@
  * sides make a mismatched unit obvious in review.
  */
 
-/** Minor units per major unit. INR and USD both use 100. */
-const MINOR = 100n;
+/**
+ * Minor units per major unit. INR and USD both use 100.
+ *
+ * Was `100n` and referenced by nothing, so the comment above about mirroring
+ * `lib/money.ts` described an intention rather than a fact — both conversions
+ * below used a bare literal. A bigint could not be used by either of them,
+ * which is presumably why it was left behind.
+ */
+const MINOR = 100;
 
 /**
  * Rupees (as typed by a human) → paise.
@@ -24,7 +31,7 @@ const MINOR = 100n;
 export function toMinor(major: number): bigint {
   if (!Number.isFinite(major)) throw new Error('Amount must be a finite number');
 
-  const scaled = major * 100;
+  const scaled = major * MINOR;
   const rounded = Math.round(scaled);
   // A tolerance, not an equality check: 19.99 * 100 is 1998.9999999999998,
   // which is a representation artefact rather than sub-paisa precision.
@@ -41,7 +48,7 @@ export function toMinor(major: number): bigint {
  * not feed the result back into a calculation.
  */
 export function fromMinor(minor: bigint | number): number {
-  return Number(minor) / 100;
+  return Number(minor) / MINOR;
 }
 
 /**

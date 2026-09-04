@@ -5,7 +5,7 @@ import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
 
 import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
-import { AIAssistantService, ChatMessage } from './ai-assistant.service';
+import { AIAssistantService } from './ai-assistant.service';
 import { Type } from 'class-transformer';
 import { ValidateNested, IsArray, IsIn } from 'class-validator';
 

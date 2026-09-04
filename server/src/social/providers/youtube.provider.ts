@@ -55,8 +55,15 @@ export class YouTubeProvider implements SocialProvider {
     });
 
     if (!res.ok) {
-      const text = await res.text();
-      this.log.error(`YouTube token exchange failed: ${res.status}`);
+      /*
+        * The body was read and discarded, so a failed exchange logged a status
+        * and nothing about why — `invalid_grant` and `redirect_uri_mismatch`
+        * looked identical. Truncated because this is an error path and the
+        * response is Google's, not ours; the client secret was in the request
+        * and is not echoed back.
+        */
+      const body = (await res.text()).slice(0, 300);
+      this.log.error(`YouTube token exchange failed: ${res.status} ${body}`);
       throw new Error(`YouTube token exchange failed: ${res.status}`);
     }
 

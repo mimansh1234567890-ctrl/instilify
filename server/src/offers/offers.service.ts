@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApplicationStatus, NotificationType, OfferStatus } from '@prisma/client';
-import { fromMinor, rupees } from '../common/money';
+import { rupees } from '../common/money';
 
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';

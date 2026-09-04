@@ -12,6 +12,7 @@ import { PressableScale } from '@/components/motion';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { BarChart, Sparkline, StatCard } from '@/components/Charts';
 import { api } from '@/lib/api';
+import { fromMinor, money } from '@/lib/money';
 import Toast from 'react-native-toast-message';
 import { useFocusEffect } from 'expo-router';
 import { showToast } from '@/components/Toast';
@@ -21,17 +22,43 @@ const { width } = Dimensions.get('window');
 
 function ReportsScreenContent() {
   const router = useRouter();
-  const [period, setPeriod] = useState('month');
-  const [reportData, setReportData] = useState<any>(null);
+  /**
+   * Months, not "week / month / quarter / year".
+   *
+   * The chips said those four and were wired to nothing — changing them
+   * refetched no data and moved no number, because the only thing this screen
+   * fetched was `GET /reports`, a stub returning `{ reports: [] }`. The
+   * revenue endpoint answers in whole months, so these are the periods it can
+   * actually honour. A control that cannot change the answer should not be on
+   * screen.
+   */
+  const [months, setMonths] = useState(6);
+  const [summary, setSummary] = useState<any>(null);
+  const [revenue, setRevenue] = useState<{ month: string; amount: string | number }[]>([]);
   const [loading, setLoading] = useState(true);
 
+  /**
+   * `/analytics/dashboard` and `/analytics/revenue`, which are computed from
+   * transactions — rather than `/reports`, which returned `{ reports: [] }`
+   * and always had.
+   *
+   * Every figure on this screen fell back to a hardcoded literal when that
+   * arrived empty: "₹0" revenue, "0" campaigns, "0%" ROI, each under a green
+   * upward arrow because `changePositive` was hardcoded true. The PDF export
+   * carried the same zeros out of the building under the title "Instilify CRM
+   * & Revenue Report".
+   */
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
-          const res = await api.getReports();
-          setReportData(res);
+          const [dash, rev] = await Promise.all([
+            api.getDashboard() as Promise<any>,
+            api.getMonthlyRevenue(months) as Promise<any>,
+          ]);
+          setSummary(dash);
+          setRevenue(Array.isArray(rev) ? rev : []);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load reports', text2: e.message });
         } finally {
@@ -39,8 +66,32 @@ function ReportsScreenContent() {
         }
       };
       load();
-    }, [])
+    }, [months])
   );
+
+  /**
+   * The figures, derived once from what the server actually sends.
+   *
+   * Money arrives as paise; ROI arrives already rounded to whole percent. No
+   * `change` and no sparkline: nothing records a previous period, so a delta
+   * would be invented — the same reason the agency dashboard carries none.
+   */
+  const earned = summary ? Number(summary.earned ?? 0) : null;
+  const spend = summary ? Number(summary.spend ?? 0) : null;
+  const figures = {
+    revenue: earned === null ? '—' : money(fromMinor(earned)),
+    spend: spend === null ? '—' : money(fromMinor(spend)),
+    campaigns: summary ? String(summary.totalCampaigns ?? 0) : '—',
+    live: summary ? String(summary.activeCampaigns ?? 0) : '—',
+    roi: summary?.roi == null ? '—' : `${summary.roi}%`,
+    creators: summary ? String(summary.totalCreators ?? 0) : '—',
+  };
+
+  /** Whole months, newest last, as the chart wants them. */
+  const chart = {
+    data: revenue.map((r) => fromMinor(Number(r.amount ?? 0))),
+    labels: revenue.map((r) => String(r.month).slice(5)),
+  };
 
   const exportReport = async () => {
     try {
@@ -56,18 +107,23 @@ function ReportsScreenContent() {
             </style>
           </head>
           <body>
-            <h1>Instilify CRM & Revenue Report - ${period.toUpperCase()}</h1>
+            <h1>Instilify summary report</h1>
+            <p class="label">Earnings, spend and ROI are all-time. The revenue chart on screen covers the last ${months} months.</p>
             <div class="card">
-              <div class="label">Revenue</div>
-              <div class="stat">${reportData?.revenue?.value || "₹0"}</div>
+              <div class="label">Earned</div>
+              <div class="stat">${figures.revenue}</div>
+            </div>
+            <div class="card">
+              <div class="label">Spent</div>
+              <div class="stat">${figures.spend}</div>
             </div>
             <div class="card">
               <div class="label">Campaigns</div>
-              <div class="stat">${reportData?.campaigns?.value || "0"}</div>
+              <div class="stat">${figures.campaigns}</div>
             </div>
             <div class="card">
               <div class="label">ROI</div>
-              <div class="stat">${reportData?.roi?.value || "0%"}</div>
+              <div class="stat">${figures.roi}</div>
             </div>
           </body>
         </html>
@@ -93,14 +149,17 @@ function ReportsScreenContent() {
 
       {/* Period Selector */}
       <View style={s.periodRow}>
-        {['week', 'month', 'quarter', 'year'].map(p => (
+        {[3, 6, 12].map(m => (
           <PressableScale
-            key={p}
-            onPress={() => setPeriod(p)}
-            style={[s.periodChip, period === p && s.periodChipActive]}
+            key={m}
+            onPress={() => setMonths(m)}
+            style={[s.periodChip, months === m && s.periodChipActive]}
+            accessibilityRole="button"
+            accessibilityLabel={`Show the last ${m} months`}
+            accessibilityState={{ selected: months === m }}
           >
-            <Text style={[s.periodText, period === p && s.periodTextActive]}>
-              {p[0].toUpperCase() + p.slice(1)}
+            <Text style={[s.periodText, months === m && s.periodTextActive]}>
+              {m} months
             </Text>
           </PressableScale>
         ))}
@@ -108,15 +167,24 @@ function ReportsScreenContent() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* KPI Cards */}
-        {!!reportData && (
+        {/* No `change` and no sparkline on any of these: nothing records a
+            previous period, so an arrow would be invented — and every one of
+            them used to be a green upward one over a hardcoded zero. All-time,
+            because that is what `/analytics/dashboard` answers; the chart
+            below is the part the month chips move. */}
+        {!!summary && (
           <>
             <View style={s.kpiRow}>
-              <StatCard label="Revenue" value={reportData.revenue?.value || "₹0"} change={reportData.revenue?.change || "0%"} changePositive sparkData={reportData.revenue?.sparkData || []} color={palette.mint} />
-              <StatCard label="Campaigns" value={reportData.campaigns?.value || "0"} change={reportData.campaigns?.change || "0"} changePositive sparkData={reportData.campaigns?.sparkData || []} color={palette.primary} />
+              <StatCard label="Earned (all time)" value={figures.revenue} color={palette.mint} />
+              <StatCard label="Spent (all time)" value={figures.spend} color={palette.primary} />
             </View>
             <View style={s.kpiRow}>
-              <StatCard label="ROI" value={reportData.roi?.value || "0%"} change={reportData.roi?.change || "0%"} changePositive sparkData={reportData.roi?.sparkData || []} color={palette.amber} />
-              <StatCard label="Creators" value={reportData.creators?.value || "0"} change={reportData.creators?.change || "0"} changePositive sparkData={reportData.creators?.sparkData || []} color={palette.pink} />
+              <StatCard label="ROI" value={figures.roi} color={palette.amber} />
+              <StatCard label="Creators worked with" value={figures.creators} color={palette.pink} />
+            </View>
+            <View style={s.kpiRow}>
+              <StatCard label="Campaigns" value={figures.campaigns} color={palette.primary} />
+              <StatCard label="Live now" value={figures.live} color={palette.mint} />
             </View>
           </>
         )}
@@ -125,52 +193,27 @@ function ReportsScreenContent() {
         <Text style={s.sectionTitle}>Revenue Breakdown</Text>
         <View style={s.chartCard}>
           <BarChart
-            data={reportData?.revenueChart?.data || []}
-            labels={reportData?.revenueChart?.labels || []}
+            data={chart.data}
+            labels={chart.labels}
             color={palette.mint}
             height={120}
             showValues
           />
         </View>
 
-        {/* Campaign Performance */}
-        <Text style={s.sectionTitle}>Campaign Performance</Text>
-        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
-          {(reportData?.campaignPerformance || []).map((camp: any, i: number) => (
-            <View key={i} style={s.campRow}>
-              <View style={[s.campRank, { backgroundColor: alpha(camp.color, 0.12) }]}>
-                <Text style={[s.campRankText, { color: camp.color }]}>#{i + 1}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.campName}>{camp.name}</Text>
-                <Text style={s.campBrand}>{camp.brand} · {camp.spend}</Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[s.campROI, { color: camp.color }]}>{camp.roi}</Text>
-                <Text style={s.campReach}>{camp.reach} reach</Text>
-              </View>
-            </View>
-          ))}
-        </View>
+        {/*
+            "Campaign Performance" and "Top Performing Creators" stood here.
+            Both mapped over a key of the `/reports` response — and `/reports`
+            returned `{ reports: [] }`, so both rendered a heading over nothing,
+            every time, for everybody.
 
-        {/* Top Creators */}
-        <Text style={s.sectionTitle}>Top Performing Creators</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          {(reportData?.topCreators || []).map((creator: any, i: number) => (
-            <View key={i} style={s.creatorCard}>
-              <View style={[s.creatorAvatar, { borderColor: alpha(creator.color, 0.4) }]}>
-                <Text style={[s.creatorAvatarText, { color: creator.color }]}>{creator.name[0]}</Text>
-              </View>
-              <Text style={s.creatorName}>{creator.name}</Text>
-              <Text style={s.creatorHandle}>{creator.handle}</Text>
-              <View style={s.creatorStats}>
-                <Text style={[s.creatorStat, { color: creator.color }]}>{creator.engagement}</Text>
-                <Text style={s.creatorStatLabel}>eng</Text>
-              </View>
-              <Text style={s.creatorEarned}>{creator.earned}</Text>
-            </View>
-          ))}
-        </ScrollView>
+            They are not removed because the data is impossible: campaign spend
+            and per-creator earnings both exist. They are removed because a
+            heading with nothing under it reads as "you have no campaigns"
+            rather than "this was never built", and the second is the truth.
+            `/analytics/campaigns/:id` answers the first of them per campaign
+            when somebody wants to build it properly.
+         */}
 
         {/* Quick Reports */}
         <Text style={s.sectionTitle}>Generate Report</Text>
@@ -190,7 +233,7 @@ function ReportsScreenContent() {
               produces.
            */}
           {[
-            { icon: 'cash-outline', label: 'Summary report', sub: `PDF · revenue, campaigns and ROI · this ${period}` },
+            { icon: 'cash-outline', label: 'Summary report', sub: 'PDF · earnings, spend, campaigns and ROI · all time' },
           ].map((report, i) => (
             <PressableScale
               onPress={exportReport}

@@ -2115,7 +2115,6 @@ class ApiClient {
   saveMediaKit(blocks: any[]) { return this.request('/profile/media-kit', { method: 'PUT', body: { blocks } }); }
   getRateCard() { return this.request('/profile/rate-card'); }
   getPortfolio() { return this.request('/profile/portfolio'); }
-  getReports() { return this.request('/reports'); }
   getAuditLogs() { return this.request('/audit-logs'); }
   getSaved() { return this.request('/saved'); }
   getProposals() { return this.request('/proposals'); }
@@ -2124,7 +2123,6 @@ class ApiClient {
     // returned a 404 that read as a missing feature.
     return this.request(creatorId ? `/content/reviews?creatorId=${creatorId}` : '/content/reviews');
   }
-  getMilestones() { return this.request('/milestones'); }
 
   generateAICaptions(data: { topic: string; tone: string; platforms: string[] }) {
     return this.request('/ai/captions', { method: 'POST', body: data });

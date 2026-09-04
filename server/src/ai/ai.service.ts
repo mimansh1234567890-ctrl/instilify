@@ -78,7 +78,7 @@ export class AiService {
       });
 
       return { reply };
-    } catch (e) {
+    } catch {
       throw new BadRequestException('Chat assistance failed');
     }
   }

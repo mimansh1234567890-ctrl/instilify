@@ -247,8 +247,6 @@ export class DiscoverService {
    * and finds the top creators by follower count who participated.
    */
   async getHashtagAnalytics(hashtag: string) {
-    const needle = `%${hashtag.replace(/#/g, '')}%`;
-
     // Count content items whose campaign mentions this hashtag
     const contentItems = await this.prisma.content.findMany({
       where: {

@@ -8,7 +8,6 @@ import { AccountsService } from './accounts.service';
 import { OperationsService } from './operations.service';
 import { RestoreCheckService } from './restore-check.service';
 import { SwitchesModule } from './switches.module';
-import { SwitchesService } from './switches.service';
 import { RevenueService } from './revenue.service';
 import { StaffGuard } from './staff.guard';
 
