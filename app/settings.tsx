@@ -197,6 +197,10 @@ export default function SettingsScreen() {
               pays through the provider's checkout each time, and a creator is
               paid to the beneficiary they registered. */}
           <SettingRow item={{ icon: 'card-outline', label: 'Payout account', sublabel: 'Where your earnings are sent', type: 'link', onPress: () => router.push('/payout-account') }} />
+          {/* The history beside the account. This screen was built, had a
+              hardcoded ₹25K taken out of it by somebody fixing figures, and
+              was never reachable from anywhere — 234 lines nobody could open. */}
+          <SettingRow item={{ icon: 'receipt-outline', label: 'Payouts', sublabel: 'What has been paid, and what is still processing', type: 'link', onPress: () => router.push('/payouts') }} />
           {/* Beside the payout account, because it is the same kind of thing:
               where something of yours is sent. */}
           <SettingRow item={{ icon: 'cube-outline', label: 'Delivery addresses', sublabel: 'Where brands send products', type: 'link', onPress: () => router.push('/shipping-addresses') }} />
