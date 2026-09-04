@@ -7,11 +7,21 @@
  * 
  * Usage:
  *   ts-node scripts/load-test.ts [base-url]
- * 
- * Default base URL: http://localhost:8080/api
+ *
+ * ── The default was wrong, so this had never run ───────────────────────
+ *
+ * It read `http://localhost:8080/api`, and `main.ts` listens on `PORT`,
+ * default 3001. Nothing was on 8080, so every request in every benchmark
+ * failed with a connection error and the script reported latencies for
+ * failures. The web dashboard's API base had the same mistake, in the same
+ * two halves.
+ *
+ * The default now matches the server. Pass a base URL to point it elsewhere —
+ * and read it twice before you do, because this is a tool that generates
+ * traffic and registers accounts.
  */
 
-const BASE_URL = process.argv[2] || 'http://localhost:8080/api';
+const BASE_URL = process.argv[2] || 'http://localhost:3001/api';
 
 interface Result {
   endpoint: string;
@@ -45,12 +55,19 @@ async function sequentialBenchmark() {
   console.log('  SEQUENTIAL BENCHMARK (Single Requests)');
   console.log('═══════════════════════════════════════════\n');
 
+  /*
+   * Two of these did not exist. `/health` is `/health/live` — there is no bare
+   * one — and `/discover` is a prefix with no route on it; the creator search
+   * is `/discover/creators`. Both answered 404 in a column headed by a status
+   * emoji that treats anything under 500 as fine, so the run looked healthy
+   * while measuring the latency of a missing route.
+   */
   const endpoints = [
-    { method: 'GET', path: '/health' },
+    { method: 'GET', path: '/health/live' },
     { method: 'GET', path: '/health/ready' },
     { method: 'POST', path: '/auth/login', body: { email: 'test@instilify.com', password: 'wrong' } },
     { method: 'GET', path: '/campaigns' },
-    { method: 'GET', path: '/discover' },
+    { method: 'GET', path: '/discover/creators' },
   ];
 
   for (const ep of endpoints) {
@@ -67,7 +84,7 @@ async function concurrentBenchmark(concurrency: number) {
   console.log(`═══════════════════════════════════════════\n`);
 
   const start = performance.now();
-  const promises = Array.from({ length: concurrency }, () => request('GET', '/health'));
+  const promises = Array.from({ length: concurrency }, () => request('GET', '/health/live'));
   const batchResults = await Promise.all(promises);
   const totalMs = Math.round(performance.now() - start);
 
@@ -151,17 +168,34 @@ function printSummary() {
   console.log('  SUMMARY');
   console.log('═══════════════════════════════════════════\n');
 
+  /*
+   * A 404 is not a success.
+   *
+   * `status < 500` counted one as though it were, so a run whose concurrent
+   * benchmark scored 0 successes out of 200 still printed "Successful: 269,
+   * Server Errors: 0" — which is the line an operator reads and believes.
+   * Refusals (401/403) are expected here and counted apart, because half these
+   * endpoints are meant to refuse an unauthenticated caller.
+   */
   const total = results.length;
-  const successes = results.filter(r => r.status >= 200 && r.status < 500).length;
+  const ok = results.filter(r => r.status >= 200 && r.status < 300).length;
+  const refused = results.filter(r => r.status === 401 || r.status === 403).length;
+  const notFound = results.filter(r => r.status === 404).length;
   const errors = results.filter(r => r.status === 0 || r.status >= 500).length;
-  const avgLatency = Math.round(results.reduce((s, r) => s + r.latencyMs, 0) / total);
-  const maxLatency = Math.max(...results.map(r => r.latencyMs));
+  const other = total - ok - refused - notFound - errors;
+  const latencies = results.map(r => r.latencyMs).sort((a, b) => a - b);
+  const at = (q: number) => latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * q))];
 
   console.log(`  Total Requests:  ${total}`);
-  console.log(`  Successful:      ${successes}`);
+  console.log(`  2xx:             ${ok}`);
+  console.log(`  Refused (401/3): ${refused}  — expected on the guarded routes`);
+  console.log(`  Not found (404): ${notFound}${notFound > 0 ? '  ← a route this script asks for does not exist' : ''}`);
+  console.log(`  Other 4xx:       ${other}`);
   console.log(`  Server Errors:   ${errors}`);
-  console.log(`  Avg Latency:     ${avgLatency}ms`);
-  console.log(`  Max Latency:     ${maxLatency}ms`);
+  console.log(`  Latency p50:     ${at(0.5)}ms`);
+  console.log(`  Latency p95:     ${at(0.95)}ms`);
+  console.log(`  Latency p99:     ${at(0.99)}ms`);
+  console.log(`  Max:             ${latencies[latencies.length - 1]}ms`);
   console.log('');
 }
 
