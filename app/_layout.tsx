@@ -9,6 +9,7 @@ import 'react-native-reanimated';
 
 import { palette } from '@/constants/theme';
 import { configureForegroundBehaviour } from '@/lib/push';
+import { usePushNavigation } from '@/lib/usePushNavigation';
 import { useReducedMotion } from '@/components/motion';
 import { inertOffscreenScreens } from '@/lib/inertOffscreen';
 import { screenTransition } from '@/lib/screenTransition';
@@ -75,6 +76,20 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const { user, ready, hasOnboarded, hasProfile } = useAuth();
+
+  /**
+   * Where a tapped push actually takes somebody.
+   *
+   * Held until the gate below has settled, because it redirects on every
+   * segment change until the session resolves — navigating to a deal before
+   * then means the gate replaces it a tick later and the push appears to do
+   * nothing.
+   *
+   * `hasProfile` is part of the condition and not only `ready`: an account
+   * mid-setup is pushed to `/profile-setup` by that same gate, and a deal
+   * screen underneath it would be a flash the person never asked for.
+   */
+  usePushNavigation(ready && !!user && hasProfile);
   const segments = useSegments();
   const router = useRouter();
 
