@@ -551,6 +551,19 @@ export default function CampaignDetailScreen() {
             <Ionicons name="pricetag-outline" size={20} color={palette.text} />
           </PressableScale>
         )}
+        {/* Commissions that cleared their refund window and are owed. Only on
+            an affiliate campaign, for the same reason as the terms screen. */}
+        {canRunCampaigns && remote?.type === 'AFFILIATE' && (
+          <PressableScale
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/commissions-owed');
+            }}
+            style={s.moreBtn}
+            accessibilityLabel="Affiliate commissions you owe">
+            <Ionicons name="cash-outline" size={20} color={palette.text} />
+          </PressableScale>
+        )}
         <PressableScale onPress={() => setShowActions(true)} style={s.moreBtn} accessibilityLabel="More campaign actions">
           <Ionicons name="ellipsis-horizontal" size={20} color={palette.text} />
         </PressableScale>

@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Max,
   Min,
@@ -67,6 +68,11 @@ class RedeemDto {
   @IsString() @IsNotEmpty() externalId!: string;
   @IsString() @IsNotEmpty() revenueMinor!: string;
   @IsOptional() @IsISO8601() occurredAt?: string;
+}
+
+class SettleDto {
+  @IsUUID() escrowId!: string;
+  @IsUUID() creatorId!: string;
 }
 
 class ClawbackDto {
@@ -181,6 +187,38 @@ export class AffiliateController {
   @ApiOperation({ summary: 'Report that a sale was reversed' })
   clawBack(@Param('code') code: string, @Req() req: Request, @Body() body: ClawbackDto) {
     return this.affiliate.clawBack(code, body.externalId, caller(req), body.reason);
+  }
+
+  /**
+   * What this brand owes in confirmed commissions, by creator and campaign.
+   *
+   * Grouped per campaign as well as per creator, because an escrow is funded
+   * against one campaign — a total spanning two is not a figure anybody can
+   * pay in one go.
+   */
+  @Get('payouts/due')
+  @Roles(UserRole.BRAND)
+  @ApiOperation({ summary: 'Confirmed commissions you owe, by creator' })
+  payoutsDue(@Req() req: Request) {
+    return this.affiliate.payoutsDue(caller(req));
+  }
+
+  /**
+   * Close commissions against an escrow that has already paid the creator.
+   *
+   * Moves no money. The brand funds and releases an escrow the ordinary way;
+   * this records which commissions that release paid off, which is the step
+   * `CommissionStatus.RELEASED` was documented for and nothing ever performed.
+   */
+  @Post('payouts/settle')
+  @Roles(UserRole.BRAND)
+  @ApiOperation({
+    summary: 'Mark commissions paid by a released escrow',
+    description:
+      'Refused unless the escrow is yours, pays this creator, and has actually released. Safe to repeat — a release cannot settle more than it paid.',
+  })
+  settle(@Req() req: Request, @Body() body: SettleDto) {
+    return this.affiliate.settle(body.escrowId, caller(req), body.creatorId);
   }
 
   // ── The creator's side ──────────────────────────────────────────────

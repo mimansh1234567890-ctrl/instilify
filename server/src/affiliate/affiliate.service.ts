@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto';
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
+import { NothingToSettle, maySettle, planSettlement } from './settlement';
 import {
   accrualFor,
   assertValidBps,
@@ -478,6 +479,153 @@ export class AffiliateService {
         campaign: { select: { id: true, title: true } },
       },
     });
+  }
+
+  // ── Paying it ───────────────────────────────────────────────────────
+
+  /**
+   * What this brand owes in confirmed commissions, by creator.
+   *
+   * The question a brand has to answer before it can pay anybody, and there
+   * was no way to ask it. Confirmed only: a PENDING commission is still inside
+   * its refund window and paying it early is money the brand may have to chase.
+   */
+  async payoutsDue(brandId: string) {
+    const rows = await this.prisma.commissionAccrual.findMany({
+      where: {
+        status: CommissionStatus.CONFIRMED,
+        campaign: { brandId },
+      },
+      select: {
+        id: true, commissionMinor: true, payableAt: true,
+        creator: { select: { id: true, name: true, handle: true, avatarUrl: true } },
+        campaign: { select: { id: true, title: true } },
+      },
+      orderBy: { payableAt: 'asc' },
+    });
+
+    const byCreator = new Map<string, {
+      creator: (typeof rows)[number]['creator'];
+      campaign: (typeof rows)[number]['campaign'];
+      totalMinor: bigint;
+      oldestPayableAt: Date | null;
+      count: number;
+    }>();
+
+    for (const r of rows) {
+      // Grouped per creator *and* campaign: an escrow is funded against one
+      // campaign, so a total spanning two of them is not a figure anybody can
+      // pay in one go.
+      const key = `${r.creator.id}:${r.campaign.id}`;
+      const existing = byCreator.get(key) ?? {
+        creator: r.creator, campaign: r.campaign,
+        totalMinor: 0n, oldestPayableAt: r.payableAt, count: 0,
+      };
+      existing.totalMinor += r.commissionMinor;
+      existing.count += 1;
+      byCreator.set(key, existing);
+    }
+
+    return [...byCreator.values()]
+      .map((g) => ({ ...g, totalMinor: g.totalMinor.toString() }))
+      .sort((a, b) => Number(BigInt(b.totalMinor) - BigInt(a.totalMinor)));
+  }
+
+  /**
+   * Close commissions against an escrow that has already paid the creator.
+   *
+   * `CommissionStatus.RELEASED` was documented as "the money moved through
+   * escrow" and written by nothing — a commission became payable and stayed
+   * that way forever. This is the missing step, and it deliberately moves no
+   * money: the brand funds and releases an escrow the ordinary way, and this
+   * records which commissions that release paid off.
+   *
+   * Reading the escrow rather than writing it is also what keeps the fee
+   * question answered once. The payout is an ordinary escrow, so it already
+   * carries the platform fee and the withholdings taken at funding — affiliate
+   * needs no fee of its own.
+   */
+  async settle(escrowId: string, brandId: string, creatorId: string) {
+    const escrow = await this.prisma.escrow.findUnique({
+      where: { id: escrowId },
+      select: {
+        id: true, brandId: true, creatorId: true, campaignId: true,
+        status: true, releasedAmount: true,
+      },
+    });
+
+    const verdict = maySettle(escrow, brandId, creatorId);
+    if (!verdict.ok) {
+      // "Escrow not found" is a 404; anything else is a state the caller can
+      // act on.
+      if (verdict.reason === 'Escrow not found') throw new NotFoundException(verdict.reason);
+      throw new BadRequestException(verdict.reason);
+    }
+
+    const [accruals, alreadySettled] = await Promise.all([
+      this.prisma.commissionAccrual.findMany({
+        where: {
+          creatorId,
+          campaignId: escrow!.campaignId,
+          status: CommissionStatus.CONFIRMED,
+        },
+        select: { id: true, commissionMinor: true },
+        orderBy: { payableAt: 'asc' },
+      }),
+      this.prisma.commissionAccrual.aggregate({
+        where: { escrowId, status: CommissionStatus.RELEASED },
+        _sum: { commissionMinor: true },
+      }),
+    ]);
+
+    let plan;
+    try {
+      plan = planSettlement({
+        accruals,
+        releasedMinor: escrow!.releasedAmount,
+        alreadySettledMinor: alreadySettled._sum.commissionMinor ?? 0n,
+      });
+    } catch (err) {
+      if (err instanceof NothingToSettle) throw new BadRequestException(err.message);
+      throw err;
+    }
+
+    const releasedAt = new Date();
+    /**
+     * Guarded on status inside the write, not only in the read above.
+     *
+     * Two settlements racing would both plan against the same CONFIRMED rows.
+     * `status: CONFIRMED` in the where clause means the second one updates
+     * nothing, and `count` tells us it happened rather than letting a
+     * duplicate look like a success.
+     */
+    const updated = await this.prisma.commissionAccrual.updateMany({
+      where: { id: { in: plan.settle }, status: CommissionStatus.CONFIRMED },
+      data: { status: CommissionStatus.RELEASED, releasedAt, escrowId },
+    });
+
+    if (updated.count === 0) {
+      throw new BadRequestException('Those commissions were settled by another request.');
+    }
+
+    await this.audit.record({
+      userId: brandId,
+      action: 'affiliate.settled',
+      resourceType: 'escrow',
+      resourceId: escrowId,
+      metadata: {
+        creatorId,
+        commissions: updated.count,
+        settledMinor: plan.settledMinor.toString(),
+      },
+    });
+
+    return {
+      settled: updated.count,
+      settledMinor: plan.settledMinor.toString(),
+      remainingMinor: plan.remainingMinor.toString(),
+      note: plan.note,
+    };
   }
 
   /** The codes a creator holds, with what each has actually driven. */

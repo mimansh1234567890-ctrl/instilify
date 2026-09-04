@@ -85,6 +85,16 @@ export type ProductMetrics = {
   caveats: string[];
 };
 
+/** What a brand owes one creator on one campaign, in confirmed commissions. */
+export type CommissionsOwed = {
+  creator: { id: string; name: string; handle: string | null; avatarUrl: string | null };
+  campaign: { id: string; title: string };
+  /** Paise, as a string. */
+  totalMinor: string;
+  oldestPayableAt: string | null;
+  count: number;
+};
+
 /**
  * A brand advertising as a creator — Meta Partnership Ads, TikTok Spark Ads.
  *
@@ -1251,6 +1261,33 @@ class ApiClient {
       method: 'POST', body: { externalId, reason },
     });
   }
+  /**
+   * Brand: confirmed commissions owed, by creator and campaign.
+   *
+   * Grouped per campaign as well as per creator, because an escrow is funded
+   * against one campaign — a total spanning two is not a figure anybody can
+   * pay in one go.
+   */
+  affiliatePayoutsDue(): Promise<CommissionsOwed[]> {
+    return this.request('/affiliate/payouts/due');
+  }
+
+  /**
+   * Brand: mark commissions paid by an escrow that has already released.
+   *
+   * Moves no money. The escrow is funded and released the ordinary way; this
+   * records which commissions that release paid off — the step
+   * `CommissionStatus.RELEASED` was documented for and nothing performed.
+   */
+  settleAffiliatePayout(escrowId: string, creatorId: string): Promise<{
+    settled: number;
+    settledMinor: string;
+    remainingMinor: string;
+    note: string | null;
+  }> {
+    return this.request('/affiliate/payouts/settle', { method: 'POST', body: { escrowId, creatorId } });
+  }
+
   getMyAffiliateEarnings() { return this.request('/affiliate/me/earnings'); }
   getMyPromoCodes() { return this.request('/affiliate/me/codes'); }
   /**
