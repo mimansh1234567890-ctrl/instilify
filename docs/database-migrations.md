@@ -17,6 +17,14 @@ invariant rather than being reinterpreted under rules it was never priced by.
 The two `ALTER TYPE ... ADD VALUE` statements are safe inside the migration
 transaction because nothing in the same migration writes either label.
 
+`20260903213800_partnership_ad_permissions` adds two enums and one table,
+`AdPermission`, with three foreign keys and no change to anything that exists.
+It holds the code a creator issues so a brand can advertise under their handle
+— a credential, encrypted with the same key as social tokens. The `@@unique` on
+it is partial by nature: `contentId` is nullable and Postgres treats NULLs as
+distinct, so it stops a duplicate per-post request and nothing else. The real
+guard is in `PartnershipsService.request`.
+
 `20260903202023_notification_preferences` adds one table and one foreign key.
 It has no column for payment or escrow pushes, and that absence is the
 enforcement rather than a check somewhere that could be forgotten: this

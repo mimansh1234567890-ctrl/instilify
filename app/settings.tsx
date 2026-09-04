@@ -231,6 +231,15 @@ export default function SettingsScreen() {
           />
           <SettingRow
             item={{
+              icon: 'megaphone-outline',
+              label: 'Advertising permission',
+              sublabel: 'Brands asking to run ads from your handle',
+              type: 'link',
+              onPress: () => router.push('/ad-permissions'),
+            }}
+          />
+          <SettingRow
+            item={{
               icon: 'options-outline',
               label: 'What we notify you about',
               sublabel: 'Choose which pushes reach your phone',

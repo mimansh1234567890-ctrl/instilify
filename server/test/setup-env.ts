@@ -42,3 +42,11 @@ process.env.CASHFREE_CLIENT_SECRET =
  */
 process.env.TWO_FACTOR_ENCRYPTION_KEY ??= 'e2e-two-factor-encryption-key-not-a-real-secret';
 process.env.SHIPPING_ENCRYPTION_KEY ??= 'e2e-shipping-encryption-key-not-a-real-secret';
+
+/**
+ * Partnership-ad authorisation codes are encrypted with the same key as social
+ * tokens, and `PartnershipsService` refuses to operate without one rather than
+ * writing a credential to a column in plaintext. So the suite supplies it, for
+ * the same reason as the two above.
+ */
+process.env.SOCIAL_ENCRYPTION_KEY ??= 'e2e-social-encryption-key-not-a-real-secret';

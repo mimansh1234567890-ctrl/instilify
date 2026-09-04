@@ -590,6 +590,9 @@ model User {
 
   notificationPreference NotificationPreference?
 
+  adPermissionsGranted AdPermission[] @relation("adPermissionCreator")
+  adPermissionsHeld    AdPermission[] @relation("adPermissionBrand")
+
   // Safety
   reportsMade     AbuseReport[] @relation("abuseReporter")
   reportsAbout    AbuseReport[] @relation("abuseSubject")
@@ -935,6 +938,7 @@ model Campaign {
 
   // Relations
   applications   CampaignApplication[]
+  adPermissions  AdPermission[]
   milestones     Milestone[]
   contracts      Contract[]
   escrows        Escrow[]
@@ -2569,6 +2573,7 @@ model Content {
   @@index([creatorId])
   @@index([brandId])
   @@index([creatorId, featuredOnProfile])
+  adPermissions AdPermission[]
 }
 
 /// Where a content item actually went live.
@@ -2970,6 +2975,119 @@ model NotificationPreference {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════
+// PARTNERSHIP ADS (WHITELISTING)
+// ═══════════════════════════════════════════
+
+/// Where a brand may run ads under a creator's handle.
+///
+/// Facebook and Instagram are separate because the permission is granted
+/// separately on each, even though both go through Meta Business Manager.
+enum AdPermissionPlatform {
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+}
+
+enum AdPermissionStatus {
+  /// The brand has asked. The creator has not answered.
+  REQUESTED
+  /// The creator issued a code on the platform and pasted it here.
+  GRANTED
+  DECLINED
+  /// `expiresAt` passed.
+  EXPIRED
+  /// The creator withdrew it. See the note on the model about what that can
+  /// and cannot do.
+  REVOKED
+}
+
+/// Permission for a brand to advertise as a creator.
+///
+/// ── What this is ───────────────────────────────────────────────────────
+///
+/// Meta calls it a Partnership Ad, TikTok calls it Spark Ads: a brand runs
+/// paid media from the creator's own handle rather than its own. The ad
+/// carries the creator's name and their audience's trust, which is why it is
+/// the format performance marketers ask for — and why the permission is a
+/// serious grant rather than a checkbox.
+///
+/// ── What the row actually holds ────────────────────────────────────────
+///
+/// On both platforms the creator generates a code in their own account and
+/// hands it to the brand. Instilify's job is to ask for it, carry it, put an
+/// end date on it, and keep a record that the creator agreed — not to mint it.
+/// Nothing here talks to Meta or TikTok.
+///
+/// ── The three honesty constraints ──────────────────────────────────────
+///
+/// The code is a credential: it lets somebody spend money in a creator's
+/// name. It is encrypted at rest with the same helper as social tokens and
+/// must never be logged.
+///
+/// GRANTED means *the creator said so*, never that the code was checked.
+/// Verifying it needs Meta app review and TikTok's marketing API, neither of
+/// which exists here, and a status that implies a check nobody made is worse
+/// than no status.
+///
+/// REVOKED records the creator's decision and cannot enforce it. The code is
+/// already in the brand's Ads Manager, and only the creator can withdraw it on
+/// the platform itself. The revocation reason field exists so the creator is
+/// told that, in writing, at the moment they revoke.
+model AdPermission {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  brandId    String
+  brand      User     @relation("adPermissionBrand", fields: [brandId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("adPermissionCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  platform AdPermissionPlatform
+  status   AdPermissionStatus   @default(REQUESTED)
+
+  /// The specific post, when the permission is for one piece of content.
+  /// Null means the brand asked for the creator's handle generally, which
+  /// Meta supports and TikTok does not.
+  contentId String?
+  content   Content? @relation(fields: [contentId], references: [id])
+
+  /// Why the brand wants it, in their words. Shown to the creator, because
+  /// "grant advertising access" with no context is not a question anybody
+  /// can answer.
+  message String @default("")
+
+  /// The creator's code, encrypted. Never returned to the creator, never
+  /// logged, and readable only by the brand it was granted to.
+  authorizationCodeEnc String?
+
+  /// How long the brand may run ads for, agreed up front rather than left
+  /// open — an unbounded grant is one nobody remembers giving.
+  durationDays Int @default(30)
+
+  requestedAt   DateTime  @default(now())
+  grantedAt     DateTime?
+  /// grantedAt + durationDays, computed once and stored, so the end date does
+  /// not move if the term is edited later.
+  expiresAt     DateTime?
+  declinedAt    DateTime?
+  revokedAt     DateTime?
+  revokedReason String    @default("")
+
+  updatedAt DateTime @updatedAt
+
+  /// One permission per campaign, creator, platform and post.
+  ///
+  /// Partial: `contentId` is nullable and Postgres treats NULLs as distinct,
+  /// so this stops a duplicate *per-post* request and does nothing about two
+  /// handle-wide ones. `PartnershipsService.request` carries the real check —
+  /// this index is a backstop for the case it covers, not the guard.
+  @@unique([campaignId, creatorId, platform, contentId])
+  @@index([creatorId, status])
+  @@index([brandId, status])
+  @@index([status, expiresAt])
 }
 
 // ═══════════════════════════════════════════

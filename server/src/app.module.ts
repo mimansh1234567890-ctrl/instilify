@@ -24,6 +24,7 @@ import { AiModule } from './ai/ai.module';
 import { ReferralsModule } from './referrals/referrals.module';
 import { TeamsModule } from './teams/teams.module';
 import { SafetyModule } from './safety/safety.module';
+import { PartnershipsModule } from './partnerships/partnerships.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PrismaModule } from './common/prisma.module';
 import { RedisModule } from './common/redis.module';
@@ -109,6 +110,7 @@ import { validateEnv } from './config/env.validation';
     ReferralsModule,
     TeamsModule,
     SafetyModule,
+    PartnershipsModule,
     AiModule,
     PaymentsModule,
     HealthModule,

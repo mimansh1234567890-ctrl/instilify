@@ -102,6 +102,36 @@ export default function CampaignDetailScreen() {
     }
   };
 
+  /**
+   * Ask a creator for permission to advertise as them.
+   *
+   * Instagram by default because it is the platform this marketplace is
+   * mostly on, and because TikTok's authorisation is issued per post — the
+   * server refuses a TikTok request without one, so a handle-wide default of
+   * TikTok would be a button that always fails.
+   */
+  const [askingAds, setAskingAds] = useState<string | null>(null);
+  const askForAds = async (app: any) => {
+    setAskingAds(app.id);
+    try {
+      await api.requestAdPermission(String(id), {
+        creatorId: app.creatorId,
+        platform: 'INSTAGRAM',
+        message: `For ${remote?.title ?? 'this campaign'}`,
+      });
+      showToast(
+        'success',
+        'Asked',
+        `${app.creator?.name ?? 'They'} will see the request. They issue the code — we pass it through without checking it.`,
+      );
+      router.push({ pathname: '/partnership-ads', params: { campaignId: String(id) } });
+    } catch (err) {
+      showToast('error', 'Could not ask', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setAskingAds(null);
+    }
+  };
+
   const openCheckout = async () => {
     if (!pendingEscrow) return;
     setOpeningCheckout(true);
@@ -1033,6 +1063,26 @@ export default function CampaignDetailScreen() {
                             Fund escrow · {money(fromMinor(Number(app.agreedAmount)))} agreed
                           </Text>
                         )}
+                      </PressableScale>
+                    </View>
+                  )}
+
+                  {/* Permission to advertise as them, asked from the row
+                      where the brand can see who it is asking. Only for a
+                      creator already on the campaign — the server refuses any
+                      other, so offering it elsewhere would be a control that
+                      fails. */}
+                  {canRunCampaigns && app.status === 'ACCEPTED' && (
+                    <View style={s.decideRow}>
+                      <PressableScale
+                        onPress={() => askForAds(app)}
+                        disabled={askingAds === app.id}
+                        style={[s.decideBtn, s.shortlistBtn]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ask ${app.creator?.name ?? 'this creator'} for permission to run ads from their handle`}>
+                        <Text style={[s.decideText, { color: palette.primarySoft }]}>
+                          {askingAds === app.id ? 'Asking…' : 'Ask to run ads as them'}
+                        </Text>
                       </PressableScale>
                     </View>
                   )}

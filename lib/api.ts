@@ -86,6 +86,42 @@ export type ProductMetrics = {
 };
 
 /**
+ * A brand advertising as a creator — Meta Partnership Ads, TikTok Spark Ads.
+ *
+ * `verified` is always false and that is the design, not a placeholder. The
+ * creator generates the code in their own account and pastes it in; nothing
+ * checks it, because checking needs Meta app review and TikTok's marketing
+ * API. A status that implied a check nobody made would be worse than none.
+ */
+export type AdPermissionPlatform = 'INSTAGRAM' | 'FACEBOOK' | 'TIKTOK';
+export type AdPermissionStatus = 'REQUESTED' | 'GRANTED' | 'DECLINED' | 'EXPIRED' | 'REVOKED';
+
+export type AdPermission = {
+  id: string;
+  status: AdPermissionStatus;
+  platform: AdPermissionPlatform;
+  contentId: string | null;
+  message: string;
+  durationDays: number;
+  requestedAt: string;
+  grantedAt: string | null;
+  expiresAt: string | null;
+  revokedReason: string;
+  /** Always false. See the note above. */
+  verified: false;
+  creator?: { id: string; name: string; handle: string | null; avatarUrl: string | null };
+  brand?: { id: string; name: string; handle: string | null; avatarUrl: string | null };
+  campaign?: { id: string; title: string };
+};
+
+/** Only ever returned to the brand a permission was granted to, while it is live. */
+export type AdPermissionWithCode = AdPermission & {
+  authorizationCode: string | null;
+  /** The stored code would not decrypt — ask again rather than keep waiting. */
+  codeUnreadable: boolean;
+};
+
+/**
  * Which categories of push a person will accept.
  *
  * There is no `pushPayment` or `pushEscrow`, and that is the design rather
@@ -1411,6 +1447,56 @@ class ApiClient {
     if (status) q.set('status', status);
     if (take) q.set('take', String(take));
     return this.request(`/ops/reports${q.toString() ? `?${q}` : ''}`);
+  }
+
+
+  // ── Partnership ads ─────────────────────────────────────────────────
+
+  /** Brand: ask a creator on this campaign for permission to advertise as them. */
+  requestAdPermission(campaignId: string, body: {
+    creatorId: string;
+    platform: AdPermissionPlatform;
+    contentId?: string;
+    message?: string;
+    durationDays?: number;
+  }): Promise<AdPermissionWithCode> {
+    return this.request(`/partnerships/campaigns/${campaignId}/permissions`, { method: 'POST', body });
+  }
+
+  /** Brand: everything asked for or held. Never carries a code. */
+  adPermissions(campaignId?: string): Promise<AdPermission[]> {
+    return this.request(`/partnerships/permissions${campaignId ? `?campaignId=${campaignId}` : ''}`);
+  }
+
+  /** Brand: one permission, with its code while the grant is live. */
+  adPermission(id: string): Promise<AdPermissionWithCode> {
+    return this.request(`/partnerships/permissions/${id}`);
+  }
+
+  /** Creator: brands asking to advertise as you. */
+  adPermissionRequests(): Promise<AdPermission[]> {
+    return this.request('/partnerships/requests');
+  }
+
+  /** Creator: grant it with the code your own account issued. Not checked here. */
+  grantAdPermission(id: string, authorizationCode: string): Promise<{
+    id: string; status: AdPermissionStatus; expiresAt: string; notice: string;
+  }> {
+    return this.request(`/partnerships/requests/${id}/grant`, { method: 'POST', body: { authorizationCode } });
+  }
+
+  declineAdPermission(id: string) {
+    return this.request(`/partnerships/requests/${id}/decline`, { method: 'POST', body: {} });
+  }
+
+  /**
+   * Creator: withdraw a permission. Recorded here, not enforceable here — the
+   * response says where to cancel the code itself.
+   */
+  revokeAdPermission(id: string, reason?: string): Promise<{
+    id: string; status: AdPermissionStatus; notice: string;
+  }> {
+    return this.request(`/partnerships/requests/${id}/revoke`, { method: 'POST', body: { reason } });
   }
 
   /**
