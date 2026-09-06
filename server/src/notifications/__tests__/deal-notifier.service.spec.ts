@@ -29,8 +29,11 @@ function makeNotifier(opts: { duplicate?: unknown; createThrows?: boolean; recip
     }),
   };
   const email = { sendDealEvent: jest.fn().mockResolvedValue(undefined) };
+  // The link base an email's button is built against. Left undefined here so
+  // the default applies, which is the production domain rather than localhost.
+  const config = { get: jest.fn().mockReturnValue(undefined) };
   return {
-    notifier: new DealNotifier(prisma as never, notifications as never, email as never),
+    notifier: new DealNotifier(prisma as never, notifications as never, email as never, config as never),
     prisma,
     notifications,
     email,
@@ -151,5 +154,80 @@ describe('recording that the email went', () => {
     await notifier.notify(event as never);
 
     expect(prisma.notification.update).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The button in a deal email.
+ *
+ * `EmailService` renders its call-to-action only `if (actionUrl)`, and across
+ * offers, webhooks, cancellations and contracts not one `notify({...})` call
+ * site set one — so every deal email went out saying what happened and giving
+ * the reader nowhere to go. The button was never broken; it was never
+ * rendered.
+ *
+ * Adding it at each of those dozen call sites would leave the thirteenth
+ * without a link and nobody would notice, which is how this happened. So it is
+ * derived from the ids the notification already carries, and these assert that
+ * derivation through the notifier rather than around it.
+ */
+describe('the link a deal email carries', () => {
+  const withData = (data: Record<string, unknown>) => ({ ...event, data });
+
+  const linkFrom = (email: { sendDealEvent: jest.Mock }) =>
+    email.sendDealEvent.mock.calls[0][1] as { actionUrl?: string; actionLabel?: string };
+
+  it('points at the work when a milestone is named', async () => {
+    // Most specific wins: a milestone notification carries its campaign too,
+    // and landing on the campaign is a worse answer than the work.
+    const { notifier, email } = makeNotifier();
+    await notifier.notify(withData({ milestoneId: 'ms-1', campaignId: 'c-1' }) as never);
+
+    expect(linkFrom(email).actionUrl).toBe(
+      'https://instilify.com/milestone?milestoneId=ms-1&campaignId=c-1',
+    );
+    expect(linkFrom(email).actionLabel).toBe('Open the work');
+  });
+
+  it('points at the campaign once money is involved', async () => {
+    // An escrow notification carries an applicationId too, and "your payment
+    // is secured" belongs on the campaign rather than on a settled price.
+    const { notifier, email } = makeNotifier();
+    await notifier.notify(
+      withData({ applicationId: 'app-1', escrowId: 'e-1', campaignId: 'c-1' }) as never,
+    );
+
+    expect(linkFrom(email).actionUrl).toBe('https://instilify.com/campaign-detail?id=c-1');
+  });
+
+  it('points at the offer when there is a negotiation', async () => {
+    const { notifier, email } = makeNotifier();
+    await notifier.notify(withData({ applicationId: 'app-1' }) as never);
+
+    expect(linkFrom(email).actionUrl).toBe('https://instilify.com/negotiate?applicationId=app-1');
+  });
+
+  it('sends no button when there is nothing to open', async () => {
+    // An announcement has no object behind it, and inventing a destination is
+    // worse than an email that simply says what happened.
+    const { notifier, email } = makeNotifier();
+    await notifier.notify(event as never);
+
+    expect(linkFrom(email).actionUrl).toBeUndefined();
+    expect(email.sendDealEvent).toHaveBeenCalled();
+  });
+
+  it('lets a caller override the derived link', async () => {
+    // The derivation is a default, not a rule. An event that knows better
+    // still wins.
+    const { notifier, email } = makeNotifier();
+    await notifier.notify({
+      ...withData({ campaignId: 'c-1' }),
+      actionUrl: 'https://instilify.com/somewhere-else',
+      actionLabel: 'Somewhere else',
+    } as never);
+
+    expect(linkFrom(email).actionUrl).toBe('https://instilify.com/somewhere-else');
+    expect(linkFrom(email).actionLabel).toBe('Somewhere else');
   });
 });

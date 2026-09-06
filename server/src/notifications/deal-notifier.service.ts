@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NotificationType } from '@prisma/client';
 
 import { EmailService } from '../auth/email.service';
+import { absoluteDealLink } from './deal-link';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationsService } from './notifications.service';
 
@@ -57,6 +59,7 @@ export class DealNotifier {
     private prisma: PrismaService,
     private notifications: NotificationsService,
     private email: EmailService,
+    private config: ConfigService,
   ) {}
 
   async notify(event: DealEvent): Promise<void> {
@@ -96,12 +99,32 @@ export class DealNotifier {
           select: { email: true, name: true },
         });
         if (recipient?.email) {
+          /**
+           * The button, derived rather than passed.
+           *
+           * `EmailService` renders its call-to-action only `if (actionUrl)`,
+           * and across offers, webhooks, cancellations and contracts not one
+           * `notify({...})` call site set one — so every deal email went out
+           * saying what happened and giving the reader nowhere to go.
+           *
+           * Adding it at each of those dozen call sites would leave the
+           * thirteenth without a link and nobody would notice, which is how
+           * this happened. The ids are already on the notification because
+           * the in-app routing needs them, so the link comes from the same
+           * data. An event that carries none gets no button, which is the
+           * honest rendering of an announcement.
+           */
+          const link = absoluteDealLink(
+            { ...event.data, key: event.key },
+            this.config.get<string>('APP_LINK_BASE'),
+          );
+
           await this.email.sendDealEvent(recipient.email, {
             name: recipient.name,
             title: event.title,
             body: event.body,
-            actionUrl: event.actionUrl,
-            actionLabel: event.actionLabel,
+            actionUrl: event.actionUrl ?? link?.path,
+            actionLabel: event.actionLabel ?? link?.label,
           });
           /**
            * Recorded only after the send returned.
