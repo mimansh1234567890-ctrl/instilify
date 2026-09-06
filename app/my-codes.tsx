@@ -85,6 +85,26 @@ export default function MyCodesScreen() {
         contentContainerStyle={s.body}
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={palette.textDim} />}>
 
+        {/*
+          * The other half of affiliate attribution.
+          *
+          * A code is typed at a checkout; a link is clicked. Both credit the
+          * same creator and both appear in the same earnings above, and until
+          * now only one of them had a way in — `/tracking-links` existed, was
+          * 253 lines, and nothing anywhere opened it.
+          */}
+        <PressableScale
+          onPress={() => router.push('/tracking-links')}
+          style={s.linkRow}
+          accessibilityRole="button"
+          accessibilityLabel="Your tracking links">
+          <View style={{ flex: 1 }}>
+            <Text style={s.linkTitle}>Tracking links</Text>
+            <Text style={s.linkBody}>Links you can share, and what each has driven</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={palette.textDim} />
+        </PressableScale>
+
         {!earnings.loaded ? (
           <View style={s.card}>
             <Text style={s.cardTitle}>Earnings not loaded</Text>
@@ -264,6 +284,18 @@ const s = StyleSheet.create({
   statValue: { color: palette.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statKey: { color: palette.textMuted, fontSize: 11.5, marginTop: 1 },
   meta: { color: palette.textDim, fontSize: 11.5 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: palette.surface,
+  },
+  linkTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
+  linkBody: { color: palette.textDim, fontSize: 13, lineHeight: 18, marginTop: 2 },
   card: { padding: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.surface },
   cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
   cardBody: { color: palette.textMuted, fontSize: 13.5, lineHeight: 20, marginTop: 4 },

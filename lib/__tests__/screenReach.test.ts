@@ -117,7 +117,6 @@ const NO_WAY_IN: Record<string, string> = {
   '/outreach-templates': 'message templates for brands, unplaced',
   '/revenue-analytics': 'revenue charts; overlaps /reports, which is reachable',
   '/subscription': 'paid tiers; SubscriptionTier has only FREE in use',
-  '/tracking-links': 'affiliate tracking links; the affiliate module reached this stage after it',
 
   /**
    * Superseded rather than unplaced: `/work` reads the same `api.myWork()` and
@@ -177,7 +176,11 @@ describe('what the app has built that nobody can open', () => {
   });
 
   it('has not grown the list of screens nobody can open', () => {
-    // Twenty-two when this was written.
+    // Twenty-one. `/tracking-links` left the list when it turned out to be
+    // the only entry that was a bug rather than a decision — and the link it
+    // copied was a 404 in every environment, so nobody had ever used it.
+    //
+    // Twenty-two before that.
     //
     // The first count said nineteen and was wrong: a loose grep had treated
     // `'/discover/platform-breakdown'` in the API client as navigation to
@@ -186,6 +189,6 @@ describe('what the app has built that nobody can open', () => {
     // The number is asserted rather than described so a twentieth has to be a
     // decision somebody makes on purpose, and so shrinking it is a deliberate
     // edit rather than something that drifts.
-    expect(Object.keys(NO_WAY_IN)).toHaveLength(22);
+    expect(Object.keys(NO_WAY_IN)).toHaveLength(21);
   });
 });

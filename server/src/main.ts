@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger, RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { ConfigService } from '@nestjs/config';
@@ -61,10 +61,30 @@ async function bootstrap() {
 
   app.useWebSocketAdapter(new IoAdapter(app));
 
-  // The prefix has to be set before the Swagger document is generated,
-  // otherwise every path in the docs is missing /api and none of the examples
-  // work against the running server.
-  app.setGlobalPrefix('api');
+  /**
+   * The prefix has to be set before the Swagger document is generated,
+   * otherwise every path in the docs is missing /api and none of the examples
+   * work against the running server.
+   *
+   * `GET /t/:code` is excluded, and it is the one route that has to be.
+   *
+   * It is a creator's shareable tracking link — pasted into a bio, a story, a
+   * WhatsApp message — and it was reachable only at `/api/t/:code` while the
+   * app copied `https://api.instilify.com/t/<code>` to the clipboard. Every
+   * link a creator ever shared was a 404: the buyer saw nothing, no conversion
+   * was recorded, and no commission accrued.
+   *
+   * Nothing caught it because the e2e app is booted without the prefix, so the
+   * short path works there and only there. The screen that copies the link was
+   * itself unreachable, so nobody used it and nobody found out.
+   *
+   * Excluded rather than fixed in the client because a link people paste in
+   * public should be short. `POST /t/:code/convert` keeps the prefix — a
+   * brand's server calls it, and it is not shared with anybody.
+   */
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 't/:code', method: RequestMethod.GET }],
+  });
 
   // Docs describe every endpoint and payload. Available in all environments —
   // API consumers need the reference, and ops endpoints are excluded via

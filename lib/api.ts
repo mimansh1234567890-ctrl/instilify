@@ -15,6 +15,17 @@ const HOST = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '')
   || (__DEV__ ? 'http://localhost:3001' : 'https://api.instilify.com');
 
 const API_BASE = `${HOST}/api`;
+
+/**
+ * The host without the `/api` prefix, for the one link people share.
+ *
+ * A tracking link is pasted into a bio or a WhatsApp message, so it is served
+ * outside the prefix — `main.ts` excludes `GET t/:code` for exactly that. The
+ * screen that copies it used to hardcode `https://api.instilify.com/t/<code>`,
+ * which was wrong twice over: it pointed at production from every environment,
+ * and at a path that answered 404 until the exclusion existed.
+ */
+export const PUBLIC_HOST = HOST;
 const WS_BASE = HOST;
 
 const TOKEN_KEY = 'instilify.accessToken';

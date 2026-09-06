@@ -92,6 +92,29 @@ gestures and rendering have never been seen. `npm start`, then Expo Go.
 
 ---
 
+## 10. Two files on instilify.com — blocks email links opening the app
+
+`app.json` now claims `instilify.com` in `ios.associatedDomains` and an Android
+intent filter with `autoVerify`. **That claim is inert until the domain answers
+for it**, and neither file can be written without a credential only you have.
+
+| | |
+|---|---|
+| **iOS** | `https://instilify.com/.well-known/apple-app-site-association` |
+| **Needs** | Your Apple **Team ID** (developer.apple.com → Membership). The content is `{"applinks":{"details":[{"appIDs":["<TEAMID>.com.instilify.app"],"components":[{"/":"*"}]}]}}` |
+| **Served as** | `application/json`, **no** `.json` extension, no redirect. iOS fetches it once at install and silently ignores anything malformed. |
+
+| | |
+|---|---|
+| **Android** | `https://instilify.com/.well-known/assetlinks.json` |
+| **Needs** | The **SHA-256 fingerprint of the signing certificate**, which comes from `eas credentials` after §7 — so this is blocked behind that. |
+| **Check with** | `https://developers.google.com/digital-asset-links/tools/generator` |
+
+Until both exist, a tapped link opens the browser instead of the app. Nothing
+breaks — the deal emails still arrive and still say what happened, and their
+button now goes somewhere rather than not rendering at all. It just goes to a
+web page rather than to the screen.
+
 ## Order that gets you furthest fastest
 
 1. `gh auth login` — one command, protects everything else

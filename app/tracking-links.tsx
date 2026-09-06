@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { api, PUBLIC_HOST } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/components/Toast';
 import * as Clipboard from 'expo-clipboard';
@@ -34,8 +34,18 @@ export default function TrackingLinksScreen() {
   }, []);
 
   const handleCopy = async (code: string) => {
-    // Assuming the API domain handles the redirect
-    const url = `https://api.instilify.com/t/${code}`;
+    /*
+     * Built from the configured host, not hardcoded.
+     *
+     * This read `https://api.instilify.com/t/${code}` under a comment that
+     * began "Assuming" — and the assumption was wrong. `setGlobalPrefix('api')`
+     * put the redirect at `/api/t/:code`, so every link a creator copied and
+     * shared was a 404: the buyer saw nothing, no conversion was recorded and
+     * no commission accrued. `main.ts` now excludes that one route from the
+     * prefix, and this builds the link against whatever host the app is
+     * actually talking to.
+     */
+    const url = `${PUBLIC_HOST}/t/${code}`;
     await Clipboard.setStringAsync(url);
     showToast('success', 'Copied', 'Tracking link copied.');
   };
