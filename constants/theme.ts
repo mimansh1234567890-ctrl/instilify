@@ -1,3 +1,5 @@
+import type { TextStyle } from 'react-native';
+
 /**
  * Instilify design tokens.
  *
@@ -49,7 +51,7 @@ export const identity = {
 export const onPaper = {
   primary: '#12100F',
   secondary: 'rgba(18,16,15,0.62)',
-  faint: 'rgba(18,16,15,0.42)',
+  faint: 'rgba(18,16,15,0.48)',
   rule: 'rgba(18,16,15,0.14)',
   hairline: 'rgba(18,16,15,0.08)',
 } as const;
@@ -57,9 +59,37 @@ export const onPaper = {
 export const onInk = {
   primary: '#F2EAE0',
   secondary: 'rgba(242,234,224,0.60)',
-  faint: 'rgba(242,234,224,0.36)',
+  faint: 'rgba(242,234,224,0.42)',
   rule: 'rgba(242,234,224,0.13)',
 } as const;
+
+/**
+ * Figures — the type every number wears.
+ *
+ * The app already loads SpaceMono on every cold start (see `app/_layout.tsx`)
+ * and, until this, used it nowhere: the whole bundle was paying for a face it
+ * never set. Money is what it is for.
+ *
+ * Two reasons a figure is monospaced here rather than just bold:
+ *
+ * 1. **Columns line up.** A statement is read down the right edge, comparing
+ *    magnitudes. With proportional digits ₹1,11,000 is visibly narrower than
+ *    ₹88,888 and the column lies about which is bigger. `tabular-nums` fixes
+ *    the advance width even on faces that are otherwise proportional, so it is
+ *    set here too — belt and braces, since a fallback face may substitute.
+ * 2. **It marks a figure as recorded rather than composed.** A number in the
+ *    body face is a claim; a number in the ledger face is an entry. That is
+ *    the whole difference this design is trying to make legible, and it costs
+ *    one font family to say it.
+ *
+ * Spread onto the Text style, don't nest — `style={[s.amount, figure]}`.
+ * Letter-spacing is negative because SpaceMono sets loose at display sizes.
+ */
+export const figure: TextStyle = {
+  fontFamily: 'SpaceMono',
+  fontVariant: ['tabular-nums'],
+  letterSpacing: -0.5,
+};
 
 export const palette = {
   // Surfaces

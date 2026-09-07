@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { proposeCancellation } from '@/lib/dealActions';
 import { ReasonPrompt } from '@/components/ReasonPrompt';
@@ -68,6 +69,28 @@ const statusConfig: Record<string, { label: string; color: string; icon: string 
   RELEASED: { label: 'Released', color: palette.mint, icon: 'checkmark-circle' },
   DISPUTED: { label: 'Disputed', color: palette.danger, icon: 'warning' },
   REFUNDED: { label: 'Refunded', color: palette.textDim, icon: 'arrow-undo' },
+};
+
+/*
+  The same six states, read on paper.
+
+  The ink palette above cannot simply be reused on a light ground: amber and
+  mint were chosen to glow against #12100F and go muddy on #F2EAE0. More to the
+  point, colour is the wrong carrier here — an escrow list is scanned for one
+  thing, "is my money still held", and that is a question about WEIGHT, not hue.
+
+  So paper says it with ink weight and spends the seal exactly once: on
+  DISPUTED, the only state that needs a hand on the shoulder. Money merely held
+  is not an alarm — it is the product working — and colouring it amber every
+  day is what trained brands to ignore the one row that mattered.
+*/
+const paperStatus: Record<string, { tone: string; heavy: boolean }> = {
+  PENDING_PAYMENT: { tone: onPaper.faint, heavy: false },
+  FUNDED: { tone: onPaper.primary, heavy: true },
+  PARTIAL_RELEASE: { tone: onPaper.primary, heavy: true },
+  RELEASED: { tone: onPaper.secondary, heavy: false },
+  DISPUTED: { tone: identity.seal, heavy: true },
+  REFUNDED: { tone: onPaper.faint, heavy: false },
 };
 
 export default function EscrowScreen() {
@@ -272,10 +295,11 @@ export default function EscrowScreen() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filtered.map(item => {
             const cfg = statusConfig[item.status] ?? statusConfig.FUNDED;
+            const ps = paperStatus[item.status] ?? paperStatus.PENDING_PAYMENT;
             const canAct = item.status === 'FUNDED' || item.status === 'PARTIAL_RELEASE';
             const busy = busyId === item.id;
             return (
-              <View key={item.id} style={s.escrowCard}>
+              <Sheet key={item.id} style={s.escrowCard}>
                 {/*
                   Through to the deal's resolution.
                   
@@ -295,7 +319,7 @@ export default function EscrowScreen() {
                       {item.isBrand ? 'to ' : 'from '}{item.counterparty}
                     </Text>
                   </View>
-                  <Text style={[s.escrowAmount, { color: cfg.color }]}>
+                  <Text style={[s.escrowAmount, figure, { color: ps.tone }]}>
                     {/* Exact here, short only in the summary above.
                         A tile is scanned; a deal is reconciled. ₹1,425 held
                         rendered as "₹1.43K", and the true figure appeared
@@ -304,16 +328,22 @@ export default function EscrowScreen() {
                     {money(fromMinor(item.heldMinor))}
                   </Text>
                 </View>
+                <Rule style={s.footRule} />
                 <View style={s.escrowFooter}>
                   <View style={s.escrowMilestone}>
-                    <Ionicons name="flag-outline" size={12} color={palette.textDim} />
+                    <Ionicons name="flag-outline" size={12} color={onPaper.faint} />
                     <Text style={s.escrowMilestoneText}>
                       {holdingLine(item.status, item.heldMinor, item.releasedMinor, item.openDispute)}
                     </Text>
                   </View>
-                  <View style={[s.statusBadge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
-                    <Ionicons name={cfg.icon as any} size={12} color={cfg.color} />
-                    <Text style={[s.statusText, { color: cfg.color }]}>{cfg.label}</Text>
+                  {/* No tinted pill. On paper a state is stamped, not
+                      highlighted: the icon and the label share one ink tone and
+                      the weight carries the urgency. */}
+                  <View style={s.statusStamp}>
+                    <Ionicons name={cfg.icon as any} size={11} color={ps.tone} />
+                    <Text style={[s.statusText, { color: ps.tone, fontWeight: ps.heavy ? '800' : '600' }]}>
+                      {cfg.label.toUpperCase()}
+                    </Text>
                   </View>
                 </View>
                 </PressableScale>
@@ -326,8 +356,8 @@ export default function EscrowScreen() {
                       <PressableScale
                         onPress={() => release(item)}
                         disabled={busy}
-                        style={[s.actionBtn, { backgroundColor: alpha(palette.mint, 0.12) }]}>
-                        <Text style={[s.actionBtnText, { color: palette.mint }]}>
+                        style={s.actionBtn}>
+                        <Text style={s.actionBtnText}>
                           {busy ? 'Working…' : 'Release'}
                         </Text>
                       </PressableScale>
@@ -360,7 +390,7 @@ export default function EscrowScreen() {
                     </PressableScale>
                   </View>
                 )}
-              </View>
+              </Sheet>
             );
           })}
         </View>
@@ -437,26 +467,32 @@ const s = StyleSheet.create({
   infoTitle: { fontSize: 14, fontWeight: '700', color: palette.onPrimary },
   infoSub: { fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 2 },
   summaryRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg },
-  summaryCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: palette.border },
+  summaryCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: onPaper.rule },
   summaryValue: { fontSize: 18, fontWeight: '800' },
   summaryLabel: { fontSize: 10, color: palette.textDim },
   /* 34pt tall before; the row of them is how a person narrows a list of
      deals. */
-  filterChip: { paddingHorizontal: spacing.lg, minHeight: 44, justifyContent: 'center', borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
+  filterChip: { paddingHorizontal: spacing.lg, minHeight: 44, justifyContent: 'center', borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: onPaper.rule },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
-  escrowCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  // No background, border or radius here any more — Sheet owns the surface,
+  // and a record that also drew its own border would be a card wearing paper.
+  escrowCard: { padding: spacing.lg },
+  footRule: { marginTop: spacing.md },
   escrowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  escrowCampaign: { fontSize: 14, fontWeight: '700', color: palette.text },
-  escrowBrand: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  escrowAmount: { fontSize: 16, fontWeight: '800' },
+  escrowCampaign: { fontSize: 14.5, fontWeight: '700', color: onPaper.primary },
+  escrowBrand: { fontSize: 11.5, color: onPaper.faint, marginTop: 2 },
+  escrowAmount: { fontSize: 15.5, fontWeight: '800' },
   escrowFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md },
   escrowMilestone: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  escrowMilestoneText: { fontSize: 11, color: palette.textDim },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  statusText: { fontSize: 10, fontWeight: '700' },
+  escrowMilestoneText: { fontSize: 11.5, color: onPaper.secondary },
+  statusStamp: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statusText: { fontSize: 9.5, letterSpacing: 0.9 },
   actionRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  actionBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center' },
-  actionBtnText: { fontSize: 12, fontWeight: '700' },
+  // Release is the one thing a brand comes here to do, so on paper it is the
+  // stamp: solid ink, paper-coloured text — the inverse of the surface it
+  // sits on, which is the strongest a control can be without using the seal.
+  actionBtn: { flex: 1, paddingVertical: 11, borderRadius: 3, alignItems: 'center', backgroundColor: identity.ink },
+  actionBtnText: { fontSize: 12.5, fontWeight: '700', color: identity.paper, letterSpacing: 0.2 },
   // Quieter than Dispute: agreeing to stop is the ordinary outcome.
   endBtn: {
     paddingHorizontal: spacing.md,
@@ -466,11 +502,11 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: alpha(palette.textFaint, 0.1),
   },
-  endText: { fontSize: 14, fontWeight: '600', color: palette.textDim },
+  endText: { fontSize: 13, fontWeight: '600', color: onPaper.secondary },
   disputeBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md },
-  disputeText: { fontSize: 12, fontWeight: '600', color: palette.danger },
+  disputeText: { fontSize: 12.5, fontWeight: '700', color: identity.seal },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md },
-  stepsCard: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  stepsCard: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: onPaper.rule },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.sm },
   stepNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: alpha(palette.primary, 0.15), alignItems: 'center', justifyContent: 'center' },
   stepNumText: { fontSize: 11, fontWeight: '800', color: palette.primary },

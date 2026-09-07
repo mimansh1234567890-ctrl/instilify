@@ -8,13 +8,14 @@ import { Appear, PressableScale } from '@/components/motion';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showToast } from '@/components/Toast';
 
-import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette , radius, spacing} from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { useRole } from '@/lib/useRole';
 import { fromMinor, money, moneyShort } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { SealWatch } from '@/components/SealWatch';
+import { Rule, Sheet } from '@/components/Sheet';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -229,37 +230,59 @@ export default function WalletScreen() {
           </View>
         )}
 
-        <View style={s.txCard}>
+        {/*
+          The statement is a RECORD, so it prints on paper — the one rule the
+          whole design hangs on. Everything above it (balance, actions, the
+          range picker) is chrome and stays on ink, which is what makes the
+          switch legible: the eye can see where the app stops talking and the
+          ledger starts.
+
+          Direction is carried by a gutter tick and an explicit sign, not by
+          green and red. Two reasons: seal red is spent on things that are
+          sealed, and tinting every debit would spend it forty times a screen;
+          and a paper ledger has never needed colour to say which way money
+          went. Credits sit at full ink, debits recede — so a month of spending
+          reads as a quiet column with the income standing out of it.
+        */}
+        <Sheet style={s.stmt}>
+          <View style={s.stmtHead}>
+            <Text style={s.stmtTitle}>STATEMENT</Text>
+            <Text style={s.stmtRange}>{range.toUpperCase()}</Text>
+          </View>
+          <Rule strong />
+
           {visible.length === 0 ? (
             <View style={s.empty}>
-              <Ionicons name="receipt-outline" size={32} color={palette.textDim} />
-              <Text style={s.emptyText}>No transactions in {range.toLowerCase()}.</Text>
+              <Ionicons name="receipt-outline" size={28} color={onPaper.faint} />
+              <Text style={s.emptyText}>No entries for {range.toLowerCase()}.</Text>
             </View>
           ) : (
             visible.map((tx, i) => (
-              <PressableScale
-                key={tx.id}
-                style={[s.txItem, i === visible.length - 1 && { borderBottomWidth: 0 }]}
-                onPress={() =>
-                  showSheet(
-                    tx.desc,
-                    `${tx.amount} · ${tx.time}\n${tx.type === 'in' ? 'Credited to your available balance.' : 'Debited from your available balance.'}`,
-                    tx.type === 'in' ? 'arrow-down-circle' : 'arrow-up-circle',
-                    tx.type === 'in' ? palette.mint : palette.danger
-                  )
-                }>
-                <View style={[s.txIcon, { backgroundColor: alpha(tx.type === 'in' ? palette.mint : palette.danger, 0.1) }]}>
-                  <Ionicons name={tx.icon} size={18} color={tx.type === 'in' ? palette.mint : palette.danger} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.txDesc}>{tx.desc}</Text>
-                  <Text style={s.txTime}>{tx.time}</Text>
-                </View>
-                <Text style={[s.txAmount, { color: tx.type === 'in' ? palette.mint : palette.danger }]}>{tx.amount}</Text>
-              </PressableScale>
+              <View key={tx.id}>
+                {i > 0 && <Rule />}
+                <PressableScale
+                  style={s.row}
+                  onPress={() =>
+                    showSheet(
+                      tx.desc,
+                      `${tx.amount} · ${tx.time}\n${tx.type === 'in' ? 'Credited to your available balance.' : 'Debited from your available balance.'}`,
+                      tx.type === 'in' ? 'arrow-down-circle' : 'arrow-up-circle',
+                      tx.type === 'in' ? palette.mint : palette.danger
+                    )
+                  }>
+                  <View style={[s.tick, tx.type === 'out' && s.tickOut]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowDesc}>{tx.desc}</Text>
+                    <Text style={s.rowTime}>{tx.time}</Text>
+                  </View>
+                  <Text style={[s.rowAmt, figure, tx.type === 'out' && s.rowAmtOut]}>
+                    {tx.type === 'in' ? '+' : '\u2212'}{tx.amount.replace(/^[+\u2212-]/, '')}
+                  </Text>
+                </PressableScale>
+              </View>
             ))
           )}
-        </View>
+        </Sheet>
       </View>
       </ScrollView>
 
@@ -350,27 +373,37 @@ const s = StyleSheet.create({
   },
   rangeText: { color: palette.textMuted, fontSize: 14, fontWeight: '500' },
 
-  txCard: {
-    backgroundColor: palette.surface,
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: palette.border,
+  stmt: { paddingBottom: spacing.xs },
+  stmtHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: 10,
   },
-  txItem: {
+  // Letter-spaced small caps are how paper labels a document, and they are the
+  // one place uppercase earns its keep — a masthead, not a shouted heading.
+  stmtTitle: { color: onPaper.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
+  stmtRange: { color: onPaper.faint, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 15,
+    paddingVertical: 13,
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: palette.borderSoft,
   },
-  txIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  txDesc: { color: palette.text, fontSize: 14, fontWeight: '600' },
-  txTime: { color: palette.textGhost, fontSize: 12, marginTop: 2, fontWeight: '500' },
-  txAmount: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  // The gutter tick: money in stands at full ink, money out recedes. Height is
+  // set to the two-line row so it reads as a margin mark rather than a bullet.
+  tick: { width: 2, height: 30, backgroundColor: onPaper.primary, borderRadius: 1 },
+  tickOut: { backgroundColor: onPaper.rule },
+
+  rowDesc: { color: onPaper.primary, fontSize: 14, fontWeight: '600' },
+  rowTime: { color: onPaper.faint, fontSize: 11.5, marginTop: 2, fontWeight: '500' },
+  rowAmt: { color: onPaper.primary, fontSize: 14.5, fontWeight: '700' },
+  rowAmtOut: { color: onPaper.secondary, fontWeight: '400' },
 
   empty: { alignItems: 'center', paddingVertical: 34, gap: 10 },
-  emptyText: { color: palette.textGhost, fontSize: 13 },
+  emptyText: { color: onPaper.faint, fontSize: 13 },
 });

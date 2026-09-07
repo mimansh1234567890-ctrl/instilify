@@ -7,6 +7,65 @@ only where the codebase contradicted itself.
 
 ---
 
+
+## The primitives, in code
+
+Three things now exist so a screen never has to re-derive the system by hand.
+
+### `Sheet` — `components/Sheet.tsx`
+
+A record, rendered as paper. It owns the surface: the cream ground, the second
+ply showing 5px below the bottom edge, and — for the one record being read —
+the lift off the ink. A screen that wraps a record in `<Sheet>` and then also
+draws its own border is a card wearing paper; drop the border.
+
+```tsx
+<Sheet>              {/* a record in a list */}
+<Sheet lifted>       {/* the record being read */}
+<Sheet flat>         {/* stacked tightly; ply would collide */}
+```
+
+`Rule` ships beside it: a hairline that runs the full width of the paper rather
+than boxing something in. `strong` separates sections, plain separates rows,
+and nothing uses both on the same edge.
+
+### `figure` — `constants/theme.ts`
+
+The type every number wears: SpaceMono with `tabular-nums`. Spread it onto the
+Text style, don't nest it — `style={[s.amount, figure]}`.
+
+Two things it buys. Columns of money line up, so the right edge of a statement
+can be compared down the page instead of read line by line. And a number in the
+ledger face reads as an entry rather than a claim, which is the distinction the
+whole design exists to make visible.
+
+Worth knowing: `app/_layout.tsx` has always loaded SpaceMono on every cold
+start, and until this token nothing in the app referenced it. The bundle was
+already paying for the face.
+
+## The contrast floors are tested, not eyeballed
+
+`constants/__tests__/identity.test.ts` computes real WCAG ratios on the
+COMPOSITE colour — the `onPaper` / `onInk` tones are deliberately translucent,
+so reading them as solid would flatter every one of them.
+
+| tone | floor | why |
+|---|---|---|
+| `primary`, `secondary` | 4.5:1 | body text |
+| `faint` | 3:1 | labels and timestamps, never load-bearing alone |
+| `rule` | under 3:1 | above that it stops being a rule and becomes a border |
+| `seal` | 3:1 on **both** grounds | it is the one mark that appears on paper and on ink |
+
+Writing those tests immediately caught two tones I had set by eye: `onPaper.faint`
+was 2.72:1 and `onInk.faint` was 2.96:1. Both were raised (0.42 → 0.48 and
+0.36 → 0.42) rather than the floors being lowered.
+
+The failure this guards against is silent. Someone builds a paper screen,
+reaches for `palette.textDim` out of habit because that is what every other
+screen imports, and ships grey-on-cream at 1.9:1. Nothing crashes, nothing goes
+red, and the screens about money quietly stop being readable.
+
+
 ## 0. The idea the brand already had
 
 `web/src/app/globals.css` names its colours `--ink`, `--seal`, `--turmeric` and
