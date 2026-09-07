@@ -9,6 +9,56 @@ only where the codebase contradicted itself.
 
 
 
+
+## One value per role
+
+Adding `identity` beside the existing `palette` quietly created a second set of
+colours for jobs that already had one. Measured in CIE ΔE, across the two sets:
+
+| pair | ΔE | verdict |
+|---|---|---|
+| `identity.seal` #E0402F / `palette.brandStrong` #E0402F | **0.00** | the same six characters, typed twice |
+| `identity.ink` #12100F / `palette.bg` #14100E | 1.003 contrast | invisible |
+| `identity.inkRaised` #1B1715 / `palette.surfaceRaised` #221B17 | 1.048 contrast | invisible |
+| `identity.paper` #F2EAE0 / `palette.text` #EDE7E3 | 3.34 | below anyone's threshold |
+| `identity.turmeric` #E9A13B / `palette.amber` #FFB347 | 7.30 | **different roles — kept apart** |
+
+Nobody could ever have seen the differences. What they would have seen,
+eventually, is the **drift** — someone warms one ground and misses the other,
+and the paper screens start sitting on a different black from everything else.
+
+So there is now one constant per ground (`GROUND`, `GROUND_RAISED`, `SEAL`,
+`PAPER`) at the top of `constants/theme.ts`, and both sets read from it.
+
+Which value survived was decided twice, differently, and on purpose:
+
+- **The grounds:** the app's own won. 140 files reach for `palette.bg` and three
+  for `identity.ink`; making three follow a hundred and forty is the safe
+  direction. The docs and artboards say #12100F and are describing #14100E to
+  within two parts in 255.
+- **Text on ink:** the design's won. Text on ink being *exactly* the colour of
+  paper is not a coincidence to tidy away — it is this system's central
+  relationship, inverted. 147 files shifted by ΔE 3.34.
+
+`turmeric` and `amber` stay separate because they are not the same job: amber is
+a general warning across seventy-nine files, turmeric is reserved.
+
+`constants/__tests__/identity.test.ts` asserts each merge, so a future edit that
+re-splits one fails rather than drifting.
+
+## Turmeric is now spent
+
+It was declared, documented as reserved for "the one thing on a screen that
+costs money if missed" — and used by **nothing**. A reserved colour nobody
+spends is not a reservation; it is dead weight, and the next person deletes it
+or gives it to a chart.
+
+It now marks one thing: the payout-account warning on the financial centre. A
+creator with a balance and nowhere to send it genuinely cannot be paid, and that
+line was previously in the same general-purpose amber as everything else. The
+test fails if the usage disappears.
+
+
 ## Which screens print
 
 The rule is *a record prints; chrome stays on ink* — and "record" means a thing

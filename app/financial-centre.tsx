@@ -143,9 +143,19 @@ function CreatorView({ data, router }: { data: any; router: ReturnType<typeof us
       <View style={s.hero}>
         <Text style={s.heroLabel}>Available to withdraw</Text>
         <Text style={s.heroAmount}>{money(rupees(data.available))}</Text>
+        {/*
+          Turmeric below, and the reason the colour exists.
+
+          The design reserves it for "the one thing on a screen that costs money
+          if missed", and until now nothing in the app used it at all — a token
+          defined and never spent. This is that thing: a creator with money
+          sitting in `available` and no payout account cannot actually be paid,
+          and the line saying so was in `palette.amber`, the same
+          general-purpose warning colour as seventy-nine other files.
+        */}
         {!data.payoutReady && (
           <PressableScale style={s.warnRow} onPress={() => router.push('/payout-account')}>
-            <Ionicons name="alert-circle-outline" size={16} color={palette.amber} />
+            <Ionicons name="alert-circle-outline" size={16} color={identity.turmeric} />
             <Text style={s.warnText}>Add a payout account before you can withdraw</Text>
           </PressableScale>
         )}
@@ -377,7 +387,7 @@ const s = StyleSheet.create({
   heroLabel: { color: palette.textDim, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
   heroAmount: { color: palette.text, fontSize: 38, fontWeight: '800', marginTop: spacing.xs },
   warnRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md },
-  warnText: { color: palette.amber, fontSize: 13 },
+  warnText: { color: identity.turmeric, fontSize: 13, flex: 1 },
 
   statRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   stat: { flex: 1, padding: 14, borderRadius: 14, backgroundColor: palette.surface },

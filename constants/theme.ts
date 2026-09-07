@@ -27,16 +27,52 @@ import type { TextStyle } from 'react-native';
  * with ink type; navigation and chrome are INK.** A surface is one or the
  * other, never a mid-grey card between them. See docs/DESIGN_SYSTEM.md.
  */
+/**
+ * The grounds, named once.
+ *
+ * `identity` and `palette` were each carrying their own near-black — #12100F
+ * and #14100E — and their own raised step: #1B1715 and #221B17. The pairs are
+ * 1.003 and 1.048 apart in contrast, which is to say invisible. Nobody could
+ * ever have seen the difference; they would only ever have seen the DRIFT,
+ * once someone warmed one of them and not the other.
+ *
+ * So there is one value per ground now, and where they disagreed the app's own
+ * won: 140 files reach for `palette.bg` and three for `identity.ink`, and
+ * making three follow a hundred and forty is the safe direction. The design
+ * docs and artboards say #12100F; they are describing #14100E to within two
+ * parts in 255, and this comment is the reconciliation.
+ */
+const GROUND = '#14100E';
+const GROUND_RAISED = '#221B17';
+
+/**
+ * The other two colours that were being kept twice.
+ *
+ * `identity.seal` and `palette.brandStrong` were both #E0402F — the same six
+ * characters typed in two places, ΔE 0.00 apart. And `identity.paper`
+ * (#F2EAE0), `onInk.primary` (#F2EAE0) and `palette.text` (#EDE7E3) were three
+ * names for "the light one", ΔE 3.34 across the pair that disagreed.
+ *
+ * Where the ground merge let the app's own value win on weight of usage, this
+ * one goes the other way, and for a reason rather than a preference: text on
+ * ink being exactly the colour of paper is not a coincidence to be tidied away,
+ * it is the relationship the whole system is built on, inverted. So PAPER is
+ * the value, and `palette.text` now derives from it. 147 files shift by ΔE
+ * 3.34, which is below the threshold anyone can see.
+ */
+const SEAL = '#E0402F';
+const PAPER = '#F2EAE0';
+
 export const identity = {
   /** The ground. A warm near-black, not a neutral one. */
-  ink: '#12100F',
-  inkRaised: '#1B1715',
+  ink: GROUND,
+  inkRaised: GROUND_RAISED,
   /** A real surface for records, not a text colour. */
-  paper: '#F2EAE0',
+  paper: PAPER,
   /** The second sheet showing behind the first. */
   paperPly: '#E7DCCE',
   /** Structure, never a tint. The seal itself. */
-  seal: '#E0402F',
+  seal: SEAL,
   sealDeep: '#B8452E',
   /** Reserved for the one thing on a screen that costs money if missed. */
   turmeric: '#E9A13B',
@@ -57,7 +93,7 @@ export const onPaper = {
 } as const;
 
 export const onInk = {
-  primary: '#F2EAE0',
+  primary: PAPER,
   secondary: 'rgba(242,234,224,0.60)',
   faint: 'rgba(242,234,224,0.42)',
   rule: 'rgba(242,234,224,0.13)',
@@ -93,13 +129,13 @@ export const figure: TextStyle = {
 
 export const palette = {
   // Surfaces
-  bg: '#14100E',
+  bg: GROUND,
   surface: '#1C1714',
-  surfaceRaised: '#221B17',
+  surfaceRaised: GROUND_RAISED,
   surfaceHigh: '#2A211C',
 
   // Text
-  text: '#EDE7E3',
+  text: PAPER,
   textMuted: '#B5A9A1',
   textDim: '#9A8F88',
 
@@ -156,7 +192,7 @@ export const palette = {
    * navy and a warm brand fights it; this is the ground the mark is drawn for.
    */
   brand: '#F2762E',
-  brandStrong: '#E0402F',
+  brandStrong: SEAL,
   brandInk: '#14100E',
 
   primary: '#F2762E',

@@ -1,4 +1,11 @@
-import { figure, identity, onInk, onPaper } from '../theme';
+/// <reference types="node" />
+// Node types file-locally, not through tsconfig's `types` — see the note in
+// app/__tests__/inkOnPaper.test.ts for why the app must not have `fs`.
+
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { figure, identity, onInk, onPaper, palette } from '../theme';
 
 /**
  * The paper-and-seal system, held to its own rules.
@@ -47,6 +54,69 @@ function contrast(fg: string, groundHex: string): number {
   const [a1, b1] = [luminance(hex), luminance(groundHex)].sort((x, y) => y - x);
   return (a1 + 0.05) / (b1 + 0.05);
 }
+
+describe('one ground, not two', () => {
+  /*
+    `identity` and `palette` used to carry separate near-blacks — #12100F and
+    #14100E, plus #1B1715 and #221B17 for the raised step. The pairs sat 1.003
+    and 1.048 apart in contrast, which is to say nobody could see the
+    difference. What they WOULD have seen, eventually, is the drift: someone
+    warms the app's ground, misses identity's, and the paper screens quietly
+    start sitting on a different black from every other screen.
+
+    These two assertions are the whole reason the constants were merged. They
+    are cheap and they are the only thing standing between here and that bug.
+  */
+  it('has identity and palette agreeing on the ground', () => {
+    expect(identity.ink).toBe(palette.bg);
+  });
+
+  it('has them agreeing on the raised step too', () => {
+    expect(identity.inkRaised).toBe(palette.surfaceRaised);
+  });
+
+  it('keeps one seal, not a seal and a brandStrong', () => {
+    // These were the same six characters typed in two places: ΔE 0.00.
+    expect(identity.seal).toBe(palette.brandStrong);
+  });
+
+  it('makes text on ink literally the colour of paper', () => {
+    // Not tidiness — this is the system's central relationship, inverted. They
+    // were #F2EAE0 and #EDE7E3, ΔE 3.34 apart: two names for one idea, and no
+    // one could see which was which.
+    expect(onInk.primary).toBe(identity.paper);
+    expect(palette.text).toBe(identity.paper);
+  });
+});
+
+describe('turmeric', () => {
+  it('is spent, not merely declared', () => {
+    /*
+      It sat in the token set unused by every screen in the app — reserved, in
+      a comment, for "the one thing on a screen that costs money if missed",
+      and then never spent on anything. A reserved colour nobody uses is not a
+      reservation, it is dead weight, and the next person deletes it or
+      repurposes it for a chart.
+
+      It now marks the payout-account warning on the financial centre: a
+      creator with a balance and no account to send it to genuinely cannot be
+      paid. If that usage goes away, this test should fail loudly rather than
+      let the token quietly go dead again.
+    */
+    const src = readFileSync(join(__dirname, '..', '..', 'app', 'financial-centre.tsx'), 'utf8');
+    expect(src).toContain('identity.turmeric');
+  });
+
+  it('reads on the ground it appears on', () => {
+    expect(contrast(identity.turmeric, identity.ink)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('is distinguishable from the general-purpose amber beside it', () => {
+    // If they converge, the reserved colour stops being reserved — it just
+    // becomes another warning.
+    expect(identity.turmeric).not.toBe(palette.amber);
+  });
+});
 
 describe('the two grounds', () => {
   it('are actually opposite, not two shades of the same thing', () => {
