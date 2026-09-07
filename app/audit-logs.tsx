@@ -39,15 +39,27 @@ function AuditLogsScreenBody() {
 
   const [logs, setLogs] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
+  /**
+   * Whether the load failed, kept apart from an empty list.
+   *
+   * A toast is the only thing that used to mark a failure, and a toast is gone
+   * in four seconds. After it went, a security log that had failed to load
+   * looked exactly like a security log with nothing in it — and on this screen
+   * of all screens, "nothing happened to your account" and "we could not tell
+   * you what happened" are not the same sentence.
+   */
+  const [failed, setFailed] = React.useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
+          setFailed(false);
           const res = await api.getAuditLogs();
           setLogs(res.logs || []);
         } catch (e: any) {
+          setFailed(true);
           Toast.show({ type: 'error', text1: 'Failed to load audit logs', text2: e.message });
         } finally {
           setLoading(false);
@@ -119,6 +131,24 @@ function AuditLogsScreenBody() {
           <Text style={s.infoText}>This is a record of critical security and financial actions on your account for the last 30 days.</Text>
         </View>
 
+        {!loading && logs.length === 0 ? (
+          <View style={s.emptyCard}>
+            <Ionicons
+              name={failed ? 'cloud-offline-outline' : 'shield-checkmark-outline'}
+              size={28}
+              color={failed ? palette.danger : palette.textDim}
+            />
+            <Text style={s.emptyTitle}>
+              {failed ? 'This did not load' : 'Nothing to report'}
+            </Text>
+            <Text style={s.emptyBody}>
+              {failed
+                ? 'We could not fetch your security record. Pull down to try again — this is not the same as having no activity.'
+                : 'No sign-ins from new devices, password changes or payout-account edits in the last 30 days.'}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={{ paddingHorizontal: spacing.lg }}>
           {logs.map((log: any, i: number) => (
             <View key={i} style={s.logCard}>
@@ -158,6 +188,16 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
   infoBanner: { flexDirection: 'row', alignItems: 'flex-start', marginHorizontal: spacing.lg, padding: spacing.md, backgroundColor: alpha(palette.blue, 0.1), borderRadius: radius.lg, marginBottom: spacing.xl },
   infoText: { flex: 1, fontSize: 12, color: palette.textDim, marginLeft: spacing.sm, lineHeight: 18 },
+  emptyCard: {
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: spacing.lg,
+    padding: spacing.xl,
+    borderRadius: radius.lg,
+    backgroundColor: palette.surface,
+  },
+  emptyTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+  emptyBody: { color: palette.textDim, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   logCard: { backgroundColor: palette.surfaceRaised, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
   logAction: { fontSize: 14, fontWeight: '700', color: palette.text, marginBottom: spacing.md },
   logMetaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },

@@ -16,6 +16,14 @@ function TagsSegmentsScreenContent() {
   const [tags, setTags] = useState<any[]>([]);
   const [segments, setSegments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  /**
+   * Whether the load failed, kept apart from having none.
+   *
+   * There is deliberately no "add" on this screen — no route creates a tag —
+   * so an empty list left two headings over blank space, and a failure looked
+   * identical to a clean CRM. A toast said which, for four seconds.
+   */
+  const [failed, setFailed] = React.useState(false);
 
   // Modal states
   
@@ -28,10 +36,12 @@ function TagsSegmentsScreenContent() {
       const load = async () => {
         try {
           setLoading(true);
+          setFailed(false);
           const res = await api.getTagsAndSegments();
           setTags(res.tags || []);
           setSegments(res.segments || []);
         } catch (e: any) {
+          setFailed(true);
           Toast.show({ type: 'error', text1: 'Failed to load tags', text2: e.message });
         } finally {
           setLoading(false);
@@ -65,6 +75,14 @@ function TagsSegmentsScreenContent() {
           <Text style={s.sectionTitle}>Tags</Text>
         </View>
         
+        {!loading && tags.length === 0 ? (
+          <Text style={s.emptyLine}>
+            {failed
+              ? 'Tags did not load. Pull down to try again — this is not the same as having none.'
+              : 'No tags yet. Tags are applied to contacts in the CRM, and appear here once they are.'}
+          </Text>
+        ) : null}
+
         <View style={s.tagsGrid}>
           {tags.map((tag: any) => (
             <PressableScale onPress={() => router.push('/contacts')} key={tag.id} style={s.tagCard}>
@@ -81,6 +99,14 @@ function TagsSegmentsScreenContent() {
         <View style={[s.sectionHeader, { marginTop: spacing.xl }]}>
           <Text style={s.sectionTitle}>Smart Segments</Text>
         </View>
+
+        {!loading && segments.length === 0 ? (
+          <Text style={s.emptyLine}>
+            {failed
+              ? 'Segments did not load.'
+              : 'No segments yet. They are built from contacts once there are enough to group.'}
+          </Text>
+        ) : null}
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {segments.map((seg: any) => (
@@ -178,6 +204,13 @@ const s = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
   addText: { fontSize: 12, color: palette.primary, fontWeight: '600' },
+  emptyLine: {
+    color: palette.textDim,
+    fontSize: 13,
+    lineHeight: 19,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
   tagsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
   tagCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.surfaceRaised, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderWidth: 1, borderColor: palette.border, gap: spacing.sm },
   tagDot: { width: 8, height: 8, borderRadius: 4 },
