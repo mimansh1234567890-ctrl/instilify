@@ -501,6 +501,8 @@ model User {
   withdrawals      Withdrawal[]
   brandEscrows     Escrow[]      @relation("escrowBrand")
   creatorEscrows   Escrow[]      @relation("escrowCreator")
+  taxProfile       TaxProfile?
+  tdsRecords       TdsRecord[]   @relation("tdsDeductee")
 
   // Contracts
   brandContracts   Contract[] @relation("contractBrand")
@@ -562,13 +564,13 @@ model User {
   socialAccounts CreatorSocialAccount[] @relation("socialAccounts")
 
   // Attribution tracking links
-  trackingLinks      TrackingLink[]      @relation("trackingLinkCreator")
-  affiliateOverrides AffiliateOverride[] @relation("affiliateOverrideCreator")
-  promoCodes         PromoCode[]         @relation("promoCodeCreator")
-  commissions        CommissionAccrual[] @relation("commissionCreator")
-  shippingAddresses  ShippingAddress[]   @relation("shippingAddressOwner")
-  shipments          Shipment[]          @relation("shipmentCreator")
-  shipmentsReportedLost Shipment[]      @relation("shipmentLostReporter")
+  trackingLinks         TrackingLink[]      @relation("trackingLinkCreator")
+  affiliateOverrides    AffiliateOverride[] @relation("affiliateOverrideCreator")
+  promoCodes            PromoCode[]         @relation("promoCodeCreator")
+  commissions           CommissionAccrual[] @relation("commissionCreator")
+  shippingAddresses     ShippingAddress[]   @relation("shippingAddressOwner")
+  shipments             Shipment[]          @relation("shipmentCreator")
+  shipmentsReportedLost Shipment[]          @relation("shipmentLostReporter")
 
   // Files
   files File[]
@@ -939,7 +941,6 @@ model Campaign {
 
   // Relations
   applications   CampaignApplication[]
-  adPermissions  AdPermission[]
   milestones     Milestone[]
   contracts      Contract[]
   escrows        Escrow[]
@@ -955,7 +956,8 @@ model Campaign {
   commissions    CommissionAccrual[]
   shipments      Shipment[]
 
-  savedBy SavedCampaign[]
+  savedBy       SavedCampaign[]
+  adPermissions AdPermission[]
 
   @@index([brandId])
   @@index([status])
@@ -1169,6 +1171,35 @@ model Escrow {
   /// rate change cannot reprice a deal that is already running -- this column
   /// exists so the number can be explained, audited and shown on an invoice.
   feeBps          Int          @default(500)
+  /// GST on `platformFee`, at `gstBps`, snapshotted at funding.
+  ///
+  /// Separate from the fee because it is not revenue: the commission is a
+  /// taxable service and this is the tax on it, collected from the payer and
+  /// owed onward. Folding it into `platformFee` would overstate what Instilify
+  /// earned by exactly what it owes.
+  gstOnFee        BigInt       @default(0)
+  gstBps          Int          @default(0)
+  /// TDS under s.194-O on the **gross** amount, at `tdsBps`, snapshotted at
+  /// funding.
+  ///
+  /// On the gross and not on `creatorAmount`: the section taxes the sale, and
+  /// the commission Instilify deducts is not the creator's expense for this
+  /// purpose. `tdsBps` is 0 for a creator below the threshold, 10 normally and
+  /// 500 where no PAN was on file — see `tax/withholding.ts`. Those two were
+  /// written here as 100 and 2000, the pre-2024 rate and the general s.206AA
+  /// rate: ten times and four times the real ones, on a column whose whole
+  /// purpose is to explain a deduction to the person it was taken from.
+  tdsAmount       BigInt       @default(0)
+  tdsBps          Int          @default(0)
+  /// The return's copy of `tdsAmount`, written when the deduction is actually
+  /// posted to TDS_PAYABLE. Absent until the escrow settles, and absent
+  /// forever on a deal that withheld nothing.
+  tdsRecord       TdsRecord?
+  /// The deal value less every withholding above.
+  ///
+  /// A remainder, never an independently computed figure: that is what makes
+  /// `creatorAmount + platformFee + gstOnFee + tdsAmount = amount` hold exactly,
+  /// and what lets `ESCROW_HELD` empty to zero when the deal completes.
   creatorAmount   BigInt
   /// How much of `creatorAmount` has actually been paid out so far.
   ///
@@ -2318,6 +2349,12 @@ enum LedgerAccountType {
   ESCROW_HELD // funded by a brand, held against a campaign
   PLATFORM_FEE // platform revenue
   PLATFORM_CASH // money sitting at the payment provider
+  // The two below are liabilities, not revenue. Money collected on someone
+  // else's behalf and owed onward: it passes through Instilify's accounts and
+  // never belongs to it. Kept out of PLATFORM_FEE so revenue is never
+  // overstated by the exact amount that is owed to the government.
+  TDS_PAYABLE // deducted from creators under s.194-O, owed to the department
+  GST_PAYABLE // charged on the platform commission, owed to the department
 }
 
 enum LedgerDirection {
@@ -2585,15 +2622,15 @@ model Content {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  publications ContentPublication[]
-  licences     ContentLicence[]
-  outcomes     ContentOutcome[]
+  publications  ContentPublication[]
+  licences      ContentLicence[]
+  outcomes      ContentOutcome[]
+  adPermissions AdPermission[]
 
   @@index([campaignId])
   @@index([creatorId])
   @@index([brandId])
   @@index([creatorId, featuredOnProfile])
-  adPermissions AdPermission[]
 }
 
 /// Where a content item actually went live.
@@ -3200,4 +3237,107 @@ model UserBlock {
   /// Blocking twice is the same block.
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+/// What kind of person or entity is being paid, because it decides the rate.
+///
+/// Only INDIVIDUAL and HUF can use the s.194-O threshold; everything else is
+/// deducted from the first rupee.
+enum TaxEntityType {
+  INDIVIDUAL
+  HUF
+  COMPANY
+  PARTNERSHIP
+  LLP
+  TRUST
+}
+
+/// A user's tax identity.
+///
+/// This lived in `User.metadata` as an untyped JSON blob, which meant a PAN was
+/// unvalidated, unindexed, unsearchable and stored in clear beside forty other
+/// unrelated keys. It decides how much money is withheld from every deal that
+/// person is paid for, so it is a table.
+model TaxProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// PAN, encrypted at rest with `TAX_ENCRYPTION_KEY` (AES-256-GCM, the same
+  /// helper the TOTP secrets use). A PAN is a national identifier: a database
+  /// dump should not hand over every creator's.
+  panEnc      String?
+  /// The last four characters, in clear, so the app can show "•••••1234F" and
+  /// support can confirm which PAN is on file without decrypting anything.
+  panLast4    String?
+  /// Whether the PAN has been checked against the department, rather than just
+  /// typed in. The rate does **not** depend on this today — s.206AA asks
+  /// whether a PAN was furnished — but a wrong PAN fails at return time, and
+  /// the failure needs to be attributable.
+  panVerified Boolean @default(false)
+
+  gstin        String?
+  legalName    String?
+  entityType   TaxEntityType @default(INDIVIDUAL)
+  /// Two-digit GST state code, deciding CGST+SGST versus IGST on the
+  /// commission invoice. Null means unknown, which is treated as inter-state.
+  stateCode    String?
+  taxResidency String        @default("IN")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([gstin])
+}
+
+/// One TDS deduction, in the shape a 26Q return needs.
+///
+/// Written when an escrow completes and the withheld amount is posted to
+/// TDS_PAYABLE — the point at which the money stops being the creator's. Every
+/// column here is something the return, the challan or the creator's Form 16A
+/// asks for; nothing is derived at filing time, because a rate or a threshold
+/// that changed since would then re-derive the wrong number.
+model TdsRecord {
+  id         String @id @default(uuid())
+  deducteeId String
+  deductee   User   @relation("tdsDeductee", fields: [deducteeId], references: [id])
+  /// The escrow the deduction was taken from. Unique, so one deduction per
+  /// deal however it settled — released, cancelled or awarded in a dispute.
+  ///
+  /// `onDelete: Restrict`, like the deductee: a deduction that has been
+  /// reported to the department cannot be allowed to lose the deal that
+  /// explains it. This carried no foreign key at all until the constraint was
+  /// added, so the column was a reference nothing enforced.
+  escrowId   String @unique
+  escrow     Escrow @relation(fields: [escrowId], references: [id], onDelete: Restrict)
+
+  /// The PAN as it stood when the deduction was made, last four only. The
+  /// return is filed against this, and a creator updating their PAN afterwards
+  /// must not silently rewrite a deduction already deposited.
+  panLast4 String?
+  section  String  @default("194O")
+
+  /// Gross credited, the rate applied, and the resulting deduction. All three
+  /// are stored: the rate alone cannot reproduce the amount once rounding is
+  /// involved, and the amount alone cannot be explained.
+  grossAmount BigInt
+  rateBps     Int
+  tdsAmount   BigInt
+  currency    String @default("INR")
+
+  /// "2026-27" and "Q1".."Q4" — the Indian financial year and TDS quarter,
+  /// which run April to March and are off by one from calendar quarters.
+  financialYear String
+  quarter       String
+
+  /// Set when the deduction has actually been deposited. Null means collected
+  /// and not yet paid over, which is the state that carries interest.
+  depositedAt   DateTime?
+  challanNumber String?
+
+  createdAt DateTime @default(now())
+
+  @@index([deducteeId])
+  @@index([financialYear, quarter])
+  @@index([depositedAt])
 }

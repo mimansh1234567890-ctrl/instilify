@@ -281,6 +281,87 @@ export function validateEnv(config: Env): Env {
     }
   }
 
+  /**
+   * Tax registrations, and the rule that they come as a set.
+   *
+   * Both taxes are **off** when unset, which is the correct default rather
+   * than a lenient one: deducting TDS without a TAN, or charging GST without a
+   * GSTIN, takes money from a creator that cannot be deposited anywhere or
+   * credited to anyone. So a deployment that has not registered yet behaves
+   * exactly as the platform did before withholding existed.
+   *
+   * What is rejected is the half-configured state. A GSTIN with no state code
+   * cannot decide CGST+SGST against IGST, and would quietly file every rupee
+   * of it as inter-state.
+   */
+  /**
+   * Where a deal email's button points.
+   *
+   * The **site**, not the API: `PUBLIC_URL` is where the server answers, and a
+   * tap has to land on the domain the app claims in its associated-domains and
+   * intent filters or it opens a web page that does not exist.
+   *
+   * `deal-link.ts` degrades to the production domain when this is unset, which
+   * is the right failure — an email must never ship a link to a machine nobody
+   * can reach — but degrading silently is how it went unnoticed that nothing
+   * set it anywhere: not here, not `.env.example`, not `render.yaml`. Validated
+   * when present rather than required, because the fallback is a working
+   * domain and refusing to boot over it would be worse than the link it
+   * replaces. `checkTaxRegistrations`' neighbour in `deploy-preflight.ts`
+   * warns on every deploy so the omission stops being invisible.
+   */
+  const appLink = config.APP_LINK_BASE?.trim();
+  if (appLink && !/^https?:\/\//.test(appLink)) {
+    errors.push(`APP_LINK_BASE must be an absolute http(s) URL, got "${appLink}"`);
+  }
+  if (env === 'production' && appLink) {
+    if (!/^https:\/\//.test(appLink)) {
+      errors.push('APP_LINK_BASE must be https in production');
+    } else if (/localhost|127\.0\.0\.1/.test(appLink)) {
+      errors.push('APP_LINK_BASE points at localhost in production');
+    }
+  }
+
+  const gstin = config.PLATFORM_GSTIN?.trim();
+  const stateCode = config.PLATFORM_STATE_CODE?.trim();
+  if (gstin && !stateCode) {
+    errors.push('PLATFORM_STATE_CODE is required when PLATFORM_GSTIN is set — it decides CGST+SGST against IGST');
+  }
+  if (stateCode && !/^\d{2}$/.test(stateCode)) {
+    errors.push(`PLATFORM_STATE_CODE must be the two-digit GST state code, got "${stateCode}"`);
+  }
+  if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]{3}$/.test(gstin)) {
+    errors.push(`PLATFORM_GSTIN is not a valid GSTIN: "${gstin}"`);
+  }
+  if (gstin && stateCode && !gstin.startsWith(stateCode)) {
+    // The first two digits of a GSTIN *are* the state code. A mismatch means
+    // one of the two is wrong, and there is no way to tell which from here.
+    errors.push('PLATFORM_GSTIN does not begin with PLATFORM_STATE_CODE — one of the two is wrong');
+  }
+
+  const tan = config.PLATFORM_TAN?.trim();
+  if (tan && !/^[A-Z]{4}[0-9]{5}[A-Z]$/.test(tan)) {
+    errors.push(`PLATFORM_TAN is not a valid TAN: "${tan}"`);
+  }
+  /**
+   * A TAN means PANs will be stored, and a PAN is a national identifier.
+   *
+   * Required alongside the TAN rather than in production generally, because
+   * the key only has anything to protect once deductions are being made. Its
+   * own key, not a shared one: a leak of the session secret must not also
+   * yield every creator's PAN.
+   */
+  if (tan) {
+    const taxKey = config.TAX_ENCRYPTION_KEY?.trim() ?? '';
+    if (!taxKey) {
+      errors.push('TAX_ENCRYPTION_KEY is required when PLATFORM_TAN is set — PANs are encrypted at rest');
+    } else if (taxKey.length < 32) {
+      errors.push('TAX_ENCRYPTION_KEY must be at least 32 characters');
+    } else if (taxKey === jwtSecret) {
+      errors.push('TAX_ENCRYPTION_KEY must not be the same value as JWT_SECRET');
+    }
+  }
+
   if (errors.length) {
     throw new Error(
       `Invalid environment for NODE_ENV=${env}:\n` +

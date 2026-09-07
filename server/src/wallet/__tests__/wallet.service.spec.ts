@@ -182,16 +182,37 @@ function makeService(overrides: {
   // Returning undefined exercises the documented fallback to the rate these
   // tests were written against.
   const config = { get: jest.fn().mockReturnValue(undefined) };
+  /**
+   * No GSTIN and no TAN, which is the unregistered default.
+   *
+   * These tests assert the fee-only split they were written against, and that
+   * is exactly what an unregistered deployment still produces — so the tax work
+   * is proved not to have changed the existing behaviour. The withholding maths
+   * itself is tested in `tax/__tests__/withholding.spec.ts`, against numbers
+   * rather than against a mocked database.
+   */
+  const withholding = {
+    ratesFor: jest.fn(async (_creator: string, _gross: bigint, feeBps: number) => ({
+      feeBps,
+      gstBps: 0,
+      tdsBps: 0,
+    })),
+    grossCreditedThisYear: jest.fn().mockResolvedValue(0n),
+    gstin: () => null,
+    tan: () => null,
+    stateCode: () => '',
+  };
   const service = new WalletService(
     prisma as never,
     stripe as never,
     ledger as never,
+    withholding as never,
     audit as never,
     notifier as never,
     payouts as never,
     config as never,
   );
-  return { service, prisma, stripe, ledger, payouts, audit, notifier };
+  return { service, prisma, stripe, ledger, payouts, audit, notifier, withholding };
 }
 
 /**
@@ -205,6 +226,15 @@ const heldEscrow = {
   creatorId: CREATOR,
   amount: 10000n,
   platformFee: 500n,
+  // An escrow funded by an unregistered platform: no GSTIN and no TAN, so both
+  // tax columns are zero and the split is fee-only. They are present rather
+  // than absent because the columns are NOT NULL DEFAULT 0 in the database --
+  // a fixture missing them would be testing a row that cannot exist.
+  gstOnFee: 0n,
+  gstBps: 0,
+  tdsAmount: 0n,
+  tdsBps: 0,
+  currency: 'INR',
   creatorAmount: 9500n,
   releasedAmount: 0n,
   status: EscrowStatus.FUNDED,
@@ -704,6 +734,8 @@ describe('a release pays for one named piece of accepted work', () => {
     await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 4750, 'ms-1')).resolves.toEqual({
       released: 4750n,
       fee: 0n,
+      gst: 0n,
+      tds: 0n,
     });
   });
 
@@ -714,6 +746,8 @@ describe('a release pays for one named piece of accepted work', () => {
     await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500, 'ms-1')).resolves.toEqual({
       released: 9500n,
       fee: 500n,
+      gst: 0n,
+      tds: 0n,
     });
   });
 

@@ -96,6 +96,74 @@ export function checkDatabaseUrls(env: Record<string, string | undefined>): Find
   return findings;
 }
 
+/**
+ * Tax registrations, warned about rather than required.
+ *
+ * A deployment without them runs correctly and withholds nothing, which is the
+ * right behaviour for a company that has not registered yet — deducting TDS
+ * without a TAN takes money from a creator that cannot be deposited anywhere.
+ *
+ * It is also, for an Indian marketplace paying Indian creators, a legal
+ * obligation that someone has to notice is unmet. Silence would let a platform
+ * run for a year and discover at assessment that it should have been deducting
+ * from the first deal. So: a warning on every deploy, not an error blocking
+ * one.
+ */
+export function checkTaxRegistrations(env: Record<string, string | undefined>): Finding[] {
+  const findings: Finding[] = [];
+
+  if (!env.PLATFORM_TAN?.trim()) {
+    findings.push({
+      level: 'warning',
+      message:
+        'PLATFORM_TAN is not set — no TDS will be deducted under s.194-O. Required of an e-commerce operator paying Indian creators.',
+    });
+  } else if (!env.TAX_ENCRYPTION_KEY?.trim()) {
+    findings.push({
+      level: 'error',
+      message: 'PLATFORM_TAN is set but TAX_ENCRYPTION_KEY is not — creators cannot record a PAN, so every deduction falls to the 5% no-PAN rate',
+    });
+  }
+
+  if (!env.PLATFORM_GSTIN?.trim()) {
+    findings.push({
+      level: 'warning',
+      message: 'PLATFORM_GSTIN is not set — no GST will be charged on the platform commission',
+    });
+  } else if (!env.PLATFORM_STATE_CODE?.trim()) {
+    findings.push({
+      level: 'error',
+      message: 'PLATFORM_GSTIN is set but PLATFORM_STATE_CODE is not — every rupee of GST would be filed as inter-state',
+    });
+  }
+
+  return findings;
+}
+
+/**
+ * The domain deal emails link to, warned about rather than required.
+ *
+ * `deal-link.ts` falls back to the production domain when this is unset, so a
+ * deployment without it sends working links — for Instilify. Any other
+ * deployment (staging, a fork, a rename) silently sends every recipient to
+ * somebody else's site, and nothing anywhere would say so: not `.env.example`,
+ * not `render.yaml`, not boot validation, because none of the three mentioned
+ * it until now.
+ *
+ * A warning rather than an error, because the fallback works and refusing to
+ * deploy over a correct default would be the wrong trade.
+ */
+export function checkAppLinkBase(env: Record<string, string | undefined>): Finding[] {
+  if (env.APP_LINK_BASE?.trim()) return [];
+  return [
+    {
+      level: 'warning',
+      message:
+        'APP_LINK_BASE is not set — every deal email will link to https://instilify.com, which is only correct for the production deployment.',
+    },
+  ];
+}
+
 /** The variables the server refuses to start without, checked before migrating. */
 const REQUIRED = [
   'DATABASE_URL',
@@ -126,6 +194,8 @@ export function preflight(env: Record<string, string | undefined>): Finding[] {
   }
 
   findings.push(...checkDatabaseUrls(env));
+  findings.push(...checkTaxRegistrations(env));
+  findings.push(...checkAppLinkBase(env));
 
   /**
    * The one that cannot be recovered from.

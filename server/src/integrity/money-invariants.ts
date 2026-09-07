@@ -83,6 +83,8 @@ export type MovementKind =
   | 'funding'
   | 'release'
   | 'completion-fee'
+  | 'gst-accrual'
+  | 'tds-withheld'
   | 'cancellation-fee'
   | 'dispute-award'
   | 'refund'
@@ -93,6 +95,10 @@ export const MOVEMENT_SOURCES: Record<Exclude<MovementKind, 'unclassified'>, str
   funding: 'webhooks.service.ts — payment.succeeded',
   release: 'wallet.service.ts — releaseEscrow',
   'completion-fee': 'wallet.service.ts — releaseEscrow, final milestone',
+  'gst-accrual':
+    'wallet.service.ts — releaseEscrow, final milestone; cancellations.service.ts — accept',
+  'tds-withheld':
+    'wallet.service.ts — releaseEscrow, final milestone; cancellations.service.ts — accept; disputes.service.ts — resolve',
   'cancellation-fee': 'cancellations.service.ts — accept',
   'dispute-award': 'disputes.service.ts — resolve',
   refund: 'webhooks.service.ts — refund.succeeded',
@@ -113,7 +119,38 @@ export function classify(
   if (refType === 'refund') return 'refund';
   if (idempotencyKey.startsWith('escrow-release:')) return 'release';
   if (idempotencyKey.startsWith('escrow-fee:')) return 'completion-fee';
+  /**
+   * The two tax withholdings leave ESCROW_HELD alongside the fee and are
+   * classified separately from it.
+   *
+   * Folding them into `completion-fee` would make the fee invariant compare a
+   * combined figure against `escrow.platformFee` and report every taxed escrow
+   * as overcharged. They are different money owed to different people, and the
+   * checker has to be able to say which.
+   */
+  if (idempotencyKey.startsWith('escrow-gst:')) return 'gst-accrual';
+  if (idempotencyKey.startsWith('escrow-tds:')) return 'tds-withheld';
+  /**
+   * A cancellation withholds the same two taxes, in proportion to the work
+   * that was paid for, and they are the same kind of money as the ones above.
+   *
+   * Classified as `gst-accrual` and `tds-withheld` rather than as new kinds so
+   * the over-withholding invariant covers both paths with one rule: whatever
+   * left ESCROW_HELD as tax, by whichever route, can never exceed what the
+   * escrow withheld at funding. Checked before `deal-cancel:` only for
+   * readability -- the prefixes are disjoint, since `deal-cancel-gst:` does
+   * not start with `deal-cancel:`.
+   */
+  if (idempotencyKey.startsWith('deal-cancel-gst:')) return 'gst-accrual';
+  if (idempotencyKey.startsWith('deal-cancel-tds:')) return 'tds-withheld';
   if (idempotencyKey.startsWith('deal-cancel:')) return 'cancellation-fee';
+  /**
+   * A dispute deducts TDS from the creator's award, because that deduction is
+   * not the platform's to waive along with its fee. Same kind of money as
+   * every other s.194-O withholding, so the same classification and the same
+   * ceiling: it can never exceed what the escrow withheld at funding.
+   */
+  if (idempotencyKey.startsWith('dispute-tds:')) return 'tds-withheld';
   if (idempotencyKey.startsWith('dispute-award:')) return 'dispute-award';
   /**
    * Funding is the only ESCROW_HELD **credit**, and its key is the provider's

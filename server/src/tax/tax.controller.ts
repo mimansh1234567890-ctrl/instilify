@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, Matches } from 'class-validator';
+import { TaxEntityType } from '@prisma/client';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TaxService } from './tax.service';
@@ -10,6 +11,21 @@ class UpdateTaxDto {
   @IsOptional() @IsString() gstNumber?: string;
   @IsOptional() @IsString() legalName?: string;
   @IsOptional() @IsString() taxResidency?: string;
+  @IsOptional() @IsEnum(TaxEntityType) entityType?: TaxEntityType;
+  @IsOptional() @IsString() stateCode?: string;
+}
+
+/**
+ * The financial year as it is written on a return: "2026-27".
+ *
+ * A four-digit calendar year is deliberately not accepted here. It reads as
+ * valid and means something else — a calendar year straddles two returns — so
+ * taking it would answer a different question than the caller asked.
+ */
+class FinancialYearQuery {
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}$/, { message: 'financialYear must look like 2026-27' })
+  financialYear?: string;
 }
 
 @ApiTags('tax')
@@ -29,6 +45,12 @@ export class TaxController {
   @ApiOperation({ summary: 'Update current user tax information' })
   updateTaxInfo(@Req() req: any, @Body() body: UpdateTaxDto) {
     return this.tax.updateTaxInfo(req.user.id, body);
+  }
+
+  @Get('tds')
+  @ApiOperation({ summary: 'TDS deducted from this creator in a financial year' })
+  getTdsStatement(@Req() req: any, @Query() q: FinancialYearQuery) {
+    return this.tax.getTdsStatement(req.user.id, q.financialYear);
   }
 
   @Get('summary')

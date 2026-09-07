@@ -33,7 +33,7 @@ describe('wallet balance drift', () => {
     const ledger = { availableBalance: jest.fn().mockResolvedValue(ledgerAvailable) };
     const service = new WalletService(
       prisma as never, {} as never, ledger as never, {} as never,
-      {} as never, {} as never, { get: jest.fn() } as never,
+      {} as never, {} as never, {} as never, { get: jest.fn() } as never,
     );
     return { service, ledger };
   }

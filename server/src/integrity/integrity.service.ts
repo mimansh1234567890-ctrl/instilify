@@ -1,8 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { LedgerAccountType, LedgerDirection, RefundStatus, TransactionStatus } from '@prisma/client';
+import {
+  EscrowStatus,
+  LedgerAccountType,
+  LedgerDirection,
+  RefundStatus,
+  TransactionStatus,
+} from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
+import { fromMinor } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
+import { WithholdingService } from '../tax/withholding.service';
+import { TDS_194O_BPS, TDS_194O_EXEMPTION_LIMIT, financialYearRangeUtc } from '../tax/withholding';
 import {
   MUST_BE_EMPTY,
   NON_NEGATIVE_ACCOUNTS,
@@ -40,6 +49,9 @@ export class IntegrityService {
   constructor(
     private prisma: PrismaService,
     private ledger: LedgerService,
+    // Only for `tan()`: there is nothing to check where the company cannot
+    // deposit a deduction in the first place.
+    private withholding: WithholdingService,
   ) {}
 
   async check(): Promise<{
@@ -61,6 +73,8 @@ export class IntegrityService {
       ...(await this.walletCacheMatchesLedger()),
       ...(await this.withdrawalReservations()),
       ...(await this.platformFees(movements)),
+      ...(await this.taxWithheld(movements)),
+      ...(await this.thresholdCrossings()),
       ...this.unclassified(movements),
     ];
 
@@ -480,6 +494,154 @@ export class IntegrityService {
             'This escrow is fully released but its platform fee was never taken out of ESCROW_HELD.'));
         }
       }
+    }
+    return out;
+  }
+
+  // ── H. Tax withheld matches tax accrued ──────────────────────────────
+
+  /**
+   * GST and TDS left ESCROW_HELD in exactly the amounts the escrow withheld.
+   *
+   * The same shape as the platform-fee check, and separate from it on purpose.
+   * These two are liabilities: an escrow that under-posts its TDS has paid a
+   * creator money that was supposed to go to the department, and an escrow that
+   * over-posts has taken money from a creator that nothing will ever deposit.
+   * Both are silent — the ledger still balances, because the missing amount
+   * simply stays in or leaves ESCROW_HELD — so the only way either surfaces is
+   * a check that knows what the escrow said it would withhold.
+   *
+   * A dispute award ends an escrow without any of this, exactly as it ends one
+   * without a fee, so the completeness test is scoped the same way.
+   */
+  private async taxWithheld(movements: Movement[]): Promise<Violation[]> {
+    const posted = new Map<string, { gst: bigint; tds: bigint }>();
+    for (const m of movements) {
+      if (m.kind !== 'gst-accrual' && m.kind !== 'tds-withheld') continue;
+      const row = posted.get(m.escrowId) ?? { gst: 0n, tds: 0n };
+      // Movements out of ESCROW_HELD are negative; the amount withheld is
+      // their magnitude.
+      if (m.kind === 'gst-accrual') row.gst -= m.delta;
+      else row.tds -= m.delta;
+      posted.set(m.escrowId, row);
+    }
+
+    const ids = [...new Set(movements.map((m) => m.escrowId))];
+    if (ids.length === 0) return [];
+    const escrows = await this.prisma.escrow.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, status: true, gstOnFee: true, tdsAmount: true },
+    });
+
+    const out: Violation[] = [];
+    for (const escrow of escrows) {
+      const row = posted.get(escrow.id) ?? { gst: 0n, tds: 0n };
+      const expected: [string, bigint, bigint][] = [
+        ['gst', escrow.gstOnFee, row.gst],
+        ['tds', escrow.tdsAmount, row.tds],
+      ];
+
+      for (const [label, accrued, taken] of expected) {
+        if (taken < 0n) {
+          out.push(violation(`${label}-negative`, 'CRITICAL', 'escrow', escrow.id, 0n, taken,
+            `${label.toUpperCase()} on this escrow is negative.`));
+          continue;
+        }
+        if (taken > accrued) {
+          out.push(violation(`${label}-overwithheld`, 'CRITICAL', 'escrow', escrow.id, accrued, taken,
+            `More ${label.toUpperCase()} left ESCROW_HELD than this escrow withheld at funding.`));
+          continue;
+        }
+        const viaRelease = movements.some((m) => m.escrowId === escrow.id && m.kind === 'release');
+        if (escrow.status === 'RELEASED' && viaRelease && taken !== accrued) {
+          out.push(violation(`${label}-missing`, 'CRITICAL', 'escrow', escrow.id, accrued, taken,
+            `This escrow is fully released but its ${label.toUpperCase()} was never taken out of ESCROW_HELD.`));
+        }
+      }
+    }
+    return out;
+  }
+
+  // ── H2. A creator past the threshold who was not deducted ────────────
+
+  /**
+   * Creators whose year crossed ₹5,00,000 while some of it went undeducted.
+   *
+   * ── Why this is a checker and not a fix ────────────────────────────────
+   *
+   * The s.194-O rate is chosen when a deal is **funded**, against that
+   * creator's gross for the year so far — and "so far" counts only escrows a
+   * webhook has already confirmed, because a `PENDING_PAYMENT` row is an
+   * intention and counting one would deduct on the strength of a deal that
+   * never funded. That is a deliberate choice and this file is not the place
+   * to reverse it.
+   *
+   * It does leave a gap that nothing else would notice. Six deals funded in the
+   * same few minutes each price against a year-to-date of zero, so six confirm
+   * to ₹6,00,000 with nothing deducted from any of them. And even in the slow
+   * sequential case, only the deal that crosses the limit is deducted: whether
+   * s.194-O then wants the earlier ₹5,00,000 deducted too is a question for an
+   * accountant, not for whoever last edited `withholding.ts`.
+   *
+   * Both answers are the owner's. What is not in question is that an
+   * under-deduction is Instilify's liability, with interest, and that today
+   * nothing anywhere would say it had happened. So this reports the shortfall
+   * and leaves the pricing alone.
+   *
+   * A WARNING, not a CRITICAL: no money is missing from the ledger and nothing
+   * is stranded. It is a debt to the department that the books do not yet show.
+   */
+  private async thresholdCrossings(): Promise<Violation[]> {
+    // Nothing to check where the company cannot deposit a deduction anyway.
+    if (!this.withholding.tan()) return [];
+
+    const { start, end } = financialYearRangeUtc(new Date());
+
+    const funded = await this.prisma.escrow.groupBy({
+      by: ['creatorId'],
+      where: {
+        fundedAt: { gte: start, lt: end },
+        currency: 'INR',
+        status: {
+          in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE, EscrowStatus.RELEASED],
+        },
+      },
+      _sum: { amount: true, tdsAmount: true },
+    });
+
+    const out: Violation[] = [];
+    for (const row of funded) {
+      const gross = row._sum.amount ?? 0n;
+      if (gross <= TDS_194O_EXEMPTION_LIMIT) continue;
+
+      const withheld = row._sum.tdsAmount ?? 0n;
+      /**
+       * What the year would attract if it were priced as one amount.
+       *
+       * Deliberately the simple reading — the whole gross at the standard
+       * rate — because that is the interpretation under which a shortfall is
+       * largest, and a checker that under-reports a tax liability is worse
+       * than one that asks a question with an easy answer. A creator with no
+       * PAN is not modelled here: their 5% applies from the first rupee and
+       * the threshold never entered into it.
+       */
+      const expected = (gross * BigInt(TDS_194O_BPS)) / 10_000n;
+      if (withheld >= expected) continue;
+
+      out.push(
+        violation(
+          'tds-under-threshold',
+          'WARNING',
+          'user',
+          row.creatorId,
+          expected,
+          withheld,
+          `This creator has been credited ${fromMinor(gross)} this financial year, past the ` +
+            `${fromMinor(TDS_194O_EXEMPTION_LIMIT)} threshold, but only ${fromMinor(withheld)} of TDS was ` +
+            `withheld against a full-year figure of ${fromMinor(expected)}. Deals priced before the ` +
+            `threshold was crossed are not repriced; the difference is a liability with interest.`,
+        ),
+      );
     }
     return out;
   }

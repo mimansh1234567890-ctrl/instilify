@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS } from '../config/env.validation';
-import { fromMinor, rupees, splitByBps } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
+import { WithholdingService } from '../tax/withholding.service';
+import { splitWithholdings, deductionPeriodOf } from '../tax/withholding';
 import { clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { Inject } from '@nestjs/common';
@@ -49,6 +51,7 @@ export class WalletService {
     // behind it, so a second one can be added without touching this file.
     @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
     private ledger: LedgerService,
+    private withholding: WithholdingService,
     private audit: AuditService,
     private notifier: DealNotifier,
     // Beneficiary registration is provider-specific account setup and is not
@@ -437,7 +440,22 @@ export class WalletService {
     }
 
     const feeBps = configuredFeeBps(this.config);
-    const { fee: platformFee, net: creatorAmount } = splitByBps(minor, feeBps);
+    /**
+     * Three withholdings now, not one.
+     *
+     * The fee is Instilify's; GST on that fee and TDS under s.194-O are
+     * collected on the government's behalf and are not revenue. All three are
+     * taken here, at funding, for the same reason the fee always was: the
+     * escrow has to hold enough to satisfy every claim on it, and a deduction
+     * decided at release time would be a rate applied to money that had already
+     * been promised.
+     *
+     * Both tax rates are zero until the company is registered to charge them,
+     * so an unconfigured deployment produces exactly the split it produced
+     * before this existed. See `WithholdingService`.
+     */
+    const rates = await this.withholding.ratesFor(creatorUserId, minor, feeBps);
+    const { platformFee, gstOnFee, tds, creatorAmount } = splitWithholdings(minor, rates);
 
     /**
      * A funding attempt, not "the" funding attempt.
@@ -515,8 +533,14 @@ export class WalletService {
           creatorId: creatorUserId,
           amount: minor,
           platformFee,
-          // Snapshotted, so this escrow can always explain its own price.
+          // Snapshotted, so this escrow can always explain its own price --
+          // including to a creator asking why a deduction was made, and to a
+          // return filed months later under a rate that has since changed.
           feeBps,
+          gstOnFee,
+          gstBps: rates.gstBps,
+          tdsAmount: tds,
+          tdsBps: rates.tdsBps,
           creatorAmount,
           fundingKey,
           status: EscrowStatus.PENDING_PAYMENT,
@@ -1056,8 +1080,12 @@ export class WalletService {
           : (target.amount * escrow.creatorAmount) / escrow.amount;
 
       if (BigInt(amount) !== expected) {
+        const deductions =
+          escrow.tdsAmount > 0n
+            ? 'after the platform fee and TDS'
+            : 'after the platform fee';
         throw new BadRequestException(
-          `That milestone pays ${fromMinor(expected)} after the platform fee — release exactly that`,
+          `That milestone pays ${fromMinor(expected)} ${deductions} — release exactly that`,
         );
       }
     }
@@ -1150,8 +1178,17 @@ export class WalletService {
         tx,
       );
 
-      // The fee lands when the escrow is finished, which is also what empties
-      // ESCROW_HELD for it exactly: creatorAmount + platformFee = amount.
+      /**
+       * The withholdings land when the escrow is finished, which is also what
+       * empties ESCROW_HELD for it exactly:
+       *
+       *     creatorAmount + platformFee + gstOnFee + tdsAmount = amount
+       *
+       * Three separate postings rather than one combined entry, because the
+       * three amounts are owed to three different parties and are reported on
+       * three different returns. A single "deductions" line would have to be
+       * taken apart again by anyone who needed either half of it.
+       */
       if (completesEscrow && escrow.platformFee > 0n) {
         await this.ledger.post(
           {
@@ -1166,6 +1203,77 @@ export class WalletService {
           },
           tx,
         );
+      }
+
+      if (completesEscrow && escrow.gstOnFee > 0n) {
+        const gstAcct = await this.ledger.accountFor({ type: LedgerAccountType.GST_PAYABLE }, tx);
+        await this.ledger.post(
+          {
+            idempotencyKey: `escrow-gst:${escrowId}`,
+            description: 'GST on platform commission',
+            refType: 'escrow',
+            refId: escrowId,
+            legs: [
+              { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: escrow.gstOnFee },
+              { accountId: gstAcct, direction: LedgerDirection.CREDIT, amount: escrow.gstOnFee },
+            ],
+          },
+          tx,
+        );
+      }
+
+      if (completesEscrow && escrow.tdsAmount > 0n) {
+        const tdsAcct = await this.ledger.accountFor({ type: LedgerAccountType.TDS_PAYABLE }, tx);
+        await this.ledger.post(
+          {
+            idempotencyKey: `escrow-tds:${escrowId}`,
+            description: 'TDS withheld under s.194-O',
+            refType: 'escrow',
+            refId: escrowId,
+            legs: [
+              { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: escrow.tdsAmount },
+              { accountId: tdsAcct, direction: LedgerDirection.CREDIT, amount: escrow.tdsAmount },
+            ],
+          },
+          tx,
+        );
+
+        /**
+         * The return's copy of the deduction, written in the same transaction
+         * as the posting that created the liability.
+         *
+         * `TdsRecord.escrowId` is unique and this is a `createMany` that skips
+         * duplicates, so a replayed release cannot deduct the same creator
+         * twice -- the ledger posting is already idempotent on its key and this
+         * matches it. Deliberately not derived at filing time: the rate and the
+         * threshold that produced this number can both change before the return
+         * is filed, and a deduction already taken from someone must not be
+         * recomputed under rules that did not apply to it.
+         */
+        const profile = await tx.taxProfile.findUnique({
+          where: { userId: creatorUserId },
+          select: { panLast4: true },
+        });
+        // Anchored to when the escrow withheld, not to when it settled -- the
+        // threshold that chose the rate was measured on `fundedAt`, and the two
+        // have to land on the same return. See `deductionPeriodOf`.
+        const period = deductionPeriodOf(escrow.fundedAt, new Date());
+        await tx.tdsRecord.createMany({
+          data: [
+            {
+              deducteeId: creatorUserId,
+              escrowId,
+              panLast4: profile?.panLast4 ?? null,
+              grossAmount: escrow.amount,
+              rateBps: escrow.tdsBps,
+              tdsAmount: escrow.tdsAmount,
+              currency: escrow.currency,
+              financialYear: period.financialYear,
+              quarter: period.quarter,
+            },
+          ],
+          skipDuplicates: true,
+        });
       }
 
       await tx.transaction.create({
@@ -1236,7 +1344,17 @@ export class WalletService {
       data: { escrowId, campaignId: escrow.campaignId },
     });
 
-    return { released: creatorPayout, fee: platformFee };
+    /**
+     * The tax figures ride along so a receipt can show them without a second
+     * round trip -- and so the app never has to work out what was deducted,
+     * which would be the withholding maths living in two places.
+     */
+    return {
+      released: creatorPayout,
+      fee: platformFee,
+      gst: completesEscrow ? escrow.gstOnFee : 0n,
+      tds: completesEscrow ? escrow.tdsAmount : 0n,
+    };
   }
 
   /**
