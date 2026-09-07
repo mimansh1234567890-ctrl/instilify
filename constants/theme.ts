@@ -5,6 +5,62 @@
  * meant editing a dozen files. Import from here instead.
  */
 
+/**
+ * The identity palette — ink, seal, turmeric, paper.
+ *
+ * These are the four names `web/src/app/globals.css` already gives its colours,
+ * and they are the language the brand was designed in: a product that holds a
+ * stranger's money between two people makes **a document, sealed**. The app
+ * icon is that seal — a red disc ringed by sixteen dots.
+ *
+ * ── Why this sits BESIDE `palette` rather than replacing it ────────────
+ *
+ * `palette.primary` (#F2762E, an orange) is rendered by roughly 3,600 call
+ * sites. Repainting those is a real decision with its own review, and nothing
+ * here forces it. New surfaces use `identity`; existing screens keep working
+ * untouched. When the two are reconciled, this block becomes `palette` and the
+ * old one goes.
+ *
+ * The rule the design turns on: **anything that is a record renders on PAPER
+ * with ink type; navigation and chrome are INK.** A surface is one or the
+ * other, never a mid-grey card between them. See docs/DESIGN_SYSTEM.md.
+ */
+export const identity = {
+  /** The ground. A warm near-black, not a neutral one. */
+  ink: '#12100F',
+  inkRaised: '#1B1715',
+  /** A real surface for records, not a text colour. */
+  paper: '#F2EAE0',
+  /** The second sheet showing behind the first. */
+  paperPly: '#E7DCCE',
+  /** Structure, never a tint. The seal itself. */
+  seal: '#E0402F',
+  sealDeep: '#B8452E',
+  /** Reserved for the one thing on a screen that costs money if missed. */
+  turmeric: '#E9A13B',
+} as const;
+
+/**
+ * Ink on paper, and paper on ink, at the three weights each is used at.
+ *
+ * Written out rather than computed so a call site cannot invent a fourth
+ * opacity — three steps is the hierarchy, and a fourth is somebody guessing.
+ */
+export const onPaper = {
+  primary: '#12100F',
+  secondary: 'rgba(18,16,15,0.62)',
+  faint: 'rgba(18,16,15,0.42)',
+  rule: 'rgba(18,16,15,0.14)',
+  hairline: 'rgba(18,16,15,0.08)',
+} as const;
+
+export const onInk = {
+  primary: '#F2EAE0',
+  secondary: 'rgba(242,234,224,0.60)',
+  faint: 'rgba(242,234,224,0.36)',
+  rule: 'rgba(242,234,224,0.13)',
+} as const;
+
 export const palette = {
   // Surfaces
   bg: '#14100E',

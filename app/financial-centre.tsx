@@ -19,6 +19,7 @@ import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { money, fromMinor } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { SealWatch } from '@/components/SealWatch';
 import { Loading } from '@/components/Loading';
 
 /**
@@ -86,8 +87,15 @@ export default function FinancialCentreScreen() {
   }
 
   const isBrand = data?.role === 'BRAND';
+  /**
+   * A brand's held money is what it funded; a creator's is what is held FOR
+   * them. Two different numbers with the same name, which is exactly why the
+   * mark derives it here rather than each view deciding.
+   */
+  const heldMinor = Number((isBrand ? data?.inEscrow : data?.heldInEscrow) ?? 0);
 
   return (
+    <View style={s.container}>
     <ScrollView
       style={s.container}
       contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }}
@@ -122,6 +130,9 @@ export default function FinancialCentreScreen() {
         so it cannot drift from where the money actually is.
       </Text>
     </ScrollView>
+
+    <SealWatch heldMinor={heldMinor} />
+    </View>
   );
 }
 

@@ -76,5 +76,47 @@ export const stagger = {
   max: 6,
 } as const;
 
+/**
+ * The four movements the paper-and-seal system is built from.
+ *
+ * They sit alongside `duration` rather than inside it because each names a
+ * specific thing happening, not a speed: a seal landing is not "slow", it is a
+ * seal landing, and it is 620ms because that is how long a hand takes.
+ *
+ * `grow` scales from the BASELINE and `fill` from its START edge — a bar grows
+ * from the axis, a meter fills from where it is measured. Getting either origin
+ * wrong turns a measurement into a slide, which is the same mistake twice.
+ */
+export const movement = {
+  /** The seal landing: 1.34x and rotated, settling to rest with a squash. */
+  press: 620,
+  /** A row or a sheet arriving, travelling `travel.sm`. */
+  rise: 420,
+  /** A bar, scaleY from the baseline. */
+  grow: 520,
+  /** A meter, scaleX from its start edge. */
+  fill: 520,
+  /** A sheet turning over to its other face. */
+  turn: 320,
+} as const;
+
+/**
+ * How the mark behaves when it is watching over a screen.
+ *
+ * Deliberately slow. A mark that competes with a number on a money screen has
+ * failed at its job; these are long enough that a person notices only if they
+ * stop and look.
+ */
+export const mark = {
+  /** Scale 1 to 1.05 and back. */
+  breathe: 4200,
+  /** Twice, then rest. */
+  blink: 6400,
+  /** One turn of the serration. */
+  serration: 34000,
+  /** The pupil drifting, never leaving the eye. */
+  glance: 11000,
+} as const;
+
 /** The scale a pressable settles at while held. */
 export const pressScale = 0.97;

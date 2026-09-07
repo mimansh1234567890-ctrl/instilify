@@ -14,6 +14,7 @@ import { useServerData } from '@/lib/useServerData';
 import { useRole } from '@/lib/useRole';
 import { fromMinor, money, moneyShort } from '@/lib/money';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { SealWatch } from '@/components/SealWatch';
 
 type Range = 'This month' | 'Last month' | 'All time';
 
@@ -139,7 +140,8 @@ export default function WalletScreen() {
   ];
 
   return (
-    <ScrollView style={s.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+    <View style={s.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
       <ScreenTitle hidden>Wallet</ScreenTitle>
       {/* Balance Card */}
       <Appear index={0} style={s.balanceWrap}>
@@ -259,7 +261,20 @@ export default function WalletScreen() {
           )}
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+
+      {/*
+        The mark, watching the money this screen is about.
+
+        Its state is derived from the balance rather than chosen here — a
+        creator sees eyes down on what is held for them, a brand on what is
+        still in escrow. Neither has to read a word to know which.
+      */}
+      <SealWatch
+        heldMinor={canRunCampaigns ? balance.escrow : balance.heldForYou}
+        aboveTabBar
+      />
+    </View>
   );
 }
 

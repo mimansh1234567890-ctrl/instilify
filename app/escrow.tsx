@@ -17,6 +17,7 @@ import { showToast } from '@/components/Toast';
 import { fromMinor, money, moneyShort } from '../lib/money';
 import { holdingLine } from '../lib/escrowHolding';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { SealWatch } from '@/components/SealWatch';
 
 const { width } = Dimensions.get('window');
 
@@ -90,6 +91,16 @@ export default function EscrowScreen() {
   const totalHeld = escrows
     .filter(e => e.status === 'FUNDED' || e.status === 'PARTIAL_RELEASE')
     .reduce((sum, e) => sum + fromMinor(e.heldMinor), 0);
+  /**
+   * The same figure in paise, for the mark.
+   *
+   * `totalHeld` is rupees because the screen prints it. The mark takes minor
+   * units like everything else that touches money — converting back from a
+   * display value is how a rounding error gets into a status light.
+   */
+  const totalHeldMinor = escrows
+    .filter(e => e.status === 'FUNDED' || e.status === 'PARTIAL_RELEASE')
+    .reduce((sum, e) => sum + e.heldMinor, 0);
   /**
    * This summed `heldMinor` over escrows whose status is RELEASED — and
    * `heldMinor` is `creatorAmount - releasedAmount`, which for a fully released
@@ -376,6 +387,13 @@ export default function EscrowScreen() {
           ))}
         </View>
       </ScrollView>
+
+      {/*
+        The mark reads the same escrows the list does, so it cannot disagree
+        with what is on screen: nothing funded means eyes level, anything held
+        means eyes down on it.
+      */}
+      <SealWatch heldMinor={totalHeldMinor} />
 
       {/*
         * One prompt, two questions. Rendered outside the list so it is not
