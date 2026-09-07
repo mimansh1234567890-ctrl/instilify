@@ -8,6 +8,94 @@ only where the codebase contradicted itself.
 ---
 
 
+
+## Which screens print
+
+The rule is *a record prints; chrome stays on ink* — and "record" means a thing
+that **happened**, not a thing that shows money. A marketplace, a discover feed,
+a CRM and a dashboard all show money and none of them are records; they are the
+app talking. These eight print:
+
+| screen | what prints | what stays ink |
+|---|---|---|
+| `(tabs)/wallet` | the statement | balance, actions, range picker |
+| `escrow` | each deal | header, summary tiles, filters |
+| `invoice-detail` | the whole invoice, as **one sheet** | header, action row |
+| `invoices` | each invoice | header, summary, filters |
+| `payouts` | each payout | header, summary, filters |
+| `resolution` | what happened / what was agreed / why | header, action buttons |
+| `financial-centre` | each section's rows | hero, stat tiles, section headings |
+| `milestones` | each milestone | the timeline rail between them |
+
+Two of those deserve their reasoning written down.
+
+**`invoice-detail` is one sheet, not four.** It arrived as four separate dark
+cards — header, line items, totals, notes — which is how an app lays out
+sections and not how a document has ever worked. Nobody has received an invoice
+where the total sat on a different piece of paper from the line items it adds
+up. Rules do the dividing now, which is what rules are for and what the four
+card gaps were badly imitating.
+
+**`milestones` keeps its rail on ink.** The timeline thread runs *between*
+sheets rather than belonging to any one of them, so it stays in the ink palette
+the rest of the screen chrome uses. The milestone in progress is the sheet being
+read, so it takes `lifted` — replacing a 40%-alpha orange border that was saying
+the same thing much more quietly.
+
+## State on paper: weight, not tint
+
+The ink status hues cannot come along. `palette.amber` and `palette.mint` were
+picked to glow against `#12100F` and go muddy on `#F2EAE0`. More to the point,
+colour is usually the wrong carrier: these lists are scanned for one question,
+and that question is about **weight**.
+
+So each papered screen keeps a small `paperStatus` map next to its ink one, and
+each spends the seal exactly once:
+
+| screen | seal goes to | because |
+|---|---|---|
+| `escrow` | `DISPUTED` | money merely held is the product working, not an alarm |
+| `payouts` | `failed` | the one row a creator opens this screen to find |
+| `milestones` | `REVISION_REQUESTED` | the only state that means something came back |
+| `invoices` | `OVERDUE` | the same kind of fact, on a document |
+| `invoice-detail` | the `PAID` / `OVERDUE` stamp | a settled document, certified across the page |
+| `financial-centre` | a frozen or disputed row | it is the exception in a list of ordinary ones |
+
+Colouring every held escrow amber every day is exactly how a brand is trained to
+ignore the one row that mattered.
+
+## Two tests hold the line
+
+**`constants/__tests__/identity.test.ts`** computes real WCAG ratios on the
+COMPOSITE colour — the `onPaper` / `onInk` tones are deliberately translucent,
+so reading them as solid would flatter every one of them.
+
+| tone | floor | why |
+|---|---|---|
+| `primary`, `secondary` | 4.5:1 | body text |
+| `faint` | 3:1 | labels and timestamps, never load-bearing alone |
+| `rule` | under 3:1 | above that it stops being a rule and becomes a border |
+| `seal` | 3:1 on **both** grounds | it is the one mark that appears on paper and on ink |
+
+Writing those caught two tones set by eye: `onPaper.faint` at 2.72:1 and
+`onInk.faint` at 2.96:1. Both were raised (0.42 → 0.48, 0.36 → 0.42) rather than
+the floors lowered.
+
+**`app/__tests__/inkOnPaper.test.ts`** proves the screens actually *use* them. It
+walks every screen rendering a `<Sheet>`, works out which styles are named
+inside one, and fails if any reaches for an ink-only token. It is a source scan
+on purpose: the bug is a choice of token, which is visible in the source and
+invisible in a snapshot.
+
+It found one on its first run — `escrow`'s "End deal" button, filled with
+`alpha(palette.textFaint, 0.1)`. That is a warm grey tuned for `#12100F`; at 10%
+on cream the button had all but disappeared.
+
+It carries exactly one exclusion, named with its reason: colours passed to
+`showSheet(...)`, because that bottom sheet slides over the whole screen on ink,
+not over the paper. Anything else wanting an exception gets one the same way.
+
+
 ## The primitives, in code
 
 Three things now exist so a screen never has to re-derive the system by hand.

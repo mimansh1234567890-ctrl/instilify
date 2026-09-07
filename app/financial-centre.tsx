@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Children, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -12,9 +12,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Share } from 'react-native';
 
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { palette , spacing} from '@/constants/theme';
+import { figure, identity, onPaper, palette, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { money, fromMinor } from '@/lib/money';
@@ -289,11 +290,35 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
+/**
+ * A section is a statement, so it prints.
+ *
+ * The heading stays on ink above the paper — it is the app naming the
+ * document, not part of it — and everything under it moves onto the sheet.
+ * That is the same split as the wallet: chrome talks, paper records.
+ */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  /*
+    Rules go BETWEEN rows, never on them.
+
+    A border-bottom per row leaves a rule hanging under the last one with
+    nothing beneath it to separate — on a dark card that reads as a divider you
+    stop noticing, but on paper it is plainly a line drawn to nowhere. Ruling
+    between the children costs one toArray and makes the last row end where the
+    paper does.
+  */
+  const rows = Children.toArray(children).filter(Boolean);
   return (
     <View style={{ marginTop: 26 }}>
-      <Text style={s.sectionTitle}>{title}</Text>
-      {children}
+      <Text style={s.sectionTitle}>{title.toUpperCase()}</Text>
+      <Sheet style={s.sheet}>
+        {rows.map((row, i) => (
+          <View key={i}>
+            {i > 0 && <Rule />}
+            {row}
+          </View>
+        ))}
+      </Sheet>
     </View>
   );
 }
@@ -316,12 +341,15 @@ function Row({
           {left}
         </Text>
         {!!sub && (
-          <Text style={[s.rowSub, danger && { color: palette.danger }]} numberOfLines={1}>
+          /* Frozen, disputed, stuck — the seal, and only here. `palette.danger`
+             was a signal red picked to burn against #12100F; on cream it is
+             merely pink. */
+          <Text style={[s.rowSub, danger && { color: identity.seal }]} numberOfLines={1}>
             {sub}
           </Text>
         )}
       </View>
-      <Text style={s.rowRight}>{right}</Text>
+      <Text style={[s.rowRight, figure]}>{right}</Text>
     </View>
   );
 }
@@ -357,25 +385,26 @@ const s = StyleSheet.create({
   statValue: { color: palette.text, fontSize: 19, fontWeight: '800', marginTop: spacing.xs },
   statHint: { color: palette.textGhost, fontSize: 11, marginTop: 2 },
 
+  // Named on the ink above the paper, the way a document is titled on the
+  // folder rather than on the page.
   sectionTitle: {
-    color: palette.textDim,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    color: palette.textFaint,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
     marginBottom: spacing.sm,
   },
+  sheet: { paddingHorizontal: spacing.lg, paddingVertical: 4 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.border,
+    paddingVertical: 13,
   },
-  rowLeft: { color: palette.text, fontSize: 15, fontWeight: '600' },
-  rowSub: { color: palette.textDim, fontSize: 12, marginTop: 2 },
-  rowRight: { color: palette.text, fontSize: 15, fontWeight: '700' },
-  empty: { color: palette.textGhost, fontSize: 13, paddingVertical: 10 },
+  rowLeft: { color: onPaper.primary, fontSize: 14.5, fontWeight: '600' },
+  rowSub: { color: onPaper.secondary, fontSize: 12, marginTop: 3 },
+  rowRight: { color: onPaper.primary, fontSize: 14.5, fontWeight: '700' },
+  empty: { color: onPaper.faint, fontSize: 13, paddingVertical: 16 },
 
   footnote: {
     color: palette.textGhost,

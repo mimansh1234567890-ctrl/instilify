@@ -7,10 +7,11 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SealWatch } from '@/components/SealWatch';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { shortDate } from '@/lib/dates';
@@ -63,6 +64,24 @@ const statusConfig: Record<string, { color: string; icon: string; label: string 
   REVISION_REQUESTED: { color: palette.danger, icon: 'refresh-outline', label: 'Revision asked' },
   APPROVED: { color: palette.mint, icon: 'checkmark-circle', label: 'Approved' },
   PAID: { color: palette.mint, icon: 'cash-outline', label: 'Paid' },
+};
+
+/*
+  The six states, read on paper.
+
+  A milestone list is a schedule of work, and the thing a creator scans it for
+  is "which one is mine to move". So IN_PROGRESS and REVISION_REQUESTED — the
+  two rows that are waiting on THEM — carry full ink; everything finished or
+  parked recedes. Revision takes the seal because it is the only state here
+  that means something came back.
+*/
+const paperStatus: Record<string, { tone: string; heavy: boolean }> = {
+  PENDING: { tone: onPaper.faint, heavy: false },
+  IN_PROGRESS: { tone: onPaper.primary, heavy: true },
+  SUBMITTED: { tone: onPaper.secondary, heavy: false },
+  REVISION_REQUESTED: { tone: identity.seal, heavy: true },
+  APPROVED: { tone: onPaper.secondary, heavy: false },
+  PAID: { tone: onPaper.secondary, heavy: false },
 };
 
 /** Work is finished once the brand has approved it, whether or not it has settled. */
@@ -248,6 +267,7 @@ function MilestonesScreenContent() {
         <View style={s.timeline}>
           {milestones.map((milestone, i) => {
             const cfg = statusConfig[milestone.status] || { color: palette.text, icon: 'ellipse', label: 'Unknown' };
+            const ps = paperStatus[milestone.status] ?? paperStatus.PENDING;
             const isExpanded = expandedId === milestone.id;
             const isLast = i === milestones.length - 1;
 
@@ -255,6 +275,9 @@ function MilestonesScreenContent() {
               <View key={milestone.id} style={s.timelineItem}>
                 {/* Line */}
                 <View style={s.timelineLeft}>
+                  {/* The rail stays on ink — it is the thread between sheets,
+                      not part of any one of them — so it keeps the ink palette
+                      the rest of the screen chrome uses. */}
                   <View style={[s.timelineDot, { backgroundColor: alpha(cfg.color, 0.2), borderColor: cfg.color }]}>
                     <Ionicons name={cfg.icon as any} size={14} color={cfg.color} />
                   </View>
@@ -262,8 +285,14 @@ function MilestonesScreenContent() {
                 </View>
 
                 {/* Card */}
+                <Sheet
+                  style={s.sheetGap}
+                  lifted={milestone.status === 'IN_PROGRESS'}>
+                {/* The one milestone in progress is the sheet being read, so it
+                    lifts. That is what `lifted` is for, and it replaces a tinted
+                    border that said the same thing 40% of an orange quieter. */}
                 <PressableScale scale={false}
-                  style={[s.milestoneCard, milestone.status === 'IN_PROGRESS' && s.milestoneCardActive]}
+                  style={s.milestoneCard}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setExpandedId(isExpanded ? null : milestone.id);
@@ -275,7 +304,7 @@ function MilestonesScreenContent() {
                       <Text style={s.milestoneSub}>{milestone.description}</Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[s.milestoneAmount, { color: cfg.color }]}>{money(rupees(milestone))}</Text>
+                      <Text style={[s.milestoneAmount, figure, { color: ps.tone }]}>{money(rupees(milestone))}</Text>
                       <Text style={s.milestoneDate}>
                         {milestone.dueDate
                           ? `Due ${shortDate(milestone.dueDate)}`
@@ -286,6 +315,7 @@ function MilestonesScreenContent() {
 
                   {isExpanded && (
                     <View style={s.deliverables}>
+                      <Rule strong style={s.delRule} />
                       {/* Was a per-milestone `deliverables` list, which is not
                           on the model. What the endpoint does add is whether
                           the money behind this work is actually held. */}
@@ -294,7 +324,7 @@ function MilestonesScreenContent() {
                         <Ionicons
                           name={milestone.escrow?.funded ? 'lock-closed' : 'lock-open-outline'}
                           size={14}
-                          color={milestone.escrow?.funded ? palette.mint : palette.textGhost}
+                          color={milestone.escrow?.funded ? onPaper.primary : onPaper.faint}
                         />
                         <Text style={s.delText}>
                           {!milestone.escrow
@@ -312,6 +342,13 @@ function MilestonesScreenContent() {
                       onPress={() => confirmSubmit(milestone.id)}
                       disabled={submitting === milestone.id}
                       style={s.submitBtn}>
+                      {/* On paper this is the stamp: solid ink, paper-coloured
+                          text. The gradient below is kept because it is the
+                          identity mark this app uses on primary actions
+                          everywhere, and swapping it here alone would make one
+                          screen disagree with forty others — but it now sits on
+                          cream, where the orange finally has something to be
+                          orange against. */}
                       {/* `gradients.primary` (orange to light orange), not
                           `gradients.brand` (orange to red). Across the app the
                           red-ended gradient marks identity — the logo tile, the
@@ -332,6 +369,7 @@ function MilestonesScreenContent() {
                     </PressableScale>
                   )}
                 </PressableScale>
+                </Sheet>
               </View>
             );
           })}
@@ -372,18 +410,20 @@ const s = StyleSheet.create({
   timelineLeft: { alignItems: 'center', width: 30 },
   timelineDot: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   timelineLine: { width: 2, flex: 1, marginVertical: spacing.xs },
-  milestoneCard: { flex: 1, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: palette.border },
-  milestoneCardActive: { borderColor: alpha(palette.primary, 0.4) },
+  sheetGap: { flex: 1, marginBottom: spacing.md },
+  milestoneCard: { padding: spacing.lg },
+
   milestoneHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  milestoneTitle: { fontSize: 14, fontWeight: '700', color: palette.text },
-  milestoneSub: { fontSize: 11, color: palette.textDim, marginTop: 3, maxWidth: '80%' },
-  milestoneAmount: { fontSize: 14, fontWeight: '800' },
-  milestoneDate: { fontSize: 10, color: palette.textGhost, marginTop: 2 },
-  deliverables: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
-  delTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: spacing.sm },
+  milestoneTitle: { fontSize: 14.5, fontWeight: '700', color: onPaper.primary },
+  milestoneSub: { fontSize: 11.5, color: onPaper.secondary, marginTop: 4, maxWidth: '86%', lineHeight: 16 },
+  milestoneAmount: { fontSize: 14.5, fontWeight: '800' },
+  milestoneDate: { fontSize: 10.5, color: onPaper.faint, marginTop: 3 },
+  deliverables: { marginTop: spacing.md },
+  delRule: { marginBottom: spacing.md },
+  delTitle: { fontSize: 9, fontWeight: '800', color: onPaper.faint, letterSpacing: 1.3, marginBottom: spacing.sm },
   delRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
-  delText: { fontSize: 12, color: palette.textMuted },
-  delTextDone: { textDecorationLine: 'line-through', color: palette.textGhost },
+  delText: { fontSize: 12, color: onPaper.secondary, flex: 1, lineHeight: 17 },
+  delTextDone: { textDecorationLine: 'line-through', color: onPaper.faint },
   submitBtn: { marginTop: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
   submitBtnGrad: { paddingVertical: 10, alignItems: 'center', borderRadius: radius.lg },
   submitBtnText: { fontSize: 13, fontWeight: '700', color: palette.onPrimary },

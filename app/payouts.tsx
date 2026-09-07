@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
+import { Rule, Sheet } from '@/components/Sheet';
 import { EmptyState } from '@/components/EmptyState';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
 import { moneyShort } from '../lib/money';
@@ -25,11 +26,25 @@ type Payout = {
   campaign?: string;
 };
 
-
 const statusConfig: Record<string, { color: string; icon: string; label: string }> = {
   completed: { color: palette.mint, icon: 'checkmark-circle', label: 'Completed' },
   processing: { color: palette.amber, icon: 'time', label: 'Processing' },
   failed: { color: palette.danger, icon: 'close-circle', label: 'Failed' },
+};
+
+/*
+  The three states on paper.
+
+  Completed is the ordinary case — most of this list, most of the time — and on
+  a receipt the ordinary case is quiet: the money arrived, which is what was
+  supposed to happen. Failed takes the seal, because it is the only row here
+  that needs a hand on the shoulder, and it is the one a creator opens this
+  screen to find.
+*/
+const paperStatus: Record<string, { tone: string; heavy: boolean }> = {
+  completed: { tone: onPaper.secondary, heavy: false },
+  processing: { tone: onPaper.primary, heavy: true },
+  failed: { tone: identity.seal, heavy: true },
 };
 
 /** `TransactionStatus` onto the three states this screen renders. */
@@ -131,7 +146,6 @@ export default function PayoutsScreen() {
           </View>
         </View>
 
-
         {/* Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.lg }} contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
           {['all', 'completed', 'processing', 'failed'].map(f => {
@@ -169,36 +183,47 @@ export default function PayoutsScreen() {
           )}
           {filtered.map(payout => {
             const cfg = statusConfig[payout.status];
+            const ps = paperStatus[payout.status] ?? paperStatus.completed;
             // A View, not a pressable: this card has no action of its own, and
             // as a TouchableOpacity it competed with the Retry button inside it.
             return (
-              <View key={payout.id} style={s.payoutCard}>
+              <Sheet key={payout.id} style={s.payoutCard}>
                 <View style={s.payoutHeader}>
-                  <View style={[s.payoutIcon, { backgroundColor: alpha(cfg.color, 0.12) }]}>
-                    <Ionicons name={cfg.icon as any} size={18} color={cfg.color} />
-                  </View>
+                  {/* The tinted icon puck is gone. On paper a state is drawn in
+                      ink at the size it deserves, and a 40px coloured square
+                      beside every row was giving Completed the same visual
+                      weight as Failed. */}
+                  <Ionicons name={cfg.icon as any} size={17} color={ps.tone} />
                   <View style={{ flex: 1 }}>
-                    <Text style={s.payoutAmount}>{payout.amount}</Text>
+                    <Text style={[s.payoutAmount, figure]}>{payout.amount}</Text>
                     <Text style={s.payoutMethod}>{payout.method}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <View style={[s.statusBadge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
-                      <Text style={[s.statusText, { color: cfg.color }]}>{cfg.label}</Text>
-                    </View>
+                    <Text style={[s.statusText, { color: ps.tone, fontWeight: ps.heavy ? '800' : '600' }]}>
+                      {cfg.label.toUpperCase()}
+                    </Text>
                     <Text style={s.payoutDate}>{payout.date}</Text>
                   </View>
                 </View>
+                <Rule style={s.footRule} />
                 <View style={s.payoutFooter}>
-                  <Text style={s.payoutTxn}>ID: {payout.txnId}</Text>
+                  {/* `fontFamily: 'monospace'` used to sit here. There is no
+                      family by that name on iOS, so the reference silently fell
+                      back to the system face and the transaction id — the one
+                      string on this screen a person reads out to support
+                      character by character — was never monospaced at all.
+                      `figure` points at SpaceMono, which the app actually
+                      bundles. */}
+                  <Text style={[s.payoutTxn, figure]}>{payout.txnId}</Text>
                   {!!payout.campaign && <Text style={s.payoutCampaign}>{payout.campaign}</Text>}
                 </View>
                 {payout.status === 'failed' && (
                   <PressableScale onPress={load} style={s.retryBtn}>
-                    <Ionicons name="refresh" size={14} color={palette.primary} />
-                    <Text style={s.retryText}>Retry Payout</Text>
+                    <Ionicons name="refresh" size={14} color={identity.paper} />
+                    <Text style={s.retryText}>Retry payout</Text>
                   </PressableScale>
                 )}
-              </View>
+              </Sheet>
             );
           })}
         </View>
@@ -218,17 +243,18 @@ const s = StyleSheet.create({
   summaryLabel: { fontSize: 10, color: palette.textDim, marginTop: 2 },
   filterChip: { paddingHorizontal: spacing.lg, minHeight: 44, justifyContent: 'center', borderRadius: radius.pill, marginRight: spacing.sm, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
-  payoutCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  payoutCard: { padding: spacing.lg },
+  footRule: { marginTop: spacing.md },
   payoutHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  payoutIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  payoutAmount: { fontSize: 16, fontWeight: '800', color: palette.text },
-  payoutMethod: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  statusBadge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  statusText: { fontSize: 10, fontWeight: '700' },
-  payoutDate: { fontSize: 10, color: palette.textGhost, marginTop: spacing.xs },
-  payoutFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
-  payoutTxn: { fontSize: 10, color: palette.textGhost, fontFamily: 'monospace' },
-  payoutCampaign: { fontSize: 10, color: palette.primary, fontWeight: '600' },
-  retryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing.md, backgroundColor: alpha(palette.primary, 0.1), paddingVertical: spacing.sm, borderRadius: radius.md },
-  retryText: { fontSize: 12, fontWeight: '700', color: palette.primary },
+
+  payoutAmount: { fontSize: 16.5, fontWeight: '800', color: onPaper.primary },
+  payoutMethod: { fontSize: 11.5, color: onPaper.secondary, marginTop: 3 },
+
+  statusText: { fontSize: 9.5, letterSpacing: 1 },
+  payoutDate: { fontSize: 10.5, color: onPaper.faint, marginTop: 5 },
+  payoutFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md },
+  payoutTxn: { fontSize: 10.5, color: onPaper.faint },
+  payoutCampaign: { fontSize: 10.5, color: onPaper.secondary, fontWeight: '600' },
+  retryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing.md, backgroundColor: identity.ink, paddingVertical: 11, borderRadius: 3 },
+  retryText: { fontSize: 12.5, fontWeight: '700', color: identity.paper },
 });

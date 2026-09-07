@@ -4,10 +4,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+
+import { Rule, Sheet } from '@/components/Sheet';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { fromMinor } from '@/lib/money';
 import { shortDate } from '@/lib/dates';
 import { invoiceStatus } from '@/lib/invoiceStatus';
@@ -15,7 +17,6 @@ import { api } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadFailed } from '@/components/LoadFailed';
 import { money, moneyShort } from '../lib/money';
-import { StatusBadge } from '@/components/StatusBadge';
 import { ScreenTitle } from '@/components/ScreenTitle';
 
 type Invoice = {
@@ -206,42 +207,51 @@ export default function InvoicesScreen() {
         {filtered.map(inv => {
           const config = statusConfig[inv.status];
           return (
+            <Sheet key={inv.id} style={s.sheetGap}>
             <PressableScale
-              key={inv.id}
               style={s.invoiceCard}
               onPress={() => router.push({ pathname: '/invoice-detail', params: { id: inv.id } })}>
               <View style={s.invoiceHeader}>
-                <View>
-                  <Text style={s.invoiceNumber}>{inv.number}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.invoiceNumber, figure]}>{inv.number}</Text>
                   <Text style={s.invoiceTo}>{inv.to}</Text>
                 </View>
-                <StatusBadge
-                  label={config.label}
-                  variant={
-                    inv.status === 'PAID' ? 'success' :
-                    inv.status === 'SENT' ? 'info' :
-                    inv.status === 'OVERDUE' ? 'danger' :
-                    'neutral'
-                  }
-                />
+                {/*
+                  The same stamped state as the detail sheet and the escrow
+                  list, not a tinted pill. StatusBadge is built for ink — its
+                  success and info variants are the mint and blue that go muddy
+                  on cream — so the paper reading of a state stays here, in the
+                  one vocabulary all three screens share: ink weight, and the
+                  seal reserved for overdue.
+                */}
+                <Text
+                  style={[
+                    s.stampLabel,
+                    inv.status === 'OVERDUE' && { color: identity.seal },
+                    inv.status === 'PAID' && { color: onPaper.faint },
+                  ]}>
+                  {config.label.toUpperCase()}
+                </Text>
               </View>
 
               <View style={s.invoiceMeta}>
                 <View style={s.metaItem}>
-                  <Ionicons name="rocket-outline" size={12} color={palette.textDim} />
+                  <Ionicons name="rocket-outline" size={12} color={onPaper.faint} />
                   <Text style={s.metaText}>{inv.campaign}</Text>
                 </View>
                 <View style={s.metaItem}>
-                  <Ionicons name="calendar-outline" size={12} color={palette.textDim} />
+                  <Ionicons name="calendar-outline" size={12} color={onPaper.faint} />
                   <Text style={s.metaText}>Due {inv.dueDate}</Text>
                 </View>
               </View>
 
+              <Rule style={s.footRule} />
               <View style={s.invoiceFooter}>
-                <Text style={s.invoiceAmount}>{money(inv.amount)}</Text>
-                <Ionicons name="chevron-forward" size={16} color={palette.textGhost} />
+                <Text style={[s.invoiceAmount, figure]}>{money(inv.amount)}</Text>
+                <Ionicons name="chevron-forward" size={16} color={onPaper.faint} />
               </View>
             </PressableScale>
+            </Sheet>
           );
         })}
       </ScrollView>
@@ -281,23 +291,22 @@ const s = StyleSheet.create({
   filterChipActive: { minHeight: 44, justifyContent: 'center', backgroundColor: alpha(palette.primary, 0.15), borderColor: palette.primary },
   filterText: { fontSize: 13, fontWeight: '600', color: palette.textDim },
   filterTextActive: { color: palette.primary },
-  invoiceCard: {
-    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
-    padding: spacing.lg, marginBottom: spacing.sm,
-    borderWidth: 1, borderColor: palette.border,
-  },
-  invoiceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  invoiceNumber: { fontSize: 14, fontWeight: '700', color: palette.text },
-  invoiceTo: { fontSize: 12, color: palette.textDim, marginTop: 2 },
-  badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-  badgeText: { fontSize: 10, fontWeight: '700' },
+  // Sheet owns the surface; this is padding only.
+  // A run of sheets down a list. The gap is what lets each ply show.
+  sheetGap: { marginBottom: spacing.md },
+  invoiceCard: { padding: spacing.lg },
+  invoiceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
+  invoiceNumber: { fontSize: 14, fontWeight: '700', color: onPaper.primary },
+  invoiceTo: { fontSize: 12, color: onPaper.secondary, marginTop: 3 },
+  stampLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 1.1, color: onPaper.primary, marginTop: 3 },
   invoiceMeta: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  metaText: { fontSize: 11, color: palette.textDim },
+  metaText: { fontSize: 11.5, color: onPaper.secondary },
+  footRule: { marginTop: spacing.md },
   invoiceFooter: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: spacing.md, paddingTop: spacing.md,
-    borderTopWidth: 1, borderTopColor: palette.border,
+    marginTop: spacing.md,
   },
-  invoiceAmount: { fontSize: 18, fontWeight: '800', color: palette.mint },
+  // Ink, not mint. What is owed is a fact, not good news.
+  invoiceAmount: { fontSize: 18, fontWeight: '800', color: onPaper.primary },
 });

@@ -500,7 +500,10 @@ const s = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     borderRadius: radius.md,
-    backgroundColor: alpha(palette.textFaint, 0.1),
+    // A wash of the paper's own ink, not `palette.textFaint` — that is a
+    // warm grey tuned to sit on #12100F, and at 10% on cream it was very
+    // nearly nothing. The whole button had all but disappeared.
+    backgroundColor: alpha(identity.ink, 0.055),
   },
   endText: { fontSize: 13, fontWeight: '600', color: onPaper.secondary },
   disputeBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md },

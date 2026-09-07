@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
-import { palette, radius, spacing } from '@/constants/theme';
+import { figure, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { showToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { fullDate } from '@/lib/dates';
@@ -211,8 +212,8 @@ function MoneyCard({
 function Timeline({ steps }: { steps: Step[] }) {
   if (steps.length === 0) return null;
   return (
-    <View style={s.card}>
-      <Text style={s.cardTitle}>What has happened</Text>
+    <Sheet style={s.card}>
+      <Text style={s.cardTitle}>WHAT HAS HAPPENED</Text>
       {steps.map((step, i) => (
         <View key={step.key} style={s.step}>
           <View style={s.stepRail}>
@@ -224,8 +225,14 @@ function Timeline({ steps }: { steps: Step[] }) {
               }
               size={17}
               color={
-                step.state === 'done' ? palette.primaryLight
-                  : step.state === 'stopped' ? palette.textFaint : palette.textDim
+                /* On paper the timeline is read for one thing: how far this
+                   went before it stopped. Done is full ink, stopped takes the
+                   seal, and everything still ahead recedes — so the boundary
+                   between what happened and what did not is visible without
+                   reading a single label. */
+                step.state === 'done' ? onPaper.primary
+                  : step.state === 'stopped' ? identity.seal
+                    : step.state === 'current' ? onPaper.primary : onPaper.faint
               }
             />
             {i < steps.length - 1 ? <View style={s.stepLine} /> : null}
@@ -237,7 +244,7 @@ function Timeline({ steps }: { steps: Step[] }) {
           </View>
         </View>
       ))}
-    </View>
+    </Sheet>
   );
 }
 
@@ -246,31 +253,31 @@ function Split({ latest }: { latest: Cancellation }) {
   const split = agreedSplit(latest);
   if (!split || latest.status !== 'ACCEPTED') return null;
   return (
-    <View style={s.card}>
-      <Text style={s.cardTitle}>What was agreed</Text>
+    <Sheet style={s.card}>
+      <Text style={s.cardTitle}>WHAT WAS AGREED</Text>
       <View style={s.splitRow}>
         <Text style={s.splitLabel}>Kept by the creator</Text>
-        <Text style={s.splitValue}>₹{fromMinor(split.toCreator).toLocaleString('en-IN')}</Text>
+        <Text style={[s.splitValue, figure]}>₹{fromMinor(split.toCreator).toLocaleString('en-IN')}</Text>
       </View>
       <View style={s.splitRow}>
         <Text style={s.splitLabel}>Back to the brand</Text>
-        <Text style={s.splitValue}>₹{fromMinor(split.toBrand).toLocaleString('en-IN')}</Text>
+        <Text style={[s.splitValue, figure]}>₹{fromMinor(split.toBrand).toLocaleString('en-IN')}</Text>
       </View>
       <Text style={s.splitNote}>
         Frozen when the proposal was made. If the deal had moved since, the server would have
         refused the acceptance rather than settle a different number.
       </Text>
-    </View>
+    </Sheet>
   );
 }
 
 function Reason({ latest }: { latest: Cancellation }) {
   if (!latest.reason) return null;
   return (
-    <View style={s.card}>
-      <Text style={s.cardTitle}>Why</Text>
+    <Sheet style={s.card}>
+      <Text style={s.cardTitle}>WHY</Text>
       <Text style={s.reason}>“{latest.reason}”</Text>
-    </View>
+    </Sheet>
   );
 }
 
@@ -376,34 +383,32 @@ const s = StyleSheet.create({
   },
   moneyBody: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },
 
-  card: {
-    backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg,
-    borderWidth: 1, borderColor: palette.border, marginBottom: spacing.sm,
-  },
+  // Sheet paints the paper. This is padding and the gap that lets each ply show.
+  card: { padding: spacing.lg, marginBottom: spacing.md },
   cardTitle: {
-    color: palette.textDim, fontSize: 12, fontWeight: '600',
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.md,
+    color: onPaper.faint, fontSize: 9.5, fontWeight: '800',
+    letterSpacing: 1.4, marginBottom: spacing.md,
   },
 
   step: { flexDirection: 'row', gap: spacing.md },
   stepRail: { alignItems: 'center', width: 18 },
-  stepLine: { flex: 1, width: 1, backgroundColor: palette.borderStrong, marginVertical: 2 },
+  stepLine: { flex: 1, width: 1, backgroundColor: onPaper.rule, marginVertical: 2 },
   stepBody: { flex: 1, paddingBottom: spacing.md },
-  stepLabel: { color: palette.text, fontSize: 14, lineHeight: 20 },
-  stepPending: { color: palette.textFaint },
-  stepAt: { color: palette.textFaint, fontSize: 12, marginTop: 2 },
+  stepLabel: { color: onPaper.primary, fontSize: 14, lineHeight: 20 },
+  stepPending: { color: onPaper.faint },
+  stepAt: { color: onPaper.faint, fontSize: 12, marginTop: 3 },
 
   splitRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginBottom: spacing.sm,
   },
-  splitLabel: { color: palette.textMuted, fontSize: 14 },
-  splitValue: {
-    color: palette.text, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'],
-  },
-  splitNote: { color: palette.textGhost, fontSize: 11, lineHeight: 16, marginTop: 6 },
+  splitLabel: { color: onPaper.secondary, fontSize: 14 },
+  // fontVariant alone was already here — the right instinct, reached for
+  // before there was a token. `figure` now supplies the mono face with it.
+  splitValue: { color: onPaper.primary, fontSize: 15, fontWeight: '700' },
+  splitNote: { color: onPaper.faint, fontSize: 11.5, lineHeight: 17, marginTop: 8 },
 
-  reason: { color: palette.textMuted, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
+  reason: { color: onPaper.secondary, fontSize: 14, lineHeight: 21, fontStyle: 'italic' },
 
   actions: { marginTop: spacing.md, gap: spacing.sm },
   actionsNote: { color: palette.textDim, fontSize: 13, marginBottom: 2 },

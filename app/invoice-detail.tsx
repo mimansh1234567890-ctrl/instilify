@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressableScale } from '@/components/motion';
-import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { palette, alpha, figure, identity, onPaper, radius, spacing, gradients } from '@/constants/theme';
+import { Rule, Sheet } from '@/components/Sheet';
 import { copyText, shareText } from '@/lib/actions';
 import { fullDate } from '@/lib/dates';
 import { invoiceStatus } from '@/lib/invoiceStatus';
@@ -61,6 +62,9 @@ export default function InvoiceDetailScreen() {
     total: fromMinor(Number(remote?.total ?? 0)),
     notes: remote?.notes ?? '',
     campaign: remote?.campaign?.title ?? '—',
+    /* campaign-detail reads `id`, not a title. Linking on the name would
+       have navigated with a param that screen ignores. */
+    campaignId: remote?.campaign?.id ? String(remote.campaign.id) : null,
   };
 
   /** Moves the invoice along. The server owns which transitions are legal. */
@@ -77,17 +81,14 @@ export default function InvoiceDetailScreen() {
     }
   };
 
-  const statusColors: Record<string, string> = {
-    PAID: palette.mint, SENT: palette.amber, VIEWED: palette.amber,
-    OVERDUE: palette.danger, DRAFT: palette.textDim,
-    CANCELLED: palette.textDim, DISPUTED: palette.danger,
-  };
+  /* The status colour table that used to live here is gone: on paper the
+     state is stamped, not tinted, and a lookup with no reader is a trap for
+     the next person. */
   /* Derived, like the list. `InvoiceStatus.OVERDUE` is never written by the
      server, so this screen and /invoices would otherwise disagree about the
      same invoice — one deriving lateness from the due date and the other
      believing a column nothing maintains. */
   const status = invoiceStatus(invoice as any);
-  const statusColor = statusColors[status] ?? palette.textDim;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -102,62 +103,127 @@ export default function InvoiceDetailScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Status Banner */}
-        <View style={[s.statusBanner, { backgroundColor: alpha(statusColor, 0.08), borderColor: alpha(statusColor, 0.2) }]}>
-          <View style={[s.statusDot, { backgroundColor: statusColor }]} />
-          <Text style={[s.statusText, { color: statusColor }]}>Paid on {invoice.paidDate}</Text>
-        </View>
+        {/*
+          An invoice is ONE SHEET.
 
-        {/* Invoice Header */}
-        <View style={s.card}>
-          <Text style={s.invoiceNumber}>{invoice.number}</Text>
-          <Text style={s.invoiceDate}>Issued: {invoice.date} · Due: {invoice.dueDate}</Text>
-          <View style={s.divider} />
+          It arrived here as four separate dark cards — header, line items,
+          totals, notes — which is how an app lays out sections and not how a
+          document has ever worked. Nobody has received an invoice where the
+          total sat on a different piece of paper from the line items it adds
+          up. Merging them is not a restyle; it is the screen finally agreeing
+          with what it is showing.
+
+          Rules do the dividing now, which is exactly what rules are for on
+          paper, and what the four card gaps were badly imitating.
+        */}
+        <Sheet lifted style={s.doc}>
+          {/*
+            The stamp — and the one place on this screen the seal is spent.
+
+            A paid invoice is settled: the money moved, nothing is owed, the
+            document is closed. That is the single most useful fact on the
+            screen and it was previously a small tinted pill above the card,
+            reading at 12px. Stamped across the paper it is legible before you
+            have read a word — which is the entire reason stamps exist.
+
+            Overdue gets the same treatment because it is the same kind of
+            fact: a settled state of the document, not a step in a flow. Draft
+            and Sent get no stamp; a document still being written has nothing
+            to certify, and stamping every state is how a stamp stops meaning
+            anything.
+          */}
+          {(status === 'PAID' || status === 'OVERDUE') && (
+            <View style={s.stamp} pointerEvents="none">
+              <Text style={s.stampText}>{status === 'PAID' ? 'PAID' : 'OVERDUE'}</Text>
+              {status === 'PAID' && !!invoice.paidDate && (
+                <Text style={s.stampDate}>{invoice.paidDate}</Text>
+              )}
+            </View>
+          )}
+
+          <Text style={[s.invoiceNumber, figure]}>{invoice.number}</Text>
+          <Text style={s.invoiceDate}>Issued {invoice.date}  ·  Due {invoice.dueDate}</Text>
+
+          <Rule strong style={s.gap} />
+
           <View style={s.clientInfo}>
-            <Text style={s.clientLabel}>Bill To</Text>
+            <Text style={s.label}>BILL TO</Text>
             <Text style={s.clientName}>{invoice.client.name}</Text>
             <Text style={s.clientEmail}>{invoice.client.email}</Text>
-            <Text style={s.clientEmail}>GSTIN: {invoice.client.gstin}</Text>
+            {!!invoice.client.gstin && (
+              <Text style={[s.clientEmail, figure]}>GSTIN {invoice.client.gstin}</Text>
+            )}
           </View>
-          <View style={s.campaignLink}>
-            <Ionicons name="megaphone-outline" size={12} color={palette.primary} />
-            <Text style={s.campaignText}>Campaign: {invoice.campaign}</Text>
-          </View>
-        </View>
 
-        {/* Line Items */}
-        <Text style={s.sectionTitle}>Line Items</Text>
-        <View style={s.card}>
+          {invoice.campaignId ? (
+            <PressableScale
+              onPress={() => router.push({ pathname: '/campaign-detail', params: { id: invoice.campaignId } })}
+              style={s.campaignLink}
+              accessibilityRole="button"
+              accessibilityLabel={`Open the ${invoice.campaign} campaign`}>
+              <Ionicons name="megaphone-outline" size={12} color={onPaper.secondary} />
+              <Text style={s.campaignText}>{invoice.campaign}</Text>
+            </PressableScale>
+          ) : (
+            <View style={s.campaignLink}>
+              <Ionicons name="megaphone-outline" size={12} color={onPaper.faint} />
+              <Text style={s.campaignText}>{invoice.campaign}</Text>
+            </View>
+          )}
+
+          <Rule strong style={s.gap} />
+
           <View style={s.tableHeader}>
-            <Text style={[s.tableHeaderText, { flex: 2 }]}>Description</Text>
-            <Text style={[s.tableHeaderText, { width: 30, textAlign: 'center' }]}>Qty</Text>
-            <Text style={[s.tableHeaderText, { width: 60, textAlign: 'right' }]}>Rate</Text>
-            <Text style={[s.tableHeaderText, { width: 70, textAlign: 'right' }]}>Amount</Text>
+            <Text style={[s.tableHeaderText, { flex: 2 }]}>DESCRIPTION</Text>
+            <Text style={[s.tableHeaderText, { width: 30, textAlign: 'center' }]}>QTY</Text>
+            <Text style={[s.tableHeaderText, { width: 66, textAlign: 'right' }]}>RATE</Text>
+            <Text style={[s.tableHeaderText, { width: 78, textAlign: 'right' }]}>AMOUNT</Text>
           </View>
           {invoice.items.map((item: { desc: string; qty: number; rate: number; amount: number }, i: number) => (
-            <View key={i} style={s.tableRow}>
-              <Text style={[s.tableCell, { flex: 2 }]}>{item.desc}</Text>
-              <Text style={[s.tableCell, { width: 30, textAlign: 'center' }]}>{item.qty}</Text>
-              <Text style={[s.tableCell, { width: 60, textAlign: 'right' }]}>₹{item.rate.toLocaleString('en-IN')}</Text>
-              <Text style={[s.tableCellAmount, { width: 70, textAlign: 'right' }]}>₹{item.amount.toLocaleString('en-IN')}</Text>
+            <View key={i}>
+              {i > 0 && <Rule />}
+              <View style={s.tableRow}>
+                <Text style={[s.tableCell, { flex: 2 }]}>{item.desc}</Text>
+                <Text style={[s.tableCell, figure, { width: 30, textAlign: 'center' }]}>{item.qty}</Text>
+                <Text style={[s.tableCell, figure, { width: 66, textAlign: 'right' }]}>₹{item.rate.toLocaleString('en-IN')}</Text>
+                <Text style={[s.tableCellAmount, figure, { width: 78, textAlign: 'right' }]}>₹{item.amount.toLocaleString('en-IN')}</Text>
+              </View>
             </View>
           ))}
-        </View>
 
-        {/* Totals */}
-        <View style={s.card}>
-          <View style={s.totalRow}><Text style={s.totalLabel}>Subtotal</Text><Text style={s.totalValue}>₹{invoice.subtotal.toLocaleString('en-IN')}</Text></View>
-          <View style={s.totalRow}><Text style={s.totalLabel}>CGST (9%)</Text><Text style={s.totalValue}>₹{(invoice.gst / 2).toLocaleString('en-IN')}</Text></View>
-          <View style={s.totalRow}><Text style={s.totalLabel}>SGST (9%)</Text><Text style={s.totalValue}>₹{(invoice.gst / 2).toLocaleString('en-IN')}</Text></View>
-          <View style={s.divider} />
-          <View style={s.totalRow}><Text style={s.grandLabel}>Total</Text><Text style={s.grandValue}>₹{invoice.total.toLocaleString('en-IN')}</Text></View>
-        </View>
+          <Rule strong style={s.gap} />
 
-        {/* Notes */}
-        <View style={s.card}>
-          <Text style={s.notesLabel}>Notes</Text>
-          <Text style={s.notesText}>{invoice.notes}</Text>
-        </View>
+          {/* Indented to the right half, the way a document totals — the
+              labels line up under the Amount column they are summing, not
+              against the page edge. */}
+          <View style={s.totals}>
+            <View style={s.totalRow}>
+              <Text style={s.totalLabel}>Subtotal</Text>
+              <Text style={[s.totalValue, figure]}>₹{invoice.subtotal.toLocaleString('en-IN')}</Text>
+            </View>
+            <View style={s.totalRow}>
+              <Text style={s.totalLabel}>CGST 9%</Text>
+              <Text style={[s.totalValue, figure]}>₹{(invoice.gst / 2).toLocaleString('en-IN')}</Text>
+            </View>
+            <View style={s.totalRow}>
+              <Text style={s.totalLabel}>SGST 9%</Text>
+              <Text style={[s.totalValue, figure]}>₹{(invoice.gst / 2).toLocaleString('en-IN')}</Text>
+            </View>
+            <Rule style={s.totalRule} />
+            <View style={s.totalRow}>
+              <Text style={s.grandLabel}>Total</Text>
+              <Text style={[s.grandValue, figure]}>₹{invoice.total.toLocaleString('en-IN')}</Text>
+            </View>
+          </View>
+
+          {!!invoice.notes && (
+            <>
+              <Rule strong style={s.gap} />
+              <Text style={s.label}>NOTES</Text>
+              <Text style={s.notesText}>{invoice.notes}</Text>
+            </>
+          )}
+        </Sheet>
 
         {/* The two transitions the API actually supports. Everything in the
             row below is still export/duplicate work that has no endpoint. */}
@@ -207,32 +273,59 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
-  statusBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { fontSize: 12, fontWeight: '700' },
-  card: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
-  invoiceNumber: { fontSize: 18, fontWeight: '800', color: palette.text },
-  invoiceDate: { fontSize: 11, color: palette.textDim, marginTop: spacing.xs },
-  divider: { height: 1, backgroundColor: palette.border, marginVertical: spacing.md },
+  // The document. Sheet paints the paper; this is only its margins.
+  doc: { marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.xl, overflow: 'hidden' },
+  gap: { marginVertical: spacing.lg },
+
+  // Rotated, translucent, and behind nothing — it sits over the paper the way
+  // ink sits over paper. `overflow: hidden` on the sheet crops it at the edge,
+  // which is what makes it read as stamped ON the document rather than drawn
+  // beside it.
+  stamp: {
+    position: 'absolute',
+    right: -6,
+    top: 44,
+    transform: [{ rotate: '-13deg' }],
+    borderWidth: 2.5,
+    borderColor: alpha(identity.seal, 0.55),
+    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    alignItems: 'center',
+  },
+  stampText: { fontSize: 20, fontWeight: '900', letterSpacing: 2, color: alpha(identity.seal, 0.62) },
+  stampDate: { fontSize: 8.5, fontWeight: '700', letterSpacing: 1, color: alpha(identity.seal, 0.5), marginTop: 1 },
+
+  invoiceNumber: { fontSize: 19, fontWeight: '800', color: onPaper.primary },
+  invoiceDate: { fontSize: 11.5, color: onPaper.faint, marginTop: 5 },
+
+  label: { fontSize: 9, fontWeight: '800', color: onPaper.faint, letterSpacing: 1.3, marginBottom: 6 },
   clientInfo: {},
-  clientLabel: { fontSize: 9, fontWeight: '700', color: palette.textGhost, textTransform: 'uppercase', letterSpacing: 1, marginBottom: spacing.xs },
-  clientName: { fontSize: 14, fontWeight: '700', color: palette.text },
-  clientEmail: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  campaignLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
-  campaignText: { fontSize: 11, color: palette.primary, fontWeight: '600' },
+  clientName: { fontSize: 15, fontWeight: '700', color: onPaper.primary },
+  clientEmail: { fontSize: 11.5, color: onPaper.secondary, marginTop: 3 },
+  campaignLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md },
+  campaignText: { fontSize: 11.5, color: onPaper.secondary, fontWeight: '600' },
+
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.sm, marginBottom: spacing.sm },
-  tableHeader: { flexDirection: 'row', paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: palette.border, marginBottom: spacing.sm },
-  tableHeaderText: { fontSize: 9, fontWeight: '700', color: palette.textGhost, textTransform: 'uppercase', letterSpacing: 0.5 },
-  tableRow: { flexDirection: 'row', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: alpha(palette.border, 0.5) },
-  tableCell: { fontSize: 12, color: palette.textDim },
-  tableCellAmount: { fontSize: 12, fontWeight: '600', color: palette.text },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.sm },
-  totalLabel: { fontSize: 12, color: palette.textDim },
-  totalValue: { fontSize: 12, color: palette.text, fontWeight: '600' },
-  grandLabel: { fontSize: 16, fontWeight: '800', color: palette.text },
-  grandValue: { fontSize: 18, fontWeight: '800', color: palette.mint },
-  notesLabel: { fontSize: 10, fontWeight: '700', color: palette.textGhost, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: spacing.xs },
-  notesText: { fontSize: 12, color: palette.textDim, lineHeight: 18 },
+  tableHeader: { flexDirection: 'row', paddingBottom: 9 },
+  tableHeaderText: { fontSize: 8.5, fontWeight: '800', color: onPaper.faint, letterSpacing: 1 },
+  tableRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11 },
+  tableCell: { fontSize: 12, color: onPaper.secondary },
+  tableCellAmount: { fontSize: 12, fontWeight: '700', color: onPaper.primary },
+
+  totals: { alignSelf: 'flex-end', width: '62%' },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: 4 },
+  totalRule: { marginVertical: 7 },
+  totalLabel: { fontSize: 12, color: onPaper.secondary },
+  totalValue: { fontSize: 12.5, color: onPaper.primary, fontWeight: '600' },
+  grandLabel: { fontSize: 14, fontWeight: '800', color: onPaper.primary },
+  // The total is the largest figure on the document and stays ink. It was
+  // mint — a colour that means "good" — on a number that is simply what is
+  // owed, whether or not anyone is happy about it.
+  grandValue: { fontSize: 19, fontWeight: '800', color: onPaper.primary },
+
+  notesText: { fontSize: 12, color: onPaper.secondary, lineHeight: 19 },
+
   statusBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     marginHorizontal: spacing.lg, marginBottom: spacing.md,
