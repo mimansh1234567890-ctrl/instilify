@@ -310,11 +310,44 @@ between them; `web/src/app/icon.svg` is the seal. They are different marks and
 one of them has to go. Nothing in this document decides which — but shipping
 both is the one option that is definitely wrong.
 
+## 8c. Three things the design refuses to do
+
+These came out of building the screens, and they are product decisions as much
+as design ones. They are written here because the reasoning is the part that
+gets lost.
+
+**A leaderboard ranks reliability, never earnings.** A ranking on a platform
+that is somebody's income is a dangerous object. Earnings are not a skill:
+ranking creators by what they were paid tells a new one they are behind at
+something they cannot practise. So it ranks deals delivered on time and free of
+disputes, it shows only the four creators either side of you — no top to chase
+and no bottom to sit at — and it is **off** until somebody asks to be on it. A
+ranking nobody opted into is a judgement, not a feature.
+
+**Achievements are checkable facts, never attendance.** No streaks, no expiry,
+nothing for opening the app. A creator who takes three months off comes back
+with everything they earned. On a platform that is somebody's income, spending
+their attention on showing up is a cost with no return to them.
+
+**A subscription never gates earning.** Applying, negotiating, escrow,
+withdrawals, the tax statement and the proof of earnings all work on a free
+account forever. A platform that charges you to get paid is not a platform, it
+is a toll. The paid tier buys tools that make a creator easier to hire, and
+cancelling takes none of their record away.
+
+The shared shape: on a product where the money is somebody's livelihood, a
+feature that would be merely annoying elsewhere becomes a harm. Where a screen
+could push somebody, it explains instead.
+
 ## 9. Where the design lives
 
-- **Instilify — Paper and Seal** — 31 phone artboards over four pages: the deal
-  (13), money and record (11), alive (3, the character itself), identity (7).
-- **Instilify Brand Console** — 4 desktop artboards at 1440px: campaigns, the
-  brief composer, one campaign, and the release.
+- **Instilify — Paper and Seal** — 37 phone artboards over four pages: the deal
+  (14), money and record (13), alive (4, the character and the two moments it
+  is allowed to be big), identity (6).
+- **Instilify Brand Console** — 6 desktop artboards at 1440px: campaigns, the
+  brief composer, discover, one campaign, the release, and the deliverables
+  queue.
+- Working `.dc.html` sources live beside each canvas; every change re-seeds from
+  those, never from the published page.
 - Working `.dc.html` sources and the direction spec are kept alongside it; every
   change re-seeds from those, never from the published page.
