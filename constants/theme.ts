@@ -87,7 +87,23 @@ export const identity = {
 export const onPaper = {
   primary: '#12100F',
   secondary: 'rgba(18,16,15,0.62)',
-  faint: 'rgba(18,16,15,0.48)',
+  /**
+   * `faint` is the same ink as `secondary`, and that is the honest outcome
+   * rather than an oversight — the same one `palette.textFaint` reached, for
+   * the same reason.
+   *
+   * It shipped at 0.42, then 0.48: 2.72:1 and 3.24:1 on paper. Neither reaches
+   * the 4.5:1 AA needs for body text, and every one of its call sites IS body
+   * text — measured across the papered screens it carries type at 8.5px to
+   * 13px, none of which is WCAG "large". Raising it to AA puts it within 0.3
+   * of `secondary`, which is not a step anyone can see.
+   *
+   * So it resolves to `secondary` instead of pretending to be a third level.
+   * The name is kept because the call sites are expressing intent — "this is
+   * the quiet one" — and the hierarchy comes from size and weight, which those
+   * sites already carry.
+   */
+  faint: 'rgba(18,16,15,0.62)',
   rule: 'rgba(18,16,15,0.14)',
   hairline: 'rgba(18,16,15,0.08)',
 } as const;
@@ -95,7 +111,10 @@ export const onPaper = {
 export const onInk = {
   primary: PAPER,
   secondary: 'rgba(242,234,224,0.60)',
-  faint: 'rgba(242,234,224,0.42)',
+  /** Collapsed into `secondary` for the reason spelled out on `onPaper.faint`:
+   *  at 0.42 it was 3.64:1 on the ground and lower still on a raised surface,
+   *  and everything it carries is body-size text. */
+  faint: 'rgba(242,234,224,0.60)',
   rule: 'rgba(242,234,224,0.13)',
 } as const;
 

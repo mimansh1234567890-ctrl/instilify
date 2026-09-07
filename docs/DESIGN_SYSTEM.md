@@ -114,37 +114,54 @@ each spends the seal exactly once:
 Colouring every held escrow amber every day is exactly how a brand is trained to
 ignore the one row that mattered.
 
-## Two tests hold the line
+## `faint` is `secondary`, and that is on purpose
 
-**`constants/__tests__/identity.test.ts`** computes real WCAG ratios on the
-COMPOSITE colour — the `onPaper` / `onInk` tones are deliberately translucent,
-so reading them as solid would flatter every one of them.
+`onPaper.faint` shipped at 0.42, then 0.48 — 2.72:1 and 3.24:1 on paper.
+`onInk.faint` shipped at 0.42, 3.64:1 on the ground and lower on a raised
+surface. Neither reaches the 4.5:1 AA needs for body text, and **every one of
+their call sites is body text**: measured across the papered screens they carry
+type at 8.5px to 13px, none of which is WCAG "large".
 
-| tone | floor | why |
-|---|---|---|
-| `primary`, `secondary` | 4.5:1 | body text |
-| `faint` | 3:1 | labels and timestamps, never load-bearing alone |
-| `rule` | under 3:1 | above that it stops being a rule and becomes a border |
-| `seal` | 3:1 on **both** grounds | it is the one mark that appears on paper and on ink |
+Raising them to AA puts them within 0.3 of `secondary`, which is not a step
+anyone can see. So they resolve to `secondary` rather than pretending to be a
+third level. The names stay, because the call sites are expressing intent —
+*this is the quiet one* — and the hierarchy comes from size and weight, which
+those sites already carry.
 
-Writing those caught two tones set by eye: `onPaper.faint` at 2.72:1 and
-`onInk.faint` at 2.96:1. Both were raised (0.42 → 0.48, 0.36 → 0.42) rather than
-the floors lowered.
+This is not a new decision. `palette.textFaint` and `palette.textGhost` reached
+exactly the same conclusion on exactly the same ground, for exactly the same
+reason, and the note in `constants/theme.ts` explaining it was already there
+when the paper system arrived. The paper system had quietly reintroduced a
+problem this app had already solved.
 
-**`app/__tests__/inkOnPaper.test.ts`** proves the screens actually *use* them. It
-walks every screen rendering a `<Sheet>`, works out which styles are named
-inside one, and fails if any reaches for an ink-only token. It is a source scan
-on purpose: the bug is a choice of token, which is visible in the source and
-invisible in a snapshot.
+## Alpha tokens do not travel for free
 
-It found one on its first run — `escrow`'s "End deal" button, filled with
-`alpha(palette.textFaint, 0.1)`. That is a warm grey tuned for `#12100F`; at 10%
-on cream the button had all but disappeared.
+`onInk` is rgba on purpose: one ink at several strengths, which is how real ink
+behaves and why the set stays coherent. It also means the token's stated colour
+is **not** the colour anyone sees, and that the same token measures differently
+on each ink surface — 60% paper is 6.22:1 on `bg` and 5.68:1 on `surfaceHigh`.
 
-It carries exactly one exclusion, named with its reason: colours passed to
-`showSheet(...)`, because that bottom sheet slides over the whole screen on ink,
-not over the paper. Anything else wanting an exception gets one the same way.
+So `contrast.test.ts` composites before measuring, and checks every `onInk`
+token against all four ink grounds rather than only the darkest. Reading the
+literal would have missed the raised surfaces entirely and flattered the whole
+set.
 
+## Three test files, three different jobs
+
+| file | asks |
+|---|---|
+| `constants/__tests__/contrast.test.ts` | is every token **readable**, on every ground it lands on — palette and paper alike. One contrast policy, one file. |
+| `app/__tests__/inkOnPaper.test.ts` | do the screens actually **use** the right set. A source scan, because the bug is a choice of token: visible in source, invisible in a snapshot. |
+| `constants/__tests__/identity.test.ts` | is it still **one system** — merged constants still merged, seal still a wax red not a signal red, a reserved colour still spent, figures still on the mono face. |
+
+None of the three catches what the others catch, and every drift they guard
+against is silent in a running app.
+
+`inkOnPaper` found one on its first run — `escrow`'s "End deal" button, filled
+with `alpha(palette.textFaint, 0.1)`. That grey is tuned for the dark ground; at
+10% on cream the button had all but disappeared. It carries exactly one
+exclusion, named with its reason: colours passed to `showSheet(...)`, whose
+bottom sheet slides over the whole screen on ink, not over the paper.
 
 ## The primitives, in code
 

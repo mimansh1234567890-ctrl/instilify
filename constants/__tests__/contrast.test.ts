@@ -1,4 +1,4 @@
-import { palette } from '../theme';
+import { identity, onInk, onPaper, palette } from '../theme';
 
 /**
  * Contrast is a property of the tokens, so it is checked at the tokens.
@@ -24,6 +24,32 @@ function luminance(hex: string): number {
 function ratio(a: string, b: string): number {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/**
+ * Composite a translucent ink over an opaque ground before measuring.
+ *
+ * The `onPaper` / `onInk` tokens are rgba deliberately: one ink at several
+ * strengths is how real ink behaves, and it is why the set stays coherent. It
+ * also means the token's stated colour is NOT the colour anyone sees — and it
+ * means an alpha token does not travel for free between grounds. 60% paper
+ * reads 6.22:1 on `bg` and 5.68:1 on `surfaceHigh`; measuring the literal
+ * would miss that entirely and flatter every tone in the set.
+ */
+function over(fg: string, groundHex: string): string {
+  const m = fg.match(/rgba?\(([^)]+)\)/);
+  if (!m) return fg;
+  const parts = m[1].split(',').map((v) => v.trim());
+  const a = parts.length > 3 ? Number(parts[3]) : 1;
+  const g = groundHex.replace('#', '');
+  const mix = (c: number, i: number) =>
+    Math.round(Number(c) * a + parseInt(g.slice(i * 2, i * 2 + 2), 16) * (1 - a));
+  return (
+    '#' +
+    [mix(Number(parts[0]), 0), mix(Number(parts[1]), 1), mix(Number(parts[2]), 2)]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+  );
 }
 
 /** Every ground the app paints text on. */
@@ -115,5 +141,65 @@ describe('where textDisabled is allowed to appear', () => {
       .sort();
 
     expect(found).toEqual(Object.keys(ALLOWED).sort());
+  });
+});
+
+/**
+ * The paper-and-seal tokens, held to exactly the same bar.
+ *
+ * These arrived after the palette and quietly ran a laxer policy for a while —
+ * `onPaper.faint` at 3.24:1 and `onInk.faint` at 3.64:1, both carrying body
+ * text at 8.5–13px. Neither is WCAG "large" at that size, so neither had any
+ * business below 4.5:1. They are now the same ink as `secondary`, which is the
+ * conclusion `palette.textFaint` had already reached on this same ground.
+ *
+ * Keeping them here rather than in `identity.test.ts` is the point: there is
+ * one contrast policy in this app, and it lives in one file.
+ */
+const PAPER_TEXT = ['primary', 'secondary', 'faint'] as const;
+
+describe('ink on paper', () => {
+  for (const token of PAPER_TEXT) {
+    it(`onPaper.${token} meets AA on paper`, () => {
+      const r = ratio(over(onPaper[token], identity.paper), identity.paper);
+      expect({ token, meets: r >= 4.5, ratio: Number(r.toFixed(2)) }).toMatchObject({ meets: true });
+    });
+  }
+
+  it('has rules that show without becoming borders', () => {
+    // Above 3:1 a rule stops separating rows and starts boxing them in, which
+    // is the card language this design replaced.
+    const r = ratio(over(onPaper.rule, identity.paper), identity.paper);
+    expect(r).toBeLessThan(3);
+    expect(r).toBeGreaterThan(1.03);
+  });
+});
+
+describe('paper on ink, on every ink ground', () => {
+  for (const token of PAPER_TEXT) {
+    for (const [name, ground] of Object.entries(GROUNDS)) {
+      it(`onInk.${token} meets AA on ${name}`, () => {
+        const r = ratio(over(onInk[token], ground), ground);
+        expect({ token, ground: name, meets: r >= 4.5, ratio: Number(r.toFixed(2)) })
+          .toMatchObject({ meets: true });
+      });
+    }
+  }
+});
+
+describe('the seal', () => {
+  it('reads on both grounds, because it is the one mark that appears on both', () => {
+    expect(ratio(identity.seal, identity.paper)).toBeGreaterThanOrEqual(3);
+    expect(ratio(identity.seal, identity.ink)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('turmeric', () => {
+  it('meets AA on every ground, since it carries a sentence a creator must read', () => {
+    for (const [name, ground] of Object.entries(GROUNDS)) {
+      const r = ratio(identity.turmeric, ground);
+      expect({ ground: name, meets: r >= 4.5, ratio: Number(r.toFixed(2)) })
+        .toMatchObject({ meets: true });
+    }
   });
 });

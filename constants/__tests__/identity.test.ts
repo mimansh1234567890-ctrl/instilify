@@ -5,17 +5,26 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { figure, identity, onInk, onPaper, palette } from '../theme';
+import { figure, identity, onInk, palette } from '../theme';
 
 /**
- * The paper-and-seal system, held to its own rules.
+ * The paper-and-seal system's structural invariants.
  *
- * These are not tests of React. They are the design system's invariants written
- * down where CI can see them, because the failure mode this system has is
- * silent: someone builds a paper screen, reaches for `palette.textDim` out of
- * habit because it is what every other screen imports, and ships grey-on-cream
- * text at 1.9:1. Nothing crashes. No test goes red. It just quietly stops being
- * readable, on the screens about money.
+ * Three test files divide this system between them, and the split is worth
+ * knowing before adding to any of them:
+ *
+ *   contrast.test.ts    — is every token READABLE, on every ground it lands on.
+ *                         One contrast policy, one file, palette and paper
+ *                         tokens alike.
+ *   inkOnPaper.test.ts  — do the screens actually USE the right set. A source
+ *                         scan, because the bug is a choice of token.
+ *   this file           — is the system still ONE system. That every merged
+ *                         constant stays merged, that the seal is still a wax
+ *                         red and not a signal red, that a reserved colour is
+ *                         still spent, that figures still wear the mono face.
+ *
+ * None of those three catches what the others catch, and the drift each guards
+ * against is silent in a running app.
  */
 
 /** WCAG relative luminance. */
@@ -29,13 +38,9 @@ function luminance(hex: string): number {
 }
 
 /**
- * Contrast of a possibly-translucent ink over an opaque ground.
- *
- * The `onPaper` / `onInk` tones are rgba on purpose — a hairline rule and body
- * text are the same ink at different strengths, which is how real ink behaves
- * and why the set stays coherent. So the ratio has to be computed on the
- * COMPOSITE, not on the stated colour: `rgba(18,16,15,0.62)` over cream is a
- * mid-grey, and reading it as solid #12100F would flatter every tone here.
+ * Contrast, used here only for the two structural checks below — that the
+ * grounds are genuinely opposite, and that the raised step is a whisper rather
+ * than a second colour. Readability lives in contrast.test.ts.
  */
 function contrast(fg: string, groundHex: string): number {
   let hex = fg;
@@ -107,10 +112,6 @@ describe('turmeric', () => {
     expect(src).toContain('identity.turmeric');
   });
 
-  it('reads on the ground it appears on', () => {
-    expect(contrast(identity.turmeric, identity.ink)).toBeGreaterThanOrEqual(4.5);
-  });
-
   it('is distinguishable from the general-purpose amber beside it', () => {
     // If they converge, the reserved colour stops being reserved — it just
     // becomes another warning.
@@ -135,42 +136,11 @@ describe('the two grounds', () => {
   });
 });
 
-describe('ink on paper', () => {
-  // AA body text is 4.5:1; AA large / non-text is 3:1. `faint` carries
-  // timestamps and unit labels, which are large-ish and never load-bearing
-  // alone, so it is held to 3 — but it IS held to something.
-  it.each([
-    ['primary', onPaper.primary, 4.5],
-    ['secondary', onPaper.secondary, 4.5],
-    ['faint', onPaper.faint, 3],
-  ])('%s is readable on paper', (_name, tone, floor) => {
-    expect(contrast(tone, identity.paper)).toBeGreaterThanOrEqual(floor);
-  });
 
-  it('has rules that show without becoming borders', () => {
-    // A rule that hits text contrast is a border, and borders box things in —
-    // which is the card language this design replaced.
-    expect(contrast(onPaper.rule, identity.paper)).toBeLessThan(3);
-    expect(contrast(onPaper.rule, identity.paper)).toBeGreaterThan(1.03);
-  });
-});
-
-describe('paper on ink', () => {
-  it.each([
-    ['primary', onInk.primary, 4.5],
-    ['secondary', onInk.secondary, 4.5],
-    ['faint', onInk.faint, 3],
-  ])('%s is readable on ink', (_name, tone, floor) => {
-    expect(contrast(tone, identity.ink)).toBeGreaterThanOrEqual(floor);
-  });
-});
 
 describe('the seal', () => {
-  it('reads on both grounds, because it is the one mark that appears on both', () => {
-    expect(contrast(identity.seal, identity.paper)).toBeGreaterThanOrEqual(3);
-    expect(contrast(identity.seal, identity.ink)).toBeGreaterThanOrEqual(3);
-  });
-
+  // Its contrast on both grounds lives in contrast.test.ts, with the rest of
+  // this app's contrast policy. What belongs here is what it IS.
   it('is not merely a red — it is warmer and deeper than a system danger red', () => {
     // Guards against someone "simplifying" the palette by pointing seal at
     // palette.danger. The seal is a wax colour; danger is a signal colour, and
