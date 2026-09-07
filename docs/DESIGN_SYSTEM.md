@@ -290,6 +290,13 @@ The design is not only a canvas. These exist in the codebase now:
 | `app/(tabs)/wallet.tsx` | held for you, or in escrow, depending on who is looking |
 | `app/escrow.tsx` | summed from the same escrows the list renders, so the two cannot disagree |
 | `app/financial-centre.tsx` | `inEscrow` for a brand, `heldInEscrow` for a creator — two different numbers with the same name, which is why the screen derives it once rather than letting each view decide |
+| `app/milestones.tsx` | read off each milestone's **escrow**, never its status: approval and release are two separate steps, and a mark that treated an approved milestone as paid would say the money has moved when it has not |
+
+**Where it deliberately does not go.** `app/withdraw.tsx` has an *available*
+balance and no held figure. Showing "nothing held" there would be true of that
+number and false of the person — their money is held, just not on this screen.
+A screen that cannot answer "what is happening to my money right now" does not
+carry the mark, and inventing an answer is worse than leaving it off.
 
 In all three the state is **derived from the money**, never chosen at the call
 site. A status light that is right on two screens and wrong on the third is read

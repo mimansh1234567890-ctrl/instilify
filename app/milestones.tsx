@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { PressableScale } from '@/components/motion';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SealWatch } from '@/components/SealWatch';
 import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
@@ -176,6 +177,22 @@ function MilestonesScreenContent() {
     ? (milestones.filter((m: any) => DONE.includes(m.status)).length / milestones.length) * 100
     : 0;
 
+  /**
+   * What is actually still held, in paise, for the mark.
+   *
+   * Read off each milestone's ESCROW rather than its status, for the same
+   * reason the comment above `approvedAmount` exists: approval and release are
+   * two separate steps, and a mark that treated an approved milestone as paid
+   * would be telling a creator their money has moved when it has not. That is
+   * the one lie this product cannot afford, and it is the one a status light
+   * would tell most convincingly.
+   */
+  const heldMinor = milestones.reduce((sum, m: any) => {
+    const e = m?.escrow;
+    if (!e || !e.funded) return sum;
+    return sum + Math.max(0, Number(e.yours ?? 0) - Number(e.released ?? 0));
+  }, 0);
+
   return (
     <SafeAreaView style={s.container} edges={['top']}>
       <ScreenHeader title="Milestones" />
@@ -328,6 +345,8 @@ function MilestonesScreenContent() {
           )}
         </View>
       </ScrollView>
+
+      <SealWatch heldMinor={heldMinor} />
     </SafeAreaView>
   );
 }
