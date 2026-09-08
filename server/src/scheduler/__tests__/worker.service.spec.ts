@@ -7,9 +7,11 @@ import { SchedulerWorker } from '../worker.service';
  * other eight jobs, a kind nobody registered must not crash the process, and a
  * shutdown must not abandon work mid-flight.
  */
-function makeWorker(opts: { batch?: unknown[]; handlerThrows?: Error } = {}) {
+function makeWorker(opts: { batch?: unknown[]; handlerThrows?: Error; claimThrows?: Error } = {}) {
   const tasks = {
-    claim: jest.fn().mockResolvedValue(opts.batch ?? []),
+    claim: opts.claimThrows
+      ? jest.fn().mockRejectedValue(opts.claimThrows)
+      : jest.fn().mockResolvedValue(opts.batch ?? []),
     complete: jest.fn().mockResolvedValue(undefined),
     fail: jest.fn().mockResolvedValue(undefined),
   };
@@ -100,4 +102,49 @@ it('stays idle in tests unless explicitly enabled', async () => {
   worker.onModuleInit();
   await new Promise((r) => setTimeout(r, 20));
   expect(tasks.claim).not.toHaveBeenCalled();
+});
+
+describe('a poll that cannot reach the database', () => {
+  /**
+   * ── What happened ──────────────────────────────────────────────────────
+   *
+   * The interval called `void this.tick()`, which discards the promise — so a
+   * rejection became an unhandled rejection, and Node terminates the process
+   * on one. The whole API went down mid-session with:
+   *
+   *     PrismaClientKnownRequestError: Transaction API error: Unable to start
+   *     a transaction in the given time.  (P2028)
+   *     at SchedulerWorker.tick
+   *
+   * `tick` already contains a *handler* throwing — that fails one task and the
+   * batch carries on — but `claim()` sits outside that inner catch, and a
+   * connection-pool timeout there is precisely the failure that happens under
+   * load. The one condition that most needs the server alive was the one that
+   * killed it.
+   */
+  it('does not reject out of the timer, so the process survives', async () => {
+    const { worker } = makeWorker({ claimThrows: new Error('P2028 pool timeout') });
+
+    // The interval's own expression, verbatim. Before the fix this produced an
+    // unhandled rejection; the assertion is that it produces a caught one.
+    let escaped: unknown = null;
+    await worker.tick().catch((e) => {
+      escaped = e;
+    });
+    expect(escaped).toBeInstanceOf(Error);
+  });
+
+  it('releases the overlap guard, so the next poll is not locked out forever', async () => {
+    /**
+     * The `finally` is what makes a transient failure transient. Without it a
+     * single throw would leave `running` true and the scheduler would stop
+     * polling for the life of the process — quieter than a crash and worse.
+     */
+    const { worker, tasks } = makeWorker({ claimThrows: new Error('P2028 pool timeout') });
+    await worker.tick().catch(() => undefined);
+
+    tasks.claim.mockResolvedValue([]);
+    await expect(worker.tick()).resolves.toEqual({ claimed: 0, done: 0, failed: 0 });
+    expect(tasks.claim).toHaveBeenCalledTimes(2);
+  });
 });

@@ -55,7 +55,31 @@ export class SchedulerWorker implements OnModuleInit, OnApplicationShutdown {
       // Never overlap: a slow batch must not have a second one started on top
       // of it, which would double the load exactly when things are struggling.
       if (this.running || this.stopping) return;
-      void this.tick();
+      /**
+       * A rejected tick is logged, not thrown into the void.
+       *
+       * `void this.tick()` discarded the promise, so anything `tick` threw
+       * became an unhandled rejection — and Node terminates the process on one.
+       * The whole API went down because a background poll could not get a
+       * database connection:
+       *
+       *     PrismaClientKnownRequestError: Transaction API error: Unable to
+       *     start a transaction in the given time.  (P2028)
+       *     at SchedulerWorker.tick (worker.service.ts:88)
+       *
+       * `tick` contains a *handler* throwing — that fails one task and the
+       * batch carries on — but `claim()` sits outside that inner catch, and a
+       * pool timeout there is exactly the failure that happens under load.
+       * So the one condition that most needs the server alive was the one that
+       * killed it, and it killed it from a timer nobody was awaiting.
+       *
+       * Transient by nature, so the next interval simply tries again; a
+       * persistent failure shows up as one line every poll, which is what an
+       * operator needs to see.
+       */
+      void this.tick().catch((err) => {
+        this.log.error(`Scheduler poll failed: ${err instanceof Error ? err.message : String(err)}`);
+      });
     }, seconds * 1000);
     // Do not hold the process open for the sake of the timer.
     this.timer.unref?.();
