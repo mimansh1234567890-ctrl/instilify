@@ -7,8 +7,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
+import { Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
-import { palette, radius, spacing } from '@/constants/theme';
+import { alpha, figure, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { EmptyState } from '@/components/EmptyState';
 import { api, type EarningsProof } from '@/lib/api';
 import { fromMinor } from '@/lib/money';
@@ -251,22 +252,35 @@ function ProofRow({
   const gross = fromMinor(Number(proof.grossPaise));
 
   return (
-    <View style={[s.proof, revoked && s.proofRevoked]}>
+    <Sheet style={s.proof}>
+      {/*
+        A withdrawn proof is a VOIDED DOCUMENT, so it is stamped rather than
+        faded out.
+
+        It used to become a dashed, transparent outline — the visual language of
+        something not yet real, a placeholder, a dotted drop zone. But this
+        document WAS real: it was issued, it was shared, and the link a brand is
+        holding still resolves and still answers. Erasing it from the page tells
+        the creator it never existed; stamping it tells them what actually
+        happened, which is also what the note at the bottom says in words.
+      */}
+      {revoked && (
+        <View style={s.stamp} pointerEvents="none">
+          <Text style={s.stampText}>WITHDRAWN</Text>
+        </View>
+      )}
+
       <View style={s.proofTop}>
         <Text style={[s.proofPeriod, revoked && s.dim]}>{monthLabel(new Date(proof.periodStart))}</Text>
-        {revoked ? (
-          <View style={s.revokedTag}>
-            <Text style={s.revokedTagText}>Withdrawn</Text>
-          </View>
-        ) : (
+        {!revoked && (
           <View style={s.verifiedTag}>
-            <Ionicons name="checkmark-circle" size={12} color={palette.primaryLight} />
-            <Text style={s.verifiedTagText}>Verifiable</Text>
+            <Ionicons name="checkmark-circle" size={12} color={onPaper.secondary} />
+            <Text style={s.verifiedTagText}>VERIFIABLE</Text>
           </View>
         )}
       </View>
 
-      <Text style={[s.proofAmount, revoked && s.dim]}>
+      <Text style={[s.proofAmount, figure, revoked && s.dim]}>
         ₹{gross.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
       </Text>
 
@@ -278,12 +292,12 @@ function ProofRow({
       {!revoked ? (
         <View style={s.proofActions}>
           <PressableScale style={s.action} onPress={() => onShare(proof)} accessibilityRole="button">
-            <Ionicons name="share-outline" size={15} color={palette.primaryLight} />
+            <Ionicons name="share-outline" size={15} color={onPaper.primary} />
             <Text style={s.actionText}>Share link</Text>
           </PressableScale>
           <PressableScale style={s.action} onPress={() => onRevoke(proof)} accessibilityRole="button">
-            <Ionicons name="close-circle-outline" size={15} color={palette.textDim} />
-            <Text style={[s.actionText, { color: palette.textDim }]}>Withdraw</Text>
+            <Ionicons name="close-circle-outline" size={15} color={onPaper.secondary} />
+            <Text style={[s.actionText, { color: onPaper.secondary }]}>Withdraw</Text>
           </PressableScale>
         </View>
       ) : (
@@ -291,7 +305,7 @@ function ProofRow({
           The link still resolves and says this was withdrawn, so anyone holding it gets an answer.
         </Text>
       )}
-    </View>
+    </Sheet>
   );
 }
 
@@ -355,35 +369,30 @@ const s = StyleSheet.create({
   errorText: { color: palette.textMuted, fontSize: 13, flex: 1 },
   retry: { color: palette.primaryLight, fontSize: 13, fontWeight: '600' },
 
-  proof: {
-    backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg,
-    borderWidth: 1, borderColor: palette.border, marginBottom: spacing.sm,
+  proof: { padding: spacing.lg, marginBottom: spacing.md, overflow: 'hidden' },
+  stamp: {
+    position: 'absolute', right: -12, top: 34, transform: [{ rotate: '-12deg' }],
+    borderWidth: 2.5, borderColor: alpha(identity.seal, 0.45), borderRadius: 4,
+    paddingHorizontal: 10, paddingVertical: 4,
   },
-  proofRevoked: { borderStyle: 'dashed', backgroundColor: 'transparent' },
-  proofTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  proofPeriod: { color: palette.textMuted, fontSize: 13, fontWeight: '500' },
-  dim: { color: palette.textFaint },
-  verifiedTag: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    backgroundColor: palette.surfaceHigh, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill,
-  },
-  verifiedTagText: { color: palette.primaryLight, fontSize: 11, fontWeight: '600' },
-  revokedTag: {
-    paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill,
-    borderWidth: 1, borderColor: palette.borderStrong,
-  },
-  revokedTagText: { color: palette.textFaint, fontSize: 11, fontWeight: '600' },
+  stampText: { fontSize: 15, fontWeight: '900', letterSpacing: 1.6, color: alpha(identity.seal, 0.52) },
 
-  proofAmount: {
-    color: palette.text, fontSize: 32, fontWeight: '700',
-    letterSpacing: -1, marginTop: 10, fontVariant: ['tabular-nums'],
-  },
-  proofBasis: { color: palette.textDim, fontSize: 13, marginTop: spacing.xs },
+  proofTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  proofPeriod: { color: onPaper.secondary, fontSize: 13, fontWeight: '600' },
+  dim: { color: onPaper.secondary },
+  verifiedTag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  verifiedTagText: { color: onPaper.secondary, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+
+
+  // `fontVariant` was already here — the right instinct, before there was a
+  // token. `figure` supplies the mono face with it now.
+  proofAmount: { color: onPaper.primary, fontSize: 32, fontWeight: '800', marginTop: 10 },
+  proofBasis: { color: onPaper.secondary, fontSize: 13, marginTop: 6 },
 
   proofActions: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  actionText: { color: palette.primaryLight, fontSize: 13, fontWeight: '600' },
-  revokedNote: { color: palette.textFaint, fontSize: 12, marginTop: 10, lineHeight: 17 },
+  actionText: { color: onPaper.primary, fontSize: 13, fontWeight: '700' },
+  revokedNote: { color: onPaper.secondary, fontSize: 12, marginTop: 12, lineHeight: 17 },
 
   issue: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,

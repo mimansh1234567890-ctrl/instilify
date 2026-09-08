@@ -7,8 +7,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { shareText } from '@/lib/actions';
 import { api } from '@/lib/api';
 import { fromMinor, money } from '@/lib/money';
@@ -95,15 +96,27 @@ function RateCardScreenContent() {
 
         {view === 'individual' ? (
           <>
+            {/*
+              A rate card is ONE card — the name says so.
+
+              Each priced format was its own bordered box, which turns a
+              creator's price list into a stack of unrelated offers. It is a
+              single document handed to a brand, and a brand reads it by running
+              down the right-hand column comparing numbers. So: rules between
+              the rows, one sheet, and one column of figures that line up.
+            */}
             {rates.length > 0 ? (
-              <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-                {rates.map((item) => (
-                  <View key={item.kind} style={[s.rateCard, { flexDirection: 'row', alignItems: 'center' }]}>
-                    <Text style={s.rateName}>{item.label}</Text>
-                    <Text style={s.ratePrice}>{money(fromMinor(Number(item.amountMinor)))}</Text>
+              <Sheet style={s.rateSheet}>
+                {rates.map((item, i) => (
+                  <View key={item.kind}>
+                    {i > 0 && <Rule />}
+                    <View style={s.rateRowItem}>
+                      <Text style={s.rateName}>{item.label}</Text>
+                      <Text style={[s.ratePrice, figure]}>{money(fromMinor(Number(item.amountMinor)))}</Text>
+                    </View>
                   </View>
                 ))}
-              </View>
+              </Sheet>
             ) : (
               /* Not "this is not built" any more — it is, and this creator has
                  simply not priced anything. A format with no price is left out
@@ -170,17 +183,19 @@ const s = StyleSheet.create({
   toggleTextActive: { color: palette.primary },
   platformHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   platformName: { fontSize: 14, fontWeight: '700', color: palette.text },
-  rateCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
+  rateSheet: { marginHorizontal: spacing.lg, paddingHorizontal: spacing.lg, paddingVertical: 2 },
+  rateRowItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 14 },
   /* One row per priced format: the name on the left, the price on the right.
      The card used to stack a platform icon, a badge and a delivery time. */
-  rateName: { color: palette.text, fontSize: 15, fontWeight: '600', flex: 1 },
+  rateName: { color: onPaper.primary, fontSize: 15, fontWeight: '600', flex: 1 },
   rateCardPopular: { borderColor: alpha(palette.amber, 0.3) },
   popularBadge: { position: 'absolute', top: -8, right: 12, backgroundColor: palette.amber, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill },
   popularText: { fontSize: 9, fontWeight: '700', color: '#000' },
   rateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rateType: { fontSize: 14, fontWeight: '700', color: palette.text },
   rateDelivery: { fontSize: 10, color: palette.textDim, marginTop: 3 },
-  ratePrice: { fontSize: 16, fontWeight: '800', color: palette.mint },
+  // Ink, not mint. A price is what a creator charges, not a win.
+  ratePrice: { fontSize: 16, fontWeight: '800', color: onPaper.primary },
   sectionTitle: { fontSize: 12, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.xl, marginBottom: spacing.md },
   addonNote: {
     flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start',

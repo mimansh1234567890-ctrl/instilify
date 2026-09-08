@@ -62,35 +62,65 @@ test fails if the usage disappears.
 ## Which screens print
 
 The rule is *a record prints; chrome stays on ink* — and "record" means a thing
-that **happened**, not a thing that shows money. A marketplace, a discover feed,
-a CRM and a dashboard all show money and none of them are records; they are the
-app talking. These eight print:
+that **happened**, not a thing that shows money. Sixteen screens print:
 
-| screen | what prints | what stays ink |
+| screen | what prints |
+|---|---|
+| `(tabs)/wallet` | the statement |
+| `escrow` | each deal |
+| `invoice-detail` · `contract-detail` | the whole document, as **one sheet** |
+| `invoices` · `contracts` | each document in the list |
+| `payouts` | each payout |
+| `resolution` | what happened / what was agreed / why |
+| `financial-centre` | each section's rows |
+| `milestones` · `milestone` | each milestone, and the one being read |
+| `disputes` | each dispute and how it settled |
+| `commissions-owed` | what an agency owes each creator |
+| `agency-billing` | each invoice in and out |
+| `rate-card` | the price list, as **one sheet** |
+| `proof` | each issued earnings proof |
+
+Roughly twenty other screens show money and correctly stay on ink: `discover`,
+`campaign-marketplace`, `crm`, `pipeline`, `deal-tracker`, `analytics`,
+`agency-dashboard`, `negotiate`, `incoming`, `saved-creators` and their kin.
+None of them is a record — they are the app talking. Papering them would break
+the rule, not complete it. `creator-wrapped` stays on ink too: it is a
+full-bleed story format, a presentation rather than a document.
+
+## One document, one sheet
+
+Three screens arrived as a stack of cards where a single document belonged, and
+the correction is the same each time:
+
+- **`invoice-detail`** was header, line items, totals, notes. Nobody has
+  received an invoice where the total sat on a different piece of paper from
+  the line items it adds up.
+- **`contract-detail`** was overview, agreement, acceptance, history. An
+  agreement whose terms sit on different paper from the names of the people
+  bound by them is not a document, it is a filing error.
+- **`rate-card`** gave every priced format its own bordered box, which turns a
+  creator's price list into a stack of unrelated offers. It is one card — the
+  name says so — and a brand reads it down the right-hand column.
+
+Rules do the dividing now, which is what rules are for and what the card gaps
+were badly imitating.
+
+## Stamps
+
+Four documents carry one, and only where a document is **settled** — a state
+that is finished, not a step in a flow:
+
+| screen | stamp | when |
 |---|---|---|
-| `(tabs)/wallet` | the statement | balance, actions, range picker |
-| `escrow` | each deal | header, summary tiles, filters |
-| `invoice-detail` | the whole invoice, as **one sheet** | header, action row |
-| `invoices` | each invoice | header, summary, filters |
-| `payouts` | each payout | header, summary, filters |
-| `resolution` | what happened / what was agreed / why | header, action buttons |
-| `financial-centre` | each section's rows | hero, stat tiles, section headings |
-| `milestones` | each milestone | the timeline rail between them |
+| `invoice-detail` | PAID / OVERDUE | never on Draft or Sent — a document still being written has nothing to certify |
+| `contract-detail` | EXECUTED | only when **both** parties have accepted |
+| `proof` | WITHDRAWN | a voided document is still a document |
 
-Two of those deserve their reasoning written down.
-
-**`invoice-detail` is one sheet, not four.** It arrived as four separate dark
-cards — header, line items, totals, notes — which is how an app lays out
-sections and not how a document has ever worked. Nobody has received an invoice
-where the total sat on a different piece of paper from the line items it adds
-up. Rules do the dividing now, which is what rules are for and what the four
-card gaps were badly imitating.
-
-**`milestones` keeps its rail on ink.** The timeline thread runs *between*
-sheets rather than belonging to any one of them, so it stays in the ink palette
-the rest of the screen chrome uses. The milestone in progress is the sheet being
-read, so it takes `lifted` — replacing a 40%-alpha orange border that was saying
-the same thing much more quietly.
+`proof`'s is the one worth explaining. A withdrawn proof used to become a
+dashed, transparent outline — the visual language of something not yet real, a
+placeholder, a drop zone. But it *was* real: it was issued, it was shared, and
+the link a brand holds still resolves and still answers. Erasing it tells the
+creator it never existed; stamping it tells them what happened.
 
 ## State on paper: weight, not tint
 

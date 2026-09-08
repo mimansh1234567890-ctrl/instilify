@@ -4,9 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { alpha, palette, radius, spacing } from '@/constants/theme';
+import { alpha, figure, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
@@ -113,7 +114,7 @@ export default function DisputesScreen() {
           const other = iFiled ? d.target : d.filer;
           const resolved = d.status.startsWith('RESOLVED');
           return (
-            <View key={d.id} style={s.card}>
+            <Sheet key={d.id} style={s.card}>
               <View style={s.cardHead}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.campaign}>{d.campaign?.title ?? 'Campaign'}</Text>
@@ -122,9 +123,29 @@ export default function DisputesScreen() {
                     {other?.name ?? 'the other party'}
                   </Text>
                 </View>
-                <View style={[s.badge, { backgroundColor: alpha(cfg.color, 0.12) }]}>
-                  <Ionicons name={cfg.icon as any} size={12} color={cfg.color} />
-                  <Text style={[s.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
+                {/*
+                  A dispute is the one screen where the seal is not rationed —
+                  every open row here IS the exception. Once resolved it stops
+                  being one: the argument is over, the money has moved, and the
+                  row becomes a record like any other. So open takes the seal
+                  and resolved recedes, which is the opposite of how a status
+                  pill usually behaves and the right way round for this list.
+                */}
+                <View style={s.badge}>
+                  <Ionicons
+                    name={cfg.icon as any}
+                    size={12}
+                    color={resolved ? onPaper.faint : identity.seal}
+                  />
+                  <Text
+                    style={[
+                      s.badgeText,
+                      resolved
+                        ? { color: onPaper.faint, fontWeight: '600' }
+                        : { color: identity.seal, fontWeight: '800' },
+                    ]}>
+                    {cfg.label.toUpperCase()}
+                  </Text>
                 </View>
               </View>
 
@@ -132,7 +153,9 @@ export default function DisputesScreen() {
 
               {!!resolved && (
                 <View style={s.outcome}>
-                  <Text style={s.outcomeLine}>
+                  <Rule strong style={s.outcomeRule} />
+                  <Text style={s.outcomeLabel}>HOW IT WAS SETTLED</Text>
+                  <Text style={[s.outcomeLine, figure]}>
                     {money(fromMinor(Number(d.amountCreator ?? 0)))} to the creator ·{' '}
                     {money(fromMinor(Number(d.amountBrand ?? 0)))} back to the brand
                   </Text>
@@ -144,7 +167,7 @@ export default function DisputesScreen() {
                 <Ionicons
                   name={openHistory === d.id ? 'chevron-up' : 'chevron-down'}
                   size={14}
-                  color={palette.textDim}
+                  color={onPaper.secondary}
                 />
                 <Text style={s.historyToggleText}>History</Text>
               </PressableScale>
@@ -175,7 +198,7 @@ export default function DisputesScreen() {
                   </Text>
                 </PressableScale>
               )}
-            </View>
+            </Sheet>
           );
         })}
       </ScrollView>
@@ -194,26 +217,30 @@ const s = StyleSheet.create({
     backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center',
   },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text, letterSpacing: -0.3 },
-  card: { backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  card: { padding: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  campaign: { fontSize: 15, fontWeight: '700', color: palette.text },
-  parties: { fontSize: 12, color: palette.textDim, marginTop: 2 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
-  badgeText: { fontSize: 10, fontWeight: '700' },
-  reason: { fontSize: 13, color: palette.text, lineHeight: 19 },
-  outcome: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
-  outcomeLine: { fontSize: 13, fontWeight: '600', color: palette.text },
-  outcomeWhy: { fontSize: 12, color: palette.textDim, lineHeight: 17 },
+  campaign: { fontSize: 15, fontWeight: '700', color: onPaper.primary },
+  parties: { fontSize: 12, color: onPaper.secondary, marginTop: 3, lineHeight: 17 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  badgeText: { fontSize: 9, letterSpacing: 1 },
+  reason: { fontSize: 13.5, color: onPaper.primary, lineHeight: 20 },
+  // No inset box. A settlement is part of this record, not a note pinned to
+  // it, so a rule opens it the way a document opens a section.
+  outcome: { gap: spacing.xs },
+  outcomeRule: { marginBottom: spacing.md },
+  outcomeLabel: { fontSize: 8.5, fontWeight: '800', color: onPaper.faint, letterSpacing: 1.2 },
+  outcomeLine: { fontSize: 13, fontWeight: '700', color: onPaper.primary, lineHeight: 19 },
+  outcomeWhy: { fontSize: 12, color: onPaper.secondary, lineHeight: 17 },
   historyToggle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  historyToggleText: { fontSize: 12, fontWeight: '600', color: palette.textDim },
-  historyBox: { backgroundColor: palette.surfaceRaised, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
-  historyLine: { fontSize: 12, color: palette.textDim, lineHeight: 17 },
-  historyEmpty: { fontSize: 12, color: palette.textGhost },
+  historyToggleText: { fontSize: 12, fontWeight: '600', color: onPaper.secondary },
+  historyBox: { gap: spacing.xs, paddingLeft: spacing.md, borderLeftWidth: 2, borderLeftColor: onPaper.rule },
+  historyLine: { fontSize: 12, color: onPaper.secondary, lineHeight: 17 },
+  historyEmpty: { fontSize: 12, color: onPaper.faint },
   withdrawBtn: {
     paddingVertical: 10, borderRadius: radius.md, alignItems: 'center',
-    backgroundColor: palette.surfaceRaised,
+    backgroundColor: alpha(identity.ink, 0.055),
   },
-  withdrawText: { fontSize: 13, fontWeight: '700', color: palette.textDim },
+  withdrawText: { fontSize: 13, fontWeight: '700', color: identity.seal },
   empty: { alignItems: 'center', paddingVertical: 60, gap: spacing.sm },
   emptyText: { fontSize: 15, fontWeight: '600', color: palette.textDim },
   emptySub: { fontSize: 12, color: palette.textGhost, textAlign: 'center', paddingHorizontal: spacing.xl, lineHeight: 17 },

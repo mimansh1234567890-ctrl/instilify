@@ -15,9 +15,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
 import { showToast } from '@/components/Toast';
-import { alpha, palette , radius, spacing} from '@/constants/theme';
+import { alpha, figure, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api, DeliverableVersion, Milestone, MilestoneStatus } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
@@ -47,6 +48,22 @@ const STATUS: Record<MilestoneStatus, { label: string; colour: string; icon: any
   REVISION_REQUESTED: { label: 'Changes requested', colour: palette.amber, icon: 'arrow-undo' },
   APPROVED: { label: 'Approved', colour: palette.mint, icon: 'checkmark-circle' },
   PAID: { label: 'Paid', colour: palette.mint, icon: 'cash-outline' },
+};
+
+
+/*
+  The same states on paper — matching app/milestones.tsx exactly, because a
+  creator moves between the list and this screen and a state must not change
+  its weight on the way. Revision takes the seal: it is the only one that means
+  something came back.
+*/
+const paperStatus: Record<string, { tone: string; heavy: boolean }> = {
+  PENDING: { tone: onPaper.faint, heavy: false },
+  IN_PROGRESS: { tone: onPaper.primary, heavy: true },
+  SUBMITTED: { tone: onPaper.secondary, heavy: false },
+  REVISION_REQUESTED: { tone: identity.seal, heavy: true },
+  APPROVED: { tone: onPaper.secondary, heavy: false },
+  PAID: { tone: onPaper.secondary, heavy: false },
 };
 
 export default function MilestoneScreen() {
@@ -177,6 +194,7 @@ export default function MilestoneScreen() {
   }
 
   const status = STATUS[milestone.status] ?? STATUS.PENDING;
+  const ps = paperStatus[milestone.status] ?? paperStatus.PENDING;
   const isCreator = milestone.creatorId === user?.id;
   // Anyone on this campaign who is not the assigned creator is the brand side;
   // the server decides for real, this only decides what to show.
@@ -212,13 +230,24 @@ export default function MilestoneScreen() {
             tintColor={palette.textDim}
           />
         }>
-        <View style={[s.badge, { backgroundColor: alpha(status.colour, 0.12) }]}>
-          <Ionicons name={status.icon} size={14} color={status.colour} />
-          <Text style={[s.badgeText, { color: status.colour }]}>{status.label}</Text>
+        {/*
+          The milestone itself prints; the buttons under it do not.
+
+          This is the wallet's split on a detail screen: what the milestone IS
+          and where it stands is a record, and Start / Submit are the app
+          asking you to do something. Putting the actions on the paper would
+          make the document argue with you.
+        */}
+        <Sheet lifted style={s.doc}>
+        <View style={s.badge}>
+          <Ionicons name={status.icon} size={14} color={ps.tone} />
+          <Text style={[s.badgeText, { color: ps.tone, fontWeight: ps.heavy ? '800' : '600' }]}>
+            {status.label.toUpperCase()}
+          </Text>
         </View>
 
         <Text style={s.title}>{milestone.title}</Text>
-        <Text style={s.amount}>{money(fromMinor(Number(milestone.amount)))}</Text>
+        <Text style={[s.amount, figure]}>{money(fromMinor(Number(milestone.amount)))}</Text>
         {!!milestone.description && <Text style={s.description}>{milestone.description}</Text>}
 
         <View style={s.metaRow}>
@@ -235,14 +264,17 @@ export default function MilestoneScreen() {
 
         {milestone.status === 'REVISION_REQUESTED' && !!milestone.revisionNotes && (
           <View style={s.callout}>
-            <Text style={s.calloutLabel}>Changes requested</Text>
+            <Text style={s.calloutLabel}>CHANGES REQUESTED</Text>
             <Text style={s.calloutText}>{milestone.revisionNotes}</Text>
           </View>
         )}
 
         {milestone.status === 'APPROVED' && (
-          <View style={[s.callout, { backgroundColor: alpha(palette.mint, 0.08) }]}>
-            <Text style={[s.calloutLabel, { color: palette.mint }]}>Approved</Text>
+          <View style={s.callout}>
+            {/* Approved is good news, but on paper it is still just the state
+                the document is in — so it takes secondary ink, and the seal
+                stays with the one callout that means something came back. */}
+            <Text style={[s.calloutLabel, { color: onPaper.secondary }]}>APPROVED</Text>
             <Text style={s.calloutText}>
               {isCreator
                 ? 'Payment is released against approved work. It will appear in your balance once the brand releases it.'
@@ -250,6 +282,7 @@ export default function MilestoneScreen() {
             </Text>
           </View>
         )}
+        </Sheet>
 
         {/* ── Actions ────────────────────────────────────────────────── */}
         {canStart && (
@@ -385,27 +418,23 @@ const s = StyleSheet.create({
   ghostBtn: { marginTop: spacing.lg, paddingVertical: 10, paddingHorizontal: 18 },
   ghostBtnText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
 
-  badge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 5,
-    paddingHorizontal: 11,
-    borderRadius: radius.pill,
-  },
-  badgeText: { fontSize: 12, fontWeight: '700' },
-  title: { color: palette.text, fontSize: 24, fontWeight: '800', marginTop: spacing.md },
-  amount: { color: palette.text, fontSize: 30, fontWeight: '800', marginTop: spacing.xs },
-  description: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 10 },
+  doc: { padding: spacing.xl, marginBottom: spacing.lg },
+  // No pill. On paper a state is stamped in ink at the weight it deserves.
+  badge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badgeText: { fontSize: 9.5, letterSpacing: 1.1 },
+  title: { color: onPaper.primary, fontSize: 24, fontWeight: '800', marginTop: spacing.md, lineHeight: 30 },
+  amount: { color: onPaper.primary, fontSize: 30, fontWeight: '800', marginTop: 6 },
+  description: { color: onPaper.secondary, fontSize: 14, lineHeight: 21, marginTop: 12 },
 
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 14 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  metaText: { color: palette.textDim, fontSize: 12 },
+  metaText: { color: onPaper.secondary, fontSize: 12 },
 
-  callout: { marginTop: spacing.xl, padding: 14, borderRadius: 14, backgroundColor: alpha(palette.amber, 0.08) },
-  calloutLabel: { color: palette.amber, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
-  calloutText: { color: palette.textMuted, fontSize: 14, lineHeight: 21, marginTop: 5 },
+  // Not a tinted box on the paper. A rule opens it, the way a document opens
+  // a section — and the label carries the state's own tone.
+  callout: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: onPaper.rule },
+  calloutLabel: { color: identity.seal, fontSize: 9, fontWeight: '800', letterSpacing: 1.2 },
+  calloutText: { color: onPaper.secondary, fontSize: 14, lineHeight: 21, marginTop: 7 },
 
   btn: { paddingVertical: 15, borderRadius: radius.md, alignItems: 'center', marginTop: 14 },
   btnPrimary: { backgroundColor: palette.primary },

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { Sheet } from '@/components/Sheet';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
-import { palette, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { StatCard } from '@/components/Charts';
 import { api, ApiError, type AgencyBilling } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
@@ -118,31 +119,38 @@ function AgencyBillingContent() {
             const other = inv.direction === 'outgoing' ? inv.toUser : inv.fromUser;
 
             return (
-            <View key={inv.id} style={s.invoiceCard}>
+            <Sheet key={inv.id} style={s.invoiceCard}>
               <View style={s.invLeft}>
-                <View style={s.invIcon}>
-                  <Ionicons
-                    name={inv.direction === 'outgoing' ? 'arrow-up-circle' : 'arrow-down-circle'}
-                    size={20}
-                    color={inv.direction === 'outgoing' ? palette.primary : palette.mint}
-                  />
-                </View>
-                <View>
+                {/* Direction as a plain ink glyph. The 40px tinted puck gave a
+                    routine incoming invoice the same visual weight as an
+                    overdue one, which is the opposite of what the eye needs
+                    from a billing list. */}
+                <Ionicons
+                  name={inv.direction === 'outgoing' ? 'arrow-up-circle' : 'arrow-down-circle'}
+                  size={18}
+                  color={onPaper.secondary}
+                />
+                <View style={{ flex: 1 }}>
                   <Text style={s.invClient}>{other?.name ?? 'Unknown'}</Text>
-                  <Text style={s.invId}>
-                    {inv.number} • {shortDate(inv.createdAt)}
+                  <Text style={[s.invId, figure]}>
+                    {inv.number} · {shortDate(inv.createdAt)}
                   </Text>
                 </View>
               </View>
               <View style={s.invRight}>
-                <Text style={s.invAmount}>{money(fromMinor(Number(inv.total)))}</Text>
-                <View style={[s.badge, paid ? s.badgePaid : overdue ? s.badgeOverdue : s.badgePending]}>
-                  <Text style={[s.badgeText, paid ? s.badgeTextPaid : overdue ? s.badgeTextOverdue : s.badgeTextPending]}>
-                    {overdue ? 'OVERDUE' : status}
-                  </Text>
-                </View>
+                <Text style={[s.invAmount, figure]}>{money(fromMinor(Number(inv.total)))}</Text>
+                {/* Stamped, not tinted: overdue takes the seal, paid recedes
+                    because settled is the quiet outcome, pending sits at full
+                    ink because it is the one still waiting on somebody. */}
+                <Text
+                  style={[
+                    s.badgeText,
+                    paid ? s.badgeTextPaid : overdue ? s.badgeTextOverdue : s.badgeTextPending,
+                  ]}>
+                  {overdue ? 'OVERDUE' : String(status).toUpperCase()}
+                </Text>
               </View>
-            </View>
+            </Sheet>
             );
           })}
         </View>
@@ -167,23 +175,23 @@ const s = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '600', color: palette.text, marginBottom: spacing.md },
   
   invoiceList: { gap: spacing.md },
-  invoiceCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: palette.surface, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border },
-  invLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  invIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(palette.primary, 0.1), justifyContent: 'center', alignItems: 'center' },
-  invClient: { fontSize: 15, fontWeight: '600', color: palette.text, marginBottom: 2 },
-  invId: { fontSize: 12, color: palette.textDim },
+  invoiceCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.lg, gap: spacing.md, marginBottom: spacing.md },
+  invLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
+
+  invClient: { fontSize: 15, fontWeight: '700', color: onPaper.primary, marginBottom: 3 },
+  invId: { fontSize: 11, color: onPaper.secondary },
   
   invRight: { alignItems: 'flex-end', gap: 6 },
-  invAmount: { fontSize: 15, fontWeight: '700', color: palette.text },
+  invAmount: { fontSize: 15, fontWeight: '800', color: onPaper.primary },
   
   badge: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md },
-  badgePaid: { backgroundColor: alpha(palette.mint, 0.1) },
-  badgeOverdue: { backgroundColor: alpha(palette.danger, 0.1) },
-  badgePending: { backgroundColor: alpha(palette.amber, 0.1) },
-  badgeText: { fontSize: 10, fontWeight: '700' },
-  badgeTextPaid: { color: palette.mint },
-  badgeTextOverdue: { color: palette.danger },
-  badgeTextPending: { color: palette.amber },
+
+
+
+  badgeText: { fontSize: 9, letterSpacing: 1 },
+  badgeTextPaid: { color: onPaper.faint, fontWeight: '600' },
+  badgeTextOverdue: { color: identity.seal, fontWeight: '800' },
+  badgeTextPending: { color: onPaper.primary, fontWeight: '800' },
 });
 
 export default function AgencyBillingScreen() {

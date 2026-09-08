@@ -59,8 +59,11 @@ function stripInkSurfaceCalls(src: string): string {
 /** Every `key: { ... }` in the file's StyleSheet.create block. */
 function styleBlocks(src: string): Record<string, string> {
   const at = src.indexOf('StyleSheet.create({');
-  if (at < 0) return {};
-  const out: Record<string, string> = {};
+  if (at < 0) return Object.create(null);
+  // Object.create(null), not {} — a lookup for a key like `toLocaleString`
+  // would otherwise walk up to Object.prototype and hand back a FUNCTION,
+  // which is how this scanner first crashed.
+  const out: Record<string, string> = Object.create(null);
   const body = src.slice(at);
   const re = /\n {2}([a-zA-Z][A-Za-z0-9]*): (\{(?:[^{}]|\{[^{}]*\})*\}),/g;
   let m: RegExpExecArray | null;
@@ -118,7 +121,10 @@ describe('paper screens', () => {
           offences.push(`inline ${hit}`);
         }
         // …and the styles that region names.
-        for (const key of new Set(region.match(/s\.([a-zA-Z][A-Za-z0-9]*)/g) ?? [])) {
+        // `\b` before the `s` matters: without it `gross.toLocaleString`
+        // matches as `s.toLocaleString`, and every identifier ending in "s"
+        // feeds this loop a junk style name.
+        for (const key of new Set(region.match(/\bs\.([a-zA-Z][A-Za-z0-9]*)/g) ?? [])) {
           const name = key.slice(2);
           for (const hit of (styles[name] ?? '').match(INK_ONLY) ?? []) {
             offences.push(`${name} -> ${hit}`);

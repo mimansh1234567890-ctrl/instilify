@@ -6,10 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/EmptyState';
 import { Loading } from '@/components/Loading';
+import { Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { showToast } from '@/components/Toast';
-import { alpha, palette, radius, spacing } from '@/constants/theme';
+import { alpha, figure, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api, type CommissionsOwed } from '@/lib/api';
 import { shortDate } from '@/lib/dates';
 import { fromMinor, money } from '@/lib/money';
@@ -104,13 +105,13 @@ export default function CommissionsOwedScreen() {
               const key = `${row.creator.id}:${row.campaign.id}`;
               const escrow = releasedEscrowFor(row);
               return (
-                <View key={key} style={s.card}>
+                <Sheet key={key} style={s.card}>
                   <View style={s.head}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.creator}>{row.creator.name}</Text>
                       <Text style={s.campaign}>{row.campaign.title}</Text>
                     </View>
-                    <Text style={s.amount}>{money(fromMinor(Number(row.totalMinor)))}</Text>
+                    <Text style={[s.amount, figure]}>{money(fromMinor(Number(row.totalMinor)))}</Text>
                   </View>
 
                   <Text style={s.meta}>
@@ -138,7 +139,7 @@ export default function CommissionsOwedScreen() {
                       it, then come back.
                     </Text>
                   )}
-                </View>
+                </Sheet>
               );
             })}
           </>
@@ -159,19 +160,19 @@ const s = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   noticeText: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 17 },
-  card: {
-    backgroundColor: palette.surfaceRaised,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 4,
-  },
+  // Sheet owns the surface; this is padding and rhythm.
+  card: { padding: spacing.lg, gap: 4, marginBottom: spacing.md },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  creator: { color: palette.text, fontSize: 16, fontWeight: '700' },
-  campaign: { color: palette.textDim, fontSize: 13, marginTop: 1 },
-  amount: { color: palette.mint, fontSize: 18, fontWeight: '800' },
-  meta: { color: palette.textMuted, fontSize: 12, marginTop: 2 },
+  creator: { color: onPaper.primary, fontSize: 16, fontWeight: '700' },
+  campaign: { color: onPaper.secondary, fontSize: 13, marginTop: 2 },
+  // Ink. What an agency owes a creator is a fact, not good news — and mint
+  // said 'good' on a number that is a liability.
+  amount: { color: onPaper.primary, fontSize: 18, fontWeight: '800' },
+  meta: { color: onPaper.secondary, fontSize: 12, marginTop: 3 },
   btn: { minHeight: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
-  settleBtn: { backgroundColor: alpha(palette.mint, 0.16) },
-  settleText: { color: palette.mint, fontSize: 14, fontWeight: '700' },
-  blocked: { color: palette.textDim, fontSize: 12, lineHeight: 17, marginTop: spacing.sm },
+  // The stamp: solid ink on paper. Recording a settlement is the one thing
+  // this screen exists to do.
+  settleBtn: { backgroundColor: identity.ink, borderRadius: 3 },
+  settleText: { color: identity.paper, fontSize: 14, fontWeight: '700' },
+  blocked: { color: onPaper.secondary, fontSize: 12, lineHeight: 17, marginTop: spacing.sm },
 });
