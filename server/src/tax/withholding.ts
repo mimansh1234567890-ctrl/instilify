@@ -7,9 +7,33 @@
  * - **the platform fee** — revenue, and the only part the company keeps;
  * - **GST on that fee** — collected from the payer and owed to the government,
  *   because the commission is a taxable service supplied by Instilify;
- * - **TDS under s.194-O** — deducted from the creator's income and deposited
- *   against their PAN, because a marketplace that pays its participants is an
- *   *e-commerce operator* and is required to.
+ * - **TDS on e-commerce payouts** — deducted from the creator's income and
+ *   deposited against their PAN, because a marketplace that pays its
+ *   participants is an *e-commerce operator* and is required to.
+ *
+ * ── WHICH STATUTE ──────────────────────────────────────────────────────
+ *
+ * The Income-tax Act, **2025** replaced the 1961 Act with effect from
+ * **1 April 2026**, so FY 2026-27 onward is governed by the new one. It
+ * renumbered essentially everything and consolidated the forty-odd scattered
+ * TDS sections into a single s.393 with a table of payment codes.
+ *
+ * For this file:
+ *
+ * | what                   | now                                   | was (1961) |
+ * |------------------------|---------------------------------------|------------|
+ * | e-commerce TDS         | **s.393(1), Table Sl. No. 8(v)**      | s.194-O    |
+ * | higher rate, no PAN    | **s.397(2)**                          | s.206AA    |
+ * | return code            | Form 26Q, payment code **1035**       | —          |
+ *
+ * **The rates did not change.** The 2025 Act was a restatement, not a policy
+ * change, and 0.1% / 5% / ₹5,00,000 all carry across intact. Only the citations
+ * moved — which matters anyway, because anything user-facing that names
+ * "s.194-O" is now naming a repealed provision.
+ *
+ * The old numbers are kept alongside each rate below: they are what a decade of
+ * commentary, every CA, and the whole of 2020–2026 practice still says out
+ * loud, and dropping them makes this code harder to check, not cleaner.
  *
  * The last two are liabilities. Booking them as revenue would overstate what
  * the company earned by precisely the amount it owes, which is the single worst
@@ -25,10 +49,14 @@
 import { splitByBps } from '../common/money';
 
 /**
- * The standard s.194-O rate: **0.1%** of the gross amount credited.
+ * The standard rate: **0.1%** of the gross amount credited.
+ *
+ * s.393(1), Table Sl. No. 8(v) of the Income-tax Act 2025 — formerly s.194-O of
+ * the 1961 Act.
  *
  * It was 1% when the section was introduced and was cut to 0.1% by the Finance
- * (No. 2) Act 2024, with effect from 1 October 2024. This file was written with
+ * (No. 2) Act 2024, with effect from 1 October 2024. The 2025 Act carried the
+ * cut rate across unchanged. This file was written with
  * the old rate, which over-deducts by a factor of ten on every single deal —
  * the kind of error that reads as a rounding difference on one payment and is a
  * month of a creator's income across a year.
@@ -44,11 +72,14 @@ export const TDS_194O_BPS = 10;
 /**
  * The rate when no PAN is on file: **5%**.
  *
- * Not the twenty per cent of s.206AA(1) that most sections attract. The proviso
- * to that subsection substitutes five per cent specifically where tax is
- * deducted under s.194-O, and this file was written with the general rate —
- * four times too much, taken from the creators least placed to argue about it,
- * since the ones without a PAN on file are usually the newest to the platform.
+ * s.397(2) of the Income-tax Act 2025 — formerly the proviso to s.206AA(1).
+ *
+ * Not the twenty per cent most deductions attract. s.397(2) sets 5% where tax
+ * is deducted under s.393(1) Table Sl. No. **8(ii) or 8(v)**, and e-commerce is
+ * 8(v) — so the lower rate survived the rewrite along with the deduction it
+ * attaches to. This file was written with the general 20%: four times too much,
+ * taken from the creators least placed to argue about it, since the ones
+ * without a PAN on file are usually the newest to the platform.
  *
  * It is still not a penalty Instilify chooses to levy: without a PAN the
  * deduction cannot be credited to anybody, so the law sets the rate higher and
@@ -62,7 +93,18 @@ export const TDS_NO_PAN_BPS = 500;
 /**
  * The threshold below which no TDS is deducted, in paise: ₹5,00,000.
  *
- * Available only to individuals and HUFs, and only when a PAN has been given.
+ * Available only to **resident individuals and HUFs**, and only when a PAN has
+ * been given. Everyone else — companies, LLPs, firms — is deducted from the
+ * first rupee with no threshold at all, which is what `isIndividualOrHuf`
+ * exists to enforce. Getting that backwards under-deducts on every deal with an
+ * incorporated creator.
+ *
+ * OPEN QUESTION FOR THE CA: the guidance says a resident may furnish **PAN or
+ * Aadhaar** to claim this. `Deductee` models only `hasPan`, so a creator with
+ * an Aadhaar and no PAN is currently deducted at 5%. If Aadhaar genuinely
+ * suffices here, that is an over-deduction on the newest creators and the type
+ * needs a second field. Deliberately NOT changed on a reading of secondary
+ * sources — see docs/TAX.md.
  * It is a *financial year* figure covering the gross of everything credited to
  * that creator, so it is the caller's job to bring a year-to-date total —
  * getting that window wrong is how a creator crosses the threshold in March and

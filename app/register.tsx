@@ -14,7 +14,7 @@ import {
   TextInput, View,
 } from 'react-native';
 
-import { Logomark } from '@/components/Logomark';
+import { Seal } from '@/components/Seal';
 import { PressableScale } from '@/components/motion';
 import { alpha, gradients, palette , radius, spacing} from '@/constants/theme';
 import { useAuth, type SelectableRole } from '@/lib/auth';
@@ -172,9 +172,20 @@ export default function RegisterScreen() {
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {/* Logo */}
           <Animated.View style={[s.logoWrap, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}>
-            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.logoGrad}>
-              <Logomark size={44} monochrome={palette.onPrimary} />
-            </LinearGradient>
+            {/*
+              The seal, and no tile behind it.
+
+              This was the Logomark — two uprights with a form between them —
+              inside a brand-gradient rounded square. Two things were wrong with
+              that. The company had two marks, which is the one option that is
+              definitely wrong; and a mark that needs a coloured tile to sit on
+              is a mark that cannot stand on its own ground.
+
+              The seal is drawn ON ink, which is what this screen already is, so
+              the tile just goes. See docs/DESIGN_SYSTEM.md for why this mark
+              won and the other was retired.
+            */}
+            <Seal size={56} style={s.logoMark} />
             <Text style={s.logoText}>
               Join <Text style={s.logoAccent}>Instilify</Text>
             </Text>
@@ -403,7 +414,7 @@ const s = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xxl, paddingVertical: 40 },
 
   logoWrap: { alignItems: 'center', marginBottom: 30 },
-  logoGrad: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg },
+  logoMark: { marginBottom: spacing.lg },
   logoText: { color: palette.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
   logoAccent: { color: palette.primary },
   tagline: { color: palette.textGhost, fontSize: 13, fontWeight: '500', marginTop: spacing.xs },

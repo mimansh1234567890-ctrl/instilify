@@ -39,16 +39,19 @@ import { useReducedMotion } from './motion/useReducedMotion';
  *
  * ── Why Views and not an SVG ───────────────────────────────────────────
  *
- * `react-native-svg` is not a dependency, and `Logomark` already made the
- * argument against adding one. Sixteen dots is more than three boxes, but each
- * is a circle on a rotated axis, which Views do exactly as well — and the
+ * `react-native-svg` is not a dependency. Sixteen dots is a lot of boxes, but
+ * each is a circle on a rotated axis, which Views do exactly as well — and the
  * animation is Reanimated either way.
  *
- * ── Note for whoever reconciles the two marks ──────────────────────────
+ * ── This is now the only mark ──────────────────────────────────────────
  *
- * `Logomark` draws a DIFFERENT mark: two uprights with a form suspended
- * between them. The web icon is this seal. Those are two marks for one company
- * and one of them has to go; this file does not decide which.
+ * `Logomark` used to draw a second one — two uprights with a form suspended
+ * between them — and login and register wore it inside a brand-gradient tile.
+ * It has been deleted. A company with two marks has none, and of the two this
+ * is the one the rest of the product is already built out of: the seal red in
+ * `identity.seal` is lifted from this file's own icon, and the whole
+ * paper-and-seal language descends from what a seal MEANS. See
+ * docs/DESIGN_SYSTEM.md for the full reasoning.
  */
 export function Seal({
   size = 38,

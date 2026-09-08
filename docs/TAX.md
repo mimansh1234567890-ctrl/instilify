@@ -3,8 +3,8 @@
 **Added:** 4 September 2026 · Migration `20260904090000_tax_withholdings`
 
 Instilify pays Indian creators from an Indian platform, which makes it an
-*e-commerce operator* under Income Tax s.194-O and makes its commission a
-taxable supply under GST. Until this migration the ledger knew exactly one
+*e-commerce operator* required to deduct TDS on what it credits them, and makes
+its commission a taxable supply under GST. Until this migration the ledger knew exactly one
 deduction — the platform fee — and the release maths was built around that
 being the only one.
 
@@ -222,3 +222,100 @@ shortfall is **reported** instead: `IntegrityService.thresholdCrossings` raises 
 `tds-under-threshold` WARNING per creator per year. A warning rather than a
 critical — no money is missing from the ledger and nothing is stranded; it is a
 debt to the department that the books do not yet show, and it carries interest.
+
+---
+
+# For the CA: what to confirm
+
+**Nothing in this section has been signed off by anybody qualified.** It was
+assembled from the statute and from secondary commentary, and it is written to
+be checkable in a few minutes rather than to be trusted. Every figure below is
+already live in `server/src/tax/withholding.ts`, so a wrong one is being
+deducted from real creators on every deal.
+
+## Which Act applies
+
+The **Income-tax Act, 2025** replaced the 1961 Act with effect from
+**1 April 2026**. FY 2026-27 — the year we are in — is the first governed by it.
+It renumbered essentially everything and folded the forty-odd scattered TDS
+sections into a single **s.393** with a table of payment codes.
+
+| what | now (2025 Act) | was (1961 Act) |
+|---|---|---|
+| e-commerce TDS | **s.393(1), Table Sl. No. 8(v)** | s.194-O |
+| higher rate where no PAN | **s.397(2)** | s.206AA |
+| TDS return | Form 26Q, payment code **1035** | — |
+
+Understanding is that the rewrite was a restatement, not a policy change, and
+the rates carried across intact. **Q1: is that right, and are 8(v) / 397(2) /
+code 1035 the correct references for a creator marketplace?**
+
+## The four numbers, and where each came from
+
+| constant | value | basis |
+|---|---|---|
+| `TDS_194O_BPS` | **0.1%** | cut from 1% by the Finance (No. 2) Act 2024 w.e.f. 1 Oct 2024; carried into s.393(1) Table 8(v) |
+| `TDS_NO_PAN_BPS` | **5%** | s.397(2) sets 5% where deduction is under Table **8(ii) or 8(v)** — not the general 20% |
+| `TDS_194O_EXEMPTION_LIMIT` | **₹5,00,000** | per financial year, **resident individuals and HUFs only** |
+| `GST_ON_COMMISSION_BPS` | **18%** | GST on the platform's commission |
+
+**Both TDS rates were wrong when this code was first written** — 1% and 20%,
+i.e. ten times and four times too much. They were corrected before anything
+shipped. That is the reason this brief exists: two independent errors in four
+numbers is not a run of bad luck, it is a signal that nobody qualified had
+looked. **Q2: are all four now correct?**
+
+## What the code does with them
+
+1. **No PAN beats the threshold.** A creator with no PAN is deducted 5% from the
+   first rupee, because the exemption is conditional on having furnished one.
+2. **The threshold is individual/HUF only.** Companies, LLPs and firms are
+   deducted from the first rupee — `isIndividualOrHuf` enforces this. Getting it
+   backwards would under-deduct on every deal with an incorporated creator.
+3. **The threshold is tested INCLUDING the current deal.** Testing year-to-date
+   alone would let the deal that crosses ₹5,00,000 escape untouched while the
+   next, smaller one is deducted.
+4. **TDS is computed on GROSS, not on what the creator takes home.** The
+   commission we deduct is not the creator's expense for this purpose. Computing
+   on the net under-deducts on every deal.
+5. **The financial year is 1 April – 31 March IST**, which is 31 March 18:30 UTC
+   — the boundary is stored that way in `financialYearRangeUtc()`.
+
+**Q3: is each of those five readings correct?**
+
+## Two things deliberately left alone
+
+**Aadhaar in place of PAN.** Commentary says a resident may furnish **PAN or
+Aadhaar** to claim the ₹5,00,000 threshold. The code models only `hasPan`, so a
+creator with an Aadhaar and no PAN is deducted at 5% today. If Aadhaar suffices,
+that is an over-deduction falling on the newest creators — the ones least able
+to chase a refund. **This was not changed on a reading of secondary sources.
+Q4: does Aadhaar suffice here, and if so for the threshold only or for the rate
+as well?**
+
+**Both taxes are switched off until configured.** `withholding.service.ts`
+returns zero for TDS unless `PLATFORM_TAN` is set and zero for GST unless
+`PLATFORM_GSTIN` is set. Deducting tax without a TAN to deposit it against
+would be worse than not deducting: the money leaves the creator and cannot be
+credited to anyone. **Q5: is refusing to deduct the right default before
+registration, or does the obligation bite from the first transaction regardless?**
+
+## Sources this was built from
+
+Secondary commentary, not the bare Act — which is exactly why it needs
+confirming:
+
+- [Section 194-O — ClearTax](https://cleartax.in/s/section-194o)
+- [TDS on e-commerce under s.393(1) — TDSMAN](https://blog.tdsman.com/2026/07/tds-on-e-commerce-transactions-section-3931-194o/)
+- [Higher rate for non-furnishing of PAN, s.397(2) — TDSMAN](https://blog.tdsman.com/2026/05/higher-rate-of-tds-for-non-furnishing-of-pan-section-3972-206aa-206cc/)
+- [s.393 — India Briefing](https://www.india-briefing.com/news/section-393-income-tax-act-2025-tds-rules-rates-compliance-guide-44450.html/)
+- [2025 vs 1961 section mapping — Taxonation](https://taxonation.com/show-detail-article/279744/income-tax-act-2025-vs-1961-the-complete-section-mapping-guide)
+- [Structural changes and TDS compliance — TaxGuru](https://taxguru.in/income-tax/income-tax-act-2025-structural-tds-compliance-guide.html)
+
+## If an answer comes back different
+
+Change the constant in `server/src/tax/withholding.ts` and nothing else. Every
+figure in the app derives from those four, `server/src/tax/__tests__/` covers
+the arithmetic, and the ledger invariant
+(`creatorAmount + platformFee + gstOnFee + tdsAmount = amount`) will fail loudly
+if a change breaks reconciliation.
