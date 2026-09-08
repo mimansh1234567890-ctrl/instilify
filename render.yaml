@@ -70,6 +70,9 @@ services:
 
       - key: PUBLIC_URL
         sync: false
+      # The site deal emails link to, which is not where the API answers.
+      - key: APP_LINK_BASE
+        sync: false
       - key: CORS_ORIGIN
         sync: false
       - key: SENTRY_DSN

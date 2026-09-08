@@ -215,6 +215,16 @@ describe('resetPassword', () => {
     await expect(service.resetPassword(EMAIL, '123456', 'short')).rejects.toThrow(/8 characters/);
   });
 
+  /**
+   * 20 seconds, because this test does real bcrypt work twice.
+   *
+   * `BCRYPT_COST` is 12 and this hashes a password and then verifies it, which
+   * is deliberate — a stub would test that a stub was called, not that what
+   * lands in the column is a hash of what was typed. Two of those is a
+   * comfortable ~600ms alone and past Jest's 5s default under a full parallel
+   * run, so this failed only when the whole suite ran and passed whenever
+   * anybody investigated it in isolation.
+   */
   it('stores a hash, never the password itself', async () => {
     const { service, prisma } = makeService({
       user: { id: 'u1', email: EMAIL },
@@ -224,7 +234,7 @@ describe('resetPassword', () => {
     const written = prisma.user.update.mock.calls[0][0].data.passwordHash;
     expect(written).not.toBe('a-good-password');
     expect(await bcrypt.compare('a-good-password', written)).toBe(true);
-  });
+  }, 20_000);
 });
 
 describe('register', () => {

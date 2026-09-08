@@ -84,15 +84,74 @@ rate change prices new deals and leaves running ones exactly as they were, and
 an escrow can always explain its own price — to a creator asking why a deduction
 was made, and to a return filed months later under a rate that has since moved.
 
-`TdsRecord` follows the same rule. It is written when the escrow completes, in
+`TdsRecord` follows the same rule. It is written when the escrow **settles**, in
 the same transaction as the posting that creates the liability, and carries the
 gross, the rate and the amount rather than deriving any of them at filing time.
 A deduction already taken from someone must not be recomputed under rules that
 did not apply to it.
 
-Its `escrowId` is unique and the write is a `createMany ... skipDuplicates`, so
-a replayed release cannot deduct the same creator twice — matching the ledger
-posting, which is already idempotent on its key.
+Its `escrowId` is unique — enforced by a foreign key to `Escrow` since
+`20260907040000_tds_record_escrow_fk`, `ON DELETE RESTRICT`, because a deduction
+reported to the department must not be able to lose the deal that explains it —
+and every write is a `createMany ... skipDuplicates`, so a replay cannot deduct
+the same creator twice. That matches the ledger posting beside it, which is
+already idempotent on its key.
+
+---
+
+## An escrow settles three ways, and all three withhold
+
+A release is the ordinary one. It is not the only one, and for a while it was
+the only one that withheld anything — the other two paid the government's money
+to whoever was standing there.
+
+**Cancellation.** `splitOnCancellation` divides the hold in proportion to the
+work that was actually paid for: `releasedAmount / creatorAmount`, applied
+uniformly to the fee, the GST on it and the TDS. Its refund was
+`amount − releasedAmount − feeEarned`, written when the fee was the only
+withholding, so once GST and TDS joined `amount` both fell into the refund. On a
+₹1,00,000 deal cancelled at the halfway point the brand was handed ₹50,500
+instead of ₹50,000, and the extra ₹500 was TDS already deducted from the creator
+plus GST on commission already earned. Nothing caught it: the legs still summed
+to `amount`, so `reconciles()` passed and the ledger balanced.
+
+One proportion for all three legs is what makes a cancellation after a *full*
+release settle identically to a completion — each leg lands on its snapshot and
+the refund is exactly zero. A deal cancelled with nothing released earns and
+owes nothing.
+
+**Dispute.** Staff award the whole remaining hold, which is why a disputed deal
+earns Instilify nothing: the fee is inside the hold and is given away with the
+rest, and no commission means no GST is owed either. The s.194-O deduction is
+the one part of that hold that was never the platform's to waive — it came out
+of the creator's own money at funding — so `withholdOnDisputeAward` takes it out
+of the creator's share before the payout posts, under two ceilings:
+
+- never more than `escrow.tdsAmount`, because a deduction has to be explainable
+  by the rate the deal was funded under, and an award carries the forfeited fee
+  and GST with it and can otherwise exceed the snapshot;
+- never more than is actually moving. A creator released ₹47,000 and then
+  awarded nothing leaves a real shortfall that cannot be collected here; the
+  function reports `capped` and the service logs it rather than going negative.
+
+The award still disposes of the whole hold — `creatorReceives + tdsWithheld` is
+exactly what staff awarded — so nothing is stranded either way.
+
+---
+
+## A deduction is filed under the year it was withheld in
+
+`TdsRecord.financialYear` and `quarter` come from `deductionPeriodOf`, which
+anchors on **`escrow.fundedAt`** and not on the clock at settlement.
+
+An escrow withholds at funding: `creatorAmount` is already net from that
+instant, and the rate that produced it was chosen against a year-to-date
+measured on `fundedAt`. All three settlement paths originally stamped
+`new Date()`, which put the threshold and the record on different calendars — a
+deal funded on 20 March and released on 5 April was priced against one year's
+₹5,00,000 and filed against the next year's, where the limit starts again at
+zero. The deduction then appears on a return with no threshold that explains it,
+and the year it belonged to is missing it.
 
 ---
 
@@ -118,10 +177,24 @@ support can confirm which PAN is on file without decrypting a national
 identifier.
 
 `GET /tax` never returns the PAN. It returns the last four, and — deliberately —
-**the rate the next deal will attract**. The difference between 0.1% and 5% is a
-PAN, and a creator who learns that after a deal is funded cannot fix it: the
-rate is snapshotted at funding and the shortfall has to be reclaimed in their
-own return. Before funding, saying so costs nothing.
+**the rate that applies once a deduction is due**, alongside `thresholdRemaining`
+and `deductingNow`. The difference between 0.1% and 5% is a PAN, and a creator
+who learns that after a deal is funded cannot fix it: the rate is snapshotted at
+funding and the shortfall has to be reclaimed in their own return. Before
+funding, saying so costs nothing.
+
+Three fields rather than one because one could not answer the question. It used
+to ask `tdsBpsFor(deductee, 0n)` — the rate a *zero-rupee* deal attracts, which
+is zero for anybody still under the limit however close to it they are — so a
+creator ₹4,90,000 into the year was shown "0%" and then deducted on their next
+₹50,000 deal, which is the exact surprise the field exists to prevent.
+
+`GET /tax/tds` is the creator's side of Form 26AS, read from `TdsRecord` and
+never recomputed. It reports **deducted** and **deposited** separately: only the
+deposited part can be claimed, and the rest is money Instilify is holding and
+owes. The Tax Center shows the split and every individual deduction; the section
+is hidden entirely when there are none, because "TDS ₹0" is a claim about
+someone's taxes.
 
 ---
 
@@ -135,3 +208,17 @@ precisely so this can be added without touching the escrow maths again.
 exist and nothing writes them yet. Deducting is the part that must be correct
 from the first deal; depositing is a quarterly operational process that needs a
 TAN and a bank account before any of it can be tested.
+
+**Repricing a year that crosses the threshold.** The rate is chosen when a deal
+is funded, against escrows a webhook has already confirmed — a `PENDING_PAYMENT`
+row is an intention, and counting one would deduct on the strength of a deal
+that never funded. That leaves a gap: six deals funded in the same few minutes
+each price against a year-to-date of zero and confirm to ₹6,00,000 with nothing
+deducted. And in the slow sequential case only the crossing deal is deducted,
+which may or may not be what s.194-O wants of the earlier ₹5,00,000.
+
+Both are questions for an accountant, so the pricing is left alone and the
+shortfall is **reported** instead: `IntegrityService.thresholdCrossings` raises a
+`tds-under-threshold` WARNING per creator per year. A warning rather than a
+critical — no money is missing from the ledger and nothing is stranded; it is a
+debt to the department that the books do not yet show, and it carries interest.

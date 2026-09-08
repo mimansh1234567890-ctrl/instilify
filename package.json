@@ -65,6 +65,8 @@
       "/server/",
       "/web/",
       "/docs/"
-    ]
+    ],
+    "testTimeout": 30000,
+    "maxWorkers": "50%"
   }
 }

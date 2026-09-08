@@ -7,7 +7,14 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 42 migrations. Four contain destructive statements, classified below.
+There are 44 migrations. Four contain destructive statements, classified below.
+
+`20260907040000_tds_record_escrow_fk` adds one foreign key and nothing else.
+`TdsRecord.escrowId` was created with a unique index and no constraint, while
+`deducteeId` beside it had one — so the row that explains a deduction to the
+department pointed at a deal nothing guaranteed still existed. `ON DELETE
+RESTRICT`, matching the deductee: a reported deduction must not be able to lose
+the escrow behind it.
 
 `20260904090000_tax_withholdings` adds two enum values, one enum, four columns
 on `Escrow` and two tables, and alters nothing that exists. Every new column is

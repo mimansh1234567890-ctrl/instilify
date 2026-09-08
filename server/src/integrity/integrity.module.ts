@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { TaxModule } from '../tax/tax.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { IntegrityService } from './integrity.service';
 
@@ -11,7 +12,9 @@ import { IntegrityService } from './integrity.service';
  * test without booting the staff surface.
  */
 @Module({
-  imports: [LedgerModule],
+  // TaxModule supplies WithholdingService, which the threshold check asks
+  // whether the company is registered to deduct at all.
+  imports: [LedgerModule, TaxModule],
   providers: [IntegrityService],
   exports: [IntegrityService],
 })
