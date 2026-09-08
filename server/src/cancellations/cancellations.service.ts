@@ -20,6 +20,7 @@ import { LedgerService } from '../ledger/ledger.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { RefundUnknownError, RefundsService } from '../refunds/refunds.service';
 import { reconciles, splitOnCancellation } from './cancellation-math';
+import { deductionPeriodOf } from '../tax/withholding';
 
 /**
  * Ending a funded deal by agreement.
@@ -239,24 +240,164 @@ export class CancellationsService {
 
     try {
       /**
-       * The platform's share of the work that did happen.
+       * The three withholdings commit together, or not at all.
        *
-       * Internal money, so it posts here rather than waiting on anyone. Keyed to
-       * the escrow, so a retry after a timeout cannot charge it twice. A deal
-       * cancelled with nothing released earns nothing and posts nothing.
+       * They are one settlement, not three: the fee is Instilify's, the GST on
+       * it and the s.194-O deduction are the government's, and a cancellation
+       * that posted the fee and then failed on the tax would leave the escrow
+       * rolled back to FUNDED with money already out of ESCROW_HELD and a
+       * live deal on top of it. Each posting is idempotent on its own key, so
+       * a retry converges either way -- but a transaction means there is
+       * nothing to converge from.
+       *
+       * A deal cancelled with nothing released earns nothing, owes nothing and
+       * posts nothing: all three legs are zero and this whole block is skipped.
        */
-      if (split.feeEarned > 0n) {
-        const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
-        const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE });
-        await this.ledger.post({
-          idempotencyKey: `deal-cancel:${escrow.id}`,
-          description: 'Platform fee earned on a cancelled deal',
-          refType: 'escrow',
-          refId: escrow.id,
-          legs: [
-            { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: split.feeEarned },
-            { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: split.feeEarned },
-          ],
+      if (split.feeEarned > 0n || split.gstEarned > 0n || split.tdsWithheld > 0n) {
+        /**
+         * The creator's PAN, read before the transaction opens.
+         *
+         * It is a read against an unrelated table and holding a transaction
+         * open across it buys nothing. A PAN changed between here and the
+         * commit would be a changed PAN on a deduction already decided, which
+         * is the case `TdsRecord.panLast4` exists to freeze anyway.
+         */
+        const profile =
+          split.tdsWithheld > 0n
+            ? await this.prisma.taxProfile.findUnique({
+                where: { userId: escrow.creatorId },
+                select: { panLast4: true },
+              })
+            : null;
+
+        await this.prisma.$transaction(async (tx) => {
+          const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD }, tx);
+
+          /**
+           * The platform's share of the work that did happen.
+           *
+           * Internal money, so it posts here rather than waiting on anyone.
+           * Keyed to the escrow, so a retry after a timeout cannot charge it
+           * twice.
+           */
+          if (split.feeEarned > 0n) {
+            const feeAcct = await this.ledger.accountFor({ type: LedgerAccountType.PLATFORM_FEE }, tx);
+            await this.ledger.post(
+              {
+                idempotencyKey: `deal-cancel:${escrow.id}`,
+                description: 'Platform fee earned on a cancelled deal',
+                refType: 'escrow',
+                refId: escrow.id,
+                legs: [
+                  { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: split.feeEarned },
+                  { accountId: feeAcct, direction: LedgerDirection.CREDIT, amount: split.feeEarned },
+                ],
+              },
+              tx,
+            );
+          }
+
+          /**
+           * GST on the commission that was actually earned.
+           *
+           * Owed whether or not the deal completed: the platform supplied a
+           * taxable service for the part of the work it took a fee on. Without
+           * this posting the amount stayed inside `refundToBrand` and went back
+           * to the brand, leaving the company liable for GST it had refunded
+           * away.
+           *
+           * Its own idempotency key, so the fee posting above keeps the key it
+           * has always had and a cancellation that settled before this change
+           * is not re-charged.
+           */
+          if (split.gstEarned > 0n) {
+            const gstAcct = await this.ledger.accountFor({ type: LedgerAccountType.GST_PAYABLE }, tx);
+            await this.ledger.post(
+              {
+                idempotencyKey: `deal-cancel-gst:${escrow.id}`,
+                description: 'GST on commission earned on a cancelled deal',
+                refType: 'escrow',
+                refId: escrow.id,
+                legs: [
+                  { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: split.gstEarned },
+                  { accountId: gstAcct, direction: LedgerDirection.CREDIT, amount: split.gstEarned },
+                ],
+              },
+              tx,
+            );
+          }
+
+          /**
+           * TDS on the gross that was actually credited to the creator.
+           *
+           * The creator was paid `releasedAmount`, which is already net of this
+           * deduction, so the money has been taken from them either way.
+           * Refunding it to the brand — which is what happened before — meant a
+           * deduction made against a creator's PAN was handed to their
+           * counterparty and never deposited: the creator cannot claim it, the
+           * department is not paid, and the shortfall is the platform's with
+           * interest.
+           *
+           * The liability and the return's copy of it commit in the same
+           * transaction. A liability with no `TdsRecord` behind it is a number
+           * nobody can file, and a record with no liability is a deduction the
+           * books do not show.
+           */
+          if (split.tdsWithheld > 0n) {
+            const tdsAcct = await this.ledger.accountFor({ type: LedgerAccountType.TDS_PAYABLE }, tx);
+            await this.ledger.post(
+              {
+                idempotencyKey: `deal-cancel-tds:${escrow.id}`,
+                description: 'TDS withheld under s.194-O on a cancelled deal',
+                refType: 'escrow',
+                refId: escrow.id,
+                legs: [
+                  { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: split.tdsWithheld },
+                  { accountId: tdsAcct, direction: LedgerDirection.CREDIT, amount: split.tdsWithheld },
+                ],
+              },
+              tx,
+            );
+
+            /**
+             * The gross this deduction was taken on.
+             *
+             * `escrow.amount` is the gross of the whole deal and only part of
+             * it was credited, so the record carries the same proportion the
+             * split used — otherwise the rate on it would not explain its own
+             * amount.
+             */
+            const grossCredited =
+              escrow.creatorAmount > 0n
+                ? (escrow.amount * escrow.releasedAmount) / escrow.creatorAmount
+                : 0n;
+
+            // Anchored to when the escrow withheld, not to when it was
+            // cancelled: the rate was chosen against a year-to-date measured on
+            // `fundedAt`, so the deduction has to be filed on the same return.
+            const period = deductionPeriodOf(escrow.fundedAt, new Date());
+
+            // `TdsRecord.escrowId` is unique, and a cancelled escrow can never
+            // also have been released, so there is exactly one row per escrow
+            // either way. `skipDuplicates` makes a retry a no-op rather than a
+            // constraint error, matching the release path.
+            await tx.tdsRecord.createMany({
+              data: [
+                {
+                  deducteeId: escrow.creatorId,
+                  escrowId: escrow.id,
+                  panLast4: profile?.panLast4 ?? null,
+                  grossAmount: grossCredited,
+                  rateBps: escrow.tdsBps,
+                  tdsAmount: split.tdsWithheld,
+                  currency: escrow.currency,
+                  financialYear: period.financialYear,
+                  quarter: period.quarter,
+                },
+              ],
+              skipDuplicates: true,
+            });
+          }
         });
       }
     } catch (err) {
@@ -296,6 +437,8 @@ export class CancellationsService {
           cancellationId,
           creatorKept: split.creatorKeeps.toString(),
           feeEarned: split.feeEarned.toString(),
+          gstEarned: split.gstEarned.toString(),
+          tdsWithheld: split.tdsWithheld.toString(),
           refundToBrand: split.refundToBrand.toString(),
         },
         ...ctx,
@@ -443,6 +586,15 @@ export class CancellationsService {
         amount: true,
         creatorAmount: true,
         platformFee: true,
+        // The two tax withholdings are part of `amount` and must be part of
+        // the split. Selected here rather than defaulted in the maths so the
+        // compiler refuses a caller that forgets them -- forgetting them is
+        // precisely how both were being refunded to the brand.
+        gstOnFee: true,
+        tdsAmount: true,
+        tdsBps: true,
+        // When the withholding happened, which is the return it belongs on.
+        fundedAt: true,
         releasedAmount: true,
         currency: true,
         brandId: true,

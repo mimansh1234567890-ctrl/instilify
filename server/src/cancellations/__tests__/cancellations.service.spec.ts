@@ -22,6 +22,12 @@ const escrow = {
   amount: 300_000n,
   creatorAmount: 285_000n,
   platformFee: 15_000n,
+  // An unregistered platform: no TAN, no GSTIN, so both withholdings are zero
+  // and this fixture is the pre-tax escrow every existing case was written
+  // against. The taxed case has its own describe block below.
+  gstOnFee: 0n,
+  tdsAmount: 0n,
+  tdsBps: 0,
   releasedAmount: 0n,
   currency: 'INR',
   brandId: BRAND,
@@ -84,6 +90,14 @@ function makeService(
         : jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'cx-new', ...data })),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'cx-1', ...data })),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    // A registered platform writes the deduction beside the liability, so the
+    // mock has to answer both. An unregistered one never reaches either.
+    taxProfile: {
+      findUnique: jest.fn().mockResolvedValue({ panLast4: '1234' }),
+    },
+    tdsRecord: {
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(prisma)),
   };
@@ -391,6 +405,9 @@ describe('a refund that may already have left', () => {
     amount: 300_000n,
     creatorAmount: 285_000n,
     platformFee: 15_000n,
+    gstOnFee: 0n,
+    tdsAmount: 0n,
+    tdsBps: 0,
     releasedAmount: 0n,
     currency: 'INR',
     brandId: BRAND,
@@ -483,5 +500,108 @@ describe('a refund that may already have left', () => {
     });
     await expect(service.accept('canc-1', CREATOR)).rejects.toThrow();
     expect(refunds.safeToUndo).toHaveBeenCalledWith('ref-1');
+  });
+});
+
+/**
+ * ── The government's share of a cancelled deal ─────────────────────────
+ *
+ * `refundToBrand` was `amount − releasedAmount − feeEarned`, and once the
+ * s.194-O and GST withholdings became part of `amount`, both were handed to
+ * the brand: TDS already deducted from the creator was refunded to their
+ * counterparty, and GST on commission the platform had earned went with it.
+ * The ledger balanced throughout and every test passed.
+ *
+ * These cases pin the postings rather than the arithmetic — the arithmetic is
+ * `cancellation-math.spec.ts` — because the defect was that two of them did
+ * not exist.
+ */
+describe('accepting a partly-released deal on a registered platform', () => {
+  // ₹1,00,000 at 5% fee, 18% GST on it, 0.1% TDS on the gross.
+  const taxed = {
+    ...escrow,
+    status: EscrowStatus.PARTIAL_RELEASE,
+    amount: 100_000_00n,
+    platformFee: 500_000n,
+    gstOnFee: 90_000n,
+    tdsAmount: 10_000n,
+    tdsBps: 10,
+    creatorAmount: 9_400_000n,
+    releasedAmount: 4_700_000n, // half
+  };
+  // ₹50,000 — not the ₹50,500 the old expression produced.
+  const taxedProposal = { ...proposal, proposedRelease: 4_700_000n, proposedRefund: 5_000_000n };
+
+  const postings = (ledger: any) =>
+    Object.fromEntries(
+      ledger.post.mock.calls.map((c: any[]) => [c[0].idempotencyKey, c[0].legs[1].amount]),
+    );
+
+  it('refunds the brand only its own money', async () => {
+    const { service, refunds } = makeService({ escrow: taxed, proposal: taxedProposal });
+    await service.accept('cx-1', CREATOR);
+    expect(refunds.request.mock.calls[0][0].amount).toBe(5_000_000n);
+  });
+
+  it('posts the fee, the GST on it and the TDS as three separate liabilities', async () => {
+    const { service, ledger } = makeService({ escrow: taxed, proposal: taxedProposal });
+    await service.accept('cx-1', CREATOR);
+
+    // Three amounts owed to three parties, reported on three different
+    // returns. One combined "deductions" posting would have to be taken apart
+    // again by anyone who needed either half of it.
+    expect(postings(ledger)).toEqual({
+      'deal-cancel:esc-1': 250_000n, //     ₹2,500 commission earned
+      'deal-cancel-gst:esc-1': 45_000n, //  ₹450   GST on that commission
+      'deal-cancel-tds:esc-1': 5_000n, //   ₹50    TDS on the credited gross
+    });
+  });
+
+  it('credits each liability to the account that owes it', async () => {
+    const { service, ledger } = makeService({ escrow: taxed, proposal: taxedProposal });
+    await service.accept('cx-1', CREATOR);
+    const byKey = Object.fromEntries(
+      ledger.post.mock.calls.map((c: any[]) => [c[0].idempotencyKey, c[0].legs[1].accountId]),
+    );
+    // `accountFor` is mocked to echo the account type it was asked for.
+    expect(byKey['deal-cancel-gst:esc-1']).toBe('acct-GST_PAYABLE');
+    expect(byKey['deal-cancel-tds:esc-1']).toBe('acct-TDS_PAYABLE');
+    expect(byKey['deal-cancel:esc-1']).toBe('acct-PLATFORM_FEE');
+  });
+
+  it('writes the deduction the creator has to be able to claim', async () => {
+    /**
+     * A liability with no `TdsRecord` behind it is a number nobody can file,
+     * and money taken from a creator that they cannot see on their own
+     * statement. The gross is the part of the deal actually credited, so the
+     * rate on the record still explains its own amount.
+     */
+    const { service, prisma } = makeService({ escrow: taxed, proposal: taxedProposal });
+    await service.accept('cx-1', CREATOR);
+
+    const [row] = prisma.tdsRecord.createMany.mock.calls[0][0].data;
+    expect(row).toMatchObject({
+      deducteeId: CREATOR,
+      escrowId: 'esc-1',
+      panLast4: '1234',
+      grossAmount: 5_000_000n, // half the ₹1,00,000 gross
+      rateBps: 10,
+      tdsAmount: 5_000n,
+    });
+    // Idempotent, like the posting beside it: a retry must not deduct twice.
+    expect(prisma.tdsRecord.createMany.mock.calls[0][0].skipDuplicates).toBe(true);
+  });
+
+  it('posts nothing tax-shaped when the platform is not registered', async () => {
+    // The safety property of the whole change: no TAN and no GSTIN produces
+    // exactly the postings this path produced before any of it existed.
+    const { service, ledger, prisma } = makeService({
+      escrow: { ...taxed, gstOnFee: 0n, tdsAmount: 0n, tdsBps: 0, creatorAmount: 9_500_000n, releasedAmount: 4_750_000n },
+      proposal: { ...proposal, proposedRelease: 4_750_000n, proposedRefund: 5_000_000n },
+    });
+    await service.accept('cx-1', CREATOR);
+
+    expect(Object.keys(postings(ledger))).toEqual(['deal-cancel:esc-1']);
+    expect(prisma.tdsRecord.createMany).not.toHaveBeenCalled();
   });
 });
