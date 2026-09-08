@@ -188,7 +188,23 @@ export class FinancialService {
       totalSpent: escrows
         .filter((e) => e.status === EscrowStatus.RELEASED)
         .reduce((sum, e) => sum + e.amount, 0n),
-      heldInEscrow: live.reduce((sum, e) => sum + (e.creatorAmount - e.releasedAmount), 0n),
+      /**
+       * What the **brand** still has locked up, which is the gross.
+       *
+       * Summed on `creatorAmount`, this answered a creator's question on a
+       * brand's screen: it reported the money earmarked for the payee and left
+       * out everything withheld from it. `getBalance` next door has always
+       * answered `amount − releasedAmount` for the same field, so the product
+       * showed a brand two different "in escrow" figures depending on which
+       * screen they opened — and the gap, once GST and TDS joined the platform
+       * fee inside `amount`, grew to every withholding on the deal.
+       *
+       * The brand paid the gross and cannot spend any of it until the deal
+       * settles, so the gross less what has been paid out is the honest answer.
+       * The creator branch above keeps `creatorAmount`, which is the honest
+       * answer to their different question.
+       */
+      heldInEscrow: live.reduce((sum, e) => sum + (e.amount - e.releasedAmount), 0n),
       upcomingObligations: approvedUnpaid._sum.amount ?? 0n,
       platformFees: escrows
         .filter((e) => e.status === EscrowStatus.RELEASED)
@@ -199,7 +215,9 @@ export class FinancialService {
         campaign: e.campaign,
         creator: e.creator,
         status: e.status,
-        outstanding: e.creatorAmount - e.releasedAmount,
+        // Per-escrow counterpart of `heldInEscrow`, and the same reasoning:
+        // this is a row on the brand's screen, so it is the brand's money.
+        outstanding: e.amount - e.releasedAmount,
       })),
       invoices,
       transactions: recent,

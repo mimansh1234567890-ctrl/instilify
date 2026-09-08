@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/motion';
-import { fromMinor, money } from '@/lib/money';
+import { fromMinor, money, percentFromBps } from '@/lib/money';
 import { palette, alpha, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import Toast from 'react-native-toast-message';
@@ -16,14 +16,30 @@ function TaxCenterScreenContent() {
   const router = useRouter();
   const [loading, setLoading] = React.useState(true);
   const [data, setData] = React.useState<any>(null);
+  const [tds, setTds] = React.useState<any>(null);
 
   useFocusEffect(
     React.useCallback(() => {
       const load = async () => {
         try {
           setLoading(true);
-          const res = await api.getTaxSummary(2026);
+          /**
+           * No hardcoded year. This asked for 2026 literally, which is right
+           * until April 2027 and then quietly shows last year's figures under
+           * this year's badge. The server already defaults to the financial
+           * year in progress.
+           *
+           * The statement is fetched beside the summary and is allowed to fail
+           * on its own: a creator with no deductions is a normal creator, and
+           * losing the whole screen over an empty statement would be worse than
+           * not showing the section.
+           */
+          const [res, statement] = await Promise.all([
+            api.getTaxSummary(),
+            api.getTdsStatement().catch(() => null),
+          ]);
           setData(res);
+          setTds(statement);
         } catch (e: any) {
           Toast.show({ type: 'error', text1: 'Failed to load tax data', text2: e.message });
         } finally {
@@ -45,15 +61,28 @@ function TaxCenterScreenContent() {
    * true in a way the old fabricated screens did not, which made this the
    * quieter defect of the two.
    *
-   * TDS, a quarterly split and downloadable certificates are not computed
-   * anywhere in the platform. They are not shown rather than shown empty:
-   * "TDS Deducted ₹0" is a claim about someone's taxes.
+   * TDS *is* computed now — every deduction writes a `TdsRecord` when the
+   * escrow settles — so the section below reads `GET /tax/tds` rather than
+   * saying the platform does not track it. A quarterly split and downloadable
+   * certificates still are not, and those stay unshown rather than shown
+   * empty: "Form 16A: —" is a claim about someone's taxes.
    */
   const fy: string | null = data?.fy ?? null;
   const income = data ? fromMinor(Number(data.totalIncome ?? 0)) : null;
   const gstCharged = data ? fromMinor(Number(data.taxCollected ?? 0)) : null;
   const paidOut = data ? fromMinor(Number(data.totalPaid ?? 0)) : null;
   const invoiceCount: number = data?.invoiceCount ?? 0;
+
+  /**
+   * Deducted and deposited are different numbers and are shown as such.
+   *
+   * Only the deposited part can be claimed against a return; the rest is money
+   * Instilify has withheld and not yet paid over. Collapsing them into one
+   * "TDS" figure would tell a creator they can claim something they cannot yet.
+   */
+  const deductions: any[] = tds?.deductions ?? [];
+  const tdsDeducted = tds ? fromMinor(Number(tds.tdsDeducted ?? 0)) : null;
+  const tdsDeposited = tds ? fromMinor(Number(tds.tdsDeposited ?? 0)) : null;
 
 
   return (
@@ -101,14 +130,58 @@ function TaxCenterScreenContent() {
               </View>
             )}
 
-            {/* Nothing computes TDS, a quarterly split or Form 16A, so the
-                screen says so instead of showing four empty quarters. */}
+            {/* Shown only when there is something to show. A creator below the
+                ₹5,00,000 threshold has had nothing deducted, and an empty
+                "TDS ₹0" card would read as a statement about their taxes. */}
+            {deductions.length > 0 && (
+              <>
+                <Text style={s.sectionTitle}>Tax deducted at source</Text>
+                <View style={s.overviewGrid}>
+                  <View style={s.overviewCard}>
+                    <Text style={s.overviewLabel}>Deducted</Text>
+                    <Text style={[s.overviewValue, { color: palette.text }]}>{money(tdsDeducted ?? 0)}</Text>
+                  </View>
+                  <View style={s.overviewCard}>
+                    <Text style={s.overviewLabel}>Deposited</Text>
+                    <Text style={[s.overviewValue, { color: tdsDeposited ? palette.brand : palette.textDim }]}>
+                      {money(tdsDeposited ?? 0)}
+                    </Text>
+                  </View>
+                </View>
+
+                {deductions.map((d: any) => (
+                  <View key={d.escrowId} style={s.deductionRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.deductionTitle}>
+                        {d.section === '194O' ? 'Section 194-O' : `Section ${d.section}`} · {d.quarter}
+                      </Text>
+                      <Text style={s.deductionMeta}>
+                        On {money(fromMinor(Number(d.grossAmount)))} at {percentFromBps(d.rateBps)}
+                        {d.panLast4 ? ` · PAN •••••${d.panLast4}` : ' · no PAN on file'}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={s.deductionAmount}>−{money(fromMinor(Number(d.tdsAmount)))}</Text>
+                      <Text style={[s.deductionMeta, d.depositedAt ? { color: palette.brand } : null]}>
+                        {d.depositedAt ? 'Deposited' : 'Not yet deposited'}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </>
+            )}
+
+            {/* A quarterly split and Form 16A still are not computed anywhere,
+                so the screen says so rather than showing four empty quarters. */}
             <View style={s.noteCard}>
               <Ionicons name="information-circle-outline" size={18} color={palette.textDim} />
               <Text style={s.noteText}>
                 These are platform figures for the Indian financial year, not a filing.
-                TDS, quarterly statements and certificates aren't tracked here yet —
-                use your invoices with your accountant.
+                {deductions.length > 0
+                  ? ' Only deductions marked deposited can be claimed in your return. '
+                  : ' '}
+                Quarterly statements and Form 16A certificates aren't issued here yet —
+                use these figures with your accountant.
               </Text>
             </View>
           </>
@@ -134,6 +207,16 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: palette.border,
   },
   noteText: { flex: 1, color: palette.textDim, fontSize: 12, lineHeight: 18 },
+  sectionTitle: { fontSize: 15, fontWeight: '700', color: palette.text, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
+  deductionRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    marginHorizontal: spacing.lg, marginBottom: spacing.sm, padding: spacing.md,
+    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: palette.border,
+  },
+  deductionTitle: { color: palette.text, fontSize: 13, fontWeight: '700' },
+  deductionMeta: { color: palette.textDim, fontSize: 11, marginTop: 2 },
+  deductionAmount: { color: palette.text, fontSize: 14, fontWeight: '800' },
   fyBadge: { alignSelf: 'flex-start', marginLeft: spacing.lg, marginBottom: spacing.lg, backgroundColor: alpha(palette.primary, 0.1), paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill },
   fyText: { fontSize: 11, fontWeight: '700', color: palette.primary },
   overviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.lg },

@@ -79,6 +79,13 @@ export class ReceiptsService {
         id: true,
         amount: true,
         platformFee: true,
+        // Without these the receipt's own subtraction stops working: the deal
+        // value less the fee has not equalled what the creator was paid since
+        // the two tax withholdings joined `amount`.
+        gstOnFee: true,
+        gstBps: true,
+        tdsAmount: true,
+        tdsBps: true,
         creatorAmount: true,
         releasedAmount: true,
         status: true,
@@ -421,6 +428,10 @@ export class ReceiptsService {
     id: string;
     amount: bigint;
     platformFee: bigint;
+    gstOnFee: bigint;
+    gstBps: number;
+    tdsAmount: bigint;
+    tdsBps: number;
     creatorAmount: bigint;
     releasedAmount: bigint;
     status: EscrowStatus;
@@ -435,6 +446,33 @@ export class ReceiptsService {
     const date = (d: Date | null) =>
       d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
     const settled = e.releasedAmount >= e.creatorAmount;
+
+    /**
+     * A withholding line, or nothing at all.
+     *
+     * Both are zero on every deal funded before the tax spine existed, and on
+     * every deployment without a GSTIN or a TAN. Printing "−₹0" beside a real
+     * fee would invite the reader to wonder what it was for; omitting the row
+     * says the same thing without asking them to.
+     *
+     * The rows exist because the receipt stopped adding up. It showed the deal
+     * value, the platform fee and what was released, and once GST and TDS were
+     * withheld from the same `amount` the three no longer reconciled: a creator
+     * on a ₹1,00,000 deal saw ₹5,000 deducted and ₹94,010 paid, with ₹990
+     * unexplained. Money taken from someone has to be visible to them —
+     * especially TDS, which they can only claim back if they know it was taken.
+     */
+    const withholdingRow = (value: bigint, label: string) =>
+      value > 0n
+        ? `<tr><td>${label}</td><td>−₹${fromMinor(value).toLocaleString('en-IN')}</td></tr>`
+        : '';
+
+    /**
+     * The rate as this escrow was priced, not as the platform is configured
+     * today. Both are snapshotted on the row precisely so a receipt read months
+     * later still explains the number printed beside it.
+     */
+    const pct = (bps: number) => `${Number.isInteger(bps / 100) ? bps / 100 : (bps / 100).toFixed(2)}%`;
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -491,6 +529,8 @@ export class ReceiptsService {
     <table>
       <tr><td>Agreed amount</td><td>₹${fromMinor(e.amount).toLocaleString('en-IN')}</td></tr>
       <tr><td>Instilify platform fee</td><td>−₹${fromMinor(e.platformFee).toLocaleString('en-IN')}</td></tr>
+      ${withholdingRow(e.gstOnFee, `GST on platform fee (${pct(e.gstBps)})`)}
+      ${withholdingRow(e.tdsAmount, `TDS deducted, s.194-O (${pct(e.tdsBps)})`)}
       <tr><td>Released to creator</td><td>₹${fromMinor(e.releasedAmount).toLocaleString('en-IN')}</td></tr>
       <tr class="total"><td>${settled ? 'Total paid' : 'Paid so far'}</td><td>₹${fromMinor(e.releasedAmount).toLocaleString('en-IN')}</td></tr>
     </table>

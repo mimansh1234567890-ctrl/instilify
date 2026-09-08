@@ -2184,7 +2184,23 @@ class ApiClient {
   // ── Tax ──
   getTaxInfo() { return this.request('/tax'); }
   updateTaxInfo(data: any) { return this.request('/tax', { method: 'PUT', body: data }); }
-  getTaxSummary(year: number) { return this.request(`/tax/summary?year=${year}`); }
+  /** Omit the year and the server answers for the financial year in progress. */
+  getTaxSummary(year?: number) {
+    return this.request(year === undefined ? '/tax/summary' : `/tax/summary?year=${year}`);
+  }
+  /**
+   * What has actually been deducted from this creator — their side of Form 26AS.
+   *
+   * The server has written a `TdsRecord` for every deduction since the tax
+   * spine landed, and nothing in the app asked for one: `serverReach` listed
+   * `GET /tax/tds` as a route no screen could reach, which for a creator means
+   * money taken from them that they had no way to see or to claim.
+   */
+  getTdsStatement(financialYear?: string) {
+    return this.request(
+      financialYear ? `/tax/tds?financialYear=${encodeURIComponent(financialYear)}` : '/tax/tds',
+    );
+  }
 
   // ── Gamification ──
   getCreatorScore() { return this.request('/gamification/score'); }
