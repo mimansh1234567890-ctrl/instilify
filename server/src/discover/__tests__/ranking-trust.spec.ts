@@ -33,9 +33,22 @@ function editableFields(): string[] {
   return [...withoutComments.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
-/** The profile fields discovery sorts people by. */
+/**
+ * The profile fields discovery sorts people by.
+ *
+ * Both spellings, because Prisma takes either and this test is the only thing
+ * watching. It read `orderBy: { field:` alone, so the first ordering written as
+ * an array — `orderBy: [{ verifiedPro: 'desc' }, { totalFollowers: 'desc' }]`,
+ * added for the referral loop — dropped straight out of its view. The suite
+ * stayed green while the guard stopped guarding the call site that matters
+ * most: the default ordering of the creator search.
+ *
+ * So the whole `orderBy` clause is captured first, single object or array, and
+ * every key inside it is read.
+ */
 function rankedFields(): string[] {
-  return [...discoverSrc.matchAll(/orderBy:\s*\{\s*(\w+)\s*:/g)].map((m) => m[1]);
+  const clauses = [...discoverSrc.matchAll(/orderBy:\s*(\[[\s\S]*?\]|\{[\s\S]*?\})/g)].map((m) => m[1]);
+  return clauses.flatMap((c) => [...c.matchAll(/(\w+)\s*:/g)].map((m) => m[1]));
 }
 
 describe('ranking is not self-serve', () => {
@@ -56,5 +69,16 @@ describe('ranking is not self-serve', () => {
     const selfServe = [...new Set(rankedFields())].filter((f) => editable.has(f));
 
     expect(selfServe.sort()).toEqual(['totalFollowers']);
+  });
+
+  /**
+   * The one ranking field that is not self-declared, pinned so it stays that
+   * way. `verifiedPro` is written only by `checkAndAward`, from a referral that
+   * converted on a settled deal — if it ever became something a creator could
+   * set, the search would be selling a claim nobody earned.
+   */
+  it('ranks on the earned field, and it is not editable', () => {
+    expect(rankedFields()).toContain('verifiedPro');
+    expect(editableFields()).not.toContain('verifiedPro');
   });
 });

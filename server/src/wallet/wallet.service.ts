@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS } from '../config/env.validation';
 import { fromMinor, rupees } from '../common/money';
 import { WithholdingService } from '../tax/withholding.service';
+import { ReferralConversionService } from '../referrals/referral-conversion.service';
 import { splitWithholdings, deductionPeriodOf } from '../tax/withholding';
 import { clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
@@ -58,6 +59,9 @@ export class WalletService {
     // part of the PaymentProvider interface, so it stays on its own service.
     private payouts: CashfreePayoutsService,
     private config: ConfigService,
+    // The referral loop closes on a completed deal, not on a sign-up. Last in
+    // the list because the two wallet specs construct this positionally.
+    private referralConversion: ReferralConversionService,
   ) {}
 
   /** Get wallet balance for a user. */
@@ -1343,6 +1347,21 @@ export class WalletService {
       body: `${rupees(creatorPayout)} has been released to your balance.`,
       data: { escrowId, campaignId: escrow.campaignId },
     });
+
+    /**
+     * A completed deal is what converts an invitation.
+     *
+     * Here rather than at sign-up, because an account is an email address and a
+     * loop that rewards accounts collects accounts. This is the first moment a
+     * brand has actually paid for work a brand actually approved, which is the
+     * only evidence the badge claims to represent.
+     *
+     * After the transaction and beside the audit and the notification, in the
+     * section that is already "the money is committed, nothing here may break
+     * it". The service swallows its own failures for the same reason: a growth
+     * mechanic must never be able to fail a payment.
+     */
+    void this.referralConversion.onDealCompleted(creatorUserId);
 
     /**
      * The tax figures ride along so a receipt can show them without a second

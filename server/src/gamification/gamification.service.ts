@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { BadgeStatKey } from './badge-catalogue';
+import { VERIFIED_PRO, type BadgeStatKey } from './badge-catalogue';
 import { PrismaService } from '../common/prisma.service';
 import { SocialAccountStatus } from '@prisma/client';
 
@@ -51,7 +51,7 @@ export class GamificationService {
    * bug the user could see, and two copies of this block is how that starts.
    */
   private async collectBadgeStats(userId: string): Promise<Record<BadgeStatKey, number>> {
-    const [campaignCount, reviewCount, escrowCount, profile, connected] = await Promise.all([
+    const [campaignCount, reviewCount, escrowCount, profile, connected, referralConversions] = await Promise.all([
       this.prisma.campaignApplication.count({ where: { creatorId: userId, status: 'COMPLETED' } }),
       this.prisma.review.count({ where: { revieweeId: userId } }),
       this.prisma.escrow.count({ where: { creatorId: userId, status: 'RELEASED' } }),
@@ -78,6 +78,17 @@ export class GamificationService {
           snapshots: { orderBy: { fetchedAt: 'desc' }, take: 1, select: { followers: true } },
         },
       }),
+      /*
+       * Converted referrals on either side of the invitation.
+       *
+       * A referral only converts once the referred party completes a funded
+       * deal, so this counts settled outcomes and not sign-ups — the same rule
+       * the creator score follows, and for the same reason: an account is cheap
+       * and a delivered campaign is not.
+       */
+      this.prisma.referral.count({
+        where: { status: 'converted', OR: [{ referrerId: userId }, { referredId: userId }] },
+      }),
     ]);
 
     return {
@@ -86,6 +97,7 @@ export class GamificationService {
       earnings: escrowCount,
       followers: connected.reduce((sum, a) => sum + (a.snapshots[0]?.followers ?? 0), 0),
       trustScore: profile?.trustScore ?? 50,
+      referralConversions,
     };
   }
 
@@ -165,7 +177,26 @@ export class GamificationService {
       }
 
       if (qualifies) {
-        await this.prisma.userBadge.create({ data: { userId, badgeId: badge.id } });
+        /**
+         * Verified Pro carries a sort index, and the two move together.
+         *
+         * `UserBadge` is the source of truth; `CreatorProfile.verifiedPro` is
+         * how discovery orders on it, because Prisma cannot order by a filtered
+         * relation count. Writing them in one transaction is what stops a badge
+         * being shown on a profile while the search it should have lifted goes
+         * on ignoring it.
+         *
+         * `updateMany` rather than `update`: a brand has no `CreatorProfile`
+         * and can earn this badge too, and a missing row is not an error here.
+         */
+        if (badge.name === VERIFIED_PRO) {
+          await this.prisma.$transaction([
+            this.prisma.userBadge.create({ data: { userId, badgeId: badge.id } }),
+            this.prisma.creatorProfile.updateMany({ where: { userId }, data: { verifiedPro: true } }),
+          ]);
+        } else {
+          await this.prisma.userBadge.create({ data: { userId, badgeId: badge.id } });
+        }
         awarded.push(badge.id);
       }
     }

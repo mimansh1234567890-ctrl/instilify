@@ -143,13 +143,20 @@ export default function ReferralScreen() {
             </View>
           )}
 
-          {/* Rewards are not live: nothing in the platform credits a referral
-              yet, so the screen states that rather than implying a payout. */}
+          {/* What an invitation is actually worth, and what it is not.
+              A reward now exists — Verified Pro, which lifts both people in
+              search — so saying "rewards aren't live yet" would understate it.
+              A cash commission still does not exist, and `ReferralCode`
+              carries a `commissionRate` that nothing reads, so the second
+              sentence has to stay until something credits money. */}
           <View style={s.noteCard}>
             <Ionicons name="information-circle-outline" size={18} color={palette.textDim} />
             <Text style={s.noteText}>
-              Referral rewards aren't live yet. Your invites are being tracked, and
-              we'll tell you before anything is paid on them.
+              An invitation counts once the creator you invited completes a paid
+              deal — not when they sign up. When that happens you both earn
+              Verified Pro, which puts you above unbadged creators in brand
+              searches. There is no cash commission yet; we'll tell you before
+              anything is paid.
             </Text>
           </View>
         </ScrollView>

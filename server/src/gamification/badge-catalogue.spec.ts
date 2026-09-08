@@ -53,6 +53,7 @@ describe('badge catalogue', () => {
   const prismaWith = (over: {
     profile?: unknown;
     accounts?: { snapshots: { followers: number }[] }[];
+    referralConversions?: number;
   }) =>
     ({
       campaignApplication: { count: async () => 3 },
@@ -61,6 +62,9 @@ describe('badge catalogue', () => {
       // `in`, not `??` — passing null deliberately must not fall back.
       creatorProfile: { findUnique: async () => ('profile' in over ? over.profile : { trustScore: 7 }) },
       creatorSocialAccount: { findMany: async () => over.accounts ?? [] },
+      // Converted referrals on either side of the invitation, which is what
+      // Verified Pro is judged on.
+      referral: { count: async () => over.referralConversions ?? 0 },
     }) as unknown as PrismaService;
 
   const statsFor = (prisma: PrismaService) =>

@@ -202,6 +202,9 @@ function makeService(overrides: {
     tan: () => null,
     stateCode: () => '',
   };
+  /** Records the call without doing anything: the loop has its own tests. */
+  const referralConversion = { onDealCompleted: jest.fn().mockResolvedValue({ converted: false }) };
+
   const service = new WalletService(
     prisma as never,
     stripe as never,
@@ -211,6 +214,8 @@ function makeService(overrides: {
     notifier as never,
     payouts as never,
     config as never,
+    // The referral loop's conversion: a release closes an invitation.
+    referralConversion as never,
   );
   return { service, prisma, stripe, ledger, payouts, audit, notifier, withholding };
 }

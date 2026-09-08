@@ -18,7 +18,7 @@ import type { ReputationService } from '../../reviews/reputation.service';
  */
 describe('checkAndAward', () => {
   /** An account that has done nothing at all. */
-  function makeService(badges: Array<{ id: string; criteria: unknown }>) {
+  function makeService(badges: Array<{ id: string; criteria: unknown; name?: string }>, referralConversions = 0) {
     const created: string[] = [];
     const prisma = {
       badge: { findMany: jest.fn().mockResolvedValue(badges) },
@@ -32,11 +32,18 @@ describe('checkAndAward', () => {
       campaignApplication: { count: jest.fn().mockResolvedValue(0) },
       review: { count: jest.fn().mockResolvedValue(0) },
       escrow: { count: jest.fn().mockResolvedValue(0) },
-      creatorProfile: { findUnique: jest.fn().mockResolvedValue(null) },
+      creatorProfile: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        // Verified Pro writes the sort index beside the badge, in one
+        // transaction. `updateMany` because a brand has no profile row.
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       creatorSocialAccount: { findMany: jest.fn().mockResolvedValue([]) },
+      referral: { count: jest.fn().mockResolvedValue(referralConversions) },
+      $transaction: jest.fn().mockImplementation((ops: unknown[]) => Promise.all(ops)),
     } as unknown as PrismaService;
     const service = new GamificationService(prisma, {} as ReputationService);
-    return { service, created };
+    return { service, created, prisma: prisma as never as { creatorProfile: { updateMany: jest.Mock } } };
   }
 
   it('does not award a badge whose criteria are empty', async () => {
@@ -74,5 +81,52 @@ describe('checkAndAward', () => {
     await service.checkAndAward('u1');
 
     expect(created).toEqual([]);
+  });
+
+  /**
+   * Verified Pro is the one badge that changes where somebody appears in a search,
+   * and the ordering reads a column rather than the badge table — Prisma cannot
+   * order by a filtered relation count. So the award has to write both, or the
+   * badge shows on the profile while the search goes on ignoring it.
+   */
+  describe('the badge that ranks', () => {
+    it('writes the sort index in the same transaction as the badge', async () => {
+      const { service, created, prisma } = makeService(
+        [{ id: 'b-pro', name: 'Verified Pro', criteria: { referralConversions: 1 } }],
+        1,
+      );
+      await service.checkAndAward('u-1');
+
+      expect(created).toEqual(['b-pro']);
+      expect(prisma.creatorProfile.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u-1' },
+        data: { verifiedPro: true },
+      });
+    });
+
+    it('does not rank somebody whose referral has not converted', async () => {
+      const { service, created, prisma } = makeService(
+        [{ id: 'b-pro', name: 'Verified Pro', criteria: { referralConversions: 1 } }],
+        0,
+      );
+      await service.checkAndAward('u-1');
+
+      expect(created).toEqual([]);
+      expect(prisma.creatorProfile.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('leaves the index alone for every other badge', async () => {
+      // Only Verified Pro carries a ranking consequence. A badge that quietly
+      // lifted a search result would be a claim the card never made.
+      const { service, created, prisma } = makeService(
+        [{ id: 'b-other', name: 'Trusted Creator', criteria: { referralConversions: 1 } }],
+        5,
+      );
+      await service.checkAndAward('u-1');
+
+      // Awarded, and the ordering is untouched.
+      expect(created).toEqual(['b-other']);
+      expect(prisma.creatorProfile.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

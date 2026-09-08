@@ -789,6 +789,24 @@ model CreatorProfile {
   locationCity    String            @default("")
   languages       String[]          @default([])
   trustScore      Int               @default(50)
+  /// Whether this creator holds the Verified Pro badge.
+  ///
+  /// A sort index, not the source of truth — `UserBadge` is, and this is
+  /// written in the same transaction that awards the badge. Discovery orders on
+  /// it, and ordering on a filtered relation count is not something Prisma can
+  /// express, so the alternative was to rank on a number nobody could sort by.
+  ///
+  /// Safe to denormalise here precisely because badges are append-only: nothing
+  /// revokes one, so the only drift this column can develop is "badge awarded,
+  /// flag still false", which under-ranks somebody rather than over-ranking
+  /// them. `checkAndAward` repairs it on the next run. The reverse — a flag set
+  /// with no badge behind it — is unreachable, and it is the direction that
+  /// would matter, because it would sell a brand a claim nobody earned.
+  ///
+  /// Deliberately **not** in `EDITABLE_CREATOR_FIELDS`. A ranking field a
+  /// creator can type into a form is a ranking that means nothing; see
+  /// `discover/__tests__/ranking-trust.spec.ts`.
+  verifiedPro     Boolean           @default(false)
   completionRate  Float             @default(100)
   avgResponseTime Int               @default(0) // minutes
   totalCampaigns  Int               @default(0)

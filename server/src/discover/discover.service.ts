@@ -96,7 +96,21 @@ export class DiscoverService {
             },
           },
         },
-        orderBy: { totalFollowers: 'desc' },
+      /**
+       * Verified Pro first, then reach.
+       *
+       * The badge is the only thing in this ordering that had to be *earned
+       * from a settled outcome*: an invitation of theirs ended in a deal a
+       * brand funded and approved. `totalFollowers` beneath it is typed into a
+       * form by the person being ranked, which is what
+       * `__tests__/ranking-trust.spec.ts` exists to keep visible.
+       *
+       * A boolean rather than a weight, deliberately. A numeric boost is a
+       * knob nobody can explain to the creator it demoted; two tiers can be
+       * stated in one sentence, and the response says which tier each creator
+       * is in so a card can show the reason rather than implying one.
+       */
+        orderBy: [{ verifiedPro: 'desc' }, { totalFollowers: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),

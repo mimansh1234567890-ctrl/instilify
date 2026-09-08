@@ -7,7 +7,14 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 44 migrations. Four contain destructive statements, classified below.
+There are 45 migrations. Four contain destructive statements, classified below.
+
+`20260908090000_verified_pro` adds one boolean column to `CreatorProfile` and one
+index, and alters nothing that exists. `UserBadge` stays the source of truth for
+the Verified Pro badge; the column is a sort index, because discovery has to
+*order* by it and Prisma cannot order by a filtered relation count. Defaulted to
+false, so every existing profile keeps the ordering it has until the badge is
+earned.
 
 `20260907040000_tds_record_escrow_fk` adds one foreign key and nothing else.
 `TdsRecord.escrowId` was created with a unique index and no constraint, while

@@ -34,6 +34,7 @@ describe('wallet balance drift', () => {
     const service = new WalletService(
       prisma as never, {} as never, ledger as never, {} as never,
       {} as never, {} as never, {} as never, { get: jest.fn() } as never,
+      {} as never,
     );
     return { service, ledger };
   }
