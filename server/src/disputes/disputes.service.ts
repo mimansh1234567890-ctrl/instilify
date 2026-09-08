@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -23,6 +24,8 @@ import { fromMinor, rupees } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { RefundsService } from '../refunds/refunds.service';
 import { OPEN_DISPUTE_STATUSES, canTransition } from './dispute-state';
+import { withholdOnDisputeAward } from './dispute-math';
+import { deductionPeriodOf } from '../tax/withholding';
 import { clampTake } from '../common/pagination';
 
 /**
@@ -62,6 +65,8 @@ type Caller = { id: string; role: UserRole };
 
 @Injectable()
 export class DisputesService {
+  private readonly log = new Logger(DisputesService.name);
+
   constructor(
     private prisma: PrismaService,
     private ledger: LedgerService,
@@ -367,21 +372,120 @@ export class DisputesService {
       });
     }
 
+    /**
+     * The creator's award, less the deduction that is not the platform's to
+     * waive.
+     *
+     * A disputed deal earns Instilify nothing — the fee is inside the hold and
+     * is awarded away with everything else, and no commission means no GST. The
+     * s.194-O deduction is different: it came out of the creator's own money at
+     * funding and is owed to the department against their PAN. Paying it to
+     * whoever won the dispute meant the creator could never claim it and the
+     * department was never paid, while `escrow.tdsAmount` went on claiming a
+     * deduction that had not happened. See `dispute-math.ts`.
+     *
+     * The award still disposes of the whole hold: `creatorReceives + tdsWithheld`
+     * is exactly `toCreator`, so the total leaving ESCROW_HELD is unchanged.
+     */
+    const withheld = withholdOnDisputeAward(
+      {
+        creatorAmount: dispute.escrow.creatorAmount,
+        releasedAmount: dispute.escrow.releasedAmount,
+        tdsAmount: dispute.escrow.tdsAmount,
+        tdsBps: dispute.escrow.tdsBps,
+      },
+      toCreator,
+    );
+    if (withheld.capped) {
+      // Not recoverable from here: tax can only come out of money that is
+      // moving. Logged because the difference is a real liability the company
+      // still owes and nothing else in the system will notice it.
+      this.log.warn(
+        `Dispute ${id}: TDS owed on escrow ${dispute.escrow.id} exceeds the ${fromMinor(toCreator)} ` +
+          `awarded to the creator, so only ${fromMinor(withheld.tdsWithheld)} could be withheld`,
+      );
+    }
+
     if (toCreator > 0n) {
       const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
       const creatorAcct = await this.ledger.accountFor({
         type: LedgerAccountType.USER_AVAILABLE,
         userId: dispute.escrow.creatorId,
       });
-      await this.ledger.post({
-        idempotencyKey: `dispute-award:${id}`,
-        description: 'Disputed escrow awarded to creator',
-        refType: 'escrow',
-        refId: dispute.escrow.id,
-        legs: [
-          { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: toCreator },
-          { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: toCreator },
-        ],
+
+      /**
+       * The deduction and the payout commit together, with the return's copy
+       * of the deduction beside them.
+       *
+       * Two postings rather than one net figure: the ledger has to be able to
+       * say how much of the award was tax, and a single line for
+       * `creatorReceives` would leave the difference unexplained in an account
+       * that must reconcile.
+       */
+      const profile =
+        withheld.tdsWithheld > 0n
+          ? await this.prisma.taxProfile.findUnique({
+              where: { userId: dispute.escrow.creatorId },
+              select: { panLast4: true },
+            })
+          : null;
+
+      await this.prisma.$transaction(async (tx) => {
+        if (withheld.creatorReceives > 0n) {
+          await this.ledger.post(
+            {
+              idempotencyKey: `dispute-award:${id}`,
+              description: 'Disputed escrow awarded to creator',
+              refType: 'escrow',
+              refId: dispute.escrow.id,
+              legs: [
+                { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: withheld.creatorReceives },
+                { accountId: creatorAcct, direction: LedgerDirection.CREDIT, amount: withheld.creatorReceives },
+              ],
+            },
+            tx,
+          );
+        }
+
+        if (withheld.tdsWithheld > 0n) {
+          const tdsAcct = await this.ledger.accountFor({ type: LedgerAccountType.TDS_PAYABLE }, tx);
+          await this.ledger.post(
+            {
+              idempotencyKey: `dispute-tds:${id}`,
+              description: 'TDS withheld under s.194-O on a disputed award',
+              refType: 'escrow',
+              refId: dispute.escrow.id,
+              legs: [
+                { accountId: escrowAcct, direction: LedgerDirection.DEBIT, amount: withheld.tdsWithheld },
+                { accountId: tdsAcct, direction: LedgerDirection.CREDIT, amount: withheld.tdsWithheld },
+              ],
+            },
+            tx,
+          );
+
+          // Anchored to when the escrow withheld, not to when staff resolved
+          // the dispute: the rate was chosen against a year-to-date measured on
+          // `fundedAt`, so the deduction has to be filed on the same return.
+          const period = deductionPeriodOf(dispute.escrow.fundedAt, new Date());
+          await tx.tdsRecord.createMany({
+            data: [
+              {
+                deducteeId: dispute.escrow.creatorId,
+                escrowId: dispute.escrow.id,
+                panLast4: profile?.panLast4 ?? null,
+                // What the creator was actually credited across the deal: the
+                // award plus anything released before the dispute.
+                grossAmount: toCreator + dispute.escrow.releasedAmount,
+                rateBps: dispute.escrow.tdsBps,
+                tdsAmount: withheld.tdsWithheld,
+                currency: dispute.escrow.currency,
+                financialYear: period.financialYear,
+                quarter: period.quarter,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
       });
     }
 
@@ -441,11 +545,19 @@ export class DisputesService {
          * nobody can win. `releaseEscrow` has always kept the two in step; this
          * did not.
          */
+        /**
+         * The **net** award, because that is what the ledger credited.
+         *
+         * Incrementing by the gross would put the cache ahead of the ledger by
+         * exactly the deduction, which `getBalance` reports as drift on every
+         * read from then on — and the creator would be shown money that no
+         * payout could ever find.
+         */
         await tx.wallet.update({
           where: { id: wallet.id },
           data: {
-            balance: { increment: toCreator },
-            totalEarned: { increment: toCreator },
+            balance: { increment: withheld.creatorReceives },
+            totalEarned: { increment: withheld.creatorReceives },
           },
         });
 
@@ -455,9 +567,12 @@ export class DisputesService {
             walletId: wallet.id,
             type: TransactionType.ESCROW_RELEASE,
             status: TransactionStatus.COMPLETED,
+            // Gross awarded, what was withheld from it, and what landed. The
+            // `fee` column carries the deduction so the statement can explain
+            // the difference rather than showing two numbers that disagree.
             amount: toCreator,
-            fee: 0n,
-            netAmount: toCreator,
+            fee: withheld.tdsWithheld,
+            netAmount: withheld.creatorReceives,
             description: 'Disputed escrow awarded',
             referenceType: 'dispute',
             referenceId: id,
@@ -505,7 +620,10 @@ export class DisputesService {
       type: NotificationType.SYSTEM,
       title: 'The dispute on your deal was resolved',
       body:
-        `${rupees(toCreator)} of what was held goes to you. ` +
+        (withheld.tdsWithheld > 0n
+          ? `${rupees(toCreator)} of what was held goes to you, less ${rupees(withheld.tdsWithheld)} ` +
+            `deducted as TDS under s.194-O — ${rupees(withheld.creatorReceives)} has reached your balance. `
+          : `${rupees(toCreator)} of what was held goes to you. `) +
         'The decision is on the dispute, with the reason given.',
       data: outcome,
     });

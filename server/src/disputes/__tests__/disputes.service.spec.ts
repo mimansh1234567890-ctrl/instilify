@@ -21,6 +21,11 @@ const escrow = {
   creatorId: CREATOR.id,
   amount: 5000000n,
   creatorAmount: 4500000n,
+  releasedAmount: 0n,
+  // An unregistered platform: no TAN, so nothing is withheld and every case
+  // written before the tax spine still describes this escrow exactly.
+  tdsAmount: 0n,
+  tdsBps: 0,
   currency: 'INR',
   paymentIntentId: 'pi_123' as string | null,
   status: EscrowStatus.FUNDED as EscrowStatus,
@@ -70,6 +75,9 @@ function makeService(over: {
     },
     transaction: { create: jest.fn().mockResolvedValue({}) },
     auditLog: { create: jest.fn() },
+    // A registered platform writes the deduction beside the liability that
+    // creates it; an unregistered one reaches neither.
+    tdsRecord: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const prisma = {
     dispute: {
@@ -78,6 +86,7 @@ function makeService(over: {
       findMany: jest.fn().mockResolvedValue([]),
     },
     escrow: { findUnique: jest.fn().mockResolvedValue(escrowRow) },
+    taxProfile: { findUnique: jest.fn().mockResolvedValue({ panLast4: '1234' }) },
     ledgerEntry: {
       aggregate: jest.fn().mockResolvedValue({ _sum: { amount: over.released ?? 0n } }),
     },
@@ -394,5 +403,108 @@ describe('a dispute award keeps the wallet cache in step', () => {
       resolution: 'Work was not delivered.',
     });
     expect(tx.wallet.update).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * ── What a dispute may not give away ───────────────────────────────────
+ *
+ * A dispute award disposes of the whole remaining hold, and that rule is why a
+ * disputed deal earns Instilify nothing: the fee is inside the hold and goes
+ * with everything else. The s.194-O deduction was never the platform's to
+ * waive — it came out of the creator's own money at funding and is owed to the
+ * department against their PAN — but it went out with the award anyway, with
+ * no `TdsRecord` behind it and `escrow.tdsAmount` still claiming a deduction
+ * that had not happened.
+ *
+ * The arithmetic lives in `dispute-math.spec.ts`. These cases pin the
+ * postings, because the defect was that one of them did not exist.
+ */
+describe('resolving a dispute on a registered platform', () => {
+  // ₹50,000 held on a ₹1,00,000 deal withheld at 0.1%.
+  const taxedEscrow = { tdsAmount: 10_000n, tdsBps: 10, creatorAmount: 4_500_000n };
+
+  const byKey = (ledger: { post: jest.Mock }) =>
+    Object.fromEntries(
+      ledger.post.mock.calls.map((c: unknown[]) => {
+        const p = c[0] as { idempotencyKey: string; legs: { amount: bigint; accountId: string }[] };
+        return [p.idempotencyKey, { amount: p.legs[1].amount, to: p.legs[1].accountId }];
+      }),
+    );
+
+  it('pays the creator net and posts the deduction as its own liability', async () => {
+    const { service, ledger } = makeService({ escrow: taxedEscrow });
+    await service.resolve('dsp-1', STAFF, award); // ₹50,000 to the creator
+
+    expect(byKey(ledger)).toEqual({
+      'dispute-award:dsp-1': { amount: 4_995_000n, to: 'acct-USER_AVAILABLE' },
+      'dispute-tds:dsp-1': { amount: 5_000n, to: 'acct-TDS_PAYABLE' },
+    });
+  });
+
+  it('still empties the hold exactly, so nothing is stranded', async () => {
+    const { service, ledger } = makeService({ escrow: taxedEscrow });
+    await service.resolve('dsp-1', STAFF, award);
+    const out = ledger.post.mock.calls.reduce(
+      (sum: bigint, c: unknown[]) => sum + (c[0] as { legs: { amount: bigint }[] }).legs[0].amount,
+      0n,
+    );
+    expect(out).toBe(5_000_000n);
+  });
+
+  it('moves the wallet cache by what the ledger credited, not by the gross', async () => {
+    /**
+     * Incrementing by the award would put the cache ahead of the ledger by
+     * exactly the deduction, and `getBalance` would report drift on every read
+     * from then on — showing the creator money no payout could find.
+     */
+    const { service, tx } = makeService({ escrow: taxedEscrow });
+    await service.resolve('dsp-1', STAFF, award);
+    expect(tx.wallet.update.mock.calls[0][0].data.balance.increment).toBe(4_995_000n);
+  });
+
+  it('writes the deduction the creator has to be able to claim', async () => {
+    const { service, tx } = makeService({ escrow: taxedEscrow });
+    await service.resolve('dsp-1', STAFF, award);
+    const [row] = tx.tdsRecord.createMany.mock.calls[0][0].data;
+    expect(row).toMatchObject({
+      deducteeId: CREATOR.id,
+      escrowId: 'esc-1',
+      panLast4: '1234',
+      rateBps: 10,
+      tdsAmount: 5_000n,
+    });
+  });
+
+  it('tells the creator what was deducted rather than a figure they will not see', async () => {
+    const { service, notifier } = makeService({ escrow: taxedEscrow });
+    await service.resolve('dsp-1', STAFF, award);
+    const body = notifier.notify.mock.calls.find(
+      (c: unknown[]) => (c[0] as { userId: string }).userId === CREATOR.id,
+    )[0].body;
+    expect(body).toContain('TDS');
+    expect(body).toContain('₹49,950');
+  });
+
+  it('deducts nothing when the whole hold goes back to the brand', async () => {
+    // Nothing is credited to the creator, so there is nothing to deduct from
+    // and no posting to make.
+    const { service, ledger, tx } = makeService({ escrow: taxedEscrow });
+    await service.resolve('dsp-1', STAFF, {
+      amountBrand: 5000000,
+      amountCreator: 0,
+      resolution: 'Work was not delivered.',
+    });
+    expect(ledger.post).not.toHaveBeenCalled();
+    expect(tx.tdsRecord.createMany).not.toHaveBeenCalled();
+  });
+
+  it('posts nothing tax-shaped when the platform is not registered', async () => {
+    // The safety property: no TAN produces exactly the postings this path
+    // produced before any of it existed.
+    const { service, ledger, tx } = makeService();
+    await service.resolve('dsp-1', STAFF, award);
+    expect(Object.keys(byKey(ledger))).toEqual(['dispute-award:dsp-1']);
+    expect(tx.tdsRecord.createMany).not.toHaveBeenCalled();
   });
 });
