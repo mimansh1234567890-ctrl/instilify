@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SocialAccountStatus } from '@prisma/client';
 import { audienceOf } from './audience';
+import { SETTLED_ESCROW_STATUSES } from '../reviews/reputation.service';
 import { ConfigService } from '@nestjs/config';
 import { fromMinor } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
@@ -128,9 +129,45 @@ export class DiscoverService {
      * `audienceOf` decides once, here, rather than in every caller — and it has
      * no fallback that quietly borrows the other number.
      */
+    /**
+     * Who has actually settled a deal, and who is simply new.
+     *
+     * `CreatorProfile.trustScore` defaults to 50 and `completionRate` to 100,
+     * and this response spread both straight onto every card — so a creator who
+     * had never worked was published to brands as an average one. That is a
+     * claim about somebody the platform knows nothing about, and it is the
+     * mistake `ReputationService` refuses to make on the profile screen while
+     * discovery went on making it on the card next to it.
+     *
+     * One grouped query for the whole page rather than `forCreator` per row:
+     * that is four queries each, eighty for a page of twenty, to answer a
+     * yes/no. `SETTLED_ESCROW_STATUSES` is imported from the service that owns
+     * the definition so the two cannot drift.
+     */
+    const rated = new Set(
+      (
+        await this.prisma.escrow.groupBy({
+          by: ['creatorId'],
+          where: {
+            creatorId: { in: creators.map((c: any) => c.userId) },
+            status: { in: [...SETTLED_ESCROW_STATUSES] },
+          },
+        })
+      ).map((r) => r.creatorId),
+    );
+
     const withAudience = creators.map((c: any) => ({
       ...c,
       audience: audienceOf({ totalFollowers: c.totalFollowers, accounts: c.user?.socialAccounts }),
+      /**
+       * `false` means new, not bad. The card has to be able to tell those
+       * apart, and it cannot do that from a number that is present either way.
+       */
+      rated: rated.has(c.userId),
+      // Withheld rather than defaulted, exactly as `getCreatorScore` withholds
+      // them: a score nobody earned is worse than no score.
+      trustScore: rated.has(c.userId) ? c.trustScore : null,
+      completionRate: rated.has(c.userId) ? c.completionRate : null,
     }));
 
     return { creators: withAudience, total, page, totalPages: Math.ceil(total / limit) };

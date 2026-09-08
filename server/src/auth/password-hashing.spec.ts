@@ -25,8 +25,24 @@ describe('password hashing', () => {
         return Number(process.hrtime.bigint() - at) / 1e6;
       };
 
-      const wrongPassword = await time(() => verify('wrong', real));
-      const unknownEmail = await time(() => verify('wrong', ABSENT_ACCOUNT_HASH));
+      /**
+       * The **fastest** of several runs, not a single one.
+       *
+       * This is a measurement of CPU work, and the only thing scheduling can do
+       * to a measurement of CPU work is make it slower. So the minimum is the
+       * closest reading to the truth, and taking one sample each instead meant
+       * the result depended on which of the two happened to be descheduled —
+       * under a full parallel suite on a busy machine, often enough to fail.
+       * It passed whenever anybody ran it alone to investigate.
+       */
+      const fastest = async (fn: () => Promise<unknown>) => {
+        let best = Infinity;
+        for (let i = 0; i < 3; i++) best = Math.min(best, await time(fn));
+        return best;
+      };
+
+      const wrongPassword = await fastest(() => verify('wrong', real));
+      const unknownEmail = await fastest(() => verify('wrong', ABSENT_ACCOUNT_HASH));
 
       // The bug produced ~1ms against ~454ms. Comparing against the real
       // measurement rather than a fixed number keeps this meaningful on any

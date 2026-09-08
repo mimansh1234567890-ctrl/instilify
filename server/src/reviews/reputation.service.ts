@@ -36,6 +36,23 @@ import { PrismaService } from '../common/prisma.service';
  * actually known. `factors` reports exactly which ones counted.
  */
 
+/**
+ * The escrow states that make a creator rateable at all.
+ *
+ * Exported because discovery has to answer the same question — is this person
+ * UNRATED, or do they have a score — and answering it with its own list would
+ * be two definitions of "settled" free to disagree. A card that says UNRATED
+ * beside a profile that shows a score is the exact confusion the unrated state
+ * exists to prevent.
+ */
+export const SETTLED_ESCROW_STATUSES = [
+  EscrowStatus.FUNDED,
+  EscrowStatus.PARTIAL_RELEASE,
+  EscrowStatus.RELEASED,
+  EscrowStatus.DISPUTED,
+  EscrowStatus.REFUNDED,
+] as const;
+
 /** The published weights. Documented above; exported so the app can show them. */
 export const SCORE_WEIGHTS = {
   completion: 0.4,
@@ -83,15 +100,7 @@ export class ReputationService {
       this.prisma.escrow.findMany({
         where: {
           creatorId,
-          status: {
-            in: [
-              EscrowStatus.FUNDED,
-              EscrowStatus.PARTIAL_RELEASE,
-              EscrowStatus.RELEASED,
-              EscrowStatus.DISPUTED,
-              EscrowStatus.REFUNDED,
-            ],
-          },
+          status: { in: [...SETTLED_ESCROW_STATUSES] },
         },
         select: { id: true, brandId: true, status: true },
       }),

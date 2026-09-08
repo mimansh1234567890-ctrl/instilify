@@ -15,7 +15,15 @@ function mockPrisma() {
     },
     wallet: {
       findMany: jest.fn(),
-    }
+    },
+    /**
+     * One grouped query per page answers "has this creator settled anything",
+     * which is what tells UNRATED apart from badly rated. Empty by default, so
+     * every creator in these fixtures is new — which is what they are.
+     */
+    escrow: {
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
   } as any;
 }
 
@@ -220,3 +228,54 @@ describe('DiscoverService', () => {
   });
 });
 
+
+describe('an unrated creator is new, not average', () => {
+  /**
+   * `CreatorProfile.trustScore` defaults to 50 and `completionRate` to 100.
+   * The search response spread both onto every card, so a creator who had never
+   * worked was published to brands as an average one — the exact claim
+   * `ReputationService` refuses to make on the profile screen while the card
+   * beside it went on making it.
+   */
+  it('withholds the defaulted score from somebody who has settled nothing', async () => {
+    const prisma = mockPrisma();
+    prisma.creatorProfile.findMany.mockResolvedValue([
+      { userId: 'u-new', totalFollowers: 0, trustScore: 50, completionRate: 100, user: { id: 'u-new' } },
+    ]);
+    prisma.creatorProfile.count.mockResolvedValue(1);
+    const { service } = build({ prisma });
+
+    const { creators } = await service.searchCreators({});
+    expect(creators[0].rated).toBe(false);
+    expect(creators[0].trustScore).toBeNull();
+    expect(creators[0].completionRate).toBeNull();
+  });
+
+  it('reports the score of somebody who has', async () => {
+    const prisma = mockPrisma();
+    prisma.creatorProfile.findMany.mockResolvedValue([
+      { userId: 'u-proven', totalFollowers: 0, trustScore: 88, completionRate: 95, user: { id: 'u-proven' } },
+    ]);
+    prisma.creatorProfile.count.mockResolvedValue(1);
+    prisma.escrow.groupBy.mockResolvedValue([{ creatorId: 'u-proven' }]);
+    const { service } = build({ prisma });
+
+    const { creators } = await service.searchCreators({});
+    expect(creators[0].rated).toBe(true);
+    expect(creators[0].trustScore).toBe(88);
+  });
+
+  it('asks once for the whole page, not once per creator', async () => {
+    // `forCreator` is four queries; eighty of them to answer twenty yes/nos is
+    // not a search page.
+    const prisma = mockPrisma();
+    prisma.creatorProfile.findMany.mockResolvedValue(
+      Array.from({ length: 20 }, (_, i) => ({ userId: `u${i}`, totalFollowers: 0, user: { id: `u${i}` } })),
+    );
+    prisma.creatorProfile.count.mockResolvedValue(20);
+    const { service } = build({ prisma });
+
+    await service.searchCreators({});
+    expect(prisma.escrow.groupBy).toHaveBeenCalledTimes(1);
+  });
+});
