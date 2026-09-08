@@ -83,6 +83,12 @@ const statusConfig: Record<string, { label: string; color: string }> = {
   PAID: { label: 'Paid', color: palette.mint },
   OVERDUE: { label: 'Overdue', color: palette.danger },
   CANCELLED: { label: 'Cancelled', color: palette.textGhost },
+  /* Both missing, and the lookup below had no fallback — so `config.label`
+     was read off `undefined` and the whole list crashed. VIEWED is not an
+     edge case: the server sets it the moment a recipient opens the invoice,
+     which is the ordinary next thing that happens after SENT. */
+  VIEWED: { label: 'Viewed', color: palette.blue },
+  DISPUTED: { label: 'Disputed', color: palette.danger },
 };
 
 export default function InvoicesScreen() {
@@ -205,7 +211,9 @@ export default function InvoicesScreen() {
           />
         )}
         {filtered.map(inv => {
-          const config = statusConfig[inv.status];
+          const config = statusConfig[inv.status] ?? {
+            label: String(inv.status ?? 'Unknown'), color: palette.textDim,
+          };
           return (
             <Sheet key={inv.id} style={s.sheetGap}>
             <PressableScale

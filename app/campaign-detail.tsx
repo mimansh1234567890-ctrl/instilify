@@ -27,6 +27,9 @@ const escrowStatusConfig: Record<string, { color: string; icon: string }> = {
   RELEASED: { color: palette.mint, icon: 'checkmark-circle' },
   REFUNDED: { color: palette.textDim, icon: 'arrow-undo-outline' },
   DISPUTED: { color: palette.danger, icon: 'alert-circle-outline' },
+  /* See the note in app/escrow.tsx: this fell back to FUNDED too, so a
+     cancelled escrow reported held money on the campaign screen as well. */
+  CANCELLED: { color: palette.textDim, icon: 'hand-left-outline' },
 };
 
 export default function CampaignDetailScreen() {
@@ -923,7 +926,11 @@ export default function CampaignDetailScreen() {
               <Text style={s.milestoneMeta}>Nothing is held in escrow for this campaign yet.</Text>
             )}
             {escrows.map((e: any, i: number) => {
-              const eConfig = escrowStatusConfig[e.status] ?? escrowStatusConfig.FUNDED;
+              /* Falls back to the state that claims nothing, not to FUNDED —
+                 an unrecognised status must never render as "money is held". */
+              const eConfig = escrowStatusConfig[e.status] ?? {
+                color: palette.textDim, icon: 'help-circle-outline',
+              };
               const held = Number(e.creatorAmount) - Number(e.releasedAmount ?? 0);
               const canRelease = held > 0 && ['FUNDED', 'PARTIAL_RELEASE'].includes(e.status);
               return (

@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
-import { palette, alpha, radius, spacing, gradients } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
 import { fullDate } from '@/lib/dates';
@@ -124,6 +125,28 @@ export default function ContractDetailScreen() {
   };
   const statusCfg = statusConfig[contract.status] ?? statusConfig.DRAFT;
 
+  /*
+    The same seven states on paper — weight, not tint, and the seal spent once.
+
+    Terminated and disputed are the only two that mean something went wrong
+    with an agreement two people made; everything else is the agreement working.
+    Colouring "Active" mint every day is how a party learns to stop reading
+    this bar.
+  */
+  const paperStatus: Record<string, { tone: string; heavy: boolean }> = {
+    DRAFT: { tone: onPaper.faint, heavy: false },
+    PENDING_SIGNATURE: { tone: onPaper.primary, heavy: true },
+    SIGNED: { tone: onPaper.secondary, heavy: false },
+    ACTIVE: { tone: onPaper.secondary, heavy: false },
+    COMPLETED: { tone: onPaper.faint, heavy: false },
+    TERMINATED: { tone: identity.seal, heavy: true },
+    DISPUTED: { tone: identity.seal, heavy: true },
+  };
+  const ps = paperStatus[contract.status] ?? paperStatus.DRAFT;
+
+  /** Both parties have accepted — the document is executed, so it is stamped. */
+  const executed = !!remote?.brandSignedAt && !!remote?.creatorSignedAt;
+
   const downloadPdf = async () => {
     try {
       setBusy(true);
@@ -199,65 +222,97 @@ export default function ContractDetailScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* Status */}
-        <View style={[s.statusBar, { backgroundColor: alpha(statusCfg.color, 0.08), borderColor: alpha(statusCfg.color, 0.2) }]}>
-          <View style={[s.statusDot, { backgroundColor: statusCfg.color }]} />
-          <Text style={[s.statusLabel, { color: statusCfg.color }]}>{statusCfg.label}</Text>
-          <Text style={s.statusId}>{contract.id}</Text>
-        </View>
+        {/*
+          A contract is ONE SHEET — the same correction the invoice needed.
 
-        {/* Overview */}
-        <View style={s.card}>
+          It arrived as four cards: overview, agreement, acceptance, history.
+          But an agreement whose terms sit on a different piece of paper from
+          the names of the people bound by them is not a document, it is a
+          filing error. Rules divide the sections now.
+        */}
+        <Sheet lifted style={s.doc}>
+          {/*
+            EXECUTED is stamped only when BOTH parties have accepted. Not
+            "signed" — the server is explicit that it records who pressed
+            accept, with a time and an address, and that this is not an
+            electronic signature. The stamp says what is true: this document is
+            executed between the two parties. The note further down says what
+            that does and does not mean, in full.
+          */}
+          {executed && (
+            <View style={s.stamp} pointerEvents="none">
+              <Text style={s.stampText}>EXECUTED</Text>
+            </View>
+          )}
+
+          <Text style={s.docId}>{contract.id}</Text>
           <Text style={s.contractTitle}>{contract.title}</Text>
+          <Text style={[s.statusLine, { color: ps.tone, fontWeight: ps.heavy ? '800' : '600' }]}>
+            {statusCfg.label.toUpperCase()}
+          </Text>
+
+          <Rule strong style={s.gap} />
+
           <View style={s.partiesRow}>
             <View style={s.party}>
-              <Text style={s.partyLabel}>Brand</Text>
+              <Text style={s.partyLabel}>BRAND</Text>
               <Text style={s.partyName}>{contract.parties.brand}</Text>
             </View>
-            <Ionicons name="swap-horizontal" size={16} color={palette.textGhost} />
+            <Ionicons name="swap-horizontal" size={16} color={onPaper.faint} />
             <View style={[s.party, { alignItems: 'flex-end' }]}>
-              <Text style={s.partyLabel}>Creator</Text>
+              <Text style={s.partyLabel}>CREATOR</Text>
               <Text style={s.partyName}>{contract.parties.creator}</Text>
             </View>
           </View>
+
           <View style={s.metaGrid}>
-            <View style={s.metaItem}><Text style={s.metaLabel}>Created</Text><Text style={s.metaValue}>{contract.created}</Text></View>
-            <View style={s.metaItem}><Text style={s.metaLabel}>Expires</Text><Text style={s.metaValue}>{contract.expires}</Text></View>
-            <View style={s.metaItem}><Text style={s.metaLabel}>Value</Text><Text style={[s.metaValue, { color: palette.mint }]}>{contract.totalValue}</Text></View>
-            <View style={s.metaItem}><Text style={s.metaLabel}>Campaign</Text><Text style={[s.metaValue, { color: palette.primary }]}>{contract.campaign}</Text></View>
+            <View style={s.metaItem}><Text style={s.metaLabel}>CREATED</Text><Text style={s.metaValue}>{contract.created}</Text></View>
+            <View style={s.metaItem}><Text style={s.metaLabel}>EXPIRES</Text><Text style={s.metaValue}>{contract.expires}</Text></View>
+            {/* Ink, not mint. The value of a contract is a term of it, not
+                good news — and on a terminated one it is the opposite. */}
+            <View style={s.metaItem}><Text style={s.metaLabel}>VALUE</Text><Text style={[s.metaValue, figure]}>{contract.totalValue}</Text></View>
+            <View style={s.metaItem}><Text style={s.metaLabel}>CAMPAIGN</Text><Text style={s.metaValue}>{contract.campaign}</Text></View>
           </View>
-        </View>
 
-        {/* The agreement itself. There is no canned clause list: the
-            contract's text is whatever the brand wrote, and the previous nine
-            clauses about exclusivity, arbitration and GST were the same
-            invented ones for every contract in the app. */}
-        <Text style={s.sectionTitle}>Agreement</Text>
-        <View style={s.card}>
+          <Rule strong style={s.gap} />
+
+          {/* The agreement itself. There is no canned clause list: the
+              contract's text is whatever the brand wrote, and the previous nine
+              clauses about exclusivity, arbitration and GST were the same
+              invented ones for every contract in the app. */}
+          <Text style={s.label}>AGREEMENT</Text>
           <Text style={s.clauseContent}>{contract.content || 'No terms recorded.'}</Text>
-        </View>
 
-        {/* Acceptance, not signature.
-            This showed two names under a "Signatures" heading with a
-            shield-checkmark beside each. The server is explicit that it
-            records who pressed accept, when, and from where — and that this
-            is not a legally binding electronic signature. The screen has to
-            say the same thing, or the product claims something it cannot do. */}
-        <Text style={s.sectionTitle}>Acceptance</Text>
-        <View style={s.card}>
+          <Rule strong style={s.gap} />
+
+          {/* Acceptance, not signature.
+              This showed two names under a "Signatures" heading with a
+              shield-checkmark beside each. The server is explicit that it
+              records who pressed accept, when, and from where — and that this
+              is not a legally binding electronic signature. The screen has to
+              say the same thing, or the product claims something it cannot do. */}
+          <Text style={s.label}>ACCEPTANCE</Text>
           {[
             { who: contract.parties.brand, at: remote?.brandSignedAt },
             { who: contract.parties.creator, at: remote?.creatorSignedAt },
           ].map((row, i) => (
-            <View key={i} style={[s.signatureRow, i > 0 && { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border }]}>
-              <View style={[s.signatureIcon, { backgroundColor: row.at ? alpha(palette.mint, 0.1) : alpha(palette.amber, 0.1) }]}>
-                <Ionicons name={row.at ? 'checkmark-circle' : 'time'} size={18} color={row.at ? palette.mint : palette.amber} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.signatureName}>{row.who}</Text>
-                <Text style={s.signatureDate}>
-                  {row.at ? `Accepted on ${day(row.at)}` : 'Has not accepted yet'}
-                </Text>
+            <View key={i}>
+              {i > 0 && <Rule style={s.rowRule} />}
+              <View style={s.signatureRow}>
+                {/* The tinted puck is gone. Accepted is full ink, waiting
+                    recedes — so "who have we not heard from" is answerable at a
+                    glance, which is the only question this block is asked. */}
+                <Ionicons
+                  name={row.at ? 'checkmark-circle' : 'time-outline'}
+                  size={17}
+                  color={row.at ? onPaper.primary : onPaper.faint}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.signatureName, !row.at && { color: onPaper.secondary }]}>{row.who}</Text>
+                  <Text style={s.signatureDate}>
+                    {row.at ? `Accepted on ${day(row.at)}` : 'Has not accepted yet'}
+                  </Text>
+                </View>
               </View>
             </View>
           ))}
@@ -266,18 +321,16 @@ export default function ContractDetailScreen() {
             an address. It is not an electronic signature and is not offered as
             one.
           </Text>
-        </View>
 
-        <Text style={s.sectionTitle}>History</Text>
-        <View style={s.card}>
+          <Rule strong style={s.gap} />
+
+          <Text style={s.label}>HISTORY</Text>
           {(history ?? []).length === 0 && (
             <Text style={s.signatureDate}>Nothing recorded yet.</Text>
           )}
           {(history ?? []).map((h: any, i: number) => (
             <View key={h.id ?? i} style={[s.signatureRow, i > 0 && { marginTop: spacing.md }]}>
-              <View style={[s.signatureIcon, { backgroundColor: alpha(palette.primary, 0.1) }]}>
-                <Ionicons name="ellipse" size={8} color={palette.primary} />
-              </View>
+              <View style={s.historyDot} />
               <View style={{ flex: 1 }}>
                 <Text style={s.signatureName}>
                   {actionLabels[h.action] ?? h.action}
@@ -287,7 +340,7 @@ export default function ContractDetailScreen() {
               </View>
             </View>
           ))}
-        </View>
+        </Sheet>
       </ScrollView>
 
       {/* Bottom Actions */}
@@ -329,32 +382,50 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   backBtn: { width: 36, height: 36, borderRadius: radius.md, backgroundColor: palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '700', color: palette.text },
-  statusBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statusLabel: { fontSize: 12, fontWeight: '700' },
-  statusId: { fontSize: 10, color: palette.textGhost, marginLeft: 'auto' },
-  card: { marginHorizontal: spacing.lg, backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border, marginBottom: spacing.md },
-  contractTitle: { fontSize: 16, fontWeight: '700', color: palette.text, lineHeight: 22 },
-  partiesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
-  party: {},
-  partyLabel: { fontSize: 9, fontWeight: '700', color: palette.textGhost, textTransform: 'uppercase', letterSpacing: 0.5 },
-  partyName: { fontSize: 14, fontWeight: '700', color: palette.text, marginTop: 2 },
+  doc: { marginHorizontal: spacing.lg, marginBottom: spacing.lg, padding: spacing.xl, overflow: 'hidden' },
+  gap: { marginVertical: spacing.lg },
+  rowRule: { marginVertical: spacing.md },
+
+  stamp: {
+    position: 'absolute',
+    right: -10,
+    top: 52,
+    transform: [{ rotate: '-12deg' }],
+    borderWidth: 2.5,
+    borderColor: alpha(identity.seal, 0.5),
+    borderRadius: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  stampText: { fontSize: 16, fontWeight: '900', letterSpacing: 1.8, color: alpha(identity.seal, 0.58) },
+
+  docId: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.1, color: onPaper.faint, marginBottom: 6 },
+  contractTitle: { fontSize: 17, fontWeight: '700', color: onPaper.primary, lineHeight: 23, maxWidth: '78%' },
+  statusLine: { fontSize: 9.5, letterSpacing: 1.1, marginTop: 8 },
+
+  label: { fontSize: 9, fontWeight: '800', color: onPaper.faint, letterSpacing: 1.3, marginBottom: 9 },
+
+  partiesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  party: { flex: 1 },
+  partyLabel: { fontSize: 8.5, fontWeight: '800', color: onPaper.faint, letterSpacing: 1.1 },
+  partyName: { fontSize: 14, fontWeight: '700', color: onPaper.primary, marginTop: 3 },
+
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.lg, gap: spacing.md },
   metaItem: { width: '45%' },
-  metaLabel: { fontSize: 9, fontWeight: '700', color: palette.textGhost, textTransform: 'uppercase', letterSpacing: 0.5 },
-  metaValue: { fontSize: 13, fontWeight: '600', color: palette.text, marginTop: 2 },
+  metaLabel: { fontSize: 8.5, fontWeight: '800', color: onPaper.faint, letterSpacing: 1.1 },
+  metaValue: { fontSize: 13, fontWeight: '600', color: onPaper.primary, marginTop: 3 },
+
   sectionTitle: { fontSize: 11, fontWeight: '700', color: palette.textDim, textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm },
-  clauseCard: { backgroundColor: palette.surfaceRaised, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: palette.border },
-  clauseHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  clauseNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: alpha(palette.primary, 0.12), alignItems: 'center', justifyContent: 'center' },
-  clauseNumberText: { fontSize: 10, fontWeight: '800', color: palette.primary },
-  clauseTitle: { flex: 1, fontSize: 13, fontWeight: '700', color: palette.text },
-  clauseContent: { fontSize: 12, color: palette.textDim, lineHeight: 19, marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
+  // The terms themselves get the longest measure and the most air on the page,
+  // because they are the only part of this document anyone is bound by.
+  clauseContent: { fontSize: 13, color: onPaper.primary, lineHeight: 21 },
+
   signatureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  signatureIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  acceptanceNote: { fontSize: 11, color: palette.textDim, marginTop: spacing.md, lineHeight: 16 },
-  signatureName: { fontSize: 14, fontWeight: '600', color: palette.text },
-  signatureDate: { fontSize: 10, color: palette.textDim, marginTop: 2 },
+  historyDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: onPaper.faint, marginLeft: 6, marginRight: 5 },
+  acceptanceNote: { fontSize: 11.5, color: onPaper.secondary, marginTop: spacing.md, lineHeight: 17 },
+  signatureName: { fontSize: 14, fontWeight: '600', color: onPaper.primary },
+  signatureDate: { fontSize: 11, color: onPaper.faint, marginTop: 3 },
+
   bottomBar: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: palette.border, backgroundColor: palette.bg },
   downloadBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: palette.surfaceRaised, borderWidth: 1, borderColor: palette.border },
   downloadBtnText: { fontSize: 13, fontWeight: '600', color: palette.textDim },

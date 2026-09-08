@@ -69,6 +69,15 @@ const statusConfig: Record<string, { label: string; color: string; icon: string 
   RELEASED: { label: 'Released', color: palette.mint, icon: 'checkmark-circle' },
   DISPUTED: { label: 'Disputed', color: palette.danger, icon: 'warning' },
   REFUNDED: { label: 'Refunded', color: palette.textDim, icon: 'arrow-undo' },
+  /* Missing until now, and the fallback was `FUNDED` — so an escrow ended by
+     agreement rendered as "In Escrow" behind a closed padlock. The screen told
+     a brand its money was still held on a deal that had been cancelled. A
+     wrong answer about money is worse than a crash, because nobody reports it.
+
+     Kept distinct from REFUNDED, exactly as the schema insists: refunded is
+     what staff resolve a dispute into, cancelled is what two people agree.
+     Collapsing them makes a brand's cancellation rate unreadable. */
+  CANCELLED: { label: 'Ended by agreement', color: palette.textDim, icon: 'hand-left-outline' },
 };
 
 /*
@@ -91,6 +100,7 @@ const paperStatus: Record<string, { tone: string; heavy: boolean }> = {
   RELEASED: { tone: onPaper.secondary, heavy: false },
   DISPUTED: { tone: identity.seal, heavy: true },
   REFUNDED: { tone: onPaper.faint, heavy: false },
+  CANCELLED: { tone: onPaper.faint, heavy: false },
 };
 
 export default function EscrowScreen() {
@@ -294,7 +304,12 @@ export default function EscrowScreen() {
         {/* Escrow List */}
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
           {filtered.map(item => {
-            const cfg = statusConfig[item.status] ?? statusConfig.FUNDED;
+            /* Falls back to the state that claims nothing, not to FUNDED.
+               A status this screen does not recognise must never be rendered
+               as "your money is held". */
+            const cfg = statusConfig[item.status] ?? {
+              label: String(item.status ?? 'Unknown'), color: palette.textDim, icon: 'help-circle-outline',
+            };
             const ps = paperStatus[item.status] ?? paperStatus.PENDING_PAYMENT;
             const canAct = item.status === 'FUNDED' || item.status === 'PARTIAL_RELEASE';
             const busy = busyId === item.id;

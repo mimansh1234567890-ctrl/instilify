@@ -7,8 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Rule, Sheet } from '@/components/Sheet';
 import { PressableScale } from '@/components/motion';
-import { palette, gradients, alpha, radius, spacing } from '@/constants/theme';
+import { alpha, figure, gradients, identity, onPaper, palette, radius, spacing } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useServerData } from '@/lib/useServerData';
 import { fromMinor } from '@/lib/money';
@@ -24,7 +25,20 @@ type Contract = {
   title: string;
   brandName: string;
   creatorName: string;
-  status: 'DRAFT' | 'PENDING_SIGNATURE' | 'SIGNED' | 'ACTIVE' | 'COMPLETED';
+  /* All seven the server can send. This listed five, and `fromServer` casts
+     `c.status` straight out of an `any` — so a TERMINATED or DISPUTED contract
+     came back, missed `statusConfig`, and the screen read `.label` off
+     undefined. That is a crash on the list, not a styling slip, and the two
+     missing states are exactly the ones a party most needs to see.
+     Authoritative source: `ContractStatus` in server/prisma/schema.prisma. */
+  status:
+    | 'DRAFT'
+    | 'PENDING_SIGNATURE'
+    | 'SIGNED'
+    | 'ACTIVE'
+    | 'COMPLETED'
+    | 'TERMINATED'
+    | 'DISPUTED';
   amount: number;
   startDate: string;
   endDate: string;
@@ -55,13 +69,27 @@ const statusConfig: Record<string, { label: string; color: string; bg: string }>
   SIGNED: { label: 'Signed', color: palette.blue, bg: alpha(palette.blue, 0.12) },
   ACTIVE: { label: 'Active', color: palette.mint, bg: alpha(palette.mint, 0.12) },
   COMPLETED: { label: 'Completed', color: palette.primary, bg: alpha(palette.primary, 0.12) },
+  TERMINATED: { label: 'Terminated', color: palette.danger, bg: alpha(palette.danger, 0.12) },
+  DISPUTED: { label: 'Disputed', color: palette.danger, bg: alpha(palette.danger, 0.12) },
 };
 
 function ContractCard({ contract }: { contract: Contract }) {
   const router = useRouter();
-  const status = statusConfig[contract.status];
+  /* Falls back rather than crashing. The enum and this table can drift again
+     — a new server state ships before the app does — and an unrecognised
+     status should render as itself, not take the screen down. */
+  const status = statusConfig[contract.status] ?? { label: String(contract.status ?? 'Unknown'), color: palette.textDim, bg: alpha(palette.textDim, 0.12) };
+
+  /* Weight, not tint — matching contract-detail. Awaiting acceptance is the one
+     row a party has to act on, so it carries full ink; a terminated or disputed
+     agreement takes the seal. Active is the ordinary case and stays quiet. */
+  const tone =
+    contract.status === 'TERMINATED' || contract.status === 'DISPUTED' ? identity.seal
+      : contract.status === 'PENDING_SIGNATURE' ? onPaper.primary
+        : onPaper.secondary;
 
   return (
+    <Sheet style={s.sheetGap}>
     <PressableScale
       style={s.card}
       onPress={() => router.push({ pathname: '/contract-detail', params: { id: contract.id } })}
@@ -71,28 +99,26 @@ function ContractCard({ contract }: { contract: Contract }) {
           <Text style={s.cardTitle}>{contract.title}</Text>
           <Text style={s.cardSub}>{contract.brandName} → {contract.creatorName}</Text>
         </View>
-        <StatusBadge
-          label={status.label}
-          variant={
-            contract.status === 'ACTIVE' ? 'success' :
-            contract.status === 'PENDING_SIGNATURE' ? 'warning' :
-            contract.status === 'COMPLETED' ? 'info' :
-            'neutral'
-          }
-          showDot={contract.status === 'ACTIVE'}
-        />
+        <Text
+          style={[
+            s.statusLine,
+            { color: tone, fontWeight: contract.status === 'PENDING_SIGNATURE' ? '800' : '600' },
+          ]}>
+          {status.label.toUpperCase()}
+        </Text>
       </View>
 
+      <Rule style={s.footRule} />
       <View style={s.cardFooter}>
         <View style={s.cardStat}>
-          <Ionicons name="cash-outline" size={14} color={palette.textDim} />
-          <Text style={s.cardStatText}>{money(contract.amount)}</Text>
+          <Ionicons name="cash-outline" size={14} color={onPaper.faint} />
+          <Text style={[s.cardStatText, figure]}>{money(contract.amount)}</Text>
         </View>
         {/* A contract with no dates rendered as a calendar icon and a bare
             arrow with nothing on either side of it. */}
         {(!!contract.startDate || !!contract.endDate) && (
           <View style={s.cardStat}>
-            <Ionicons name="calendar-outline" size={14} color={palette.textDim} />
+            <Ionicons name="calendar-outline" size={14} color={onPaper.faint} />
             <Text style={s.cardStatText}>
               {[contract.startDate, contract.endDate].filter(Boolean).join(' → ')}
             </Text>
@@ -100,6 +126,7 @@ function ContractCard({ contract }: { contract: Contract }) {
         )}
       </View>
     </PressableScale>
+    </Sheet>
   );
 }
 
@@ -278,19 +305,18 @@ const s = StyleSheet.create({
   },
   statValue: { fontSize: 20, fontWeight: '800' },
   statLabel: { fontSize: 11, color: palette.textDim, marginTop: 2 },
-  card: {
-    backgroundColor: palette.surfaceRaised, borderRadius: radius.lg,
-    padding: spacing.lg, marginBottom: spacing.md,
-    borderWidth: 1, borderColor: palette.border,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: palette.text, marginBottom: spacing.xs },
-  cardSub: { fontSize: 12, color: palette.textDim },
+  sheetGap: { marginBottom: spacing.md },
+  card: { padding: spacing.lg },
+  footRule: { marginTop: spacing.md },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: onPaper.primary, marginBottom: spacing.xs },
+  cardSub: { fontSize: 12, color: onPaper.secondary },
+  statusLine: { fontSize: 9, letterSpacing: 1, marginTop: 2 },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
   badgeText: { fontSize: 11, fontWeight: '700' },
-  cardFooter: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
+  cardFooter: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md, flexWrap: 'wrap' },
   cardStat: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  cardStatText: { fontSize: 12, color: palette.textDim },
+  cardStatText: { fontSize: 12, color: onPaper.secondary },
   empty: { alignItems: 'center', marginTop: 60 },
   emptyText: { fontSize: 14, color: palette.textGhost, marginTop: spacing.md },
 });
