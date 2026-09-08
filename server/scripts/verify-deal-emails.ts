@@ -133,8 +133,6 @@ async function main() {
     brandId: brand.id,
     creatorId: creator.id,
     amount: 300_000n,
-    platformFee: 15_000n,
-    creatorAmount: 285_000n,
     fundingKey: `mail-${stamp}`,
   });
 
@@ -179,8 +177,6 @@ async function main() {
     brandId: brand.id,
     creatorId: creator.id,
     amount: 100_000n,
-    platformFee: 5_000n,
-    creatorAmount: 95_000n,
     fundingKey: `mail2-${stamp}`,
   });
   await api('/disputes', {

@@ -1,5 +1,7 @@
 import { LedgerDirection, type PrismaClient } from '@prisma/client';
 
+import { splitWithholdings, type WithholdingRates } from '../src/tax/withholding';
+
 /**
  * A funded escrow that is funded in the books as well as in the row.
  *
@@ -28,6 +30,25 @@ import { LedgerDirection, type PrismaClient } from '@prisma/client';
  * scripts say so where they call this, and that honesty is the point. What this
  * guarantees is narrower and sufficient: the books afterwards say exactly what
  * they would say if a brand really had paid.
+ *
+ * ── The withholdings, for the same reason ──────────────────────────────
+ *
+ * This took `platformFee` and `creatorAmount` and nothing else, which stopped
+ * being a state the application could produce the moment funding began
+ * withholding GST and s.194-O TDS as well. A fixture escrow on a platform with
+ * a TAN would carry a fee and no deduction — so a release against it would post
+ * no tax, write no `TdsRecord`, and quietly demonstrate the exact bug the tax
+ * spine exists to prevent.
+ *
+ * So the split is no longer passed in at all: the caller names the deal value
+ * and the rates, and `splitWithholdings` — the same function funding uses —
+ * produces the four parts. A fixture cannot then disagree with the application
+ * about what a ₹3,000 deal is worth, which is what happened when seven scripts
+ * each carried their own hand-written `platformFee` and `creatorAmount`.
+ *
+ * These scripts are not covered by either tsconfig, so nothing would have
+ * flagged the drift; the arithmetic being borrowed rather than copied is the
+ * only guard available here.
  */
 export async function seedFundedEscrow(
   prisma: PrismaClient,
@@ -35,22 +56,36 @@ export async function seedFundedEscrow(
     campaignId: string;
     brandId: string;
     creatorId: string;
-    /** Paise. */
+    /** The deal value, in paise. The split is derived, never passed. */
     amount: bigint;
-    platformFee: bigint;
-    creatorAmount: bigint;
+    /**
+     * What the platform was registered to withhold when this deal was funded.
+     *
+     * Defaults to the unregistered shape — 5% fee, no GST, no TDS — which is
+     * what every caller of this fixture was already producing by hand and what
+     * a deployment without a GSTIN or a TAN still produces today.
+     */
+    rates?: WithholdingRates;
     /** Must be unique per run — the column is unique. */
     fundingKey: string;
   },
 ) {
+  const rates = params.rates ?? { feeBps: 500, gstBps: 0, tdsBps: 0 };
+  const split = splitWithholdings(params.amount, rates);
+
   const escrow = await prisma.escrow.create({
     data: {
       campaignId: params.campaignId,
       brandId: params.brandId,
       creatorId: params.creatorId,
       amount: params.amount,
-      platformFee: params.platformFee,
-      creatorAmount: params.creatorAmount,
+      platformFee: split.platformFee,
+      feeBps: rates.feeBps,
+      gstOnFee: split.gstOnFee,
+      gstBps: rates.gstBps,
+      tdsAmount: split.tds,
+      tdsBps: rates.tdsBps,
+      creatorAmount: split.creatorAmount,
       status: 'FUNDED',
       fundedAt: new Date(),
       fundingKey: params.fundingKey,

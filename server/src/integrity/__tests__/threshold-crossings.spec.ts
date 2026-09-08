@@ -82,6 +82,17 @@ describe('creators whose year crossed the threshold', () => {
     expect(v.actual).toBe('10000');
     expect(v.expected).toBe('60000');
     expect(v.detail).toContain('not repriced');
+    /**
+     * Formatted, not interpolated raw.
+     *
+     * The first run of this check against real data printed "credited 650000
+     * ... past the 500000 threshold", which is ₹6,50,000, ₹6,500 and 650000
+     * paise all at once as far as the reader can tell. `rupees()` exists
+     * because eleven user-facing messages had already made exactly that
+     * mistake; an operator alert is no less a message someone has to read.
+     */
+    expect(v.detail).toContain('₹6,00,000');
+    expect(v.detail).toContain('₹5,00,000');
   });
 
   it('says nothing once the whole year has been deducted', async () => {

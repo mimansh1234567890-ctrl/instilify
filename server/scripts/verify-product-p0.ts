@@ -241,8 +241,6 @@ async function main() {
     brandId: brand.id,
     creatorId: creator.id,
     amount: 300_000n,
-    platformFee: 15_000n,
-    creatorAmount: 285_000n,
     fundingKey: `p0-verify-${stamp}`,
   });
 

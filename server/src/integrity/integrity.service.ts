@@ -8,7 +8,7 @@ import {
 } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
-import { fromMinor } from '../common/money';
+import { rupees } from '../common/money';
 import { LedgerService } from '../ledger/ledger.service';
 import { WithholdingService } from '../tax/withholding.service';
 import { TDS_194O_BPS, TDS_194O_EXEMPTION_LIMIT, financialYearRangeUtc } from '../tax/withholding';
@@ -636,9 +636,9 @@ export class IntegrityService {
           row.creatorId,
           expected,
           withheld,
-          `This creator has been credited ${fromMinor(gross)} this financial year, past the ` +
-            `${fromMinor(TDS_194O_EXEMPTION_LIMIT)} threshold, but only ${fromMinor(withheld)} of TDS was ` +
-            `withheld against a full-year figure of ${fromMinor(expected)}. Deals priced before the ` +
+          `This creator has been credited ${rupees(gross)} this financial year, past the ` +
+            `${rupees(TDS_194O_EXEMPTION_LIMIT)} threshold, but only ${rupees(withheld)} of TDS was ` +
+            `withheld against a full-year figure of ${rupees(expected)}. Deals priced before the ` +
             `threshold was crossed are not repriced; the difference is a liability with interest.`,
         ),
       );

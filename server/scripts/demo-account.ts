@@ -307,8 +307,6 @@ async function main() {
     brandId: brand.id,
     creatorId: creator.id,
     amount: DEAL_VALUE,
-    platformFee: PLATFORM_FEE,
-    creatorAmount: CREATOR_AMOUNT,
     fundingKey: FUNDING_KEY,
   });
 

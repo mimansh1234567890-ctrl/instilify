@@ -290,8 +290,6 @@ async function main() {
     brandId: brand.id,
     creatorId: creator.id,
     amount: 300_000n,
-    platformFee: 15_000n,
-    creatorAmount: 285_000n,
     fundingKey: `journey-${stamp}`,
   });
   journey.push('  ⚠ escrow seeded with its funding posting — Cashfree has no sandbox credentials here');
