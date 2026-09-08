@@ -100,18 +100,24 @@ export class DiscoverService {
       /**
        * Verified Pro first, then reach.
        *
-       * The badge is the only thing in this ordering that had to be *earned
-       * from a settled outcome*: an invitation of theirs ended in a deal a
-       * brand funded and approved. `totalFollowers` beneath it is typed into a
-       * form by the person being ranked, which is what
-       * `__tests__/ranking-trust.spec.ts` exists to keep visible.
+       * Both keys are earned. The badge comes from an invitation that ended in
+       * a deal a brand funded and approved; `verifiedFollowers` is summed from
+       * `PLATFORM_API` snapshots on connected accounts and written by
+       * `SocialSyncService`.
+       *
+       * Neither is `totalFollowers`, which is in `EDITABLE_CREATOR_FIELDS` and
+       * used to be the primary key here — the marketplace was ordered by a
+       * number the ranked party types into a form, so the top of the list was
+       * whoever was most willing to exaggerate. It is still *shown*, as
+       * `audience.selfReported`; it no longer decides who a brand sees first.
+       * `__tests__/ranking-trust.spec.ts` is what keeps that true.
        *
        * A boolean rather than a weight, deliberately. A numeric boost is a
        * knob nobody can explain to the creator it demoted; two tiers can be
        * stated in one sentence, and the response says which tier each creator
        * is in so a card can show the reason rather than implying one.
        */
-        orderBy: [{ verifiedPro: 'desc' }, { totalFollowers: 'desc' }],
+        orderBy: [{ verifiedPro: 'desc' }, { verifiedFollowers: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -255,7 +261,7 @@ export class DiscoverService {
         }));
     }
 
-    let orderBy: any = { totalFollowers: 'desc' };
+    let orderBy: any = { verifiedFollowers: 'desc' };
     if (category === 'engagement') orderBy = { avgEngagement: 'desc' };
     if (category === 'campaigns') orderBy = { trustScore: 'desc' };
 
@@ -340,12 +346,12 @@ export class DiscoverService {
       ? await this.prisma.creatorProfile.findMany({
           where: { userId: { in: creatorIds } },
           take: 3,
-          orderBy: { totalFollowers: 'desc' },
+          orderBy: { verifiedFollowers: 'desc' },
           include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
         })
       : await this.prisma.creatorProfile.findMany({
           take: 3,
-          orderBy: { totalFollowers: 'desc' },
+          orderBy: { verifiedFollowers: 'desc' },
           include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
         });
 
@@ -390,7 +396,7 @@ export class DiscoverService {
       },
       take: 5,
       include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
-      orderBy: { totalFollowers: 'desc' }
+      orderBy: { verifiedFollowers: 'desc' }
     });
 
     return creators.map(c => {

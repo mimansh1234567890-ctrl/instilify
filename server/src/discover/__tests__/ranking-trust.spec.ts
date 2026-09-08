@@ -58,17 +58,23 @@ describe('ranking is not self-serve', () => {
   });
 
   /**
-   * Written as the current state rather than an ignore list, so it cannot be
-   * forgotten: a second self-declared field entering the ordering fails this,
-   * and so does fixing this one without shortening the list. The target is an
-   * empty array, and reaching it means ranking on `AudienceSnapshot` — a change
-   * in `DiscoverService`, which is held uncommitted by another agent.
+   * The target, reached.
+   *
+   * This asserted `['totalFollowers']` — written as the current state rather
+   * than an ignore list, so that closing it would have to come with shortening
+   * the list. Discovery now orders on `verifiedPro` and `verifiedFollowers`,
+   * both of which are written by the platform: the badge by `checkAndAward`
+   * from a referral that converted on a settled deal, the audience by
+   * `SocialSyncService` from `PLATFORM_API` snapshots.
+   *
+   * `totalFollowers` is still displayed as `audience.selfReported`. It simply
+   * no longer decides who a brand sees first.
    */
-  it('ranks on exactly the one self-declared field already known to', () => {
+  it('ranks on nothing a creator can declare about themselves', () => {
     const editable = new Set(editableFields());
     const selfServe = [...new Set(rankedFields())].filter((f) => editable.has(f));
 
-    expect(selfServe.sort()).toEqual(['totalFollowers']);
+    expect(selfServe).toEqual([]);
   });
 
   /**
@@ -77,8 +83,10 @@ describe('ranking is not self-serve', () => {
    * converted on a settled deal — if it ever became something a creator could
    * set, the search would be selling a claim nobody earned.
    */
-  it('ranks on the earned field, and it is not editable', () => {
-    expect(rankedFields()).toContain('verifiedPro');
-    expect(editableFields()).not.toContain('verifiedPro');
+  it('ranks on the earned fields, and neither is editable', () => {
+    for (const field of ['verifiedPro', 'verifiedFollowers']) {
+      expect(rankedFields()).toContain(field);
+      expect(editableFields()).not.toContain(field);
+    }
   });
 });

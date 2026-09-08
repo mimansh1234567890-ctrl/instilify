@@ -774,21 +774,21 @@ model CreatorProfile {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  niche           String            @default("")
-  category        String            @default("")
-  subCategories   String[]          @default([])
-  totalFollowers  Int               @default(0)
-  avgEngagement   Float             @default(0)
-  ratePerPost     BigInt            @default(0)
-  ratePerStory    BigInt            @default(0)
-  ratePerReel     BigInt            @default(0)
-  ratePerVideo    BigInt            @default(0)
-  minimumBudget   BigInt            @default(0)
-  platforms       ContentPlatform[] @default([])
-  locationCountry String            @default("")
-  locationCity    String            @default("")
-  languages       String[]          @default([])
-  trustScore      Int               @default(50)
+  niche             String            @default("")
+  category          String            @default("")
+  subCategories     String[]          @default([])
+  totalFollowers    Int               @default(0)
+  avgEngagement     Float             @default(0)
+  ratePerPost       BigInt            @default(0)
+  ratePerStory      BigInt            @default(0)
+  ratePerReel       BigInt            @default(0)
+  ratePerVideo      BigInt            @default(0)
+  minimumBudget     BigInt            @default(0)
+  platforms         ContentPlatform[] @default([])
+  locationCountry   String            @default("")
+  locationCity      String            @default("")
+  languages         String[]          @default([])
+  trustScore        Int               @default(50)
   /// Whether this creator holds the Verified Pro badge.
   ///
   /// A sort index, not the source of truth — `UserBadge` is, and this is
@@ -806,11 +806,28 @@ model CreatorProfile {
   /// Deliberately **not** in `EDITABLE_CREATOR_FIELDS`. A ranking field a
   /// creator can type into a form is a ranking that means nothing; see
   /// `discover/__tests__/ranking-trust.spec.ts`.
-  verifiedPro     Boolean           @default(false)
-  completionRate  Float             @default(100)
-  avgResponseTime Int               @default(0) // minutes
-  totalCampaigns  Int               @default(0)
-  totalEarnings   BigInt            @default(0)
+  verifiedPro       Boolean           @default(false)
+  /// Followers this creator can actually prove, summed across CONNECTED social
+  /// accounts from the newest `PLATFORM_API` snapshot on each.
+  ///
+  /// The same figure `audienceOf` derives for display, denormalised for one
+  /// reason: discovery has to **order** by it, and the number lives two
+  /// relations away. Ranking on `totalFollowers` instead meant the marketplace
+  /// was ordered by a field in `EDITABLE_CREATOR_FIELDS` — the top of the list
+  /// was whoever was most willing to exaggerate.
+  ///
+  /// Recomputed by `SocialSyncService` after every sync and whenever an account
+  /// stops being CONNECTED, so a revoked account stops counting. Zero is the
+  /// honest value for a creator who has connected nothing: they have not
+  /// proven an audience, and their self-declared figure is still *shown* — it
+  /// just no longer decides who a brand sees first.
+  ///
+  /// Deliberately **not** in `EDITABLE_CREATOR_FIELDS`.
+  verifiedFollowers Int               @default(0)
+  completionRate    Float             @default(100)
+  avgResponseTime   Int               @default(0) // minutes
+  totalCampaigns    Int               @default(0)
+  totalEarnings     BigInt            @default(0)
 
   // Social handles
   instagramHandle    String?

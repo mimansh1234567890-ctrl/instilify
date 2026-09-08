@@ -7,7 +7,16 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 45 migrations. Four contain destructive statements, classified below.
+There are 46 migrations. Four contain destructive statements, classified below.
+
+`20260908140000_verified_audience_rank` adds one integer column to
+`CreatorProfile`, one index, and a backfill `UPDATE`. It alters nothing that
+exists and drops nothing. The column is the followers a creator can prove —
+summed from the newest `PLATFORM_API` snapshot on each connected account — so
+discovery can *order* by it; before this the marketplace was ranked on
+`totalFollowers`, which the ranked creator types into a form. The backfill reads
+existing snapshots and writes the same figure `audienceOf` would derive, so no
+profile is left at a default it did not earn.
 
 `20260908090000_verified_pro` adds one boolean column to `CreatorProfile` and one
 index, and alters nothing that exists. `UserBadge` stays the source of truth for

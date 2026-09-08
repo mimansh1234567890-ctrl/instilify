@@ -151,6 +151,10 @@ export class SocialSyncService {
         },
       });
 
+      // The snapshot just written is what discovery ranks on, so the sort index
+      // moves with it rather than a day later.
+      await this.recomputeVerifiedAudience(account.userId);
+
       this.log.log(
         `Synced ${account.platform} account ${socialAccountId}: ${metrics.followers} followers`,
       );
@@ -178,7 +182,7 @@ export class SocialSyncService {
 
   private async markTokenExpired(socialAccountId: string, reason: string) {
     this.log.warn(`Marking ${socialAccountId} as TOKEN_EXPIRED: ${reason}`);
-    await this.prisma.creatorSocialAccount.update({
+    const account = await this.prisma.creatorSocialAccount.update({
       where: { id: socialAccountId },
       data: {
         status: SocialAccountStatus.TOKEN_EXPIRED,
@@ -187,7 +191,55 @@ export class SocialSyncService {
         tokenExpiresAt: null,
         lastSyncError: reason,
       },
+      select: { userId: true },
     });
+    // An account that stopped being CONNECTED stops counting. Without this a
+    // creator would keep the rank of an audience nobody can verify any more.
+    await this.recomputeVerifiedAudience(account.userId);
+  }
+
+  /**
+   * The followers this creator can prove, written where discovery can sort it.
+   *
+   * ── Why the column exists ──────────────────────────────────────────────
+   *
+   * Discovery ordered by `CreatorProfile.totalFollowers`, which sits in
+   * `EDITABLE_CREATOR_FIELDS` — the marketplace was ranked by a number the
+   * ranked party types into a form, so the top of the list was whoever was most
+   * willing to exaggerate. The platform has had connected accounts and
+   * `PLATFORM_API` snapshots the whole time; the figure simply lives two
+   * relations away and Prisma cannot order on it.
+   *
+   * `audienceOf` remains the source of truth for what is *displayed*. This is a
+   * sort index derived by the same rule, recomputed here rather than cached
+   * anywhere else, so there is one writer.
+   *
+   * Only CONNECTED accounts, and only the newest provider-written snapshot on
+   * each — a snapshot the platform did not write is not evidence, which is the
+   * same line `audienceOf` draws.
+   */
+  async recomputeVerifiedAudience(userId: string): Promise<number> {
+    const accounts = await this.prisma.creatorSocialAccount.findMany({
+      where: { userId, status: SocialAccountStatus.CONNECTED },
+      select: {
+        snapshots: {
+          where: { source: 'PLATFORM_API' },
+          orderBy: { fetchedAt: 'desc' },
+          take: 1,
+          select: { followers: true },
+        },
+      },
+    });
+
+    const total = accounts.reduce((sum, a) => {
+      const followers = a.snapshots[0]?.followers;
+      return sum + (typeof followers === 'number' && followers > 0 ? Math.trunc(followers) : 0);
+    }, 0);
+
+    // `updateMany` because a user may have no CreatorProfile row — a brand can
+    // connect an account too, and a missing profile is not an error here.
+    await this.prisma.creatorProfile.updateMany({ where: { userId }, data: { verifiedFollowers: total } });
+    return total;
   }
 
   private encryptionKey(): string {
