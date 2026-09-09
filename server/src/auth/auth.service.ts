@@ -473,6 +473,18 @@ export class AuthService {
     return { ...tokens, isNew };
   }
 
+  /**
+   * A session for an identity another factor has already established.
+   *
+   * `MagicLinkService` verifies a link and checks two-factor, but does not mint
+   * anything — session creation stays in this file so there is exactly one
+   * place a session can come into existence, and one place to change if that
+   * ever needs auditing or shortening.
+   */
+  async sessionFor(userId: string, email: string, role: UserRole): Promise<TokenPair> {
+    return this.issueTokens(userId, email, role);
+  }
+
   // ── Forgot Password ──
 
   async forgotPassword(email: string): Promise<void> {

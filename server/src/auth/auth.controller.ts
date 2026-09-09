@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, Post, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLength, Length } from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { SessionsService } from './sessions.service';
+import { MagicLinkService } from './magic-link.service';
 import { StepUpAction, StepUpService } from './step-up.service';
 import { TwoFactorService } from './two-factor.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -129,6 +131,8 @@ export class AuthController {
     private twoFactor: TwoFactorService,
     private sessions: SessionsService,
     private stepUp: StepUpService,
+    private magic: MagicLinkService,
+    private config: ConfigService,
   ) {}
 
   @Post('register')
@@ -179,6 +183,40 @@ export class AuthController {
    * These two have nothing capping them. One mails a code to an address the
    * caller names; the other guesses a six-digit number.
    */
+  /**
+   * Sign in with a link instead of a password.
+   *
+   * Answers the same way whether or not the account exists — the service does
+   * the deciding, and this message must not give away what it decided.
+   */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('magic-link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Email a one-time sign-in link' })
+  async requestMagicLink(@Body() body: { email: string }) {
+    await this.magic.request(
+      body?.email ?? '',
+      this.config.get<string>('APP_LINK_BASE', 'https://instilify.com'),
+    );
+    return { message: 'If that address has an account, a sign-in link is on its way.' };
+  }
+
+  /**
+   * Redeem one.
+   *
+   * A link belonging to an account with two-factor on returns the same pending
+   * ticket a password login does — the link is a first factor, not a session.
+   */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('magic-link/consume')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Exchange a sign-in link for a session' })
+  async consumeMagicLink(@Body() body: { token: string }) {
+    const result = await this.magic.consume(body?.token ?? '');
+    if ('twoFactorRequired' in result) return result;
+    return this.authService.sessionFor(result.userId, result.email, result.role as UserRole);
+  }
+
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)

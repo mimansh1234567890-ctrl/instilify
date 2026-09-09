@@ -4,6 +4,7 @@ import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { MagicLinkService } from './magic-link.service';
 import { EmailService } from './email.service';
 import { JwtStrategy } from './jwt.strategy';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -25,7 +26,7 @@ import { TwoFactorService } from './two-factor.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, EmailService, JwtStrategy, JwtAuthGuard, TwoFactorService, PendingAuthService, SessionsService, StepUpService],
+  providers: [AuthService, EmailService, JwtStrategy, JwtAuthGuard, TwoFactorService, PendingAuthService, SessionsService, StepUpService, MagicLinkService],
   exports: [AuthService, EmailService, JwtAuthGuard, TwoFactorService, StepUpService],
 })
 export class AuthModule {}

@@ -108,6 +108,59 @@ export class EmailService {
   }
 
   /**
+   * A sign-in link.
+   *
+   * The URL is not in the subject, for the reason the reset code is not: a
+   * notification preview renders the subject on a locked screen, and a link in
+   * there is a credential anyone holding the phone can use without unlocking it.
+   *
+   * Plain text alongside the HTML, because a mail client that strips styling
+   * must still leave something clickable — a sign-in email that renders blank
+   * locks the person out of the account it was meant to open.
+   */
+  async sendMagicLink(email: string, url: string, name?: string, minutes = 15) {
+    const who = name ? `Hi ${name},` : 'Hi,';
+    const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0c0c1d; color: #e8e8f0; margin: 0; padding: 0; }
+        .container { max-width: 480px; margin: 0 auto; padding: 40px 30px; }
+        .logo-text { font-size: 28px; font-weight: 800; color: #e8e8f0; text-align: center; margin-bottom: 32px; }
+        .logo-accent { color: #7c5cfc; }
+        .card { background: #14142e; border-radius: 20px; padding: 32px; border: 1px solid #1e1e3a; }
+        .title { font-size: 20px; font-weight: 700; margin: 0 0 8px 0; }
+        .desc { color: #8888aa; font-size: 14px; line-height: 22px; margin: 0 0 24px 0; }
+        .btn { display: block; text-align: center; background: #7c5cfc; color: #ffffff; text-decoration: none; padding: 16px; border-radius: 14px; font-weight: 700; }
+        .fallback { color: #555577; font-size: 12px; line-height: 18px; margin-top: 20px; word-break: break-all; }
+        .footer { text-align: center; color: #555577; font-size: 12px; margin-top: 32px; line-height: 18px; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="logo-text">Insti<span class="logo-accent">lify</span></div>
+        <div class="card">
+          <p class="title">Sign in to Instilify</p>
+          <p class="desc">${who} tap the button below to sign in. This link works once and expires in ${minutes} minutes.</p>
+          <a class="btn" href="${url}">Sign in</a>
+          <p class="fallback">Or paste this into your browser:<br>${url}</p>
+        </div>
+        <p class="footer">If you did not ask to sign in, you can ignore this email — nothing has changed on your account.</p>
+      </div>
+    </body>
+    </html>`;
+
+    await this.transporter.sendMail({
+      from: `"Instilify" <${this.config.get('SMTP_FROM', 'noreply@instilify.com')}>`,
+      to: email,
+      subject: 'Your Instilify sign-in link',
+      text: `${who}\n\nSign in to Instilify: ${url}\n\nThis link works once and expires in ${minutes} minutes. If you did not ask to sign in, ignore this email.`,
+      html,
+    });
+  }
+
+  /**
    * Tells someone a deal moved while they were not looking.
    *
    * The whole marketplace ran on in-app notifications, which only work for
