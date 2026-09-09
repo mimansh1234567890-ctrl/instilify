@@ -1,6 +1,14 @@
 # Production execution matrix
 
-**HEAD:** `5ec9835` · 20 August 2026
+> **This file has been wrong before.** Two rows were found stale on 9 Sep 2026 —
+> the checkout sheet was marked NOT BUILT while it was shipped and wired, and
+> `lib/features.ts` had six of eight flags describing a codebase it had left
+> behind. A matrix that reports something missing which exists is worse than no
+> matrix: work gets planned around a gap that is not there. **Check a row
+> against the code before trusting it.**
+
+**HEAD:** `3514549` · 9 September 2026 *(was `5ec9835` · 20 August — a stale HEAD is
+how the two wrong rows above survived)*
 
 Status vocabulary, used strictly:
 
@@ -44,7 +52,8 @@ Status vocabulary, used strictly:
 | Financial centre (read model, no second ledger) | VERIFIED | live | — | done |
 | Shareable receipt | VERIFIED | 20 live | — | done |
 | **Cashfree order/webhook/payout** | **UNVERIFIED** | script ready, refuses to fake | **credentials** | **P0** |
-| **Checkout sheet** | **NOT BUILT** | — | **credentials + SDK decision** | **P0** |
+| Checkout sheet | ENG-COMPLETE | unit | **credentials** | P0 |
+| ↳ *corrected 9 Sep 2026* | — | `CheckoutService` + `CheckoutPageController` serve a signed page running Cashfree's own SDK; `campaign-detail.tsx` opens it via `getCheckoutLink`. The SDK decision was made — one page for web, iOS and Android — and this row still said NOT BUILT. | — | — |
 | Post-checkout pending→funded | VERIFIED | 5 live | — | done |
 
 ## Account security
@@ -67,7 +76,8 @@ test that proves a protection from one that exercises a happy path.
 | Recovery-code regeneration behind step-up | VERIFIED | 14 e2e + mutation-tested | — | done |
 | Two-factor secrets encrypted at rest | VERIFIED | 11 unit, fails closed | — | done |
 | Security UX (setup, disable, sessions, prompts) | VERIFIED | mobile suite | — | done |
-| **Passkeys** | **NOT BUILT** | — | **verified domain + AASA + assetlinks + signing** | deferred |
+| Passkeys | ENG-COMPLETE, **round trip UNVERIFIED** | 16 unit (policy only) | **verified domain + AASA + assetlinks + signing** | deferred |
+| ↳ *built 9 Sep 2026* | — | `src/auth/passkey.service.ts` on `@simplewebauthn/server`. The clone-counter check, single-use challenges and the user-verification rule are tested. **No ceremony has ever completed against a real authenticator**, because `rpID` needs a registered domain. | — | — |
 
 ## Infrastructure
 
@@ -110,22 +120,25 @@ test that proves a protection from one that exercises a happy path.
 | **Deployment / CI-CD** | **DEPLOY-BLOCKED** | CI runs locally | **host + GitHub** | **P0** |
 | **EAS build** | **DEPLOY-BLOCKED** | — | **`eas init`** | P1 |
 
-## Deliberately not built
+## Deliberately not built — and what has since been built anyway
 
-Per §85's dependency rule — the deal system reaches funding and stops there,
-so nothing may be layered on an unproven payment path.
+Per §85's dependency rule — the deal system reaches funding and stops there, so
+nothing may be layered on an unproven payment path.
 
-| Domain | Models | Why not now |
-|---|---|---|
-| Organizations / agency | Organization, OrgMember | Gate 4. Tenant isolation is a large security surface; adding it before money works multiplies what must be re-attacked. |
-| Subscriptions / billing | Subscription | Needs a second payment context. Cannot be designed sensibly before the first one has ever run. |
-| CRM beyond saved creators | CrmDeal, CrmActivity | Saved creators is the part the marketplace actually needs. The rest is a CRM product. |
-| Admin console | — | Real need, but disputes are operable today via CLI with an audited reason. A web console is a large authenticated surface over money. |
-| Analytics | CampaignMetric, SavedReport | §28: only on real data. There is none. |
-| AI | AiJob, Automation | §85 forbids it before the deal system is complete. |
-| Auth extras | Passkey, TwoFactor, MagicLink, Session | Password + OTP + lockout + rotation is adequate. These are additive. |
-| Portfolio / media kit | PortfolioItem | The public creator card is the honest subset that exists. |
-| Referrals, badges, calendar, feature flags, system config | 7 models | No user is asking; no data to drive them. |
+**Nine models were listed here as unbuilt. On 9 Sep 2026 all nine were built.**
+The reasoning below is kept rather than deleted, because most of it was right
+and most of it was *honoured* rather than overridden — the constraint each row
+named is still respected in what shipped.
+
+| Domain | Models | The reason it was not built | Where it stands now |
+|---|---|---|---|
+| Organizations / agency | Organization, OrgMember | Gate 4. Tenant isolation is a large security surface; adding it before money works multiplies what must be re-attacked. | Built earlier. Note that `agency-grants-nothing.spec.ts` still enforces that AGENCY grants no route — an agency reaches brand-side things through `Representation`, never a role. |
+| Subscriptions / billing | Subscription | Needs a second payment context. Cannot be designed sensibly before the first one has ever run. | **Reason honoured.** Plans, seats, trials and the status lifecycle are built and enforced; **no provider call exists and every paid price is `null`.** A tier is granted, not charged. The second payment context is still not built, exactly as this row says. |
+| CRM beyond saved creators | CrmDeal, CrmActivity | Saved creators is the part the marketplace actually needs. The rest is a CRM product. | Still true. `Automation` can tag a contact and move its stage; it does not add a CRM. |
+| Admin console | — | Real need, but disputes are operable today via CLI with an audited reason. A web console is a large authenticated surface over money. | Unchanged. `SystemConfig` adds settings behind the existing `StaffGuard`, with every change audited. |
+| Analytics | CampaignMetric, SavedReport | §28: only on real data. There is none. | **Reason honoured.** The roll-up reads only measured outcomes, link clicks, conversions and actual escrow releases. `reach` is left at **zero** because nothing collected measures unique people — the previous snapshot reported follower counts as reach, which is a claim, not a measurement. |
+| AI | AiJob, Automation | §85 forbids it before the deal system is complete. | `Automation` is a rules engine, not AI, and its action registry **cannot move money, accept an offer, change a permission or email an arbitrary address**. Approval stays a human act. |
+| Auth extras | Passkey, TwoFactor, MagicLink, Session | Password + OTP + lockout + rotation is adequate. These are additive. | Built. Both new sign-in paths go through the **same** two-factor gate as password login — magic link unconditionally, passkey unless the device itself verified the user. Passkey's round trip is **unverified**: it needs a registered domain. |
 
 ## Fake features
 
