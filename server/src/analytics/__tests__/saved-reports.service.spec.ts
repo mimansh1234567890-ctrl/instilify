@@ -18,6 +18,7 @@ function svc(over: Record<string, any> = {}) {
   // first; savedReport is merged after.
   const prisma: any = {
     campaign: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ orgId: 'org-1' }) },
     transaction: { groupBy: jest.fn().mockResolvedValue([]) },
     campaignApplication: { groupBy: jest.fn().mockResolvedValue([]) },
     ...over,
@@ -84,6 +85,14 @@ describe('creating one', () => {
     await expect(
       s.create(USER, { name: 'x', type: 'revenue', schedule: 'weekly', recipients: ['not-an-address'] }),
     ).rejects.toThrow(/Not an email/);
+  });
+
+  it('stamps the organisation the schema has always had', async () => {
+    const { s, prisma } = svc();
+    await s.create(USER, { name: 'x', type: 'revenue' });
+    // orgId was never written, so the motivation — two colleagues knowing they
+    // are looking at the same report — was unaddressed.
+    expect(prisma.savedReport.create.mock.calls[0][0].data.orgId).toBe('org-1');
   });
 
   it('lowercases and de-duplicates recipients', async () => {

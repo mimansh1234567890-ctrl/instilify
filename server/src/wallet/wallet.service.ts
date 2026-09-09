@@ -7,6 +7,7 @@ import { ReferralConversionService } from '../referrals/referral-conversion.serv
 import { splitWithholdings, deductionPeriodOf } from '../tax/withholding';
 import { clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
+import { ConfigKey, SystemConfigService } from '../operations/system-config.service';
 import { Inject } from '@nestjs/common';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../payments/payment-provider.interface';
 import { LedgerService } from '../ledger/ledger.service';
@@ -62,6 +63,7 @@ export class WalletService {
     // The referral loop closes on a completed deal, not on a sign-up. Last in
     // the list because the two wallet specs construct this positionally.
     private referralConversion: ReferralConversionService,
+    private systemConfig: SystemConfigService,
   ) {}
 
   /** Get wallet balance for a user. */
@@ -1498,6 +1500,23 @@ export class WalletService {
       update: {},
     });
     if (!wallet.payoutAccountId) throw new BadRequestException('Payout account not connected');
+
+    /**
+     * The floor an operator can set, actually read.
+     *
+     * `MIN_PAYOUT_PAISE` existed in `SystemConfig` with a default of ₹100 and
+     * **nothing consulted it** — a setting somebody could change, get an audit
+     * record for, and change nothing. Below the floor a provider's per-transfer
+     * fee is a meaningful share of the transfer.
+     *
+     * Read after the account check so the more useful refusal comes first.
+     */
+    const floor = Number(await this.systemConfig.get(ConfigKey.MIN_PAYOUT_PAISE));
+    if (amount < floor) {
+      throw new BadRequestException(
+        `The smallest withdrawal is ₹${(floor / 100).toLocaleString('en-IN')}.`,
+      );
+    }
 
     const available = await this.ledger.accountFor({
       type: LedgerAccountType.USER_AVAILABLE,

@@ -302,8 +302,25 @@ export class CampaignMetricsService {
   async rollUpYesterday(now = new Date()): Promise<number> {
     const yesterday = new Date(dayOf(now).getTime() - 86_400_000);
 
+    /**
+     * Only campaigns that could plausibly have moved.
+     *
+     * This took every ACTIVE, PAUSED or COMPLETED campaign — for ever. A
+     * campaign completed two years ago got a row of zeros written every night
+     * in perpetuity: at ten thousand campaigns that is forty thousand
+     * sequential queries a night and millions of rows a year, almost all zero.
+     *
+     * A campaign completed more than sixty days ago has no outcome window left
+     * open (T+30 is the longest) and no clicks worth counting, so it is done.
+     */
+    const settled = new Date(Date.now() - 60 * 86_400_000);
     const campaigns = await this.prisma.campaign.findMany({
-      where: { status: { in: ['ACTIVE', 'PAUSED', 'COMPLETED'] } },
+      where: {
+        OR: [
+          { status: { in: ['ACTIVE', 'PAUSED'] } },
+          { status: 'COMPLETED', updatedAt: { gte: settled } },
+        ],
+      },
       select: { id: true },
     });
 

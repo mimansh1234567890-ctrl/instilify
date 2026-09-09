@@ -1,6 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
-import { ACTIONS, AutomationsService, validateActions } from '../automations.service';
+/// <reference types="node" />
+import { execSync } from 'child_process';
+
+import { ACTIONS, AutomationsService, TRIGGERS, validateActions } from '../automations.service';
 
 /**
  * An automation runs while its owner is asleep, with nothing to press cancel.
@@ -30,6 +33,31 @@ function svc(over: Record<string, any> = {}) {
   };
   return { s: new AutomationsService(prisma, notifications as any), prisma, notifications };
 }
+
+describe('every declared trigger actually fires', () => {
+  /*
+    Eight were declared and five had no event behind them, so a person could
+    build a rule on `contract.signed`, enable it, and watch runCount stay at
+    zero for ever. A trigger nobody emits is a promise the product does not
+    keep — the same defect as a screen calling a route that does not exist.
+
+    Read from the source rather than a hand-kept list, because a hand-kept list
+    is what drifted in the first place.
+  */
+  const emitted = new Set(
+    execSync(
+      `grep -rhoE "trigger: '[a-z.]+'" ${__dirname}/../../ --include='*.service.ts' || true`,
+      { encoding: 'utf8' },
+    )
+      .split('\n')
+      .map((l) => l.replace(/.*'([a-z.]+)'.*/, '$1'))
+      .filter(Boolean),
+  );
+
+  it.each([...TRIGGERS])('%s is emitted by a domain service', (trigger) => {
+    expect([...emitted]).toContain(trigger);
+  });
+});
 
 describe('what an automation may never do', () => {
   it.each([
@@ -105,7 +133,7 @@ describe('firing', () => {
 
   it('notifies the owner, never an address', async () => {
     const { s, notifications } = svc({ automation: { findMany: jest.fn().mockResolvedValue([rule]) } });
-    await s.fire('application.received', { userId: USER });
+    await s.fire('milestone.submitted', { userId: USER });
     expect(notifications.create).toHaveBeenCalledWith(
       USER, 'SYSTEM', 'Automation', 'Someone applied', expect.anything(),
     );
@@ -113,7 +141,7 @@ describe('firing', () => {
 
   it('counts a run', async () => {
     const { s, prisma } = svc({ automation: { findMany: jest.fn().mockResolvedValue([rule]) } });
-    await s.fire('application.received', { userId: USER });
+    await s.fire('milestone.submitted', { userId: USER });
     expect(prisma.automation.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { runCount: { increment: 1 }, lastRunAt: expect.any(Date) } }),
     );
@@ -127,18 +155,20 @@ describe('firing', () => {
       },
     });
     // A creator's submission must not fail because a brand's automation is bad.
-    await expect(s.fire('application.received', { userId: USER })).resolves.toBe(0);
+    await expect(s.fire('milestone.submitted', { userId: USER })).resolves.toBe(0);
   });
 
   it('survives the rules themselves being unreadable', async () => {
     const { s } = svc({
       automation: { findMany: jest.fn().mockRejectedValue(new Error('db down')) },
     });
-    await expect(s.fire('application.received', { userId: USER })).resolves.toBe(0);
+    await expect(s.fire('milestone.submitted', { userId: USER })).resolves.toBe(0);
   });
 
   it('ignores an event nothing may listen for', async () => {
     const { s, prisma } = svc();
+    // `escrow.released` is not in TRIGGERS — releasing money is not something
+    // a rule may hang off, deliberately.
     await expect(s.fire('escrow.released', { userId: USER })).resolves.toBe(0);
     expect(prisma.automation.findMany).not.toHaveBeenCalled();
   });

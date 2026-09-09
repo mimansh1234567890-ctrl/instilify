@@ -33,7 +33,7 @@ function makeNotifier(opts: { duplicate?: unknown; createThrows?: boolean; recip
   // the default applies, which is the production domain rather than localhost.
   const config = { get: jest.fn().mockReturnValue(undefined) };
   return {
-    notifier: new DealNotifier(prisma as never, notifications as never, email as never, config as never),
+    notifier: new DealNotifier(prisma as never, notifications as never, { fire: jest.fn().mockResolvedValue(0) } as never, email as never, config as never),
     prisma,
     notifications,
     email,

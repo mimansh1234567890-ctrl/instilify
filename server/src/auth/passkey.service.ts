@@ -315,6 +315,27 @@ export class PasskeyService {
      * several common ones do not — refusing those would refuse most iPhones.
      */
     if (Number(stored.counter) > 0 && newCounter <= Number(stored.counter)) {
+      /**
+       * The account holder is told, and the credential is removed.
+       *
+       * This threw a 401 and nothing else — WebAuthn's only anti-theft signal
+       * firing into a message the attacker sees and the owner never does.
+       * Deleting the row makes the clone AND the original stop working, which
+       * is the right outcome: one of them is in somebody else's hands and there
+       * is no way to tell which.
+       */
+      await this.prisma.passkey.delete({ where: { id: stored.id } }).catch(() => {});
+      await this.prisma.notification
+        .create({
+          data: {
+            userId: stored.user.id,
+            type: 'SYSTEM',
+            title: 'A passkey was removed for your safety',
+            body: `“${stored.deviceName ?? 'A device'}” was used in a way that suggests it was copied, so it has been removed. Sign in with your password and enrol the device again.`,
+            data: { reason: 'passkey_counter_regression' },
+          },
+        })
+        .catch(() => {});
       throw new UnauthorizedException(INVALID);
     }
 

@@ -20,6 +20,8 @@ const CREATOR = 'creator-1';
 const OTHER = 'someone-else';
 
 function makeService(overrides: {
+  /** MIN_PAYOUT_PAISE, as an operator would have set it. */
+  systemConfigFloor?: number;
   escrow?: unknown;
   wallet?: unknown;
   ledgerBalance?: number;
@@ -216,6 +218,9 @@ function makeService(overrides: {
     config as never,
     // The referral loop's conversion: a release closes an invitation.
     referralConversion as never,
+    // The floor an operator can set. 100 paise is its legal minimum, so these
+    // specs exercise every other rule without tripping it.
+    { get: jest.fn().mockResolvedValue(overrides.systemConfigFloor ?? 100) } as never,
   );
   return { service, prisma, stripe, ledger, payouts, audit, notifier, withholding };
 }
@@ -460,6 +465,21 @@ describe('requestPayout', () => {
     await expect(service.requestPayout(CREATOR, 5000)).rejects.toThrow(/not connected/);
   });
 
+  it('refuses anything under the floor an operator has set', async () => {
+    const { service } = makeService({
+      wallet: { id: 'w1', balance: 5_000_000, payoutAccountId: 'acct_1' },
+      ledgerBalance: 5_000_000,
+      systemConfigFloor: 50_000,
+    });
+    /*
+      MIN_PAYOUT_PAISE lived in SystemConfig with nothing reading it — a setting
+      somebody could change, get an audit record for, and change nothing. Below
+      the floor a provider's per-transfer fee is a meaningful share of the
+      transfer.
+    */
+    await expect(service.requestPayout(CREATOR, 5_000)).rejects.toThrow(/smallest withdrawal is ₹500/);
+  });
+
   it('never leaves a PENDING withdrawal when the balance is refused', async () => {
     // Red team RT-P1-1: the row was created before the balance check, so a
     // refusal left a payout that looks in flight and never was. One user
@@ -490,6 +510,9 @@ describe('requestPayout', () => {
       const { service, prisma } = makeService({
         wallet: { id: 'w1', payoutAccountId: 'benef_1' },
         ledgerBalance: 5_000_000,
+        // This test is about integer validation, not the floor — which is a
+        // separate rule with its own test above.
+        systemConfigFloor: 1,
       });
       await service.requestPayout(CREATOR, good).catch(() => {});
       expect(prisma.withdrawal.create).toHaveBeenCalled();

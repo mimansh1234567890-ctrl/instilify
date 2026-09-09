@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationType } from '@prisma/client';
 
 import { EmailService } from '../auth/email.service';
 import { absoluteDealLink } from './deal-link';
 import { PrismaService } from '../common/prisma.service';
+import { AutomationsService } from '../operations/automations.service';
 import { NotificationsService } from './notifications.service';
 
 /**
@@ -46,6 +47,16 @@ type DealEvent = {
   /** Optional deep link for the email's button. */
   actionUrl?: string;
   actionLabel?: string;
+  /**
+   * The automation trigger this event is, if it is one.
+   *
+   * Automations were fully creatable through their API and **nothing ever ran
+   * one** — every declared trigger is an event that already passes through
+   * here, so this is the single place they are fired from. A domain service
+   * does not have to know the feature exists; it adds one field to a call it
+   * was already making.
+   */
+  automation?: { trigger: string; ownerId: string; contactId?: string };
 };
 
 /** Two of the same event inside this window is a duplicate, not two events. */
@@ -58,11 +69,30 @@ export class DealNotifier {
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
+    @Inject(forwardRef(() => AutomationsService))
+    private automations: AutomationsService,
     private email: EmailService,
     private config: ConfigService,
   ) {}
 
   async notify(event: DealEvent): Promise<void> {
+    /**
+     * Fired before the dedup check, and outside the try.
+     *
+     * Before, because a repeated notification is a duplicate *message* — the
+     * underlying event still happened, and a rule that should tag a contact
+     * must not be skipped because somebody was told about it a minute ago.
+     *
+     * `fire` never throws by its own contract, so this cannot fail a deal.
+     */
+    if (event.automation) {
+      await this.automations.fire(event.automation.trigger, {
+        userId: event.automation.ownerId,
+        contactId: event.automation.contactId,
+        subject: event.key,
+      });
+    }
+
     try {
       const since = new Date(Date.now() - DEDUP_WINDOW_MS);
       const duplicate = await this.prisma.notification.findFirst({

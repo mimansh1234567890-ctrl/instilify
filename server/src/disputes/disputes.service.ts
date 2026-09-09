@@ -196,6 +196,9 @@ export class DisputesService {
       title: 'A dispute was raised on your deal',
       body: 'The escrow is frozen until it is resolved. Open the dispute to add your side — every deliverable version and comment is on record.',
       data: { disputeId: filed.id, escrowId: escrow.id },
+      // The party being disputed against is who this needs to reach, and whose
+      // own rules should run on it.
+      automation: { trigger: 'dispute.opened', ownerId: against },
     });
 
     return filed;

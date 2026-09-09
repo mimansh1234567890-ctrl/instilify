@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SystemConfigModule } from '../operations/system-config.module';
 import { WalletController } from './wallet.controller';
 import { WalletService } from './wallet.service';
 import { CashfreePayoutsService } from './cashfree-payouts.service';
@@ -16,7 +17,7 @@ import { ReferralsModule } from '../referrals/referrals.module';
   // s.194-O deduction are all decided at funding and snapshotted together.
   // ReferralsModule supplies the conversion the release closes: an invitation
   // becomes real when the person invited completes a funded deal.
-  imports: [PaymentsModule, AuthModule, SwitchesModule, TaxModule, ReferralsModule],
+  imports: [SystemConfigModule, PaymentsModule, AuthModule, SwitchesModule, TaxModule, ReferralsModule],
   controllers: [WalletController],
   providers: [WalletService, CashfreePayoutsService],
   exports: [WalletService, CashfreePayoutsService],

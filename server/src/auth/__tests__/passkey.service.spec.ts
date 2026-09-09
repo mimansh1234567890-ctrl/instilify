@@ -34,9 +34,11 @@ function svc(over: Record<string, any> = {}) {
   const prisma: any = {
     user: { findFirst: jest.fn().mockResolvedValue({ id: USER }) },
     ...over,
+    notification: { create: jest.fn().mockResolvedValue({}) },
     passkey: {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn(),
+      delete: jest.fn().mockResolvedValue({}),
       create: jest.fn(async ({ data }: any) => ({ id: 'pk1', ...data })),
       update: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -130,12 +132,24 @@ describe('the clone check', () => {
     authenticationInfo: { newCounter: counter, userVerified },
   });
 
-  it('refuses a counter that did not move', async () => {
+  it('refuses a counter that did not move, and tells the account holder', async () => {
     wa.verifyAuthenticationResponse.mockResolvedValue(okVerification(5));
-    const { s } = svc({ passkey: { findUnique: jest.fn().mockResolvedValue(enrolled) } });
+    const { s, prisma } = svc({ passkey: { findUnique: jest.fn().mockResolvedValue(enrolled) } });
     // The original keeps counting; a copy repeats a number it has already used.
     await expect(s.finishAuthentication(EMAIL, { id: 'cred-1' })).rejects.toBeInstanceOf(
       UnauthorizedException,
+    );
+    /*
+      This threw a 401 and nothing else — WebAuthn's only anti-theft signal
+      firing into a message the attacker sees and the owner never does. The
+      credential is removed, which stops the clone AND the original: one of them
+      is in somebody else's hands and there is no way to tell which.
+    */
+    expect(prisma.passkey.delete).toHaveBeenCalledWith({ where: { id: 'pk1' } });
+    expect(prisma.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: USER, title: expect.stringMatching(/removed for your safety/) }),
+      }),
     );
   });
 

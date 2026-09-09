@@ -109,9 +109,24 @@ export class SavedReportsService {
       throw new BadRequestException('Choose how often to send it, or remove the recipients');
     }
 
+    /**
+     * Stamped with the organisation, which the schema has and nothing wrote.
+     *
+     * The whole motivation was "two people comparing the campaign report have
+     * no way to know they are looking at the same one" — and with `orgId` never
+     * set and `list()` filtering on `userId`, a colleague still could not see
+     * it. It is recorded now; who may READ another member's report is a
+     * separate decision and `list()` deliberately still returns only your own.
+     */
+    const org = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { orgId: true },
+    });
+
     return this.prisma.savedReport.create({
       data: {
         userId,
+        orgId: org?.orgId ?? null,
         name: draft.name.trim(),
         type: draft.type,
         filters: (draft.filters ?? {}) as any,

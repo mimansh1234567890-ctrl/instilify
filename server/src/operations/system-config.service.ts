@@ -115,7 +115,12 @@ export function validate(key: ConfigKey, value: unknown): string | number {
   const spec = SPEC[key];
 
   if (spec.type === 'int') {
-    const n = typeof value === 'number' ? value : Number(String(value).trim());
+    // `Number(String([5]))` is 5, so a one-element array was accepted as an
+    // integer. Anything that is not a number or a string is not a value.
+    if (typeof value !== 'number' && typeof value !== 'string') {
+      throw new BadRequestException(`${key} must be a whole number`);
+    }
+    const n = typeof value === 'number' ? value : Number(value.trim());
     if (!Number.isInteger(n)) throw new BadRequestException(`${key} must be a whole number`);
     if (n < spec.min || n > spec.max) {
       throw new BadRequestException(`${key} must be between ${spec.min} and ${spec.max}`);

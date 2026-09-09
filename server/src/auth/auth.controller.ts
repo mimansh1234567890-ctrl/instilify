@@ -192,6 +192,7 @@ export class AuthController {
    * not.
    */
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('passkeys')
   @ApiOperation({ summary: 'Devices enrolled on this account' })
   listPasskeys(@Req() req: any) {
@@ -207,6 +208,7 @@ export class AuthController {
    * expire, sign in whenever you like.
    */
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('passkeys/register/start')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Begin enrolling a device — requires a step-up proof' })
@@ -216,6 +218,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('passkeys/register/finish')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Finish enrolling a device' })
@@ -228,6 +231,7 @@ export class AuthController {
    * attacker stops them signing in on the way to replacing them.
    */
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('passkeys/:id/remove')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Forget a device — requires a step-up proof' })
@@ -255,7 +259,7 @@ export class AuthController {
   async finishPasskeyLogin(@Body() body: PasskeyLoginDto) {
     const result = await this.passkeys.finishAuthentication(body?.email ?? '', body?.response);
     if ('twoFactorRequired' in result) return result;
-    return this.authService.sessionFor(result.userId, result.email, result.role as UserRole);
+    return this.authService.sessionFor(result.userId);
   }
 
   @Post('register')
@@ -337,7 +341,7 @@ export class AuthController {
   async consumeMagicLink(@Body() body: MagicLinkConsumeDto) {
     const result = await this.magic.consume(body?.token ?? '');
     if ('twoFactorRequired' in result) return result;
-    return this.authService.sessionFor(result.userId, result.email, result.role as UserRole);
+    return this.authService.sessionFor(result.userId);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })

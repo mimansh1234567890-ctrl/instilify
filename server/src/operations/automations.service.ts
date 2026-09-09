@@ -39,15 +39,26 @@ import { NotificationsService } from '../notifications/notifications.service';
  * not a new string in a JSON column.
  */
 
-/** Events an automation may listen for. A closed set, like the task registry. */
+/**
+ * Events an automation may listen for. A closed set, like the task registry —
+ * and **only the ones that actually fire.**
+ *
+ * This listed eight. Five of them had no event behind them at all, so a person
+ * could build a rule on `application.received` or `contract.signed`, enable it,
+ * and watch `runCount` stay at zero for ever. A trigger nobody emits is a
+ * promise the product does not keep, which is the same class of defect as a
+ * screen calling a route that does not exist.
+ *
+ * Each of these is emitted from a `DealNotifier.notify` call in the domain
+ * service that owns the event — grep `trigger: '` to see every one. Adding the
+ * missing five back is one field on the notify call that already announces
+ * them, and they belong here the day that field exists, not before.
+ */
 export const TRIGGERS = [
-  'application.received',
-  'application.shortlisted',
   'offer.accepted',
   'milestone.submitted',
   'milestone.approved',
   'escrow.funded',
-  'contract.signed',
   'dispute.opened',
 ] as const;
 export type Trigger = (typeof TRIGGERS)[number];

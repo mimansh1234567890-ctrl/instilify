@@ -35,6 +35,9 @@ describe('wallet balance drift', () => {
       prisma as never, {} as never, ledger as never, {} as never,
       {} as never, {} as never, {} as never, { get: jest.fn() } as never,
       {} as never,
+      // The floor an operator can set. 100 paise is its legal minimum, so these
+      // specs exercise every other rule without tripping it.
+      { get: jest.fn().mockResolvedValue(100) } as never,
     );
     return { service, ledger };
   }

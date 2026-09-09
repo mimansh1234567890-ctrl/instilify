@@ -42,8 +42,15 @@ import { PrismaService } from '../common/prisma.service';
 export type Plan = {
   tier: SubscriptionTier;
   name: string;
-  /** Paise per month. `null` means the price has not been published. */
-  priceMonthlyPaise: number | null;
+  /**
+   * Paise per month. `null` means the price has not been published.
+   *
+   * BigInt like every other money field in this codebase. It was `number`,
+   * which is dead today because every paid tier is null — but it was the one
+   * money value here that did not follow the rule, and 49_950 rendered through
+   * `/100` as `₹499.5`, not `₹499.50`.
+   */
+  priceMonthlyPaise: bigint | null;
   /** People who may be in the organisation. */
   seats: number;
   /** Days of trial when this tier is started on trial. Zero means none. */
@@ -55,7 +62,7 @@ export const PLANS: Record<SubscriptionTier, Plan> = {
   FREE: {
     tier: 'FREE',
     name: 'Free',
-    priceMonthlyPaise: 0,
+    priceMonthlyPaise: 0n,
     seats: 1,
     trialDays: 0,
     summary: 'One person. Everything a brand needs to run its first campaign.',
@@ -119,8 +126,12 @@ export function isTier(v: string): v is SubscriptionTier {
  */
 export function priceLabel(plan: Plan): string {
   if (plan.priceMonthlyPaise === null) return 'Pricing not announced yet';
-  if (plan.priceMonthlyPaise === 0) return 'Free';
-  return `₹${(plan.priceMonthlyPaise / 100).toLocaleString('en-IN')}/month`;
+  if (plan.priceMonthlyPaise === 0n) return 'Free';
+  // Integer arithmetic and a padded remainder, so 49_950 is ₹499.50 rather
+  // than ₹499.5 — and so a large price cannot lose precision through a double.
+  const rupees = plan.priceMonthlyPaise / 100n;
+  const paise = String(plan.priceMonthlyPaise % 100n).padStart(2, '0');
+  return `₹${rupees.toLocaleString('en-IN')}.${paise}/month`;
 }
 
 @Injectable()

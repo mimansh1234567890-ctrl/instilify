@@ -481,8 +481,24 @@ export class AuthService {
    * place a session can come into existence, and one place to change if that
    * ever needs auditing or shortening.
    */
-  async sessionFor(userId: string, email: string, role: UserRole): Promise<TokenPair> {
-    return this.issueTokens(userId, email, role);
+  async sessionFor(userId: string): Promise<TokenPair> {
+    /**
+     * The email and role are RE-READ, not taken from the caller.
+     *
+     * This took all three as arguments and passed them straight into the JWT —
+     * so a future call site of the shape `sessionFor(req.body.userId, …)` would
+     * have been a complete impersonation endpoint, with a caller-chosen role in
+     * the token. The gates are re-run here too, so a suspension between the
+     * first factor and this call is honoured rather than raced.
+     */
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, role: true, suspendedAt: true, deletedAt: true },
+    });
+    if (!user || user.suspendedAt || user.deletedAt) {
+      throw new UnauthorizedException('That account cannot sign in.');
+    }
+    return this.issueTokens(user.id, user.email, user.role);
   }
 
   // ── Forgot Password ──

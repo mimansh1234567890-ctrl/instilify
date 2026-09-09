@@ -6,6 +6,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { IntegrityModule } from '../integrity/integrity.module';
 import { RefundsModule } from '../refunds/refunds.module';
 import { AutomationsController } from './automations.controller';
+import { AutomationsModule } from './automations.module';
 import { AutomationsService } from './automations.service';
 import { OperationsController } from './operations.controller';
 import { AccountsService } from './accounts.service';
@@ -19,7 +20,7 @@ import { SystemConfigService } from './system-config.service';
 
 /** The control plane. Read models over what already exists, plus two retries. */
 @Module({
-  imports: [PaymentsModule, IntegrityModule, RefundsModule, SwitchesModule, AuditModule, NotificationsModule, SystemConfigModule],
+  imports: [PaymentsModule, IntegrityModule, RefundsModule, SwitchesModule, AuditModule, NotificationsModule, SystemConfigModule, AutomationsModule],
   controllers: [OperationsController, AutomationsController],
   providers: [
     AccountsService,
@@ -27,8 +28,7 @@ import { SystemConfigService } from './system-config.service';
     RevenueService,
     RestoreCheckService,
     StaffGuard,
-    AutomationsService,
   ],
-  exports: [AutomationsService],
+  
 })
 export class OperationsModule {}
