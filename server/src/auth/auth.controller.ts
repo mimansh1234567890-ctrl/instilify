@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Post, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import {
+  Body, Controller, Delete, Get, Param, Post, HttpCode, HttpStatus, Req, UseGuards,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -7,6 +9,7 @@ import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { SessionsService } from './sessions.service';
 import { MagicLinkService } from './magic-link.service';
+import { PasskeyService } from './passkey.service';
 import { StepUpAction, StepUpService } from './step-up.service';
 import { TwoFactorService } from './two-factor.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -132,8 +135,68 @@ export class AuthController {
     private sessions: SessionsService,
     private stepUp: StepUpService,
     private magic: MagicLinkService,
+    private passkeys: PasskeyService,
     private config: ConfigService,
   ) {}
+
+  // ── Passkeys ──
+
+  /**
+   * Enrolling needs a session; signing in obviously cannot have one. That is
+   * why the two registration routes are guarded and the two sign-in routes are
+   * not.
+   */
+  @UseGuards(JwtAuthGuard)
+  @Get('passkeys')
+  @ApiOperation({ summary: 'Devices enrolled on this account' })
+  listPasskeys(@Req() req: any) {
+    return this.passkeys.list(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('passkeys/register/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Begin enrolling a device' })
+  startPasskeyRegistration(@Req() req: any) {
+    return this.passkeys.startRegistration(req.user.id, req.user.email);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('passkeys/register/finish')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Finish enrolling a device' })
+  finishPasskeyRegistration(@Req() req: any, @Body() body: { response: unknown; deviceName?: string }) {
+    return this.passkeys.finishRegistration(req.user.id, body?.response, body?.deviceName);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('passkeys/:id')
+  @ApiOperation({ summary: 'Forget a device' })
+  removePasskey(@Req() req: any, @Param('id') id: string) {
+    return this.passkeys.remove(req.user.id, id);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('passkeys/login/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Begin signing in with a passkey' })
+  startPasskeyLogin(@Body() body: { email: string }) {
+    return this.passkeys.startAuthentication(body?.email ?? '');
+  }
+
+  /**
+   * A passkey that verified the person is enough on its own; one that did not
+   * returns the same pending ticket every other first factor does.
+   */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('passkeys/login/finish')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Finish signing in with a passkey' })
+  async finishPasskeyLogin(@Body() body: { email: string; response: unknown }) {
+    const result = await this.passkeys.finishAuthentication(body?.email ?? '', body?.response);
+    if ('twoFactorRequired' in result) return result;
+    return this.authService.sessionFor(result.userId, result.email, result.role as UserRole);
+  }
 
   @Post('register')
   @ApiOperation({ summary: 'Register with email/password' })
