@@ -1,4 +1,6 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeController, ApiOperation } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
 
@@ -9,6 +11,7 @@ import { Switch, SwitchesService } from './switches.service';
 import { RevenueService } from './revenue.service';
 import { Staff, StaffGuard } from './staff.guard';
 import { AccountsService } from './accounts.service';
+import { SystemConfigService } from './system-config.service';
 
 /**
  * A reason is mandatory on every action.
@@ -65,7 +68,34 @@ export class OperationsController {
     private revenue: RevenueService,
     private restoreCheck: RestoreCheckService,
     private accounts: AccountsService,
+    private config: SystemConfigService,
   ) {}
+
+  /**
+   * Settings, as opposed to switches.
+   *
+   * `SwitchesService` owns the booleans — stop funding, stop payouts, stop
+   * sign-ups. These carry a value instead: an announcement, a support address,
+   * a payout floor. **No money rate is among them**, deliberately; the reason
+   * is written out in system-config.service.ts.
+   */
+  @Get('config')
+  @ApiOperation({ summary: 'Settings an operator may change without a deploy' })
+  async listConfig() {
+    return this.config.list();
+  }
+
+  @Put('config/:key')
+  @ApiOperation({ summary: 'Change one setting. Audited.' })
+  async setConfig(@Req() req: any, @Param('key') key: string, @Body() body: { value: unknown }) {
+    return this.config.set(key, body?.value, req.user.id);
+  }
+
+  @Delete('config/:key')
+  @ApiOperation({ summary: 'Back to the shipped default' })
+  async resetConfig(@Req() req: any, @Param('key') key: string) {
+    return this.config.reset(key, req.user.id);
+  }
 
   /**
    * Accounts.

@@ -3,6 +3,7 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Staff, StaffGuard } from '../operations/staff.guard';
 import { AnalyticsService } from './analytics.service';
+import { CampaignMetricsService } from './campaign-metrics.service';
 import { AIInsightsService } from './ai-insights.service';
 
 @ApiTags('analytics')
@@ -13,6 +14,7 @@ export class AnalyticsController {
   constructor(
     private analyticsService: AnalyticsService,
     private aiInsights: AIInsightsService,
+    private metrics: CampaignMetricsService,
   ) {}
 
   @Get('dashboard')
@@ -90,6 +92,31 @@ export class AnalyticsController {
   @Get('competitors')
   async getCompetitors(@Req() req: any) {
     return this.analyticsService.getCompetitorAnalysis(req.user.id);
+  }
+
+  /**
+   * A campaign's numbers day by day, over a window.
+   *
+   * Read through the service, never by summing the rows here: impressions and
+   * engagement are cumulative snapshots and adding them across days
+   * double-counts. The service is the only place that knows which columns may
+   * be added.
+   */
+  @Get('campaigns/:id/series')
+  async campaignSeries(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Query('days') days?: string,
+  ) {
+    const owned = await this.analyticsService.getCampaignAnalytics(id, req.user.id);
+    // Same refusal shape the snapshot uses, so this route cannot be used to
+    // test whether a campaign id is real.
+    if (!owned) return null;
+
+    const window = Math.min(Math.max(Number(days) || 30, 1), 365);
+    const to = new Date();
+    const from = new Date(to.getTime() - window * 86_400_000);
+    return this.metrics.readRange(id, from, to);
   }
 }
 

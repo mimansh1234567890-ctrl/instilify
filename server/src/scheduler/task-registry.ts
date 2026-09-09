@@ -30,6 +30,8 @@ export const TASK_KINDS = [
   /* Building a person's data export. Queued by the request, not by a timer —
      the queue is used here for durability and retry, not for scheduling. */
   'data-export',
+  /* Yesterday's numbers for every campaign that could have moved. */
+  'campaign-metrics-daily',
 ] as const;
 
 export type TaskKind = (typeof TASK_KINDS)[number];

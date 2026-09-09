@@ -16,6 +16,7 @@ import { DealNotifier } from '../notifications/deal-notifier.service';
 import { OffersService } from '../offers/offers.service';
 import { SocialSyncService } from '../social/social-sync.service';
 import { DataExportService } from '../account/data-export.service';
+import { CampaignMetricsService } from '../analytics/campaign-metrics.service';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
 
 /**
@@ -52,12 +53,15 @@ export class TaskHandlersService {
     private offers: OffersService,
     private socialSync: SocialSyncService,
     private exports: DataExportService,
+    private metrics: CampaignMetricsService,
   ) {}
 
   async run(kind: TaskKind, payload: TaskPayload): Promise<Outcome> {
     switch (kind) {
       case 'data-export':
         return this.dataExport(payload.id);
+      case 'campaign-metrics-daily':
+        return this.campaignMetricsDaily();
       case 'offer-expiry':
         return this.offerExpiry(payload.id);
       case 'invitation-expiry':
@@ -98,6 +102,16 @@ export class TaskHandlersService {
    * The service owns every rule about who may see what; this only decides
    * *when* the work happens, like every other handler here.
    */
+  /**
+   * The nightly roll-up. Fans out over campaigns itself rather than queuing one
+   * task each, because the count is small and a thousand rows in the task table
+   * every night is its own problem.
+   */
+  private async campaignMetricsDaily(): Promise<Outcome> {
+    const done = await this.metrics.rollUpYesterday();
+    return done > 0 ? 'done' : 'skipped';
+  }
+
   private async dataExport(id: string): Promise<Outcome> {
     const outcome = await this.exports.build(id);
     return outcome === 'built' ? 'done' : 'skipped';

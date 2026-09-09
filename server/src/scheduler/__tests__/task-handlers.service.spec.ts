@@ -49,10 +49,11 @@ function makeService(opts: Record<string, any> = {}) {
   const offers = { expireIfDue: jest.fn().mockResolvedValue(opts.expireResult ?? 'expired') };
   const socialSync = { syncAccount: jest.fn().mockResolvedValue(undefined) };
   const exports = { build: jest.fn().mockResolvedValue(opts.exportResult ?? 'built') };
+  const metrics = { rollUpYesterday: jest.fn().mockResolvedValue(opts.rolledUp ?? 1) };
   return {
     service: new TaskHandlersService(
       prisma as never, audit as never, notifier as never,
-      offers as never, socialSync as never, exports as never,
+      offers as never, socialSync as never, exports as never, metrics as never,
     ),
     prisma,
     audit,
@@ -60,6 +61,7 @@ function makeService(opts: Record<string, any> = {}) {
     offers,
     socialSync,
     exports,
+    metrics,
   };
 }
 
