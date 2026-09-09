@@ -1,10 +1,14 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { SubscriptionsService } from '../account/subscriptions.service';
 import { assertMayGrant, assertOutranks } from './org-roles';
 
 @Injectable()
 export class TeamsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private subscriptions: SubscriptionsService,
+  ) {}
 
   /**
    * The acting member's own row, which is where their authority comes from.
@@ -58,6 +62,16 @@ export class TeamsService {
       where: { orgId_userId: { orgId, userId: user.id } },
     });
     if (existing) throw new BadRequestException('User is already a team member');
+
+    /**
+     * The plan's seat limit, enforced where somebody is actually added.
+     *
+     * `PLANS[*].seats` existed and was checked only inside `grant()` — that is,
+     * only when DOWNGRADING, which is the one direction it cannot help. An
+     * organisation on the free plan could invite forty people.
+     */
+    const seats = await this.subscriptions.canAddMember(orgId);
+    if (!seats.allowed) throw new BadRequestException(seats.reason);
 
     /**
      * Somebody already in another organisation is refused rather than moved.

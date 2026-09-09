@@ -31,6 +31,21 @@ export enum StepUpAction {
    * everything at once is.
    */
   EXPORT_DATA = 'EXPORT_DATA',
+  /**
+   * Enrolling or removing a passkey.
+   *
+   * A passkey is a **standing bypass credential**: once enrolled it signs in on
+   * its own, for as long as it exists. That is the same thing
+   * `REGENERATE_RECOVERY_CODES` guards, and the asymmetry was live — turning
+   * the second factor *off* demanded a proof while adding a permanent way past
+   * it needed only a bearer token. Anyone holding a stolen access token for
+   * fifteen minutes could enrol their own phone and keep the account after the
+   * token expired.
+   *
+   * Removal is covered by the same action: stripping somebody's devices is how
+   * an attacker stops them signing in on the way to replacing them.
+   */
+  ENROL_PASSKEY = 'ENROL_PASSKEY',
 }
 
 /**

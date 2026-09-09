@@ -14,11 +14,12 @@ import { RestoreCheckService } from './restore-check.service';
 import { SwitchesModule } from './switches.module';
 import { RevenueService } from './revenue.service';
 import { StaffGuard } from './staff.guard';
+import { SystemConfigModule } from './system-config.module';
 import { SystemConfigService } from './system-config.service';
 
 /** The control plane. Read models over what already exists, plus two retries. */
 @Module({
-  imports: [PaymentsModule, IntegrityModule, RefundsModule, SwitchesModule, AuditModule, NotificationsModule],
+  imports: [PaymentsModule, IntegrityModule, RefundsModule, SwitchesModule, AuditModule, NotificationsModule, SystemConfigModule],
   controllers: [OperationsController, AutomationsController],
   providers: [
     AccountsService,
@@ -26,9 +27,8 @@ import { SystemConfigService } from './system-config.service';
     RevenueService,
     RestoreCheckService,
     StaffGuard,
-    SystemConfigService,
     AutomationsService,
   ],
-  exports: [SystemConfigService, AutomationsService],
+  exports: [AutomationsService],
 })
 export class OperationsModule {}

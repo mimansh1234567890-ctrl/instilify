@@ -152,19 +152,34 @@ export class PasskeyService {
   /** Step two: check what the device sent back, and keep the key. */
   async finishRegistration(userId: string, response: unknown, deviceName?: string) {
     const { rpID, origin } = this.rp();
-    const key = this.challengeKey(userId, 'reg');
-    const expectedChallenge = await this.redis.get(key);
+    /**
+     * GETDEL, not GET-then-DEL.
+     *
+     * An `await` between the read and the delete is a window: two requests
+     * arriving together both read the challenge before either delete lands, and
+     * both proceed. `pending-auth.service.ts` already avoids exactly this by
+     * branching on the delete's return value, and this file had ignored it.
+     */
+    const expectedChallenge = await this.redis.getdel(this.challengeKey(userId, 'reg'));
     if (!expectedChallenge) {
       throw new BadRequestException('That enrolment expired. Please start again.');
     }
-    // Single use. A challenge that can be replayed is not a challenge.
-    await this.redis.del(key);
 
     const verification = await verifyRegistrationResponse({
       response: response as never,
       expectedChallenge,
       expectedOrigin: origin,
       expectedRPID: rpID,
+      /**
+       * The library defaults this to `true` and THROWS when the flag is absent.
+       * Left at the default, `userVerification: 'preferred'` above was a lie:
+       * a PIN-less security key could not enrol at all, and the sign-in path's
+       * "fall through to two-factor" branch was unreachable dead code.
+       *
+       * The decision is made here instead, on what the authenticator actually
+       * reported.
+       */
+      requireUserVerification: false,
     }).catch(() => null);
 
     if (!verification?.verified || !verification.registrationInfo) {
@@ -201,16 +216,22 @@ export class PasskeyService {
       select: { id: true },
     });
 
-    const credentials = user
-      ? await this.prisma.passkey.findMany({
-          where: { userId: user.id },
-          select: { credentialId: true },
-        })
-      : [];
+    /**
+     * `allowCredentials` is deliberately omitted.
+     *
+     * Passing it returned an empty array for an unknown address and a populated
+     * one for an enrolled account — so an unauthenticated caller could ask "is
+     * this address registered, and with how many devices", and collect stable
+     * per-device identifiers usable to correlate one phone across accounts.
+     *
+     * Leaving it out asks the authenticator for a **discoverable** credential,
+     * which is why `residentKey: 'preferred'` is set at enrolment. The response
+     * is now byte-identical whether or not the address exists.
+     */
+    void user;
 
     const options = await generateAuthenticationOptions({
       rpID,
-      allowCredentials: credentials.map((c) => ({ id: c.credentialId })),
       userVerification: 'preferred',
     });
 
@@ -237,10 +258,10 @@ export class PasskeyService {
     const { rpID, origin } = this.rp();
     const normalised = email.trim().toLowerCase();
 
-    const key = this.challengeKey(normalised, 'auth');
-    const expectedChallenge = await this.redis.get(key);
+    // GETDEL — see the note on registration. Without it, two replays of one
+    // captured assertion both read the challenge and both mint a session.
+    const expectedChallenge = await this.redis.getdel(this.challengeKey(normalised, 'auth'));
     if (!expectedChallenge) throw new UnauthorizedException(INVALID);
-    await this.redis.del(key);
 
     const credentialId = (response as { id?: string })?.id;
     if (!credentialId) throw new UnauthorizedException(INVALID);
@@ -254,6 +275,18 @@ export class PasskeyService {
     if (!stored || !stored.user) throw new UnauthorizedException(INVALID);
     if (stored.user.suspendedAt || stored.user.deletedAt) throw new UnauthorizedException(INVALID);
 
+    /**
+     * The credential must belong to the account the challenge was issued for.
+     *
+     * The challenge is keyed on the caller's email while the account came only
+     * from `response.id`, so the two were never compared. The signature still
+     * had to be over that challenge, so this was not directly exploitable — but
+     * it removed a layer for nothing.
+     */
+    if (stored.user.email.toLowerCase() !== normalised) {
+      throw new UnauthorizedException(INVALID);
+    }
+
     const verification = await verifyAuthenticationResponse({
       response: response as never,
       expectedChallenge,
@@ -264,6 +297,9 @@ export class PasskeyService {
         publicKey: new Uint8Array(Buffer.from(stored.publicKey, 'base64url')),
         counter: Number(stored.counter),
       },
+      // See the note on registration: the default is `true` and throws, which
+      // made the userVerified branch below unreachable.
+      requireUserVerification: false,
     }).catch(() => null);
 
     if (!verification?.verified) throw new UnauthorizedException(INVALID);

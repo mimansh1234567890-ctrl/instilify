@@ -43,6 +43,7 @@ describe('critical list services always bound their query', () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const svc = new ContractsService(
       { contract: { findMany } } as never, {} as never, {} as never, {} as never,
+      { countUse: jest.fn() } as never,
     );
     await svc.findAll('user-1');
     expect(takeOf(findMany)).toBe(DEFAULT_PAGE_SIZE);

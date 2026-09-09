@@ -132,6 +132,23 @@ export class SavedReportsService {
       throw new BadRequestException(`Not a schedule: ${draft.schedule}`);
     }
 
+    /**
+     * The pairing rule is re-checked against the RESULT, not the patch.
+     *
+     * `create` refuses recipients with no schedule because that reads as
+     * configured and behaves as never sending. `update` only validated the
+     * fields it was given, so `PATCH {"schedule": null}` on a report with live
+     * recipients reached exactly the state `create` had refused — permanently
+     * silent, with two addresses still shown in the UI.
+     */
+    const existing = await this.get(userId, id);
+    const nextSchedule = draft.schedule !== undefined ? draft.schedule : existing.schedule;
+    const nextRecipients =
+      draft.recipients !== undefined ? cleanRecipients(draft.recipients) : existing.recipients;
+    if (nextRecipients.length && !nextSchedule) {
+      throw new BadRequestException('Choose how often to send it, or remove the recipients');
+    }
+
     return this.prisma.savedReport.update({
       where: { id },
       data: {
@@ -231,6 +248,33 @@ export class SavedReportsService {
     // empty result rather than throwing keeps a saved report openable while
     // saying plainly that there is nothing behind it.
     return { unavailable: true, reason: `No data source is wired for “${type}” reports yet.` };
+  }
+
+  /**
+   * Run the ones that are due, and stamp them.
+   *
+   * `due()` below existed and **nothing called it**, so the whole
+   * recipients/schedule apparatus was inert — `create` refused recipients
+   * without a schedule, promising a delivery no code performed.
+   *
+   * What this does NOT do is send an email. There is no report emailer, and
+   * inventing one here would mean deciding a format nobody has chosen. It runs
+   * the report and stamps `lastRunAt`, which is what makes the schedule
+   * advance and what a digest would read from — and the gap is named rather
+   * than hidden behind a stub that silently drops mail.
+   */
+  async sendDue(now = new Date()): Promise<number> {
+    const rows = await this.due(now);
+    let ran = 0;
+    for (const row of rows) {
+      try {
+        await this.run(row.userId, row.id);
+        ran++;
+      } catch {
+        // One report failing must not stop the rest.
+      }
+    }
+    return ran;
   }
 
   /**

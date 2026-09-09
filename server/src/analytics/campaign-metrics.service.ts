@@ -22,16 +22,29 @@ import { PrismaService } from '../common/prisma.service';
  * `spend`. A click happened on a day. Adding thirty days of these gives the
  * month, correctly.
  *
- * **Not summable — snapshots.** `impressions` and `engagement` come from
- * `ContentOutcome`, which is captured at T+7 and again at T+30 **for the same
- * publication**, each reading cumulative since it went live. The T+30 row
- * already contains everything the T+7 row counted. Adding the days together
- * therefore counts the first week twice, and the number quietly comes out
- * roughly double.
+ * **Not summable, and not "take the latest" either.** `impressions` and
+ * `engagement` come from `ContentOutcome`, captured at T+7 and again at T+30
+ * **per publication**, each reading cumulative since that publication went
+ * live. Two things follow, and the second one was got wrong here first:
  *
- * `readRange` below is the only correct way to read a period: it sums the
- * summable and takes the LATEST snapshot for the rest. Anything that adds up
- * `impressions` across rows itself is wrong, and this is the note that says so.
+ *   1. Adding days together double-counts, because a publication's T+30 row
+ *      already contains everything its T+7 row counted.
+ *   2. **Taking the latest day does not work either.** `ContentOutcome` is
+ *      unique per `(publicationId, window)` and anchored to each publication's
+ *      own `publishedAt`, so different publications' snapshots land on
+ *      different days, ~23 days apart. A day's stored figure is a partial sum
+ *      over whichever publications happened to be captured that day — and
+ *      because the nightly job writes a row for every campaign every night,
+ *      most days are zero. Reading the last row of a window returned **0
+ *      impressions for a campaign with 120,000 measured views**, and named a
+ *      day on which nothing was measured.
+ *
+ * The only correct aggregate is *sum over publications of that publication's
+ * own latest snapshot* — which needs the publication id, a column
+ * `CampaignMetric` does not have. So `readRange` computes these two live from
+ * `ContentOutcome` and reads only the summable columns from the stored rows.
+ * The daily figures are still written, because "what was measured that day" is
+ * a true and useful series; they are simply not what a period total is made of.
  *
  * ── Reach is not recorded, deliberately ────────────────────────────────
  *
@@ -60,9 +73,24 @@ export type DayMetric = {
   roi: number;
 };
 
-/** Midnight UTC for the date a timestamp falls on. */
+/**
+ * Midnight **IST**, expressed in UTC.
+ *
+ * This truncated to midnight UTC, which put every event between 00:00 and 05:29
+ * IST on the previous day — so a post that went viral overnight appeared on
+ * yesterday's row, every time. A brand comparing Monday against an ad platform
+ * that reports in IST saw the traffic on the wrong day.
+ *
+ * `tax/withholding.ts` already does this correctly for the financial year; this
+ * is the same shift, and the reason it is worth being explicit about is that
+ * UTC looks right in a test written in UTC.
+ */
+const IST_OFFSET_MINUTES = 5 * 60 + 30;
+
 export function dayOf(at: Date): Date {
-  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+  const ist = new Date(at.getTime() + IST_OFFSET_MINUTES * 60_000);
+  const midnightIst = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  return new Date(midnightIst - IST_OFFSET_MINUTES * 60_000);
 }
 
 /**
@@ -104,22 +132,47 @@ export class CampaignMetricsService {
       this.prisma.linkClick.count({
         where: { clickedAt: { gte: from, lt: to }, trackingLink: { campaignId } },
       }),
+      /**
+       * BOTH attribution channels.
+       *
+       * `Conversion` sets exactly one of `trackingLinkId` or `promoCodeId`, and
+       * `PromoCode` carries its own `campaignId`. Filtering on the link
+       * relation alone dropped every promo-code sale — silently, and by exactly
+       * the size of that channel.
+       */
       this.prisma.conversion.findMany({
-        where: { attributedAt: { gte: from, lt: to }, trackingLink: { campaignId } },
+        where: {
+          attributedAt: { gte: from, lt: to },
+          OR: [{ trackingLink: { campaignId } }, { promoCode: { campaignId } }],
+        },
         select: { revenuePaise: true },
       }),
-      // What actually left escrow that day, rather than the campaign's
-      // cumulative `budgetSpent` — which cannot be attributed to a date.
-      this.prisma.transaction.aggregate({
-        where: {
-          createdAt: { gte: from, lt: to },
-          type: 'ESCROW_RELEASE',
-          status: 'COMPLETED',
-          referenceType: 'campaign',
-          referenceId: campaignId,
-        },
-        _sum: { amount: true },
-      }),
+      /**
+       * What actually left escrow that day.
+       *
+       * This filtered on `referenceType: 'campaign'`, **which nothing in the
+       * codebase ever writes** — every `ESCROW_RELEASE` carries
+       * `referenceType: 'escrow'` with the escrow's id — so spend was always
+       * zero and therefore ROI was always zero. A campaign showed revenue on no
+       * spend, which is the most flattering possible wrong answer.
+       *
+       * Escrow ids for this campaign are resolved first, so the filter matches
+       * what the writers actually write.
+       */
+      this.prisma.escrow
+        .findMany({ where: { campaignId }, select: { id: true } })
+        .then((escrows) =>
+          this.prisma.transaction.aggregate({
+            where: {
+              createdAt: { gte: from, lt: to },
+              type: 'ESCROW_RELEASE',
+              status: 'COMPLETED',
+              referenceType: 'escrow',
+              referenceId: { in: escrows.map((e) => e.id) },
+            },
+            _sum: { amount: true },
+          }),
+        ),
     ]);
 
     const impressions = outcomes.reduce((n, o) => n + o.views, 0n);
@@ -160,10 +213,48 @@ export class CampaignMetricsService {
    * as the truth, and nothing about the result looks wrong.
    */
   async readRange(campaignId: string, from: Date, to: Date) {
-    const rows = await this.prisma.campaignMetric.findMany({
-      where: { campaignId, date: { gte: dayOf(from), lte: dayOf(to) } },
-      orderBy: { date: 'asc' },
-    });
+    const [rows, outcomes] = await Promise.all([
+      this.prisma.campaignMetric.findMany({
+        where: { campaignId, date: { gte: dayOf(from), lte: dayOf(to) } },
+        orderBy: { date: 'asc' },
+      }),
+      /**
+       * Each publication's own latest snapshot, taken live.
+       *
+       * Ordered newest-first and de-duplicated by publication below, which is
+       * the "latest per publication" the stored rows cannot express. Not bounded
+       * by the window: a publication measured at T+30 last month is still the
+       * best reading of that publication, and dropping it would make a campaign
+       * appear to lose views as its window moved.
+       */
+      this.prisma.contentOutcome.findMany({
+        where: { content: { campaignId } },
+        orderBy: { capturedAt: 'desc' },
+        select: {
+          publicationId: true,
+          capturedAt: true,
+          views: true,
+          likes: true,
+          comments: true,
+          shares: true,
+          saves: true,
+        },
+      }),
+    ]);
+
+    const latestPerPublication = new Map<string, (typeof outcomes)[number]>();
+    for (const o of outcomes) {
+      if (!latestPerPublication.has(o.publicationId)) latestPerPublication.set(o.publicationId, o);
+    }
+
+    let impressions = 0n;
+    let engagement = 0n;
+    let measuredOn: Date | null = null;
+    for (const o of latestPerPublication.values()) {
+      impressions += o.views;
+      engagement += o.likes + o.comments + o.shares + o.saves;
+      if (!measuredOn || o.capturedAt > measuredOn) measuredOn = o.capturedAt;
+    }
 
     const totals = rows.reduce(
       (acc, r) => ({
@@ -175,11 +266,10 @@ export class CampaignMetricsService {
       { clicks: 0n, conversions: 0, revenue: 0n, spend: 0n },
     );
 
-    const latest = rows[rows.length - 1];
-
     return {
       series: rows.map((r) => ({
         date: r.date.toISOString().slice(0, 10),
+        /** What was measured THAT DAY. Not a running total — see the note above. */
         impressions: r.impressions,
         engagement: r.engagement,
         clicks: r.clicks,
@@ -191,10 +281,12 @@ export class CampaignMetricsService {
       totals: {
         ...totals,
         roi: roiOf(totals.revenue, totals.spend),
-        /** Latest reading, NOT a sum. Adding snapshots double-counts. */
-        impressions: latest?.impressions ?? 0n,
-        engagement: latest?.engagement ?? 0n,
-        measuredOn: latest ? latest.date.toISOString().slice(0, 10) : null,
+        /** Summed over publications, each at its own latest reading. */
+        impressions,
+        engagement,
+        /** When the most recent of those readings was taken. */
+        measuredOn: measuredOn ? measuredOn.toISOString().slice(0, 10) : null,
+        publicationsMeasured: latestPerPublication.size,
       },
       days: rows.length,
     };

@@ -30,9 +30,33 @@ export const TASK_KINDS = [
   /* Building a person's data export. Queued by the request, not by a timer —
      the queue is used here for durability and retry, not for scheduling. */
   'data-export',
-  /* Yesterday's numbers for every campaign that could have moved. */
+  /**
+   * The nightly jobs.
+   *
+   * There is no cron here and no recurring-task table — every other kind is
+   * scheduled by a domain event and runs once. These four are different, so
+   * they carry **the day as their payload id** (`{ id: '2026-09-09' }`), which
+   * satisfies `parsePayload`, gives a natural idempotency key, and lets each
+   * handler enqueue tomorrow's run as it finishes. That is what keeps them
+   * recurring without a scheduler the deployment does not have.
+   *
+   * Before this, `campaign-metrics-daily` took no id at all — so a correctly
+   * formed task was rejected by `parsePayload` and marked permanently DEAD
+   * before its handler ever ran, and nothing enqueued it in the first place.
+   */
   'campaign-metrics-daily',
+  'subscription-reconcile',
+  'saved-report-digest',
+  'magic-link-purge',
 ] as const;
+
+/** The nightly kinds, for the bootstrap that seeds them. */
+export const DAILY_KINDS = [
+  'campaign-metrics-daily',
+  'subscription-reconcile',
+  'saved-report-digest',
+  'magic-link-purge',
+] as const satisfies readonly TaskKind[];
 
 export type TaskKind = (typeof TASK_KINDS)[number];
 
@@ -68,6 +92,8 @@ export const key = {
   escrowAgeing: (escrowId: string, day: string) => `escrow-ageing:${escrowId}:${day}`,
   payoutReconciliation: (withdrawalId: string) => `payout-reconciliation:${withdrawalId}`,
   licenceExpiry: (licenceId: string) => `licence-expiry:${licenceId}`,
+  /** One run per kind per day. Re-enqueueing the same day is a no-op. */
+  daily: (kind: string, day: string) => `${kind}:${day}`,
   /**
    * Keyed on the publication, not the content.
    *

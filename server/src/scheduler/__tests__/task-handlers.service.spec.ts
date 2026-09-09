@@ -50,10 +50,15 @@ function makeService(opts: Record<string, any> = {}) {
   const socialSync = { syncAccount: jest.fn().mockResolvedValue(undefined) };
   const exports = { build: jest.fn().mockResolvedValue(opts.exportResult ?? 'built') };
   const metrics = { rollUpYesterday: jest.fn().mockResolvedValue(opts.rolledUp ?? 1) };
+  const subscriptions = { reconcile: jest.fn().mockResolvedValue(0) };
+  const reports = { sendDue: jest.fn().mockResolvedValue(0) };
+  const magic = { purgeExpired: jest.fn().mockResolvedValue(0) };
+  const tasks = { schedule: jest.fn().mockResolvedValue(undefined) };
   return {
     service: new TaskHandlersService(
       prisma as never, audit as never, notifier as never,
       offers as never, socialSync as never, exports as never, metrics as never,
+      subscriptions as never, reports as never, magic as never, tasks as never,
     ),
     prisma,
     audit,
@@ -62,6 +67,10 @@ function makeService(opts: Record<string, any> = {}) {
     socialSync,
     exports,
     metrics,
+    subscriptions,
+    reports,
+    magic,
+    tasks,
   };
 }
 

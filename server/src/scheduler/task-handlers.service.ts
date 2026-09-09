@@ -17,6 +17,11 @@ import { OffersService } from '../offers/offers.service';
 import { SocialSyncService } from '../social/social-sync.service';
 import { DataExportService } from '../account/data-export.service';
 import { CampaignMetricsService } from '../analytics/campaign-metrics.service';
+import { SavedReportsService } from '../analytics/saved-reports.service';
+import { MagicLinkService } from '../auth/magic-link.service';
+import { SubscriptionsService } from '../account/subscriptions.service';
+import { ScheduledTaskService } from './scheduled-task.service';
+import { key } from './task-registry';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
 
 /**
@@ -54,6 +59,10 @@ export class TaskHandlersService {
     private socialSync: SocialSyncService,
     private exports: DataExportService,
     private metrics: CampaignMetricsService,
+    private subscriptions: SubscriptionsService,
+    private reports: SavedReportsService,
+    private magic: MagicLinkService,
+    private tasks: ScheduledTaskService,
   ) {}
 
   async run(kind: TaskKind, payload: TaskPayload): Promise<Outcome> {
@@ -61,7 +70,13 @@ export class TaskHandlersService {
       case 'data-export':
         return this.dataExport(payload.id);
       case 'campaign-metrics-daily':
-        return this.campaignMetricsDaily();
+        return this.daily(kind, payload.id, () => this.metrics.rollUpYesterday());
+      case 'subscription-reconcile':
+        return this.daily(kind, payload.id, () => this.subscriptions.reconcile());
+      case 'saved-report-digest':
+        return this.daily(kind, payload.id, () => this.reports.sendDue());
+      case 'magic-link-purge':
+        return this.daily(kind, payload.id, () => this.magic.purgeExpired());
       case 'offer-expiry':
         return this.offerExpiry(payload.id);
       case 'invitation-expiry':
@@ -103,12 +118,32 @@ export class TaskHandlersService {
    * *when* the work happens, like every other handler here.
    */
   /**
-   * The nightly roll-up. Fans out over campaigns itself rather than queuing one
-   * task each, because the count is small and a thousand rows in the task table
-   * every night is its own problem.
+   * A nightly job, and the enqueueing of tomorrow's.
+   *
+   * There is no cron in this deployment, so each daily run is responsible for
+   * scheduling the next one. **Tomorrow is queued before the work runs**: a job
+   * that throws still leaves its successor in place, and a chain that stops
+   * because one night failed is a feature that quietly dies.
+   *
+   * The idempotency key is the day, so a retry, a second instance, or a manual
+   * seed all collapse into the one task.
    */
-  private async campaignMetricsDaily(): Promise<Outcome> {
-    const done = await this.metrics.rollUpYesterday();
+  private async daily(
+    kind: TaskKind,
+    day: string,
+    work: () => Promise<number>,
+  ): Promise<Outcome> {
+    const next = new Date(new Date(`${day}T00:00:00Z`).getTime() + 86_400_000);
+    const nextDay = next.toISOString().slice(0, 10);
+    await this.tasks.schedule({
+      kind,
+      payload: { id: nextDay },
+      idempotencyKey: key.daily(kind, nextDay),
+      // Small hours IST, when nothing else is happening.
+      runAt: new Date(`${nextDay}T20:00:00Z`),
+    });
+
+    const done = await work();
     return done > 0 ? 'done' : 'skipped';
   }
 

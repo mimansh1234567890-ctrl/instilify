@@ -981,6 +981,184 @@ class ApiClient {
    * the signature on the URL is what authorises it. Refused once the escrow
    * is funded, because a second payment is money that has to be given back.
    */
+  // ── The nine features built on 9 Sep 2026 ──
+  //
+  // Every one of these had a working server route and no way in from the app,
+  // which `serverReach.test.ts` catches by design: "a route waiting for a
+  // screen belongs in the failure list, not the allowlist." These are the way
+  // in. Screens still have to be built on top of them.
+
+  /** Your organisation's contract templates, plus the platform defaults. */
+  listContractTemplates() {
+    return this.request('/contracts/templates');
+  }
+
+  getContractTemplate(id: string) {
+    return this.request(`/contracts/templates/${id}`);
+  }
+
+  createContractTemplate(body: { name: string; content: string; description?: string; category?: string; variables?: unknown[] }) {
+    return this.request('/contracts/templates', { method: 'POST', body });
+  }
+
+  updateContractTemplate(id: string, body: Record<string, unknown>) {
+    return this.request(`/contracts/templates/${id}`, { method: 'PATCH', body });
+  }
+
+  deleteContractTemplate(id: string) {
+    return this.request(`/contracts/templates/${id}`, { method: 'DELETE' });
+  }
+
+  /** Fill a template's placeholders in and get the contract body back. */
+  renderContractTemplate(id: string, values: Record<string, string | number>) {
+    return this.request(`/contracts/templates/${id}/render`, { method: 'POST', body: { values } });
+  }
+
+  /** Copies of your own data. Built in the background; the link expires. */
+  listDataExports() {
+    return this.request('/account/exports');
+  }
+
+  getDataExport(id: string) {
+    return this.request(`/account/exports/${id}`);
+  }
+
+  requestDataExport(type: 'contacts' | 'campaigns' | 'transactions') {
+    return this.request('/account/exports', { method: 'POST', body: { type } });
+  }
+
+  /**
+   * The plans, with prices as they actually stand.
+   *
+   * Every paid tier reads "Pricing not announced yet" — no rate is published,
+   * and a screen must not render that as ₹0.
+   */
+  listPlans() {
+    return this.request('/account/subscription/plans');
+  }
+
+  getSubscription() {
+    return this.request('/account/subscription');
+  }
+
+  startPlanTrial(tier: string) {
+    return this.request('/account/subscription/trial', { method: 'POST', body: { tier } });
+  }
+
+  cancelSubscription() {
+    return this.request('/account/subscription/cancel', { method: 'POST' });
+  }
+
+  /**
+   * A campaign's measured numbers, day by day.
+   *
+   * `totals.impressions` is summed over publications at each one's own latest
+   * reading — never by adding the daily figures, which double-counts.
+   */
+  getCampaignSeries(campaignId: string, days = 30) {
+    return this.request(`/analytics/campaigns/${campaignId}/series?days=${days}`);
+  }
+
+  listSavedReports() {
+    return this.request('/analytics/reports');
+  }
+
+  getSavedReport(id: string) {
+    return this.request(`/analytics/reports/${id}`);
+  }
+
+  createSavedReport(body: { name: string; type: string; filters?: Record<string, unknown>; columns?: string[]; schedule?: string | null; recipients?: string[] }) {
+    return this.request('/analytics/reports', { method: 'POST', body });
+  }
+
+  updateSavedReport(id: string, body: Record<string, unknown>) {
+    return this.request(`/analytics/reports/${id}`, { method: 'PATCH', body });
+  }
+
+  deleteSavedReport(id: string) {
+    return this.request(`/analytics/reports/${id}`, { method: 'DELETE' });
+  }
+
+  runSavedReport(id: string) {
+    return this.request(`/analytics/reports/${id}/run`, { method: 'POST' });
+  }
+
+  /** What a rule may listen for and do. Served, so the two cannot drift. */
+  getAutomationVocabulary() {
+    return this.request('/automations/vocabulary');
+  }
+
+  listAutomations() {
+    return this.request('/automations');
+  }
+
+  getAutomation(id: string) {
+    return this.request(`/automations/${id}`);
+  }
+
+  createAutomation(body: { name: string; triggerType: string; actions: unknown[]; description?: string; enabled?: boolean }) {
+    return this.request('/automations', { method: 'POST', body });
+  }
+
+  updateAutomation(id: string, body: Record<string, unknown>) {
+    return this.request(`/automations/${id}`, { method: 'PATCH', body });
+  }
+
+  deleteAutomation(id: string) {
+    return this.request(`/automations/${id}`, { method: 'DELETE' });
+  }
+
+  /** Email a one-time sign-in link. Answers the same way for any address. */
+  requestMagicLink(email: string) {
+    return this.request('/auth/magic-link', { method: 'POST', body: { email } });
+  }
+
+  /**
+   * The token arrives in the URL FRAGMENT, so the landing page reads it and
+   * posts it here — a query string would reach history, logs and Referer.
+   */
+  consumeMagicLink(token: string) {
+    return this.request('/auth/magic-link/consume', { method: 'POST', body: { token } });
+  }
+
+  listPasskeys() {
+    return this.request('/auth/passkeys');
+  }
+
+  /** Enrolling adds a standing credential, so it needs a fresh step-up proof. */
+  startPasskeyRegistration(stepUpToken: string) {
+    return this.request('/auth/passkeys/register/start', { method: 'POST', body: { stepUpToken } });
+  }
+
+  finishPasskeyRegistration(response: unknown, deviceName?: string) {
+    return this.request('/auth/passkeys/register/finish', { method: 'POST', body: { response, deviceName } });
+  }
+
+  removePasskey(id: string, stepUpToken: string) {
+    return this.request(`/auth/passkeys/${id}/remove`, { method: 'POST', body: { stepUpToken } });
+  }
+
+  startPasskeyLogin(email: string) {
+    return this.request('/auth/passkeys/login/start', { method: 'POST', body: { email } });
+  }
+
+  finishPasskeyLogin(email: string, response: unknown) {
+    return this.request('/auth/passkeys/login/finish', { method: 'POST', body: { email, response } });
+  }
+
+  /** Settings an operator may change. Staff only; the server enforces it. */
+  opsListConfig() {
+    return this.request('/ops/config');
+  }
+
+  opsSetConfig(key: string, value: unknown) {
+    return this.request(`/ops/config/${key}`, { method: 'PUT', body: { value } });
+  }
+
+  opsResetConfig(key: string) {
+    return this.request(`/ops/config/${key}`, { method: 'DELETE' });
+  }
+
   getCheckoutLink(escrowId: string) {
     return this.request(`/wallet/escrow/${escrowId}/checkout`) as Promise<{
       url: string;

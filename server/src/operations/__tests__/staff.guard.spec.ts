@@ -75,7 +75,21 @@ describe('StaffGuard', () => {
     expect(guardFor('SUPER_ADMIN').canActivate(contextFor(UserRole.SUPER_ADMIN))).toBe(true);
   });
 
-  it('leaves unmarked routes alone', () => {
-    expect(guardFor(undefined).canActivate(contextFor(UserRole.CREATOR))).toBe(true);
+  it('refuses an unmarked route rather than waving it through', () => {
+    /*
+      This asserted `true` — that a route behind StaffGuard with no @Staff()
+      was open to anybody signed in. That was not a hypothetical default: it
+      was live on GET /ops/switches and POST /ops/switches/:key, so any
+      creator or brand could stop escrow funding, stop payouts or stop
+      sign-ups for the whole platform. Three new /ops/config routes had just
+      inherited it.
+
+      A guard whose default is "allow" protects only what somebody remembered
+      to annotate. Defaulting to SUPER_ADMIN means a forgotten decorator locks
+      a route — the failure that gets noticed, instead of the one that never is.
+    */
+    expect(() => guardFor(undefined).canActivate(contextFor(UserRole.CREATOR))).toThrow();
+    expect(() => guardFor(undefined).canActivate(contextFor(UserRole.ADMIN))).toThrow();
+    expect(guardFor(undefined).canActivate(contextFor(UserRole.SUPER_ADMIN))).toBe(true);
   });
 });

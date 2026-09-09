@@ -4,7 +4,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLength, Length } from 'class-validator';
+import {
+  IsEmail, IsEnum, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MinLength, Length,
+} from 'class-validator';
 import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { SessionsService } from './sessions.service';
@@ -126,6 +128,49 @@ class ResetPasswordDto {
   @IsString() @MinLength(8) newPassword: string;
 }
 
+/**
+ * These five bodies were typed as inline interfaces, and an interface has no
+ * runtime metatype — so Nest's global `ValidationPipe` skipped the parameter
+ * entirely and every one of them was reachable with any JSON at all.
+ * `{"email":{}}` reached `email.trim()` and returned an unauthenticated 500.
+ * Every other body in this file already used a DTO class.
+ */
+class StepUpProofDto {
+  @IsString()
+  @IsNotEmpty()
+  stepUpToken!: string;
+}
+
+class MagicLinkRequestDto {
+  @IsEmail()
+  email!: string;
+}
+
+class MagicLinkConsumeDto {
+  @IsString()
+  @IsNotEmpty()
+  @Length(10, 200)
+  token!: string;
+}
+
+class PasskeyRegisterDto {
+  @IsObject()
+  response!: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 60)
+  deviceName?: string;
+}
+
+class PasskeyLoginDto {
+  @IsEmail()
+  email!: string;
+
+  @IsObject()
+  response!: Record<string, unknown>;
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -153,11 +198,20 @@ export class AuthController {
     return this.passkeys.list(req.user.id);
   }
 
+  /**
+   * Enrolling needs a fresh proof, exactly as turning two-factor off does.
+   *
+   * A passkey is a standing bypass credential: once enrolled it signs in on its
+   * own, forever. Guarded by the bearer token alone, a stolen fifteen-minute
+   * token bought permanent access — enrol your own phone, wait for the token to
+   * expire, sign in whenever you like.
+   */
   @UseGuards(JwtAuthGuard)
   @Post('passkeys/register/start')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Begin enrolling a device' })
-  startPasskeyRegistration(@Req() req: any) {
+  @ApiOperation({ summary: 'Begin enrolling a device — requires a step-up proof' })
+  async startPasskeyRegistration(@Req() req: any, @Body() dto: StepUpProofDto) {
+    await this.stepUp.consume(dto.stepUpToken, req.user.id, StepUpAction.ENROL_PASSKEY);
     return this.passkeys.startRegistration(req.user.id, req.user.email);
   }
 
@@ -165,14 +219,20 @@ export class AuthController {
   @Post('passkeys/register/finish')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Finish enrolling a device' })
-  finishPasskeyRegistration(@Req() req: any, @Body() body: { response: unknown; deviceName?: string }) {
+  finishPasskeyRegistration(@Req() req: any, @Body() body: PasskeyRegisterDto) {
     return this.passkeys.finishRegistration(req.user.id, body?.response, body?.deviceName);
   }
 
+  /**
+   * Removal needs the same proof: stripping somebody's devices is how an
+   * attacker stops them signing in on the way to replacing them.
+   */
   @UseGuards(JwtAuthGuard)
-  @Delete('passkeys/:id')
-  @ApiOperation({ summary: 'Forget a device' })
-  removePasskey(@Req() req: any, @Param('id') id: string) {
+  @Post('passkeys/:id/remove')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Forget a device — requires a step-up proof' })
+  async removePasskey(@Req() req: any, @Param('id') id: string, @Body() dto: StepUpProofDto) {
+    await this.stepUp.consume(dto.stepUpToken, req.user.id, StepUpAction.ENROL_PASSKEY);
     return this.passkeys.remove(req.user.id, id);
   }
 
@@ -180,7 +240,7 @@ export class AuthController {
   @Post('passkeys/login/start')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Begin signing in with a passkey' })
-  startPasskeyLogin(@Body() body: { email: string }) {
+  startPasskeyLogin(@Body() body: MagicLinkRequestDto) {
     return this.passkeys.startAuthentication(body?.email ?? '');
   }
 
@@ -192,7 +252,7 @@ export class AuthController {
   @Post('passkeys/login/finish')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Finish signing in with a passkey' })
-  async finishPasskeyLogin(@Body() body: { email: string; response: unknown }) {
+  async finishPasskeyLogin(@Body() body: PasskeyLoginDto) {
     const result = await this.passkeys.finishAuthentication(body?.email ?? '', body?.response);
     if ('twoFactorRequired' in result) return result;
     return this.authService.sessionFor(result.userId, result.email, result.role as UserRole);
@@ -256,7 +316,7 @@ export class AuthController {
   @Post('magic-link')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Email a one-time sign-in link' })
-  async requestMagicLink(@Body() body: { email: string }) {
+  async requestMagicLink(@Body() body: MagicLinkRequestDto) {
     await this.magic.request(
       body?.email ?? '',
       this.config.get<string>('APP_LINK_BASE', 'https://instilify.com'),
@@ -274,7 +334,7 @@ export class AuthController {
   @Post('magic-link/consume')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Exchange a sign-in link for a session' })
-  async consumeMagicLink(@Body() body: { token: string }) {
+  async consumeMagicLink(@Body() body: MagicLinkConsumeDto) {
     const result = await this.magic.consume(body?.token ?? '');
     if ('twoFactorRequired' in result) return result;
     return this.authService.sessionFor(result.userId, result.email, result.role as UserRole);

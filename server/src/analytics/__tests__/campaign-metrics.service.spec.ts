@@ -11,6 +11,7 @@ const CAMPAIGN = 'camp-1';
 function svc(over: Record<string, any> = {}) {
   const prisma: any = {
     contentOutcome: { findMany: jest.fn().mockResolvedValue([]) },
+    escrow: { findMany: jest.fn().mockResolvedValue([{ id: 'esc-1' }]) },
     linkClick: { count: jest.fn().mockResolvedValue(0) },
     conversion: { findMany: jest.fn().mockResolvedValue([]) },
     transaction: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
@@ -37,8 +38,15 @@ describe('ROI', () => {
 });
 
 describe('the day boundary', () => {
-  it('is midnight UTC', () => {
-    expect(dayOf(new Date('2026-09-09T18:42:11Z')).toISOString()).toBe('2026-09-09T00:00:00.000Z');
+  it('is midnight IST, not midnight UTC', () => {
+    /*
+      Truncating to UTC put every event between 00:00 and 05:29 IST on the
+      previous day — a post that went viral overnight landed on yesterday's row,
+      every time. Midnight IST on 10 Sep is 18:30 UTC on the 9th.
+    */
+    expect(dayOf(new Date('2026-09-10T02:00:00Z')).toISOString()).toBe('2026-09-09T18:30:00.000Z');
+    // 23:00 IST on the 10th is still the 10th.
+    expect(dayOf(new Date('2026-09-10T17:30:00Z')).toISOString()).toBe('2026-09-09T18:30:00.000Z');
   });
 });
 
@@ -82,16 +90,41 @@ describe('rolling one day up', () => {
     expect(out.conversions).toBe(3);
   });
 
-  it('takes spend from what actually left escrow, not the campaign total', async () => {
+  it('finds spend under the reference the writers actually write', async () => {
     const { s, prisma } = svc({
       transaction: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 5_640_000n } }) },
     });
     const out = await s.rollUp(CAMPAIGN, new Date('2026-09-08'));
     expect(out.spend).toBe(5_640_000n);
-    // `budgetSpent` is cumulative and cannot be attributed to a date.
-    expect(prisma.transaction.aggregate).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ type: 'ESCROW_RELEASE' }) }),
+    /*
+      This filtered on referenceType: 'campaign', which NOTHING in the codebase
+      writes — every ESCROW_RELEASE carries 'escrow' with the escrow's id. So
+      spend was always 0 and ROI always 0: a campaign showing revenue on no
+      spend, the most flattering possible wrong answer.
+    */
+    expect(prisma.escrow.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { campaignId: CAMPAIGN } }),
     );
+    expect(prisma.transaction.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          referenceType: 'escrow',
+          referenceId: { in: ['esc-1'] },
+        }),
+      }),
+    );
+  });
+
+  it('counts promo-code sales as well as link sales', async () => {
+    const { s, prisma } = svc();
+    await s.rollUp(CAMPAIGN, new Date('2026-09-08'));
+    const where = prisma.conversion.findMany.mock.calls[0][0].where;
+    // Filtering on the link relation alone dropped the whole promo-code
+    // channel, silently and by exactly its size.
+    expect(where.OR).toEqual([
+      { trackingLink: { campaignId: CAMPAIGN } },
+      { promoCode: { campaignId: CAMPAIGN } },
+    ]);
   });
 
   it('overwrites rather than doubling when the same day is run twice', async () => {
@@ -120,13 +153,30 @@ describe('reading a period', () => {
     expect(out.totals.revenue).toBe(1400n);
   });
 
-  it('takes the LATEST snapshot rather than adding snapshots', async () => {
-    const { s } = svc({ campaignMetric: { findMany: jest.fn().mockResolvedValue(rows) } });
+  it('sums each publication’s own latest reading, not the last row', async () => {
+    const { s } = svc({
+      campaignMetric: { findMany: jest.fn().mockResolvedValue(rows) },
+      contentOutcome: {
+        findMany: jest.fn().mockResolvedValue([
+          // Newest first, as the query orders them.
+          { publicationId: 'p1', capturedAt: new Date('2026-09-07'), views: 2500n, likes: 100n, comments: 40n, shares: 30n, saves: 20n },
+          { publicationId: 'p1', capturedAt: new Date('2026-08-15'), views: 1000n, likes: 50n, comments: 20n, shares: 5n, saves: 5n },
+          { publicationId: 'p2', capturedAt: new Date('2026-08-20'), views: 4000n, likes: 200n, comments: 10n, shares: 10n, saves: 10n },
+        ]),
+      },
+    });
     const out = await s.readRange(CAMPAIGN, new Date('2026-09-01'), new Date('2026-09-09'));
-    // 1000 + 2500 would be 3500 and would count the first week twice, because
-    // the T+30 reading already contains everything the T+7 reading counted.
-    expect(out.totals.impressions).toBe(2500n);
-    expect(out.totals.engagement).toBe(190n);
+    /*
+      Taking the last ROW returned 0 here — the nightly job writes a row for
+      every campaign every night, and snapshots only land on T+7 and T+30 per
+      publication, so most days are zero. A campaign with 6,500 measured views
+      reported none, on a day nothing was measured.
+
+      p1's latest is 2500, p2's is 4000. Its older 1000 is not added.
+    */
+    expect(out.totals.impressions).toBe(6500n);
+    expect(out.totals.engagement).toBe(190n + 230n);
+    expect(out.totals.publicationsMeasured).toBe(2);
     expect(out.totals.measuredOn).toBe('2026-09-07');
   });
 
@@ -138,7 +188,7 @@ describe('reading a period', () => {
   });
 
   it('answers safely for a campaign with no rows', async () => {
-    const { s } = svc();
+    const { s } = svc({ contentOutcome: { findMany: jest.fn().mockResolvedValue([]) } });
     const out = await s.readRange(CAMPAIGN, new Date('2026-09-01'), new Date('2026-09-09'));
     expect(out.days).toBe(0);
     expect(out.totals.impressions).toBe(0n);
@@ -152,10 +202,14 @@ describe('the nightly run', () => {
       campaign: { findMany: jest.fn().mockResolvedValue([{ id: 'c1' }]) },
     });
     await s.rollUpYesterday(new Date('2026-09-09T03:00:00Z'));
-    // A day that has not finished redraws its last point all day.
+    /*
+      A day that has not finished redraws its last point all day.
+      03:00 UTC on the 9th is 08:30 IST on the 9th, so "yesterday" is the IST
+      8th — which begins at 18:30 UTC on the 7th.
+    */
     expect(prisma.campaignMetric.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { campaignId_date: { campaignId: 'c1', date: new Date('2026-09-08T00:00:00Z') } },
+        where: { campaignId_date: { campaignId: 'c1', date: new Date('2026-09-07T18:30:00Z') } },
       }),
     );
   });

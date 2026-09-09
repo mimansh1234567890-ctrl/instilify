@@ -100,13 +100,27 @@ describe('granting a plan', () => {
     await expect(s.grant(ORG, 'STARTER', ACTOR)).rejects.toThrow(/Remove some first/);
   });
 
-  it('starts a trial only where the plan has one', async () => {
-    const { s, prisma } = svc();
-    await s.grant(ORG, 'ENTERPRISE', ACTOR, { trial: true });
-    const data = prisma.subscription.create.mock.calls[0][0].data;
-    // Enterprise is agreed individually; there is no trial to start.
-    expect(data.status).toBe('active');
-    expect(data.trialEnd).toBeNull();
+  it('REFUSES a trial of a plan that has none, rather than granting it forever', async () => {
+    const { s } = svc();
+    /*
+      This asserted the opposite — that trialling ENTERPRISE quietly produced an
+      ACTIVE, never-expiring row. Combined with the trial route taking its tier
+      from the request body, any signed-in user could grant themselves 500 seats
+      permanently, with the audit log naming them as the approver.
+    */
+    await expect(s.grant(ORG, 'ENTERPRISE', ACTOR, { trial: true })).rejects.toThrow(
+      /not available on trial/,
+    );
+  });
+
+  it('refuses a second trial of the same plan', async () => {
+    const { s } = svc({
+      subscription: {
+        findFirst: jest.fn().mockResolvedValue({ id: 's0', tier: 'PRO', trialEnd: new Date() }),
+      },
+    });
+    // Otherwise a fourteen-day trial renews forever by re-posting.
+    await expect(s.grant(ORG, 'PRO', ACTOR, { trial: true })).rejects.toThrow(/already trialled/);
   });
 
   it('keeps the organisation column in step with the subscription', async () => {
@@ -133,6 +147,25 @@ describe('granting a plan', () => {
 });
 
 describe('leaving a plan', () => {
+  it('marks it cancelled outright when the period is already over', async () => {
+    const { s, prisma } = svc({
+      subscription: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 's1', tier: 'PRO', currentPeriodEnd: new Date('2020-01-01'), cancelledAt: null,
+        }),
+      },
+    });
+    await s.cancel(ORG, ACTOR);
+    // Writing only the dates left an org that cancelled in September still on
+    // PRO with ten seats in December.
+    expect(prisma.subscription.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'cancelled' }) }),
+    );
+    expect(prisma.organization.update).toHaveBeenCalledWith({
+      where: { id: ORG }, data: { tier: 'FREE' },
+    });
+  });
+
   it('runs to the end of the period already paid for', async () => {
     const periodEnd = new Date('2026-10-01');
     const { s, prisma } = svc({

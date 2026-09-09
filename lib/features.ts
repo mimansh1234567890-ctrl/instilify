@@ -51,9 +51,18 @@ const ENABLED: Record<Feature, boolean> = {
   hashtagResearch: true,
   organizations: true,
   socialAnalytics: true,
-  // The only one still genuinely absent. Nothing in the server touches the
-  // Subscription model, and no route answers on /account/subscription.
-  subscriptions: false,
+  /**
+   * Available as of 9 Sep 2026, with one caveat worth reading.
+   *
+   * `/account/subscription` answers: plans, seats, trials and cancellation are
+   * built and enforced. **Nothing charges anybody** — every paid tier's price is
+   * `null` because none has been published, and there is no provider call. A
+   * tier is granted, not bought.
+   *
+   * So the screen is worth showing, and any copy on it must not promise a
+   * payment step that does not exist.
+   */
+  subscriptions: true,
 };
 
 /** Why each one stands where it does. */
@@ -71,7 +80,7 @@ export const FEATURE_REASONS: Record<Feature, string> = {
   socialAnalytics:
     'Ingestion is built and scheduled — SocialSyncService writes the snapshots the growth endpoint reads. It shows nothing until an account is connected, and connecting needs platform app credentials.',
   subscriptions:
-    'There are no paid plans. Nothing in the server touches the Subscription model, and the platform takes a percentage of completed deals instead.',
+    'Available. Plans, seats, trials and cancellation are built and enforced. Nothing charges anybody: no price has been published, so every paid tier reads “Pricing not announced yet” and a tier is granted rather than bought. The platform still earns from the percentage it takes on completed deals.',
 };
 
 export function isEnabled(feature: Feature): boolean {

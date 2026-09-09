@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
+import { ContractTemplatesService } from './templates.service';
 import { canTransition } from './contract-state';
 import { clampTake } from '../common/pagination';
 import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
@@ -84,6 +85,7 @@ export class ContractsService {
     private audit: AuditService,
     private tasks: ScheduledTaskService,
     private notifier: DealNotifier,
+    private templates: ContractTemplatesService,
   ) {}
 
   /** Contracts this user is a party to. Nobody else can list them. */
@@ -190,6 +192,17 @@ export class ContractsService {
         endDate: end,
       },
     });
+
+    /**
+     * Counted here, where a contract is actually drafted from a template — the
+     * one place that means "this form of words gets used" rather than "somebody
+     * opened it". `list()` orders by this number, and it had stayed at zero
+     * because nothing ever called it.
+     *
+     * Failure is swallowed inside `countUse`: a deleted template must never
+     * fail the contract that was drafted from it.
+     */
+    if (data.templateId) await this.templates.countUse(data.templateId);
 
     await this.audit.record({
       userId: brandId,

@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 
 import { PrismaService } from '../common/prisma.service';
+import { ConfigKey, SystemConfigService } from '../operations/system-config.service';
 import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
 import { STORAGE_PROVIDER, StorageProvider } from '../storage/storage.interface';
 
@@ -58,10 +59,23 @@ const LIFETIME_HOURS = 48;
  * formula-injection guard: Excel and Sheets will otherwise execute
  * `=HYPERLINK(...)` in a cell that came from someone else's profile text.
  */
+/** A plain decimal, positive or negative. Never a formula. */
+const NUMERIC = /^-?\d+(\.\d+)?$/;
+
 export function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '""';
   let s = String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  /**
+   * The guard skips anything that is simply a number.
+   *
+   * The character class includes `-`, and `ESCROW_FUND` amounts are stored
+   * negative — so every outflow came out as `'-40000.00`, which Excel and
+   * Sheets treat as forced text. The column would not sum, and the person
+   * reading their own financial data got a total with every payment missing.
+   *
+   * `-40000.00` cannot be a formula; `-1+1` can, and still gets the prefix.
+   */
+  if (!NUMERIC.test(s) && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return `"${s.replace(/"/g, '""')}"`;
 }
 
@@ -87,6 +101,7 @@ export class DataExportService {
     private prisma: PrismaService,
     @Inject(STORAGE_PROVIDER) private storage: StorageProvider,
     private tasks: ScheduledTaskService,
+    private config: SystemConfigService,
   ) {}
 
   /** Everything this person has asked for, newest first. */
@@ -123,6 +138,22 @@ export class DataExportService {
       );
     }
 
+    /**
+     * The daily budget an operator can actually set.
+     *
+     * `DAILY_EXPORT_LIMIT` existed in `SystemConfig` and nothing read it — a
+     * setting an operator could change, get an audit record for, and change
+     * nothing. One-in-flight alone lets somebody request hundreds a day.
+     */
+    const limit = Number(await this.config.get(ConfigKey.DAILY_EXPORT_LIMIT));
+    const since = new Date(Date.now() - 86_400_000);
+    const today = await this.prisma.dataExport.count({
+      where: { userId, requestedAt: { gte: since } },
+    });
+    if (today >= limit) {
+      throw new BadRequestException(`You can request ${limit} exports a day.`);
+    }
+
     const row = await this.prisma.dataExport.create({
       data: { userId, type, status: 'pending', filters: filters as any },
     });
@@ -148,10 +179,20 @@ export class DataExportService {
    * not silence.
    */
   async build(id: string): Promise<'built' | 'skipped'> {
-    const row = await this.prisma.dataExport.findUnique({ where: { id } });
-    if (!row || row.status !== 'pending') return 'skipped';
+    /**
+     * Claimed conditionally, so two workers cannot both build the same export.
+     *
+     * A plain read-then-update let both see `pending` and both proceed. The
+     * `updateMany` returns a count, and a zero means somebody else took it.
+     */
+    const claimed = await this.prisma.dataExport.updateMany({
+      where: { id, status: 'pending' },
+      data: { status: 'processing' },
+    });
+    if (claimed.count === 0) return 'skipped';
 
-    await this.prisma.dataExport.update({ where: { id }, data: { status: 'processing' } });
+    const row = await this.prisma.dataExport.findUnique({ where: { id } });
+    if (!row) return 'skipped';
 
     try {
       const { csv, rowCount } = await this.collect(row.userId, row.type as ExportType);
@@ -173,9 +214,21 @@ export class DataExportService {
       });
       return 'built';
     } catch (err) {
+      /**
+       * Back to `pending`, not `failed`.
+       *
+       * The worker retries by rethrowing — and `build` refuses anything that is
+       * not `pending`, so writing `failed` here made the first transient error
+       * permanent: the retry returned 'skipped', the worker marked it done, and
+       * the idempotency key stopped it ever being queued again. The person had
+       * to notice and ask a second time.
+       *
+       * The scheduler gives up after its own attempt limit and marks the task
+       * DEAD, which is where a genuinely failed export belongs.
+       */
       await this.prisma.dataExport.update({
         where: { id },
-        data: { status: 'failed', completedAt: new Date() },
+        data: { status: 'pending' },
       });
       throw err;
     }

@@ -86,7 +86,7 @@ function makeService(
   const tasks = { schedule: jest.fn().mockResolvedValue(null) };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
   return {
-    service: new ContractsService(prisma as never, audit as never, tasks as never, notifier as never),
+    service: new ContractsService(prisma as never, audit as never, tasks as never, notifier as never, { countUse: jest.fn() } as never),
     prisma, tx, audit, notifier,
   };
 }

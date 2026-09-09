@@ -1,8 +1,15 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { IsIn } from 'class-validator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { SubscriptionsService } from './subscriptions.service';
+import { PLANS, SubscriptionsService } from './subscriptions.service';
+
+/** An interface here has no runtime metatype, so ValidationPipe would skip it. */
+class StartTrialDto {
+  @IsIn(Object.keys(PLANS))
+  tier!: string;
+}
 
 @ApiTags('account')
 @ApiBearerAuth()
@@ -41,15 +48,30 @@ export class SubscriptionsController {
    * Everything else needs a price, and no price is published — so the rest is
    * granted by staff, which is honest about what the system can do today.
    */
+  /**
+   * `orgId` is nullable on the token, and both of these passed it straight
+   * through. `grant(null, …)` was a Prisma validation error — an unhandled 500
+   * where a 400 belonged. `cancel(null, …)` was worse: `findFirst({ orgId: null })`
+   * matches ANY org-less subscription row, so one user could have cancelled a
+   * stranger's plan.
+   */
+  private orgOf(req: any): string {
+    const orgId = req.user?.orgId;
+    if (!orgId) {
+      throw new BadRequestException('Plans belong to an organisation. Create or join one first.');
+    }
+    return orgId;
+  }
+
   @Post('trial')
   @ApiOperation({ summary: 'Start a trial of a plan' })
-  async startTrial(@Req() req: any, @Body() body: { tier: string }) {
-    return this.subs.grant(req.user.orgId, body?.tier, req.user.id, { trial: true });
+  async startTrial(@Req() req: any, @Body() body: StartTrialDto) {
+    return this.subs.grant(this.orgOf(req), body.tier, req.user.id, { trial: true });
   }
 
   @Post('cancel')
   @ApiOperation({ summary: 'Leave the current plan at the end of the period' })
   async cancel(@Req() req: any) {
-    return this.subs.cancel(req.user.orgId, req.user.id);
+    return this.subs.cancel(this.orgOf(req), req.user.id);
   }
 }

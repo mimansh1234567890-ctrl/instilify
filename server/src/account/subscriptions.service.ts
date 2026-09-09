@@ -214,6 +214,16 @@ export class SubscriptionsService {
     const org = await this.prisma.organization.findUnique({ where: { id: orgId } });
     if (!org) throw new NotFoundException('No such organisation');
 
+    if (opts.trial) {
+      // Otherwise a fourteen-day trial renews forever by re-posting.
+      const already = await this.prisma.subscription.findFirst({
+        where: { orgId, tier, trialEnd: { not: null } },
+      });
+      if (already) {
+        throw new BadRequestException(`This organisation has already trialled ${plan.name}.`);
+      }
+    }
+
     const seatsUsed = await this.prisma.orgMember.count({ where: { orgId } });
     if (seatsUsed > plan.seats) {
       // Refused rather than silently truncating: removing people to fit a plan
@@ -223,7 +233,20 @@ export class SubscriptionsService {
       );
     }
 
-    const trialing = Boolean(opts.trial) && plan.trialDays > 0;
+    /**
+     * A trial that cannot be a trial is refused, not quietly made permanent.
+     *
+     * This read `Boolean(opts.trial) && plan.trialDays > 0`, so asking to trial
+     * ENTERPRISE — which has no trial — produced `trialing: false` and wrote an
+     * **active, never-expiring** top-tier row. Combined with the trial route
+     * taking its tier from the request body, any signed-in user could grant
+     * themselves 500 seats permanently, with the audit log naming them as the
+     * person who approved it.
+     */
+    if (opts.trial && plan.trialDays === 0) {
+      throw new BadRequestException(`${plan.name} is not available on trial.`);
+    }
+    const trialing = Boolean(opts.trial);
     const now = new Date();
 
     const row = await this.prisma.subscription.create({
@@ -270,10 +293,33 @@ export class SubscriptionsService {
     });
     if (!row) throw new NotFoundException('There is no subscription to cancel');
 
+    if (row.cancelledAt) {
+      // Idempotent: a second call must not push the cancellation date later.
+      return row;
+    }
+
+    const endsAt = row.currentPeriodEnd ?? new Date();
     const updated = await this.prisma.subscription.update({
       where: { id: row.id },
-      data: { cancelAt: row.currentPeriodEnd ?? new Date(), cancelledAt: new Date() },
+      data: {
+        cancelAt: endsAt,
+        cancelledAt: new Date(),
+        /**
+         * Marked cancelled the moment the period is already over.
+         *
+         * This wrote only the two dates and never touched `status`, and
+         * `current()` branches on `status === 'cancelled'` — so an organisation
+         * that cancelled in September was still on PRO with ten seats in
+         * December. `expire()` closes the ones still inside their period; this
+         * closes the ones that are not.
+         */
+        ...(endsAt.getTime() <= Date.now() ? { status: 'cancelled' } : {}),
+      },
     });
+
+    if (endsAt.getTime() <= Date.now()) {
+      await this.prisma.organization.update({ where: { id: orgId }, data: { tier: 'FREE' } });
+    }
 
     await this.audit.record({
       userId: actorId,
@@ -300,6 +346,47 @@ export class SubscriptionsService {
       allowed: false,
       reason: `The ${sub.plan.name} plan includes ${sub.seatsLimit} seat${sub.seatsLimit === 1 ? '' : 's'} and all of them are taken.`,
     };
+  }
+
+  /**
+   * Close out what has run out.
+   *
+   * `expired()` below found these and **nothing ever called it**, so a
+   * cancellation wrote two dates and changed nothing: an organisation that
+   * cancelled in September was still on PRO with ten seats in December. This is
+   * the other half, and it runs nightly.
+   */
+  async reconcile(now = new Date()): Promise<number> {
+    const rows = await this.expired(now);
+    let closed = 0;
+
+    for (const row of rows) {
+      try {
+        if (row.cancelAt && row.cancelAt <= now) {
+          await this.prisma.subscription.update({
+            where: { id: row.id },
+            data: { status: 'cancelled' },
+          });
+          if (row.orgId) {
+            await this.prisma.organization.update({
+              where: { id: row.orgId },
+              data: { tier: 'FREE' },
+            });
+          }
+        } else {
+          // An expired trial is past_due, not cancelled: the organisation still
+          // has a plan, it simply has not paid for one.
+          await this.prisma.subscription.update({
+            where: { id: row.id },
+            data: { status: 'past_due' },
+          });
+        }
+        closed++;
+      } catch {
+        // One organisation failing must not stop the rest of the night.
+      }
+    }
+    return closed;
   }
 
   /**

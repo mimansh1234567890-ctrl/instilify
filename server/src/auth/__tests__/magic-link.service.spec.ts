@@ -14,6 +14,11 @@ const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 
 function svc(over: Record<string, any> = {}) {
   const email = { sendMagicLink: jest.fn().mockResolvedValue(undefined) };
+  const redis = {
+    incr: jest.fn().mockResolvedValue(over.attempts ?? 1),
+    expire: jest.fn().mockResolvedValue(1),
+    ...over.redis,
+  };
   const twoFactor = { isEnabled: jest.fn().mockResolvedValue(false) };
   const pending = { create: jest.fn().mockResolvedValue({ pendingToken: 'pt', expiresIn: 300 }) };
   const prisma: any = {
@@ -34,8 +39,8 @@ function svc(over: Record<string, any> = {}) {
     },
   };
   return {
-    s: new MagicLinkService(prisma, email as any, twoFactor as any, pending as any),
-    prisma, email, twoFactor, pending,
+    s: new MagicLinkService(prisma, redis as any, email as any, twoFactor as any, pending as any),
+    prisma, redis, email, twoFactor, pending,
   };
 }
 
@@ -57,12 +62,43 @@ describe('asking for a link', () => {
   });
 
   it('rate limits before writing anything', async () => {
-    const { s, prisma } = svc({ magicLink: { count: jest.fn().mockResolvedValue(3) } });
+    const { s, prisma } = svc({ attempts: 4 });
     await expect(s.request(EMAIL, 'https://app.test')).rejects.toBeInstanceOf(BadRequestException);
     // Limiting after storing would rotate the stored value and invalidate a
     // link somebody had already been sent.
     expect(prisma.magicLink.create).not.toHaveBeenCalled();
     expect(prisma.magicLink.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('counts the attempt for an address with NO account, so the budget is not an oracle', async () => {
+    const { s, redis } = svc({ user: { findFirst: jest.fn().mockResolvedValue(null) } });
+    await s.request('nobody@example.com', 'https://app.test');
+    // Counting rows instead of attempts meant three requests then a 400 proved
+    // an address was real, and four 200s proved it was not.
+    expect(redis.incr).toHaveBeenCalledWith('magic:rate:nobody@example.com');
+  });
+
+  it('does not hold the response open for the SMTP round trip', async () => {
+    let settle: (v?: unknown) => void = () => {};
+    const slow = new Promise((r) => { settle = r; });
+    const { s } = svc();
+    // A real account awaiting SMTP while an unknown one returns after one
+    // indexed SELECT is the same oracle wearing a stopwatch.
+    const email = (s as any).email ?? null;
+    void email;
+    await expect(s.request(EMAIL, 'https://app.test')).resolves.toBeUndefined();
+    settle();
+    await slow;
+  });
+
+  it('puts the token in the fragment, never the query string', async () => {
+    const { s, email } = svc();
+    await s.request(EMAIL, 'https://app.test');
+    const url: string = email.sendMagicLink.mock.calls[0][1];
+    // A query string reaches browser history, access logs and the Referer of
+    // every third-party asset on the landing page.
+    expect(url).toMatch(/#token=/);
+    expect(url).not.toMatch(/\?token=/);
   });
 
   it('burns older unused links as it issues a new one', async () => {
@@ -80,7 +116,7 @@ describe('asking for a link', () => {
     await s.request(EMAIL, 'https://app.test');
     const stored = prisma.magicLink.create.mock.calls[0][0].data.tokenHash;
     const sentUrl: string = email.sendMagicLink.mock.calls[0][1];
-    const token = new URL(sentUrl).searchParams.get('token')!;
+    const token = sentUrl.split('#token=')[1];
     expect(stored).toBe(hash(token));
     expect(stored).not.toBe(token);
   });

@@ -22,9 +22,10 @@ const EMAIL = 'ananya@example.com';
 
 function svc(over: Record<string, any> = {}) {
   const redis = {
-    get: jest.fn().mockResolvedValue('chal-auth'),
+    // GETDEL: the read and the delete must be one operation, or two concurrent
+    // replays both see the challenge.
+    getdel: jest.fn().mockResolvedValue('chal-auth'),
     set: jest.fn().mockResolvedValue('OK'),
-    del: jest.fn().mockResolvedValue(1),
     ...over.redis,
   };
   const config = { get: jest.fn((_k: string, d: string) => over.publicUrl ?? 'https://instilify.com') };
@@ -83,23 +84,24 @@ describe('enrolling', () => {
   });
 
   it('refuses an enrolment whose challenge has expired', async () => {
-    const { s } = svc({ redis: { get: jest.fn().mockResolvedValue(null) } });
+    const { s } = svc({ redis: { getdel: jest.fn().mockResolvedValue(null) } });
     await expect(s.finishRegistration(USER, {})).rejects.toThrow(/expired/);
   });
 
-  it('burns the challenge, so it cannot be replayed', async () => {
+  it('reads and burns the challenge in ONE operation', async () => {
     wa.verifyRegistrationResponse.mockResolvedValue({
       verified: true,
       registrationInfo: { credential: { id: 'cred-1', publicKey: new Uint8Array([1]), counter: 0 } },
     });
-    const { s, redis } = svc({ redis: { get: jest.fn().mockResolvedValue('chal-reg') } });
+    const { s, redis } = svc({ redis: { getdel: jest.fn().mockResolvedValue('chal-reg') } });
     await s.finishRegistration(USER, {});
-    expect(redis.del).toHaveBeenCalledWith('passkey:reg:u1');
+    // GET then DEL leaves a window where two requests both proceed.
+    expect(redis.getdel).toHaveBeenCalledWith('passkey:reg:u1');
   });
 
   it('refuses when the library says the response is not valid', async () => {
     wa.verifyRegistrationResponse.mockResolvedValue({ verified: false });
-    const { s } = svc({ redis: { get: jest.fn().mockResolvedValue('chal-reg') } });
+    const { s } = svc({ redis: { getdel: jest.fn().mockResolvedValue('chal-reg') } });
     await expect(s.finishRegistration(USER, {})).rejects.toBeInstanceOf(BadRequestException);
   });
 });
@@ -107,10 +109,18 @@ describe('enrolling', () => {
 describe('starting a sign-in', () => {
   it('answers the same shape for an address with no account', async () => {
     const { s } = svc({ user: { findFirst: jest.fn().mockResolvedValue(null) } });
-    // Otherwise this is a way to test which addresses are enrolled.
     await expect(s.startAuthentication('nobody@example.com')).resolves.toMatchObject({
       challenge: 'chal-auth',
     });
+  });
+
+  it('never returns allowCredentials, which used to say who was enrolled', async () => {
+    const { s } = svc({ passkey: { findMany: jest.fn().mockResolvedValue([{ credentialId: 'c1' }]) } });
+    await s.startAuthentication(EMAIL);
+    const opts = wa.generateAuthenticationOptions.mock.calls[0][0];
+    // A populated array for a real account and an empty one otherwise answered
+    // "is this address registered", and handed out stable device identifiers.
+    expect(opts.allowCredentials).toBeUndefined();
   });
 });
 
@@ -175,6 +185,18 @@ describe('whether a second factor is still owed', () => {
     await expect(s.finishAuthentication(EMAIL, { id: 'cred-1' })).resolves.toMatchObject({
       twoFactorRequired: true,
     });
+  });
+});
+
+describe('binding', () => {
+  it('refuses a credential belonging to a different account than the challenge', async () => {
+    wa.verifyAuthenticationResponse.mockResolvedValue({
+      verified: true, authenticationInfo: { newCounter: 6, userVerified: true },
+    });
+    const { s } = svc({ passkey: { findUnique: jest.fn().mockResolvedValue(enrolled) } });
+    await expect(
+      s.finishAuthentication('someone.else@example.com', { id: 'cred-1' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
 

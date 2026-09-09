@@ -19,24 +19,31 @@ function svc(over: Record<string, any> = {}) {
     delete: jest.fn(),
     name: 'test',
   };
+  // `...over` LAST replaces the merged `dataExport` wholesale — the same helper
+  // bug that cost a confusing "update is not a function" in the saved-report
+  // spec. Other keys spread first; dataExport is merged after.
   const prisma: any = {
-    dataExport: {
-      findMany: jest.fn().mockResolvedValue([]),
-      findUnique: jest.fn(),
-      findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn(async ({ data }: any) => ({ id: 'ex-1', ...data })),
-      update: jest.fn(async ({ data }: any) => data),
-      ...over.dataExport,
-    },
     crmContact: { findMany: jest.fn().mockResolvedValue([]) },
     campaign: { findMany: jest.fn().mockResolvedValue([]) },
     transaction: { findMany: jest.fn().mockResolvedValue([]) },
     ...over,
+    dataExport: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
+      count: jest.fn().mockResolvedValue(0),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: jest.fn(async ({ data }: any) => ({ id: 'ex-1', ...data })),
+      update: jest.fn(async ({ data }: any) => data),
+      ...over.dataExport,
+    },
   };
+
   const tasks = { schedule: jest.fn().mockResolvedValue(undefined) };
+  const config = { get: jest.fn().mockResolvedValue(over.dailyLimit ?? 5) };
   return {
-    s: new DataExportService(prisma, storage as any, tasks as any),
-    prisma, storage, tasks,
+    s: new DataExportService(prisma, storage as any, tasks as any, config as any),
+    prisma, storage, tasks, config,
   };
 }
 
@@ -109,6 +116,13 @@ describe('whose data it is', () => {
     );
   });
 
+  it('enforces the daily budget an operator can set', async () => {
+    const { s } = svc({ dailyLimit: 2, dataExport: { count: jest.fn().mockResolvedValue(2) } });
+    // One-in-flight alone lets somebody request hundreds a day, and the
+    // setting existed with nothing reading it.
+    await expect(s.request(USER, 'contacts')).rejects.toThrow(/2 exports a day/);
+  });
+
   it('allows only one export in flight at a time', async () => {
     const { s } = svc({
       dataExport: { findFirst: jest.fn().mockResolvedValue({ id: 'ex-0', status: 'pending' }) },
@@ -119,27 +133,37 @@ describe('whose data it is', () => {
 });
 
 describe('building', () => {
-  it('does nothing to a row that is not pending', async () => {
+  it('claims the row conditionally, so two workers cannot both build it', async () => {
     const { s } = svc({
-      dataExport: { findUnique: jest.fn().mockResolvedValue({ id: 'ex-1', status: 'processing' }) },
+      dataExport: {
+        // Somebody else took it between the read and the claim.
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
     });
-    // A second worker taking the same row must not build it twice.
     await expect(s.build('ex-1')).resolves.toBe('skipped');
   });
 
-  it('marks the row failed rather than deleting it', async () => {
+  it('returns a failed build to pending, so the worker can retry it', async () => {
     const update = jest.fn(async ({ data }: any) => data);
     const { s } = svc({
       dataExport: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'ex-1', userId: USER, status: 'pending', type: 'contacts' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'ex-1', userId: USER, status: 'processing', type: 'contacts' }),
         update,
       },
       crmContact: { findMany: jest.fn().mockRejectedValue(new Error('db down')) },
     });
     await expect(s.build('ex-1')).rejects.toThrow('db down');
-    // Someone who asked for their data deserves to see the attempt failed.
+    /*
+      This asserted `status: 'failed'` — which made the FIRST transient error
+      permanent: build() refuses anything not pending, so the worker's retry
+      returned 'skipped', the task was marked done, and the idempotency key
+      stopped it ever being queued again. The person had to notice and ask
+      twice. The scheduler's own attempt limit is where a genuinely failed
+      export belongs.
+    */
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'failed' }) }),
+      expect.objectContaining({ data: { status: 'pending' } }),
     );
   });
 });

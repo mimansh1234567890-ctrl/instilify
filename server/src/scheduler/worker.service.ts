@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 
 import { ScheduledTaskService } from './scheduled-task.service';
 import { TaskHandlersService } from './task-handlers.service';
+import { DAILY_KINDS, key } from './task-registry';
 import { isTaskKind, parsePayload } from './task-registry';
 
 /**
@@ -49,6 +50,22 @@ export class SchedulerWorker implements OnModuleInit, OnApplicationShutdown {
       this.log.log('Scheduler disabled by configuration');
       return;
     }
+
+    /**
+     * Start the nightly chain.
+     *
+     * Each daily handler enqueues tomorrow's run as it finishes, so the chain
+     * sustains itself — but something has to lay the first link. Without this,
+     * `campaign-metrics-daily` and its three siblings simply never ran: the
+     * handlers existed, the kinds were registered, and nothing anywhere called
+     * `schedule` for them.
+     *
+     * Idempotent on the day, so every instance in a fleet doing this at boot
+     * produces one task, and a restart does not produce a second.
+     */
+    void this.seedDaily().catch((err) =>
+      this.log.warn(`Could not seed the nightly jobs: ${(err as Error).message}`),
+    );
 
     const seconds = Number(this.config.get('SCHEDULER_INTERVAL_SECONDS') ?? 30);
     this.timer = setInterval(() => {
@@ -138,6 +155,20 @@ export class SchedulerWorker implements OnModuleInit, OnApplicationShutdown {
       return { claimed: batch.length, done, failed };
     } finally {
       this.running = false;
+    }
+  }
+
+  /** One task per nightly kind for today, if it is not already there. */
+  private async seedDaily(): Promise<void> {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const kind of DAILY_KINDS) {
+      await this.tasks.schedule({
+        kind,
+        payload: { id: today },
+        idempotencyKey: key.daily(kind, today),
+        // Now, not tonight: the first run should not wait a day to prove it works.
+        runAt: new Date(),
+      });
     }
   }
 }

@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 
 import { PrismaService } from '../common/prisma.service';
+import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
 import { PendingAuthService } from './pending-auth.service';
 import { TwoFactorService } from './two-factor.service';
@@ -56,8 +57,11 @@ function normalise(email: string): string {
 
 @Injectable()
 export class MagicLinkService {
+  private readonly log = new Logger(MagicLinkService.name);
+
   constructor(
     private prisma: PrismaService,
+    private redis: RedisService,
     private email: EmailService,
     private twoFactor: TwoFactorService,
     private pending: PendingAuthService,
@@ -74,11 +78,20 @@ export class MagicLinkService {
     const email = normalise(rawEmail);
     if (!email || !email.includes('@')) throw new BadRequestException('Enter an email address');
 
-    const since = new Date(Date.now() - 3600_000);
-    const recent = await this.prisma.magicLink.count({
-      where: { email, createdAt: { gte: since } },
-    });
-    if (recent >= MAX_PER_HOUR) {
+    /**
+     * Counted in Redis for EVERY caller, before the account is looked up.
+     *
+     * This used to count `MagicLink` rows — and a row is only written for an
+     * account that exists. So the budget existed only for real addresses: three
+     * requests then a 400 meant "real", four 200s meant "no such account". That
+     * is exactly the oracle the docblock above claims to prevent, and it is the
+     * reason `forgotPassword` increments its counter before the lookup rather
+     * than after.
+     */
+    const rateKey = `magic:rate:${email}`;
+    const attempts = await this.redis.incr(rateKey);
+    if (attempts === 1) await this.redis.expire(rateKey, 3600);
+    if (attempts > MAX_PER_HOUR) {
       throw new BadRequestException('Too many sign-in links. Please try again in an hour.');
     }
 
@@ -116,12 +129,28 @@ export class MagicLinkService {
       },
     });
 
-    await this.email.sendMagicLink(
-      email,
-      `${linkBase.replace(/\/$/, '')}/auth/magic?token=${token}`,
-      user.name ?? undefined,
-      TTL_MINUTES,
-    );
+    /**
+     * The token rides in the FRAGMENT, not the query string.
+     *
+     * `?token=` lands in browser history, in the frontend's access logs, and in
+     * the `Referer` of every third-party asset the landing page loads — and it
+     * is a complete first factor for fifteen minutes. A fragment is never sent
+     * to a server, so the landing page reads it and POSTs it to
+     * `/auth/magic-link/consume` instead.
+     */
+    const url = `${linkBase.replace(/\/$/, '')}/auth/magic#token=${token}`;
+
+    /**
+     * Not awaited, deliberately.
+     *
+     * Awaiting it made a real account's response carry a full SMTP round trip
+     * while an unknown address returned after one indexed SELECT — a timing
+     * oracle answering the same question the counter above used to. Failures
+     * are logged rather than lost.
+     */
+    void this.email
+      .sendMagicLink(email, url, user.name ?? undefined, TTL_MINUTES)
+      .catch((err) => this.log.warn(`Could not send a sign-in link: ${err?.message}`));
   }
 
   /**

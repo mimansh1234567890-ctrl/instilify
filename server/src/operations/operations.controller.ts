@@ -80,18 +80,21 @@ export class OperationsController {
    * is written out in system-config.service.ts.
    */
   @Get('config')
+  @Staff('READ')
   @ApiOperation({ summary: 'Settings an operator may change without a deploy' })
   async listConfig() {
     return this.config.list();
   }
 
   @Put('config/:key')
+  @Staff('OPERATOR')
   @ApiOperation({ summary: 'Change one setting. Audited.' })
   async setConfig(@Req() req: any, @Param('key') key: string, @Body() body: { value: unknown }) {
     return this.config.set(key, body?.value, req.user.id);
   }
 
   @Delete('config/:key')
+  @Staff('OPERATOR')
   @ApiOperation({ summary: 'Back to the shipped default' })
   async resetConfig(@Req() req: any, @Param('key') key: string) {
     return this.config.reset(key, req.user.id);
@@ -245,12 +248,19 @@ export class OperationsController {
    * exists only in the database is one nobody can find in the code.
    */
   @Get('switches')
+  @Staff('READ')
   @ApiOperation({ summary: 'What can be paused, and what currently is' })
   listSwitches() {
     return this.switches.list();
   }
 
   @Post('switches/:key')
+  /**
+   * OPERATOR, not READ. Throwing a kill switch stops escrow funding or payouts
+   * for every account on the platform — and until this decorator was added,
+   * `StaffGuard` had no level to check and let any signed-in user do it.
+   */
+  @Staff('OPERATOR')
   @ApiOperation({
     summary: 'Pause or resume one of them',
     description:

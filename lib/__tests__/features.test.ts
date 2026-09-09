@@ -53,12 +53,28 @@ describe('feature record', () => {
     expect(disabledFeatures()).not.toContain('organizations');
   });
 
-  it('still withholds subscriptions, the one with no server', () => {
+  it('opens subscriptions, which now has a server — but charges nobody', () => {
     // Nothing in server/src touches the Subscription model, and the two routes
     // the client used to call for it did not exist — see
     // server/src/common/api-client-routes.spec.ts.
-    expect(isEnabled('subscriptions')).toBe(false);
-    expect(disabledFeatures()).toContain('subscriptions');
-    expect(FEATURE_REASONS.subscriptions).toMatch(/no paid plans/i);
+    /*
+      This asserted `false`, on the premise that nothing in the server touched
+      the Subscription model. That stopped being true on 9 Sep 2026:
+      /account/subscription answers, and plans, seats, trials and cancellation
+      are enforced.
+
+      What has NOT changed is that nothing charges anybody — no price is
+      published and there is no provider call — so the flag is on and the
+      reason says so. A test pinning a claim has to be revisited when the claim
+      is what changed; that is the same lesson this file's own header records
+      about the six flags that had already drifted.
+    */
+    expect(isEnabled('subscriptions')).toBe(true);
+    expect(FEATURE_REASONS.subscriptions).toMatch(/Nothing charges anybody/);
+    // Nothing is withheld any more, which is the point of the change.
+    expect(disabledFeatures()).toEqual([]);
+    // Was /no paid plans/. There are plans now; what there is no such thing as
+    // is a PRICE, and the reason has to keep saying that.
+    expect(FEATURE_REASONS.subscriptions).toMatch(/no price has been published/i);
   });
 });
