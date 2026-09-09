@@ -36,6 +36,14 @@ export type ContractDraft = {
   terms?: Prisma.InputJsonValue;
   startDate?: string;
   endDate?: string;
+  /**
+   * Which template this was drafted from, recorded for provenance only.
+   *
+   * The BODY is still copied into `content` at draft time and is what binds.
+   * Deleting or editing the template afterwards must never change the words a
+   * party accepted, so nothing here reads back through this pointer.
+   */
+  templateId?: string;
 };
 
 export type ActorContext = { ipAddress?: string | null; userAgent?: string | null };
@@ -172,6 +180,7 @@ export class ContractsService {
         brandId,
         creatorId: data.creatorId,
         campaignId: data.campaignId,
+        templateId: data.templateId ?? null,
         title: data.title.trim(),
         content: data.content,
         terms: data.terms ?? {},

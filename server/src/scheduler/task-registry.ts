@@ -27,6 +27,9 @@ export const TASK_KINDS = [
   'content-outcome-t7',
   'content-outcome-t30',
   'audience-sync',
+  /* Building a person's data export. Queued by the request, not by a timer —
+     the queue is used here for durability and retry, not for scheduling. */
+  'data-export',
 ] as const;
 
 export type TaskKind = (typeof TASK_KINDS)[number];

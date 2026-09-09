@@ -48,13 +48,18 @@ function makeService(opts: Record<string, any> = {}) {
   const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
   const offers = { expireIfDue: jest.fn().mockResolvedValue(opts.expireResult ?? 'expired') };
   const socialSync = { syncAccount: jest.fn().mockResolvedValue(undefined) };
+  const exports = { build: jest.fn().mockResolvedValue(opts.exportResult ?? 'built') };
   return {
-    service: new TaskHandlersService(prisma as never, audit as never, notifier as never, offers as never, socialSync as never),
+    service: new TaskHandlersService(
+      prisma as never, audit as never, notifier as never,
+      offers as never, socialSync as never, exports as never,
+    ),
     prisma,
     audit,
     notifier,
     offers,
     socialSync,
+    exports,
   };
 }
 

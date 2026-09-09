@@ -15,6 +15,7 @@ import { fromMinor, rupees } from '../common/money';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { OffersService } from '../offers/offers.service';
 import { SocialSyncService } from '../social/social-sync.service';
+import { DataExportService } from '../account/data-export.service';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
 
 /**
@@ -50,10 +51,13 @@ export class TaskHandlersService {
     private notifier: DealNotifier,
     private offers: OffersService,
     private socialSync: SocialSyncService,
+    private exports: DataExportService,
   ) {}
 
   async run(kind: TaskKind, payload: TaskPayload): Promise<Outcome> {
     switch (kind) {
+      case 'data-export':
+        return this.dataExport(payload.id);
       case 'offer-expiry':
         return this.offerExpiry(payload.id);
       case 'invitation-expiry':
@@ -88,6 +92,17 @@ export class TaskHandlersService {
    * An accepted or rejected offer is never touched — the underlying write is
    * conditional on PENDING, so a decision landing in the same instant wins.
    */
+  /**
+   * A data export, built off the request thread.
+   *
+   * The service owns every rule about who may see what; this only decides
+   * *when* the work happens, like every other handler here.
+   */
+  private async dataExport(id: string): Promise<Outcome> {
+    const outcome = await this.exports.build(id);
+    return outcome === 'built' ? 'done' : 'skipped';
+  }
+
   private async offerExpiry(offerId: string): Promise<Outcome> {
     const result = await this.offers.expireIfDue(offerId);
     if (result !== 'expired') return 'skipped';
