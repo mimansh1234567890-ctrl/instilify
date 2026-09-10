@@ -2922,8 +2922,22 @@ model EarningsProof {
 
   dealCount  Int    @default(0)
   brandCount Int    @default(0)
-  /// Paise, like every other amount in this schema.
-  grossPaise BigInt @default(0)
+
+  /// What actually reached the creator's balance. Paise, like everything here.
+  ///
+  /// This was `grossPaise`, which it never was: the ledger credits it comes
+  /// from are release postings, and the platform fee, the GST on that fee and
+  /// the s.194-O deduction were all taken at funding. Calling the net figure
+  /// gross understated the creator's own tax position by exactly the TDS —
+  /// which is their money, already paid to the department in their name.
+  receivedPaise BigInt @default(0)
+
+  /// The s.194-O deduction attributable to those receipts.
+  ///
+  /// Withheld at funding rather than at release, so it is apportioned across
+  /// an escrow by the share of `creatorAmount` that was released inside the
+  /// period. Floored, so a proof never overstates a credit somebody will claim.
+  tdsWithheldPaise BigInt @default(0)
 
   signature String
   issuedAt  DateTime  @default(now())

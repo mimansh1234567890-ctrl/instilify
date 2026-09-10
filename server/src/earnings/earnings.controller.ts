@@ -67,6 +67,20 @@ export class EarningsController {
    * Unauthenticated by design and excluded from Swagger: publishing the shape
    * of a signed URL helps nobody but someone probing it.
    */
+  /**
+   * Whether a document somebody is holding is real.
+   *
+   * Public, because the reader is a landlord or a bank with no reason to have
+   * an Instilify account — and a proof only a customer can check is not a
+   * proof. Listed in Swagger, unlike the signed page: a verification route is
+   * meant to be found.
+   */
+  @Get('verify/:code')
+  @ApiOperation({ summary: 'Confirm an earnings statement against the record' })
+  verifyCode(@Param('code') code: string) {
+    return this.proofs.verifyByCode(code);
+  }
+
   @Get('proof/:id')
   @ApiExcludeEndpoint()
   async page(@Param('id') id: string, @Query('s') signature: string, @Res() res: Response) {

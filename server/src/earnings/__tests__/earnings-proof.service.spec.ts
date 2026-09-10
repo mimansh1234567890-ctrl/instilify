@@ -22,12 +22,26 @@ const entry = (amount: bigint, escrowId: string) => ({
 });
 
 function makeService(
-  opts: { account?: unknown; entries?: unknown[]; escrows?: { brandId: string }[]; proof?: unknown } = {},
+  opts: {
+    account?: unknown;
+    entries?: unknown[];
+    escrows?: { id?: string; brandId: string; tdsAmount?: bigint; creatorAmount?: bigint }[];
+    proof?: unknown;
+  } = {},
 ) {
   const prisma = {
     ledgerAccount: { findFirst: jest.fn().mockResolvedValue(opts.account === undefined ? { id: 'acct-1' } : opts.account) },
     ledgerEntry: { findMany: jest.fn().mockResolvedValue(opts.entries ?? []) },
-    escrow: { findMany: jest.fn().mockResolvedValue(opts.escrows ?? []) },
+    escrow: {
+      findMany: jest.fn().mockResolvedValue(
+        (opts.escrows ?? []).map((e, i) => ({
+          id: e.id ?? `e-${i + 1}`,
+          tdsAmount: e.tdsAmount ?? 0n,
+          creatorAmount: e.creatorAmount ?? 0n,
+          ...e,
+        })),
+      ),
+    },
     earningsProof: {
       findUnique: jest.fn().mockResolvedValue(opts.proof ?? null),
       findMany: jest.fn().mockResolvedValue([]),
@@ -47,7 +61,7 @@ describe('what counts as earnings', () => {
       escrows: [{ brandId: 'b-1' }, { brandId: 'b-2' }],
     });
     const totals = await service.compute(CREATOR, start, end);
-    expect(totals.grossPaise).toBe(300_000n);
+    expect(totals.receivedPaise).toBe(300_000n);
     expect(totals.dealCount).toBe(2);
   });
 
@@ -77,7 +91,7 @@ describe('what counts as earnings', () => {
   it('returns zero for a creator who has never been paid', async () => {
     const { service } = makeService({ account: null });
     const totals = await service.compute(CREATOR, start, end);
-    expect(totals.grossPaise).toBe(0n);
+    expect(totals.receivedPaise).toBe(0n);
     expect(totals.dealCount).toBe(0);
   });
 
@@ -109,7 +123,7 @@ describe('issuing', () => {
     const { service, prisma } = makeService(paid);
     await service.issue(CREATOR, start, end);
     expect(prisma.earningsProof.upsert.mock.calls[0][0].create).toMatchObject({
-      grossPaise: 300_000n,
+      receivedPaise: 300_000n, tdsWithheldPaise: 0n,
       dealCount: 2,
       brandCount: 2,
     });
@@ -118,7 +132,7 @@ describe('issuing', () => {
   it('returns the existing proof rather than issuing a second', async () => {
     const { service, prisma } = makeService({
       ...paid,
-      proof: { id: 'p-old', periodStart: start, periodEnd: end, grossPaise: 300_000n, dealCount: 2, brandCount: 2, signature: 'sig', issuedAt: new Date(), revokedAt: null },
+      proof: { id: 'p-old', periodStart: start, periodEnd: end, receivedPaise: 300_000n, tdsWithheldPaise: 0n, dealCount: 2, brandCount: 2, signature: 'sig', issuedAt: new Date(), revokedAt: null },
     });
     const result = await service.issue(CREATOR, start, end);
     expect(result.id).toBe('p-old');
@@ -144,7 +158,7 @@ describe('the signature', () => {
     creatorId: CREATOR,
     periodStart: start,
     periodEnd: end,
-    grossPaise: 300_000n,
+    receivedPaise: 300_000n, tdsWithheldPaise: 0n,
     dealCount: 2,
     brandCount: 2,
     issuedAt: new Date(),
@@ -180,7 +194,7 @@ describe('the signature', () => {
     // The amount is inside the signature, so a link claiming more does not
     // resolve — which is the entire reason for signing rather than publishing
     // an id.
-    const { service } = makeService({ proof: { ...proofRow, grossPaise: 9_000_000n } });
+    const { service } = makeService({ proof: { ...proofRow, receivedPaise: 9_000_000n } });
     const { signature } = await signedService();
     await expect(service.verify('p-1', signature)).rejects.toThrow(NotFoundException);
   });
@@ -200,7 +214,7 @@ describe('the signature', () => {
 });
 
 describe('revoking', () => {
-  const row = { id: 'p-1', creatorId: CREATOR, periodStart: start, periodEnd: end, grossPaise: 1n, dealCount: 1, brandCount: 1, signature: 's', issuedAt: new Date(), revokedAt: null };
+  const row = { id: 'p-1', creatorId: CREATOR, periodStart: start, periodEnd: end, receivedPaise: 1n, tdsWithheldPaise: 0n, dealCount: 1, brandCount: 1, signature: 's', issuedAt: new Date(), revokedAt: null };
 
   it('is the creator’s to do', async () => {
     const { service } = makeService({ proof: row });
@@ -228,7 +242,8 @@ describe('the words on the page', () => {
     valid: true, revoked: false,
     creator: { name: 'A Creator', handle: 'creator' },
     periodStart: start, periodEnd: end,
-    dealCount: 4, brandCount: 3, grossPaise: 400_000n, issuedAt: new Date(),
+    dealCount: 4, brandCount: 3, receivedPaise: 400_000n, tdsWithheldPaise: 0n, issuedAt: new Date(),
+    verificationCode: '9F2A-C4E1-70BD',
   };
 
   it('says verified Instilify earnings, never verified income', async () => {
@@ -251,5 +266,157 @@ describe('the words on the page', () => {
     const { service } = makeService();
     const html = service.html({ ...data, valid: false, revoked: true } as never, 'https://x');
     expect(html).toMatch(/withdrawn/i);
+  });
+});
+
+/**
+ * The deduction belongs on the document.
+ *
+ * These credits are release postings, so what they sum to is what actually
+ * reached the balance — the fee, the GST on it and the s.194-O deduction were
+ * all taken at funding. The column was called `grossPaise` and never held a
+ * gross figure, which understated the creator's own tax position by exactly the
+ * TDS: their money, already paid to the department against their PAN, and
+ * theirs to claim.
+ */
+describe('the tax deducted at source', () => {
+  it('apportions an escrow’s deduction by what was released inside the period', async () => {
+    // TDS is withheld once, at funding, against the whole escrow — never again
+    // at each release. So a period statement cannot add up deductions that
+    // happened inside it; it takes the share of the pool that moved.
+    const { service } = makeService({
+      entries: [entry(400_000n, 'e-1')],
+      escrows: [{ id: 'e-1', brandId: 'b-1', tdsAmount: 100_000n, creatorAmount: 1_000_000n }],
+    });
+
+    const totals = await service.compute(CREATOR, start, end);
+
+    expect(totals.receivedPaise).toBe(400_000n);
+    expect(totals.tdsWithheldPaise).toBe(40_000n);
+  });
+
+  it('accounts for the whole deduction once an escrow is fully released', async () => {
+    const { service } = makeService({
+      entries: [entry(600_000n, 'e-1'), entry(400_000n, 'e-1')],
+      escrows: [{ id: 'e-1', brandId: 'b-1', tdsAmount: 100_000n, creatorAmount: 1_000_000n }],
+    });
+
+    const totals = await service.compute(CREATOR, start, end);
+    expect(totals.tdsWithheldPaise).toBe(100_000n);
+  });
+
+  it('rounds the deduction DOWN', async () => {
+    // Everything on this document errs the same way: a proof must never
+    // overstate a credit somebody is going to claim.
+    const { service } = makeService({
+      entries: [entry(1n, 'e-1')],
+      escrows: [{ id: 'e-1', brandId: 'b-1', tdsAmount: 1n, creatorAmount: 3n }],
+    });
+
+    const totals = await service.compute(CREATOR, start, end);
+    expect(totals.tdsWithheldPaise).toBe(0n);
+  });
+
+  it('claims nothing for an escrow with no creator pool to apportion by', async () => {
+    // Dividing by it would throw, and inventing a figure would be worse.
+    const { service } = makeService({
+      entries: [entry(100_000n, 'e-1')],
+      escrows: [{ id: 'e-1', brandId: 'b-1', tdsAmount: 5_000n, creatorAmount: 0n }],
+    });
+
+    await expect(service.compute(CREATOR, start, end)).resolves.toMatchObject({
+      tdsWithheldPaise: 0n,
+    });
+  });
+
+  it('adds up across escrows deducted at different rates', async () => {
+    // 0.1% where a PAN is on file, 5% where it is not — both appear in one
+    // quarter for a creator who supplied theirs partway through.
+    const { service } = makeService({
+      entries: [entry(1_000_000n, 'e-1'), entry(1_000_000n, 'e-2')],
+      escrows: [
+        { id: 'e-1', brandId: 'b-1', tdsAmount: 50_000n, creatorAmount: 1_000_000n },
+        { id: 'e-2', brandId: 'b-2', tdsAmount: 1_000n, creatorAmount: 1_000_000n },
+      ],
+    });
+
+    const totals = await service.compute(CREATOR, start, end);
+    expect(totals.tdsWithheldPaise).toBe(51_000n);
+    expect(totals.receivedPaise).toBe(2_000_000n);
+  });
+});
+
+/**
+ * A proof only a customer can check is not a proof.
+ *
+ * A signed URL works when the document arrives as a link. It does not when a
+ * landlord is holding a printed page or a bank has the PDF in a folder — which
+ * is the case this document exists for. So the page carries a code a person can
+ * type, and anyone can resolve it without an account.
+ */
+describe('the code printed on the page', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'p-1',
+    creatorId: CREATOR,
+    periodStart: start,
+    periodEnd: end,
+    dealCount: 2,
+    brandCount: 2,
+    receivedPaise: 300_000n,
+    tdsWithheldPaise: 15_000n,
+    signature: '9f2ac4e170bd0000000000000000000000000000000000000000000000000000',
+    issuedAt: new Date('2026-07-01T00:00:00.000Z'),
+    revokedAt: null,
+    creator: { name: 'A Creator', handle: 'creator' },
+    ...over,
+  });
+
+  it('is the signature, grouped so a person can transcribe it', async () => {
+    const { service } = makeService();
+    expect((service.constructor as any).codeFrom(row().signature)).toBe('9F2A-C4E1-70BD');
+  });
+
+  it('resolves to the figures, so a reader can check the copy in their hand', async () => {
+    // Withholding them would only stop somebody checking that their copy was
+    // not altered, which is the entire point.
+    const { service, prisma } = makeService();
+    prisma.earningsProof.findMany.mockResolvedValue([row()]);
+
+    await expect(service.verifyByCode('9F2A-C4E1-70BD')).resolves.toMatchObject({
+      valid: true,
+      revoked: false,
+      issuer: 'Instilify',
+      receivedPaise: 300_000n,
+      tdsWithheldPaise: 15_000n,
+      grossPaise: 315_000n,
+    });
+  });
+
+  it('does not mind separators or case', async () => {
+    const { service, prisma } = makeService();
+    prisma.earningsProof.findMany.mockResolvedValue([row()]);
+    await expect(service.verifyByCode('9f2ac4e170bd')).resolves.toMatchObject({ valid: true });
+  });
+
+  it('says a withdrawn document is withdrawn', async () => {
+    const { service, prisma } = makeService();
+    prisma.earningsProof.findMany.mockResolvedValue([row({ revokedAt: new Date() })]);
+    await expect(service.verifyByCode('9F2A-C4E1-70BD')).resolves.toMatchObject({
+      valid: false,
+      revoked: true,
+    });
+  });
+
+  it('REFUSES A CODE THAT MATCHES MORE THAN ONE', async () => {
+    // An ambiguous answer about somebody's income is worse than none.
+    const { service, prisma } = makeService();
+    prisma.earningsProof.findMany.mockResolvedValue([row(), row({ id: 'p-2' })]);
+    await expect(service.verifyByCode('9F2A-C4E1-70BD')).rejects.toThrow(NotFoundException);
+  });
+
+  it('refuses a code of the wrong shape without going to the database', async () => {
+    const { service, prisma } = makeService();
+    await expect(service.verifyByCode('nope')).rejects.toThrow(NotFoundException);
+    expect(prisma.earningsProof.findMany).not.toHaveBeenCalled();
   });
 });

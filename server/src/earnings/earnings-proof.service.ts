@@ -70,7 +70,13 @@ export class EarningsProofService {
       select: { id: true },
     });
     if (!account) {
-      return { grossPaise: 0n, dealCount: 0, brandCount: 0, escrowIds: [] as string[] };
+      return {
+        receivedPaise: 0n,
+        tdsWithheldPaise: 0n,
+        dealCount: 0,
+        brandCount: 0,
+        escrowIds: [] as string[],
+      };
     }
 
     const entries = await this.prisma.ledgerEntry.findMany({
@@ -84,20 +90,53 @@ export class EarningsProofService {
       select: { amount: true, posting: { select: { refId: true } } },
     });
 
-    const escrowIds = [...new Set(entries.map((e) => e.posting.refId).filter((id): id is string => !!id))];
-    const grossPaise = entries.reduce((sum, e) => sum + e.amount, 0n);
+    /*
+     * Per escrow, because the deduction is apportioned by it.
+     *
+     * These credits are release postings, so what they sum to is what actually
+     * reached the balance — the fee, the GST on it and the s.194-O deduction
+     * were all taken at funding. Calling that `gross` understated the creator's
+     * own tax position by exactly the TDS, which is their money, already paid
+     * to the department against their PAN and claimable by them.
+     */
+    const byEscrow = new Map<string, bigint>();
+    for (const e of entries) {
+      const id = e.posting.refId;
+      if (id) byEscrow.set(id, (byEscrow.get(id) ?? 0n) + e.amount);
+    }
+    const escrowIds = [...byEscrow.keys()];
+    const receivedPaise = entries.reduce((sum, e) => sum + e.amount, 0n);
 
     // Distinct brands, because "₹4L from one brand" and "₹4L from nine" are
     // different facts about a career.
     const escrows = escrowIds.length
       ? await this.prisma.escrow.findMany({
           where: { id: { in: escrowIds } },
-          select: { brandId: true },
+          select: { id: true, brandId: true, tdsAmount: true, creatorAmount: true },
         })
       : [];
 
+    /*
+     * The deduction attributable to this period's receipts.
+     *
+     * TDS is withheld once, at funding, against the whole escrow — not again at
+     * each release. So a period statement cannot simply add up deductions that
+     * happened inside it: it apportions each escrow's deduction by the share of
+     * `creatorAmount` that was actually released inside the period. Over a
+     * fully released escrow the shares sum back to the whole deduction.
+     *
+     * Floored, in the same direction as everything else on this document: a
+     * proof must never overstate a credit somebody is going to claim.
+     */
+    const tdsWithheldPaise = escrows.reduce((sum, e) => {
+      const received = byEscrow.get(e.id) ?? 0n;
+      if (e.creatorAmount <= 0n || received <= 0n) return sum;
+      return sum + (e.tdsAmount * received) / e.creatorAmount;
+    }, 0n);
+
     return {
-      grossPaise,
+      receivedPaise,
+      tdsWithheldPaise,
       dealCount: escrowIds.length,
       brandCount: new Set(escrows.map((e) => e.brandId)).size,
       escrowIds,
@@ -128,7 +167,8 @@ export class EarningsProofService {
       creatorId,
       periodStart,
       periodEnd,
-      grossPaise: totals.grossPaise,
+      receivedPaise: totals.receivedPaise,
+      tdsWithheldPaise: totals.tdsWithheldPaise,
       dealCount: totals.dealCount,
       brandCount: totals.brandCount,
     });
@@ -142,7 +182,8 @@ export class EarningsProofService {
           periodEnd,
           dealCount: totals.dealCount,
           brandCount: totals.brandCount,
-          grossPaise: totals.grossPaise,
+          receivedPaise: totals.receivedPaise,
+          tdsWithheldPaise: totals.tdsWithheldPaise,
           signature,
         },
         // Reissuing a revoked proof for the same period replaces it, which is
@@ -150,7 +191,8 @@ export class EarningsProofService {
         update: {
           dealCount: totals.dealCount,
           brandCount: totals.brandCount,
-          grossPaise: totals.grossPaise,
+          receivedPaise: totals.receivedPaise,
+          tdsWithheldPaise: totals.tdsWithheldPaise,
           signature,
           issuedAt: new Date(),
           revokedAt: null,
@@ -171,7 +213,8 @@ export class EarningsProofService {
       metadata: {
         periodStart: periodStart.toISOString(),
         periodEnd: periodEnd.toISOString(),
-        grossPaise: totals.grossPaise.toString(),
+        receivedPaise: totals.receivedPaise.toString(),
+        tdsWithheldPaise: totals.tdsWithheldPaise.toString(),
         dealCount: totals.dealCount,
       },
     });
@@ -233,7 +276,8 @@ export class EarningsProofService {
       creatorId: proof.creatorId,
       periodStart: proof.periodStart,
       periodEnd: proof.periodEnd,
-      grossPaise: proof.grossPaise,
+      receivedPaise: proof.receivedPaise,
+      tdsWithheldPaise: proof.tdsWithheldPaise,
       dealCount: proof.dealCount,
       brandCount: proof.brandCount,
     });
@@ -251,8 +295,19 @@ export class EarningsProofService {
       periodEnd: proof.periodEnd,
       dealCount: proof.dealCount,
       brandCount: proof.brandCount,
-      grossPaise: proof.grossPaise,
+      receivedPaise: proof.receivedPaise,
+      tdsWithheldPaise: proof.tdsWithheldPaise,
+      /** Derived. An accountant needs receipts before the deduction. */
+      grossPaise: proof.receivedPaise + proof.tdsWithheldPaise,
       issuedAt: proof.issuedAt,
+      /**
+       * Printed on the page, so a reader with no account can check it.
+       *
+       * From the signature this call recomputed rather than the stored column:
+       * that is the value the document was just authenticated against, and it
+       * is the one a mismatch would already have refused on.
+       */
+      verificationCode: EarningsProofService.codeFrom(expected),
     };
   }
 
@@ -319,14 +374,25 @@ export class EarningsProofService {
       verification for lending, tax or immigration purposes.
     </div>
 
-    <div class="amount">₹${fromMinor(data.grossPaise).toLocaleString('en-IN')}</div>
+    <div class="amount">₹${fromMinor(data.receivedPaise).toLocaleString('en-IN')}</div>
     <div class="period">${date(data.periodStart)} — ${date(data.periodEnd)}</div>
 
     <table>
+      <tr><td>Received</td><td>₹${fromMinor(data.receivedPaise).toLocaleString('en-IN')}</td></tr>
+      <tr><td>Tax deducted at source</td><td>₹${fromMinor(data.tdsWithheldPaise).toLocaleString('en-IN')}</td></tr>
+      <tr><td>Before deduction</td><td>₹${fromMinor(data.receivedPaise + data.tdsWithheldPaise).toLocaleString('en-IN')}</td></tr>
       <tr><td>Deals settled</td><td>${data.dealCount}</td></tr>
       <tr><td>Brands paid by</td><td>${data.brandCount}</td></tr>
       <tr><td>Issued</td><td>${date(data.issuedAt)}</td></tr>
     </table>
+
+    <div class="scope">
+      <strong>Checking this document.</strong> Anyone can confirm it against
+      Instilify's own record — no account needed — at
+      <strong>${esc(baseUrl)}/api/verify/${esc(data.verificationCode)}</strong>.
+      If the figures there do not match the ones above, this copy has been
+      altered. A withdrawn document stops confirming immediately.
+    </div>
 
     <div class="foot">
       Each payment counted here was released from escrow against a milestone the
@@ -353,11 +419,71 @@ export class EarningsProofService {
    * agreements already use, rather than a second one — one signing convention
    * is easier to reason about than two.
    */
+  /**
+   * Covers the deduction as well as the receipts.
+   *
+   * A signature that certified less than the page states would let a forged
+   * document blank the TDS line and still verify — and that line is the one a
+   * creator's accountant acts on. Documents issued under the older payload,
+   * which did not cover it, stop verifying; `revokedAt` and reissue are the
+   * path for that, and nothing has been issued in anger yet.
+   */
+  /**
+   * The printed code, and the lookup key behind it.
+   *
+   * Twelve hex characters of an HMAC — around 48 bits, unguessable, and short
+   * enough to read aloud. Grouped in fours because people transcribe it: a
+   * landlord typing `9F2A-C4E1-70BD` off a page makes fewer mistakes than one
+   * typing twelve characters in a row.
+   */
+  static codeFrom(signature: string): string {
+    const raw = signature.slice(0, 12).toUpperCase();
+    return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+  }
+
+  /**
+   * Answers "is this document real", for somebody with no account.
+   *
+   * The figures come back, because whoever has the code is holding the page
+   * they are printed on — withholding them would only stop the reader checking
+   * that the copy in their hand was not altered, which is the entire point.
+   * What it will not do is confirm a code that matches more than one proof: an
+   * ambiguous answer about somebody's income is worse than none.
+   */
+  async verifyByCode(code: string) {
+    const prefix = code.replace(/[^0-9a-fA-F]/g, '').toLowerCase();
+    if (prefix.length !== 12) throw new NotFoundException('No such verification code');
+
+    const matches = await this.prisma.earningsProof.findMany({
+      where: { signature: { startsWith: prefix } },
+      take: 2,
+      include: { creator: { select: { name: true, handle: true } } },
+    });
+    if (matches.length !== 1) throw new NotFoundException('No such verification code');
+
+    const proof = matches[0];
+    return {
+      valid: !proof.revokedAt,
+      revoked: !!proof.revokedAt,
+      issuer: 'Instilify',
+      creator: proof.creator,
+      periodStart: proof.periodStart,
+      periodEnd: proof.periodEnd,
+      dealCount: proof.dealCount,
+      brandCount: proof.brandCount,
+      receivedPaise: proof.receivedPaise,
+      tdsWithheldPaise: proof.tdsWithheldPaise,
+      grossPaise: proof.receivedPaise + proof.tdsWithheldPaise,
+      issuedAt: proof.issuedAt,
+    };
+  }
+
   private sign(p: {
     creatorId: string;
     periodStart: Date;
     periodEnd: Date;
-    grossPaise: bigint;
+    receivedPaise: bigint;
+    tdsWithheldPaise: bigint;
     dealCount: number;
     brandCount: number;
   }): string {
@@ -367,7 +493,8 @@ export class EarningsProofService {
       p.creatorId,
       p.periodStart.toISOString(),
       p.periodEnd.toISOString(),
-      p.grossPaise.toString(),
+      p.receivedPaise.toString(),
+      p.tdsWithheldPaise.toString(),
       p.dealCount,
       p.brandCount,
     ].join(':');
@@ -380,7 +507,8 @@ export class EarningsProofService {
     periodEnd: Date;
     dealCount: number;
     brandCount: number;
-    grossPaise: bigint;
+    receivedPaise: bigint;
+    tdsWithheldPaise: bigint;
     signature: string;
     issuedAt: Date;
     revokedAt: Date | null;
@@ -391,11 +519,33 @@ export class EarningsProofService {
       periodEnd: proof.periodEnd,
       dealCount: proof.dealCount,
       brandCount: proof.brandCount,
-      grossPaise: proof.grossPaise,
+      receivedPaise: proof.receivedPaise,
+      tdsWithheldPaise: proof.tdsWithheldPaise,
+      /**
+       * Derived, never stored: it is the sum of the two above.
+       *
+       * This is the figure an accountant needs — receipts before the deduction
+       * — and storing it would be a third number free to disagree with the two
+       * it comes from.
+       */
+      grossPaise: proof.receivedPaise + proof.tdsWithheldPaise,
       issuedAt: proof.issuedAt,
       revokedAt: proof.revokedAt,
       /** The shareable link. The signature is what makes it verifiable. */
       sharePath: `/proof/${proof.id}?s=${proof.signature}`,
+      /**
+       * The same thing, short enough to read down a phone.
+       *
+       * A signed URL works when the document arrives as a link. It does not
+       * when a landlord is holding a printed page, or a bank has the PDF in a
+       * folder and wants to know whether it is real — and that is the case
+       * this document exists for. So the page carries a code a person can type.
+       *
+       * Derived from the signature rather than stored: it is a *view* of the
+       * thing that already authenticates the proof, so it cannot drift from it,
+       * needs no column, and revoking the proof invalidates the code with it.
+       */
+      verificationCode: EarningsProofService.codeFrom(proof.signature),
     };
   }
 }

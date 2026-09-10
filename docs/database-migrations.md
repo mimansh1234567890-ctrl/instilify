@@ -7,7 +7,17 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 46 migrations. Four contain destructive statements, classified below.
+There are 47 migrations. Five contain destructive statements, classified below.
+
+`20260911010000_earnings_proof_tds` renames one column on `EarningsProof` and
+adds one. `grossPaise` never held a gross figure: it sums `USER_AVAILABLE`
+credits from release postings, and the platform fee, the GST on it and the
+s.194-O deduction are all withheld at funding — so the column has always held
+what actually reached the creator, and `receivedPaise` is what it is. The rename
+is the destructive statement, and it is a correction: every existing row keeps
+its value and the value is right under the new name. `tdsWithheldPaise` is added
+`NOT NULL DEFAULT 0`, which for a proof issued before this is the honest answer
+— unknown, not claimed — and `revokedAt` is the path to reissuing one.
 
 `20260908140000_verified_audience_rank` adds one integer column to
 `CreatorProfile`, one index, and a backfill `UPDATE`. It alters nothing that
