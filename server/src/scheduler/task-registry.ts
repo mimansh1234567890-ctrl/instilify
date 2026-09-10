@@ -66,6 +66,19 @@ export const TASK_KINDS = [
    */
   'commission-maturity',
   'ad-permission-expiry',
+  /**
+   * The books, checked whether or not anybody is looking.
+   *
+   * `IntegrityService.check()` tests eleven money invariants — the ledger
+   * balancing globally, no account going negative, what left an escrow
+   * reaching the creator it was held for, the wallet cache agreeing with the
+   * ledger, withdrawal reservations, the platform's fee, the tax actually
+   * withheld. It is the best thing in this codebase and **the only caller was a
+   * staff route**, so nothing watched the money unless a person opened a page.
+   *
+   * A detector that runs when somebody remembers is not a detector.
+   */
+  'integrity-sweep',
 ] as const;
 
 /** The nightly kinds, for the bootstrap that seeds them. */
@@ -76,6 +89,7 @@ export const DAILY_KINDS = [
   'magic-link-purge',
   'commission-maturity',
   'ad-permission-expiry',
+  'integrity-sweep',
 ] as const satisfies readonly TaskKind[];
 
 export type TaskKind = (typeof TASK_KINDS)[number];

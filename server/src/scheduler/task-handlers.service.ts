@@ -22,6 +22,7 @@ import { MagicLinkService } from '../auth/magic-link.service';
 import { SubscriptionsService } from '../account/subscriptions.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { PartnershipsService } from '../partnerships/partnerships.service';
+import { IntegrityService } from '../integrity/integrity.service';
 import { ScheduledTaskService } from './scheduled-task.service';
 import { key } from './task-registry';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
@@ -66,6 +67,7 @@ export class TaskHandlersService {
     private magic: MagicLinkService,
     private affiliate: AffiliateService,
     private partnerships: PartnershipsService,
+    private integrity: IntegrityService,
     private tasks: ScheduledTaskService,
   ) {}
 
@@ -93,6 +95,8 @@ export class TaskHandlersService {
           const { expired } = await this.partnerships.expireMatured();
           return expired;
         });
+      case 'integrity-sweep':
+        return this.daily(kind, payload.id, () => this.integritySweep());
       case 'offer-expiry':
         return this.offerExpiry(payload.id);
       case 'invitation-expiry':
@@ -161,6 +165,54 @@ export class TaskHandlersService {
 
     const done = await work();
     return done > 0 ? 'done' : 'skipped';
+  }
+
+  /**
+   * Run the money invariants and leave a record either way.
+   *
+   * **Reports, never repairs.** Every violation here means the books and the
+   * world disagree, and a job that "fixed" one at 3am would be writing money
+   * decisions with nobody watching — which is the same objection that keeps
+   * automations away from escrow. The detector's own note says a wallet cache
+   * can be rebuilt from the ledger because it is derived; whether to do that is
+   * still a person's call.
+   *
+   * A clean night returns 0, so `daily` records it as `skipped` — nothing to
+   * do, which is exactly right. The audit row is written regardless, because
+   * "we checked and it was fine" is the claim worth being able to prove.
+   */
+  private async integritySweep(): Promise<number> {
+    const result = await this.integrity.check();
+
+    await this.audit.record({
+      // The system, not a person: nobody asked for this one.
+      userId: null,
+      action: 'ops.integrity_swept',
+      resourceType: 'ledger',
+      resourceId: 'all',
+      metadata: {
+        by: 'scheduler',
+        healthy: result.healthy,
+        critical: result.counts.critical,
+        warning: result.counts.warning,
+        globalBalanced: result.global.balanced,
+        difference: result.global.difference,
+      },
+    });
+
+    if (result.counts.critical > 0) {
+      // Error rather than warn: this is the one log line that should page
+      // somebody. The violations themselves stay out of it — they carry
+      // per-escrow amounts, and a log is not the place to duplicate the books.
+      this.log.error(
+        `Integrity sweep found ${result.counts.critical} critical violation(s): ` +
+          [...new Set(result.violations.filter((v) => v.severity === 'CRITICAL').map((v) => v.invariant))].join(', '),
+      );
+    } else if (!result.global.balanced) {
+      this.log.error(`The ledger does not balance globally: difference ${result.global.difference}`);
+    }
+
+    return result.counts.critical + result.counts.warning;
   }
 
   private async dataExport(id: string): Promise<Outcome> {

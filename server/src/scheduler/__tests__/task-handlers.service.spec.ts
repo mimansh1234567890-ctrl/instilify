@@ -56,13 +56,22 @@ function makeService(opts: Record<string, any> = {}) {
   const magic = { purgeExpired: jest.fn().mockResolvedValue(0) };
   const affiliate = { confirmMatured: jest.fn().mockResolvedValue({ confirmed: 0 }) };
   const partnerships = { expireMatured: jest.fn().mockResolvedValue({ expired: 0 }) };
+  const integrity = {
+    check: jest.fn().mockResolvedValue({
+      healthy: true,
+      checkedAt: '2026-09-11T00:00:00.000Z',
+      global: { balanced: true, difference: '0' },
+      counts: { critical: 0, warning: 0 },
+      violations: [],
+    }),
+  };
   const tasks = { schedule: jest.fn().mockResolvedValue(undefined) };
   return {
     service: new TaskHandlersService(
       prisma as never, audit as never, notifier as never,
       offers as never, socialSync as never, exports as never, metrics as never,
       subscriptions as never, reports as never, magic as never,
-      affiliate as never, partnerships as never, tasks as never,
+      affiliate as never, partnerships as never, integrity as never, tasks as never,
     ),
     prisma,
     audit,
@@ -76,6 +85,7 @@ function makeService(opts: Record<string, any> = {}) {
     magic,
     affiliate,
     partnerships,
+    integrity,
     tasks,
   };
 }
@@ -509,5 +519,80 @@ describe('the nightly chain', () => {
         expect.objectContaining({ kind, payload: { id: '2026-09-10' } }),
       );
     }
+  });
+});
+
+/**
+ * The books, checked whether or not anybody is looking.
+ *
+ * `IntegrityService.check()` runs eleven money invariants and its only caller
+ * was a staff route — so nothing watched the money unless a person opened a
+ * page. A detector that runs when somebody remembers is not a detector.
+ */
+describe('the nightly integrity sweep', () => {
+  const DAY = '2026-09-09';
+  const clean = {
+    healthy: true,
+    checkedAt: '2026-09-11T00:00:00.000Z',
+    global: { balanced: true, difference: '0' },
+    counts: { critical: 0, warning: 0 },
+    violations: [],
+  };
+
+  it('records that it checked, even on a night when nothing was wrong', async () => {
+    // "We checked and it was fine" is the claim worth being able to prove.
+    const h = makeService();
+    await h.service.run('integrity-sweep', { id: DAY });
+
+    expect(h.audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ops.integrity_swept',
+        userId: null,
+        metadata: expect.objectContaining({ healthy: true, critical: 0 }),
+      }),
+    );
+  });
+
+  it('reports a quiet night as skipped, not as a failure', async () => {
+    const h = makeService();
+    await expect(h.service.run('integrity-sweep', { id: DAY })).resolves.toBe('skipped');
+  });
+
+  it('REPAIRS NOTHING', async () => {
+    /*
+     * Every violation means the books and the world disagree, and a job that
+     * "fixed" one at 3am would be writing money decisions with nobody
+     * watching. Whether to rebuild a wallet cache from the ledger is still a
+     * person's call.
+     */
+    const h = makeService();
+    h.integrity.check.mockResolvedValue({
+      ...clean,
+      healthy: false,
+      counts: { critical: 2, warning: 1 },
+      violations: [
+        { invariant: 'creator-credit-ownership', severity: 'CRITICAL' },
+        { invariant: 'escrow-held-sound', severity: 'CRITICAL' },
+        { invariant: 'wallet-cache-drift', severity: 'WARNING' },
+      ],
+    });
+
+    await h.service.run('integrity-sweep', { id: DAY });
+
+    expect(h.prisma.escrow.update).not.toHaveBeenCalled();
+    expect(h.prisma.escrow.updateMany).not.toHaveBeenCalled();
+    expect(h.prisma.ledgerPosting.create).not.toHaveBeenCalled();
+  });
+
+  it('still queues tomorrow when tonight found something', async () => {
+    // A bad night must not be the last night the books are checked.
+    const h = makeService();
+    h.integrity.check.mockResolvedValue({ ...clean, healthy: false, counts: { critical: 1, warning: 0 } });
+
+    await h.service.run('integrity-sweep', { id: DAY });
+
+    expect(h.tasks.schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'integrity-sweep', payload: { id: '2026-09-10' } }),
+    );
   });
 });
