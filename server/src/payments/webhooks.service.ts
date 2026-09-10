@@ -674,6 +674,45 @@ export class WebhooksService {
           if (claimed.count === 0) return false;
 
           /**
+           * The brand's own transaction list catches up with the money.
+           *
+           * Everything else about a settled refund was already recorded — the
+           * ledger posting above, the audit row, the escrow's status and a
+           * notification that says "your refund has been sent". The one place
+           * a brand goes to read their money movements was not, so their list
+           * showed the `ESCROW_FUND` debit going out and nothing coming back,
+           * permanently unbalanced. `TransactionType.REFUND` exists for exactly
+           * this and nothing wrote it.
+           *
+           * Positive, because `ESCROW_FUND` is written negative: this is money
+           * returning. Inside the same transaction as the claim above, so the
+           * row and the settlement are one fact — and `claimed.count` has
+           * already made this block run once.
+           */
+          const brandWallet = await tx.wallet.upsert({
+            where: { userId: refund.escrow.brandId },
+            create: { userId: refund.escrow.brandId },
+            update: {},
+          });
+          await tx.transaction.create({
+            data: {
+              userId: refund.escrow.brandId,
+              walletId: brandWallet.id,
+              type: TransactionType.REFUND,
+              status: TransactionStatus.COMPLETED,
+              amount: money.amount,
+              fee: 0n,
+              netAmount: money.amount,
+              currency: money.currency,
+              description: 'Refund returned to your account',
+              referenceType: 'refund',
+              referenceId: refund.id,
+              ...(event.refundRef && { providerTxId: event.refundRef }),
+              completedAt: new Date(),
+            },
+          });
+
+          /**
            * The escrow catches up with the money.
            *
            * Only when nothing is left: a partial refund on a deal that also paid

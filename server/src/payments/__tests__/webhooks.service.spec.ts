@@ -57,7 +57,11 @@ function makeService(
           : opts.withdrawal,
       ),
     },
-    wallet: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    wallet: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      // A settled refund writes the brand's own transaction row here.
+      upsert: jest.fn().mockResolvedValue({ id: 'wallet-brand' }),
+    },
     /** Drives the "is enough still held" check on a refund settlement. */
     /**
      * The transaction the refund settlement and the settled-payout reversal
@@ -155,7 +159,10 @@ function makeService(
           : opts.escrowRow,
       ),
     },
-    transaction: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    transaction: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'txn-1', ...data })),
+    },
     notification: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const ledger = {
@@ -925,6 +932,40 @@ describe('a refund settlement', () => {
     const { service, ledger } = makeService({ refundRow, escrowHeld: 300_000n });
     await expect(service.handle('cashfree', event())).resolves.toMatchObject({ status: 'processed' });
     expect(ledger.post).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * The ledger, the audit row, the escrow status and the notification all
+   * recorded a settled refund. The brand's own transaction list did not, so it
+   * showed the ESCROW_FUND debit going out and nothing coming back.
+   */
+  it("writes the money back into the brand's transaction list", async () => {
+    const { service, prisma } = makeService({ refundRow, escrowHeld: 300_000n });
+    await service.handle('cashfree', event());
+
+    expect(prisma.transaction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'brand-1',
+        type: 'REFUND',
+        status: 'COMPLETED',
+        // Positive: ESCROW_FUND is written negative, and this is money returning.
+        amount: 300_000n,
+        netAmount: 300_000n,
+        referenceType: 'refund',
+        referenceId: 'ref-1',
+      }),
+    });
+  });
+
+  it('writes that row once, however many times the webhook is delivered', async () => {
+    const { service, prisma } = makeService({ refundRow, escrowHeld: 300_000n });
+    await service.handle('cashfree', event());
+
+    // A redelivery finds nothing left to claim, so the block never runs again.
+    prisma.refund.updateMany.mockResolvedValue({ count: 0 });
+    await service.handle('cashfree', event());
+
+    expect(prisma.transaction.create).toHaveBeenCalledTimes(1);
   });
 
   it('attributes the posting to the refund, so an escrow can be reconciled', async () => {
