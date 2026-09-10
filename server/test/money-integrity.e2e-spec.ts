@@ -5,7 +5,7 @@ import { LedgerAccountType, LedgerDirection, UserRole } from '@prisma/client';
 import { PrismaService } from '../src/common/prisma.service';
 import { IntegrityService } from '../src/integrity/integrity.service';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, payableFor, resetDb } from './app.e2e';
 import { paymentWebhook, refundWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -39,7 +39,26 @@ describe('money integrity detector (e2e)', () => {
 
   const AGREED = 600_000;
   const MILESTONE = 300_000;
-  const MILESTONE_NET = 285_000;
+
+  /**
+   * What a release will actually accept for one milestone, asked rather than
+   * assumed.
+   *
+   * This was `MILESTONE_NET = 285_000`, which was 95% of the milestone and
+   * correct while the fee was the only thing withheld. Funding now snapshots
+   * GST on the fee and the s.194-O deduction beside it, so every release in
+   * this file began failing with a 400 while the arithmetic it was guarding
+   * was perfectly right.
+   *
+   * `GET /wallet/escrow/:id/releasable` exists precisely so a caller does not
+   * have to reimplement the split — "so the app does not have to reimplement
+   * the fee split to know what amount a release will accept" — and it mirrors
+   * `releaseEscrow`, last-milestone sweep included. Using it here means this
+   * file tests what it is for, which is that the books stay balanced, and stops
+   * pinning a fee policy it has no opinion about.
+   */
+  const netFor = (deal: { brand: string; escrowId: string }, milestoneId: string) =>
+    payableFor(http, deal.brand, deal.escrowId, milestoneId);
 
   beforeAll(async () => {
     app = await bootE2E();
@@ -124,18 +143,34 @@ describe('money integrity detector (e2e)', () => {
       await http.post(`/milestones/${ms.body.id}/assign`).set(auth(brand)).send({ creatorId }).expect(201);
       milestones.push(ms.body.id as string);
     }
-    return { brand, creator, creatorId, campaignId, escrowId, milestones };
+    /*
+     * The split this escrow was actually funded with. Every figure below used
+     * to be written down — 570,000 for the creator's pool, 285,000 a milestone
+     * — which was right while the platform fee was the only thing withheld.
+     */
+    const escrow = await prisma.escrow.findUnique({ where: { id: escrowId } });
+    return {
+      brand, creator, creatorId, campaignId, escrowId, milestones,
+      creatorAmount: escrow!.creatorAmount,
+    };
   }
 
-  async function releaseOne(deal: Awaited<ReturnType<typeof fundedDeal>>) {
+  async function releaseOne(deal: Awaited<ReturnType<typeof fundedDeal>>): Promise<number> {
     const [first] = deal.milestones;
     await http.post(`/milestones/${first}/start`).set(auth(deal.creator)).expect(201);
     await http.post(`/milestones/${first}/submit`).set(auth(deal.creator))
       .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
     await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
+    const net = await netFor(deal, first);
     await http.post('/wallet/escrow/release').set(auth(deal.brand))
-      .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: first })
+      .send({
+        escrowId: deal.escrowId,
+        creatorUserId: deal.creatorId,
+        amount: net,
+        milestoneId: first,
+      })
       .expect(201);
+    return net;
   }
 
   /** Both milestones delivered, approved and paid. Escrow ends RELEASED. */
@@ -147,7 +182,12 @@ describe('money integrity detector (e2e)', () => {
       .send({ deliverableUrl: 'https://cdn.example.com/b.mp4' }).expect(201);
     await http.post(`/milestones/${second}/approve`).set(auth(deal.brand)).expect(201);
     await http.post('/wallet/escrow/release').set(auth(deal.brand))
-      .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: second })
+      .send({
+        escrowId: deal.escrowId,
+        creatorUserId: deal.creatorId,
+        amount: await netFor(deal, second),
+        milestoneId: second,
+      })
       .expect(201);
   }
 
@@ -254,7 +294,12 @@ describe('money integrity detector (e2e)', () => {
         .send({ deliverableUrl: 'https://cdn.example.com/b.mp4' }).expect(201);
       await http.post(`/milestones/${second}/approve`).set(auth(deal.brand)).expect(201);
       await http.post('/wallet/escrow/release').set(auth(deal.brand))
-        .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: second })
+        .send({
+          escrowId: deal.escrowId,
+          creatorUserId: deal.creatorId,
+          amount: await netFor(deal, second),
+          milestoneId: second,
+        })
         .expect(201);
 
       expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('RELEASED');
@@ -469,7 +514,7 @@ describe('money integrity detector (e2e)', () => {
 
   it('FAILS on wallet cache drift', async () => {
     const deal = await fundedDeal('drift');
-    await releaseOne(deal);
+    const released = await releaseOne(deal);
 
     const wallet = await prisma.wallet.findFirst({ where: { userId: deal.creatorId } });
     await prisma.wallet.update({ where: { id: wallet!.id }, data: { balance: 999_999n } });
@@ -477,7 +522,10 @@ describe('money integrity detector (e2e)', () => {
     const result = await integrity.check();
     const found = result.violations.filter((v) => v.invariant === 'wallet-cache-drift');
     expect(found).toHaveLength(1);
-    expect(found[0].expected).toBe('285000');
+    // What the ledger says the creator has, which is what was actually
+    // released — not a figure written down when the fee was the only thing
+    // withheld at funding.
+    expect(found[0].expected).toBe(String(released));
     expect(found[0].actual).toBe('999999');
     // A warning: nothing is lost or created, so it must not drown the criticals.
     expect(found[0].severity).toBe('WARNING');
@@ -704,9 +752,9 @@ describe('money integrity detector (e2e)', () => {
 
     it('8. payout completed', async () => {
       const deal = await fundedDeal('t8');
-      await releaseOne(deal);
+      const released = await releaseOne(deal);
       await connectPayoutFor(deal.creator);
-      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: released }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
       await deliver(transferWebhook(transfer, 'success')).expect(201);
       expect(await clean()).toEqual([]);
@@ -714,9 +762,9 @@ describe('money integrity detector (e2e)', () => {
 
     it('9. payout failed before settling', async () => {
       const deal = await fundedDeal('t9');
-      await releaseOne(deal);
+      const released = await releaseOne(deal);
       await connectPayoutFor(deal.creator);
-      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: released }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
       await deliver(transferWebhook(transfer, 'failed')).expect(201);
       expect(await clean()).toEqual([]);
@@ -724,9 +772,9 @@ describe('money integrity detector (e2e)', () => {
 
     it('10. payout reversed after settling', async () => {
       const deal = await fundedDeal('t10');
-      await releaseOne(deal);
+      const released = await releaseOne(deal);
       await connectPayoutFor(deal.creator);
-      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: released }).expect(201);
       const transfer = mockProvider.transfers.at(-1)!;
       await deliver(transferWebhook(transfer, 'success')).expect(201);
       await deliver(transferWebhook(transfer, 'failed', { eventId: 'cftr_rev' })).expect(201);
@@ -773,11 +821,14 @@ describe('money integrity detector (e2e)', () => {
         .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
       await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
 
+      // Asked once and reused: both requests must name the same amount, which
+      // is the whole point of firing them together.
+      const payable = await netFor(deal, first);
       const release = () =>
         http.post('/wallet/escrow/release').set(auth(deal.brand)).send({
           escrowId: deal.escrowId,
           creatorUserId: deal.creatorId,
-          amount: MILESTONE_NET,
+          amount: payable,
           milestoneId: first,
         });
 
@@ -793,10 +844,10 @@ describe('money integrity detector (e2e)', () => {
 
       // The money is what actually matters.
       const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
-      expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+      expect(escrow?.releasedAmount).toBe(BigInt(payable));
 
       const balance = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
-      expect(BigInt(balance.body.available)).toBe(BigInt(MILESTONE_NET));
+      expect(BigInt(balance.body.available)).toBe(BigInt(payable));
 
       // And the ledger, which is the authority.
       const entries = await prisma.ledgerEntry.findMany();
@@ -822,12 +873,13 @@ describe('money integrity detector (e2e)', () => {
         .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
       await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
 
+      const net = await netFor(deal, first);
       const results = await Promise.all(
         Array.from({ length: 5 }, () =>
           http.post('/wallet/escrow/release').set(auth(deal.brand)).send({
             escrowId: deal.escrowId,
             creatorUserId: deal.creatorId,
-            amount: MILESTONE_NET,
+            amount: net,
             milestoneId: first,
           }),
         ),
@@ -837,10 +889,10 @@ describe('money integrity detector (e2e)', () => {
       expect(results.filter((r) => r.status >= 500)).toHaveLength(0);
 
       const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
-      expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+      expect(escrow?.releasedAmount).toBe(BigInt(net));
 
       const balance = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
-      expect(BigInt(balance.body.available)).toBe(BigInt(MILESTONE_NET));
+      expect(BigInt(balance.body.available)).toBe(BigInt(net));
     });
   });
 
@@ -870,22 +922,22 @@ describe('money integrity detector (e2e)', () => {
       // Net of the platform fee: what they will actually be paid, not what the
       // brand spent. Showing the gross here would overstate their earnings by
       // the fee on every screen that reads it.
-      expect(BigInt(creatorView.body.heldForYou)).toBe(570_000n);
+      expect(BigInt(creatorView.body.heldForYou)).toBe(deal.creatorAmount);
       expect(BigInt(creatorView.body.escrow)).toBe(0n);
     });
 
     it('draws both figures down as milestones are paid', async () => {
       const deal = await fundedDeal('held-partial');
-      await releaseOne(deal);
+      const released = await releaseOne(deal);
 
       const brandView = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
-      expect(BigInt(brandView.body.escrow)).toBe(600_000n - 285_000n);
+      expect(BigInt(brandView.body.escrow)).toBe(BigInt(AGREED) - BigInt(released));
 
       const creatorView = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
-      expect(BigInt(creatorView.body.heldForYou)).toBe(570_000n - 285_000n);
+      expect(BigInt(creatorView.body.heldForYou)).toBe(deal.creatorAmount - BigInt(released));
       // Released money is no longer held — it is spendable, and has to appear
       // in exactly one of the two places.
-      expect(BigInt(creatorView.body.available)).toBe(285_000n);
+      expect(BigInt(creatorView.body.available)).toBe(BigInt(released));
     });
 
     /**
@@ -920,7 +972,9 @@ describe('money integrity detector (e2e)', () => {
 
       const creatorView = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
       expect(BigInt(creatorView.body.heldForYou)).toBe(0n);
-      expect(BigInt(creatorView.body.available)).toBe(570_000n);
+      // The whole creator pool, whatever the withholding at funding made it —
+      // this was written as a flat 570,000 when the fee was the only deduction.
+      expect(BigInt(creatorView.body.available)).toBe(deal.creatorAmount);
 
       const brandView = await http.get('/wallet/balance').set(auth(deal.brand)).expect(200);
       expect(BigInt(brandView.body.escrow)).toBe(0n);
@@ -930,16 +984,16 @@ describe('money integrity detector (e2e)', () => {
   describe('when the wallet cache is wrong', () => {
     async function driftedCreator(suffix: string, cached: bigint) {
       const deal = await fundedDeal(suffix);
-      await releaseOne(deal);
+      const released = await releaseOne(deal);
       const wallet = await prisma.wallet.findFirst({ where: { userId: deal.creatorId } });
       await prisma.wallet.update({ where: { id: wallet!.id }, data: { balance: cached } });
-      return deal;
+      return { ...deal, released };
     }
 
     it('the balance shown comes from the ledger, not the column', async () => {
       const deal = await driftedCreator('cache-read', 99_999_999n);
       const res = await http.get('/wallet/balance').set(auth(deal.creator)).expect(200);
-      expect(BigInt(res.body.available)).toBe(285_000n);
+      expect(BigInt(res.body.available)).toBe(BigInt(deal.released));
 
       /**
        * The response no longer carries the cached column alongside it.
@@ -972,7 +1026,7 @@ describe('money integrity detector (e2e)', () => {
       expect(JSON.stringify(res.body)).toMatch(/insufficient/i);
 
       // And the honest amount still goes through.
-      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: 285_000 }).expect(201);
+      await http.post('/wallet/payout').set(auth(deal.creator)).send({ amount: deal.released }).expect(201);
     });
 
     it('the detector reports the drift', async () => {
@@ -980,7 +1034,7 @@ describe('money integrity detector (e2e)', () => {
       const result = await integrity.check();
       const found = result.violations.filter((v) => v.invariant === 'wallet-cache-drift');
       expect(found).toHaveLength(1);
-      expect(found[0].expected).toBe('285000');
+      expect(found[0].expected).toBe(String(deal.released));
       expect(found[0].actual).toBe('99999999');
       expect(deal.creatorId).toBeTruthy();
     });

@@ -243,6 +243,52 @@ let tableNames: string[] | null = null;
  * below asks each table directly whether it has a row: one round trip, sixty
  * `EXISTS` checks against tiny tables, exact by construction.
  */
+/**
+ * What a release will actually accept for one milestone.
+ *
+ * Five e2e files carried `const MILESTONE_NET = 285_000` — 95% of a 300,000
+ * milestone, correct while the platform fee was the only thing withheld at
+ * funding. GST on the fee and the s.194-O deduction are snapshotted beside it
+ * now, so every one of those releases began returning
+ *
+ *     400 {"message":"Only 17820 is left in this escrow"}
+ *
+ * while the arithmetic they were guarding was exactly right.
+ *
+ * `GET /wallet/escrow/:id/releasable` exists so a caller does not have to
+ * reimplement the split — and it mirrors `releaseEscrow`, last-milestone sweep
+ * included. Asking it is what the app does, so it is what these tests should
+ * do: they are for the loop running and the books balancing, not for whatever
+ * the fee policy happens to be this quarter.
+ */
+export async function releasableItems(
+  http: { get: (url: string) => any },
+  brandToken: string,
+  escrowId: string,
+): Promise<{ milestoneId: string; payable: string | number }[]> {
+  const res = await http
+    .get(`/wallet/escrow/${escrowId}/releasable`)
+    .set({ Authorization: `Bearer ${brandToken}` })
+    .expect(200);
+  return (res.body?.items ?? []) as { milestoneId: string; payable: string | number }[];
+}
+
+export async function payableFor(
+  http: { get: (url: string) => any },
+  brandToken: string,
+  escrowId: string,
+  milestoneId: string,
+): Promise<number> {
+  const items = await releasableItems(http, brandToken, escrowId);
+  const item = items.find((i) => i.milestoneId === milestoneId);
+  if (!item) {
+    throw new Error(
+      `Nothing releasable for milestone ${milestoneId} on escrow ${escrowId}: ${JSON.stringify(items)}`,
+    );
+  }
+  return Number(item.payable);
+}
+
 export async function resetDb(app: NestExpressApplication): Promise<void> {
   return resetDbInner(app);
 }

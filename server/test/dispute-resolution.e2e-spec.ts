@@ -180,9 +180,21 @@ describe('dispute resolution (e2e)', () => {
       .expect(201);
     expect(resolved.body.status).toBe('RESOLVED_CREATOR');
 
-    // The money actually moved, and the books still balance.
+    /*
+     * The money actually moved, and the books still balance.
+     *
+     * The creator receives the award less the s.194-O deduction, which came out
+     * of their own money at funding and is owed to the department against their
+     * PAN — the platform cannot waive it, and paying it to whoever won the
+     * dispute would mean the creator could never claim it. The fee *is* waived:
+     * a disputed deal earns Instilify nothing. So the whole hold still leaves
+     * ESCROW_HELD; part of it goes to TDS_PAYABLE rather than to the creator.
+     *
+     * This expected a flat 2,000,000 and predates that deduction.
+     */
+    const disputed = await prisma.escrow.findUnique({ where: { id: escrowId } });
     const balance = await http.get('/wallet/balance').set(auth(creator)).expect(200);
-    expect(balance.body.available).toBe(2_000_000);
+    expect(BigInt(balance.body.available)).toBe(2_000_000n - disputed!.tdsAmount);
 
     const entries = await prisma.ledgerEntry.findMany();
     const net = entries.reduce((s, e) => s + (e.direction === 'CREDIT' ? e.amount : -e.amount), 0n);

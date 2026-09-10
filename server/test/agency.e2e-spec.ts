@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request = require('supertest');
 
+import { PrismaService } from '../src/common/prisma.service';
 import { assertTestDatabase, bootE2E, closeE2E, resetDb } from './app.e2e';
 
 assertTestDatabase();
@@ -20,10 +21,12 @@ assertTestDatabase();
 describe('agency (e2e)', () => {
   let app: NestExpressApplication;
   let http: ReturnType<typeof request>;
+  let prisma: PrismaService;
 
   beforeAll(async () => {
     app = await bootE2E();
     http = request(app.getHttpServer());
+    prisma = app.get(PrismaService);
   });
 
   afterAll(async () => await closeE2E(app));
@@ -40,12 +43,39 @@ describe('agency (e2e)', () => {
   };
 
   /** An owner whose token reflects the organisation they just created. */
-  const withOrg = async (email: string) => {
+  const withOrg = async (email: string, seats = 1) => {
     const owner = await register(email);
     await http.post('/organizations').set(auth(owner.token)).send({ name: 'Bright' }).expect(201);
     const again = await http.post('/auth/login')
       .send({ email, password: 'password123' }).expect(200);
-    return { ...owner, token: again.body.accessToken as string };
+    const token = again.body.accessToken as string;
+
+    /*
+     * A new organisation is on FREE, which is one seat — the owner's. Every
+     * invite is then correctly refused with "The Free plan includes 1 seat and
+     * all of them are taken", which is what these tests started failing on:
+     * they were written before seats existed and assumed inviting was free.
+     *
+     * The permission boundary is what is under test here, not the billing one,
+     * so a test that needs colleagues buys the seats for them.
+     */
+    if (seats > 1) {
+      const org = await prisma.organization.findFirst({
+        where: { members: { some: { userId: owner.id } } },
+        select: { id: true },
+      });
+      await prisma.subscription.create({
+        data: {
+          orgId: org!.id,
+          tier: 'PRO',
+          status: 'active',
+          seatsUsed: 1,
+          seatsLimit: seats,
+        },
+      });
+    }
+
+    return { ...owner, token };
   };
 
   it('refuses every view to somebody with no organisation', async () => {
@@ -190,7 +220,7 @@ describe('agency (e2e)', () => {
     };
 
     it('refuses billing to a viewer and allows it to the owner', async () => {
-      const owner = await withOrg('ag-boundary-owner@instilify.com');
+      const owner = await withOrg('ag-boundary-owner@instilify.com', 3);
       const viewer = await invite(owner.token, 'ag-boundary-viewer@instilify.com', 'viewer');
 
       await http.get('/agency/billing').set(auth(viewer.token)).expect(403);
@@ -201,14 +231,14 @@ describe('agency (e2e)', () => {
     });
 
     it('allows billing to an admin', async () => {
-      const owner = await withOrg('ag-boundary-owner2@instilify.com');
+      const owner = await withOrg('ag-boundary-owner2@instilify.com', 3);
       const admin = await invite(owner.token, 'ag-boundary-admin@instilify.com', 'admin');
 
       await http.get('/agency/billing').set(auth(admin.token)).expect(200);
     });
 
     it('nulls the budgets on the dashboard but still answers', async () => {
-      const owner = await withOrg('ag-boundary-owner3@instilify.com');
+      const owner = await withOrg('ag-boundary-owner3@instilify.com', 3);
       const viewer = await invite(owner.token, 'ag-boundary-viewer3@instilify.com', 'viewer');
 
       const dash = await http.get('/agency/dashboard').set(auth(viewer.token)).expect(200);
@@ -230,7 +260,7 @@ describe('agency (e2e)', () => {
     it('leaves the roster open to everybody in the organisation', async () => {
       // There is no money in a roster, and gating it would cost a member the
       // list of creators they work with every day.
-      const owner = await withOrg('ag-boundary-owner4@instilify.com');
+      const owner = await withOrg('ag-boundary-owner4@instilify.com', 3);
       const viewer = await invite(owner.token, 'ag-boundary-viewer4@instilify.com', 'viewer');
 
       await http.get('/agency/roster').set(auth(viewer.token)).expect(200);

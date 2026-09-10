@@ -5,7 +5,7 @@ import { LedgerAccountType, LedgerDirection, UserRole } from '@prisma/client';
 import { PrismaService } from '../src/common/prisma.service';
 import { IntegrityService } from '../src/integrity/integrity.service';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, payableFor, resetDb } from './app.e2e';
 import { paymentWebhook, refundWebhook, signWebhook, transferWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -39,7 +39,11 @@ describe('platform revenue reporting (e2e)', () => {
 
   const AGREED = 600_000;
   const MILESTONE = 300_000;
-  const MILESTONE_NET = 285_000;
+  /*
+   * The release amount is asked for, not assumed: see `payableFor`. This was
+   * `const MILESTONE_NET = 285_000`, which stopped being the answer when
+   * funding began withholding GST and TDS alongside the fee.
+   */
 
   beforeAll(async () => {
     app = await bootE2E();
@@ -160,7 +164,12 @@ describe('platform revenue reporting (e2e)', () => {
           .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
         await http.post(`/milestones/${id}/approve`).set(auth(deal.brand)).expect(201);
         await http.post('/wallet/escrow/release').set(auth(deal.brand))
-          .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: id })
+          .send({
+            escrowId: deal.escrowId,
+            creatorUserId: deal.creatorId,
+            amount: await payableFor(http, deal.brand, deal.escrowId, id),
+            milestoneId: id,
+          })
           .expect(201);
       }
       const staff = await makeStaff('rev-staff-2@instilify.com');

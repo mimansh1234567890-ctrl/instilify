@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request = require('supertest');
 
 import { PrismaService } from '../src/common/prisma.service';
-import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, payableFor, releasableItems, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -34,7 +34,11 @@ describe('milestone transitions, over the real routes (e2e)', () => {
 
   const AGREED = 600_000;
   const MILESTONE = 300_000;
-  const MILESTONE_NET = 285_000;
+  /*
+   * The release amount is asked for, not assumed: see `payableFor`. This was
+   * `const MILESTONE_NET = 285_000`, which stopped being the answer when
+   * funding began withholding GST and TDS alongside the fee.
+   */
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
   beforeAll(async () => {
@@ -93,8 +97,8 @@ describe('milestone transitions, over the real routes (e2e)', () => {
      *
      * `releaseEscrow` sweeps whatever is left when only one unpaid milestone
      * remains, so a single-milestone deal expects the whole `creatorAmount`
-     * (570,000) and refuses MILESTONE_NET. Written with one at first, and the
-     * 400 that produced was this fixture being wrong, not the service.
+     * (570,000) and refuses one milestone's share. Written with one at first,
+     * and the 400 that produced was the fixture being wrong, not the service.
      */
     const ids: string[] = [];
     for (const title of ['First reel', 'Second reel']) {
@@ -141,8 +145,9 @@ describe('milestone transitions, over the real routes (e2e)', () => {
       await http.post(`/milestones/${d.milestoneId}/submit`).set(auth(d.creator))
         .send({ deliverableUrl: 'https://cdn.example.com/a.mp4' }).expect(201);
       await http.post(`/milestones/${d.milestoneId}/approve`).set(auth(d.brand)).expect(201);
+      const payable = await payableFor(http, d.brand, d.escrowId, d.milestoneId);
       await http.post('/wallet/escrow/release').set(auth(d.brand))
-        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: MILESTONE_NET, milestoneId: d.milestoneId })
+        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: payable, milestoneId: d.milestoneId })
         .expect(201);
       expect(await statusOf(d.milestoneId)).toBe('PAID');
 
@@ -160,11 +165,11 @@ describe('milestone transitions, over the real routes (e2e)', () => {
 
       // And the money cannot move a second time behind it.
       const again = await http.post('/wallet/escrow/release').set(auth(d.brand))
-        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: MILESTONE_NET, milestoneId: d.milestoneId });
+        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: payable, milestoneId: d.milestoneId });
       expect(again.status).toBeGreaterThanOrEqual(400);
 
       const escrow = await prisma.escrow.findUnique({ where: { id: d.escrowId } });
-      expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+      expect(escrow?.releasedAmount).toBe(BigInt(payable));
     });
   });
 
@@ -188,11 +193,12 @@ describe('milestone transitions, over the real routes (e2e)', () => {
       expect(await statusOf(d.milestoneId)).toBe('APPROVED');
 
       // One approval, one release: the escrow must not pay twice for it.
+      const payable = await payableFor(http, d.brand, d.escrowId, d.milestoneId);
       await http.post('/wallet/escrow/release').set(auth(d.brand))
-        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: MILESTONE_NET, milestoneId: d.milestoneId })
+        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: payable, milestoneId: d.milestoneId })
         .expect(201);
       const escrow = await prisma.escrow.findUnique({ where: { id: d.escrowId } });
-      expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+      expect(escrow?.releasedAmount).toBe(BigInt(payable));
     });
 
     it('lands on one status when an approval and a revision request collide', async () => {
@@ -216,8 +222,16 @@ describe('milestone transitions, over the real routes (e2e)', () => {
        * the request that happened to return 201. If it ended REVISION_REQUESTED
        * the release has to be refused, whatever the approval call answered.
        */
+      /*
+       * Asked rather than assumed, and tolerantly: if the milestone landed on
+       * REVISION_REQUESTED there is nothing releasable for it at all, which is
+       * the outcome under test. Any amount is then fine — the release has to be
+       * refused whatever it names.
+       */
+      const items = await releasableItems(http, d.brand, d.escrowId);
+      const payable = Number(items.find((i) => i.milestoneId === d.milestoneId)?.payable ?? 1_000);
       const release = await http.post('/wallet/escrow/release').set(auth(d.brand))
-        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: MILESTONE_NET, milestoneId: d.milestoneId });
+        .send({ escrowId: d.escrowId, creatorUserId: d.creatorId, amount: payable, milestoneId: d.milestoneId });
 
       if (status === 'APPROVED') {
         expect(release.status).toBe(201);

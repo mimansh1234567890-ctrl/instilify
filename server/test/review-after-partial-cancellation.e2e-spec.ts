@@ -3,7 +3,7 @@ import request = require('supertest');
 
 import { PrismaService } from '../src/common/prisma.service';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { assertTestDatabase, bootE2E, closeE2E, mockProvider, resetDb } from './app.e2e';
+import { assertTestDatabase, bootE2E, closeE2E, mockProvider, payableFor, resetDb } from './app.e2e';
 import { paymentWebhook, signWebhook } from './payment-provider.mock';
 import { pendingOfferId } from './fixtures';
 
@@ -35,7 +35,11 @@ describe('reviewing a partially released, then cancelled deal (e2e)', () => {
   const AGREED = 600_000;
   const MILESTONE = 300_000;
   /** What one milestone pays after the 5% platform fee. */
-  const MILESTONE_NET = 285_000;
+  /*
+   * The release amount is asked for, not assumed: see `payableFor`. This was
+   * `const MILESTONE_NET = 285_000`, which stopped being the answer when
+   * funding began withholding GST and TDS alongside the fee.
+   */
 
   beforeAll(async () => {
     app = await bootE2E();
@@ -123,13 +127,14 @@ describe('reviewing a partially released, then cancelled deal (e2e)', () => {
       .send({ deliverableUrl: 'https://cdn.example.com/reel-v1.mp4' }).expect(201);
     await http.post(`/milestones/${first}/approve`).set(auth(deal.brand)).expect(201);
 
+    const net = await payableFor(http, deal.brand, deal.escrowId, first);
     await http.post('/wallet/escrow/release').set(auth(deal.brand))
-      .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: first })
+      .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: net, milestoneId: first })
       .expect(201);
 
     const escrow = await prisma.escrow.findUnique({ where: { id: deal.escrowId } });
     expect(escrow?.status).toBe('PARTIAL_RELEASE');
-    expect(escrow?.releasedAmount).toBe(BigInt(MILESTONE_NET));
+    expect(escrow?.releasedAmount).toBe(BigInt(net));
   }
 
   /** The real two-sided exit. Leaves the escrow CANCELLED. */
@@ -237,7 +242,12 @@ describe('reviewing a partially released, then cancelled deal (e2e)', () => {
       .send({ deliverableUrl: 'https://cdn.example.com/reel-v2.mp4' }).expect(201);
     await http.post(`/milestones/${second}/approve`).set(auth(deal.brand)).expect(201);
     await http.post('/wallet/escrow/release').set(auth(deal.brand))
-      .send({ escrowId: deal.escrowId, creatorUserId: deal.creatorId, amount: MILESTONE_NET, milestoneId: second })
+      .send({
+        escrowId: deal.escrowId,
+        creatorUserId: deal.creatorId,
+        amount: await payableFor(http, deal.brand, deal.escrowId, second),
+        milestoneId: second,
+      })
       .expect(201);
 
     expect((await prisma.escrow.findUnique({ where: { id: deal.escrowId } }))?.status).toBe('RELEASED');
