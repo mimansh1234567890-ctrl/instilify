@@ -24,6 +24,8 @@ import { PrismaService } from '../common/prisma.service';
 const DEAL_ACTIONS = [
   'application.created',
   'application.viewed',
+  'application.invited',
+  'application.invitation_expired',
   'application.shortlisted',
   'application.accepted',
   'application.rejected',
@@ -31,22 +33,47 @@ const DEAL_ACTIONS = [
   'offer.accepted',
   'offer.rejected',
   'offer.withdrawn',
+  'offer.expired',
   'contract.created',
   'contract.sent',
+  'contract.updated',
   'contract.accepted',
-  'contract.declined',
+  'contract.expired',
+  /*
+   * `contract.declined` was here and nothing could ever write it: `ContractStatus`
+   * has no DECLINED and the service has no decline path. A label for something
+   * that cannot happen is the same defect as a screen calling a route that does
+   * not exist — it goes back the day a contract can actually be declined.
+   */
+  'escrow.funding_started',
   'escrow.funded',
+  'escrow.payment_failed',
   'milestone.assigned',
   'milestone.started',
   'milestone.submitted',
+  'milestone.overdue',
   'milestone.revision_requested',
   'milestone.approved',
   'milestone.paid',
   'escrow.released',
+  /*
+   * The whole cancellation flow. Every one of these was already written against
+   * the escrow's own id, so the rows existed and the timeline filtered them out
+   * — a brand could propose cancelling a funded deal, the money could go back,
+   * and the one page both parties read to see what happened said nothing at all.
+   * A dispute is decided on this page.
+   */
+  'cancellation.proposed',
+  'cancellation.declined',
+  'cancellation.withdrawn',
+  'cancellation.executed',
+  'refund.settled',
+  'refund.failed',
   'dispute.filed',
   'dispute.resolved',
   'dispute.withdrawn',
   'review.created',
+  'review.responded',
   'campaign.completed',
   'campaign.closed',
 ] as const;
@@ -58,26 +85,40 @@ const LABELS: Record<string, string> = {
   'application.shortlisted': 'Creator shortlisted',
   'application.accepted': 'Application accepted',
   'application.rejected': 'Application rejected',
+  'application.invited': 'Creator invited',
+  'application.invitation_expired': 'Invitation expired',
   'offer.proposed': 'Offer made',
   'offer.accepted': 'Offer accepted',
   'offer.rejected': 'Offer rejected',
   'offer.withdrawn': 'Offer withdrawn',
+  'offer.expired': 'Offer expired',
   'contract.created': 'Contract drafted',
   'contract.sent': 'Contract sent',
   'contract.accepted': 'Contract accepted',
-  'contract.declined': 'Contract declined',
+  'contract.updated': 'Contract revised',
+  'contract.expired': 'Contract expired',
+  'escrow.funding_started': 'Payment started',
   'escrow.funded': 'Escrow funded',
+  'escrow.payment_failed': 'Payment failed',
   'milestone.assigned': 'Milestone assigned',
   'milestone.started': 'Work started',
   'milestone.submitted': 'Deliverable submitted',
+  'milestone.overdue': 'Milestone date passed',
   'milestone.revision_requested': 'Revision requested',
   'milestone.approved': 'Work approved',
   'milestone.paid': 'Milestone paid',
   'escrow.released': 'Payment released',
+  'cancellation.proposed': 'Cancellation proposed',
+  'cancellation.declined': 'Cancellation declined',
+  'cancellation.withdrawn': 'Cancellation withdrawn',
+  'cancellation.executed': 'Deal cancelled',
+  'refund.settled': 'Refund settled',
+  'refund.failed': 'Refund failed',
   'dispute.filed': 'Dispute raised',
   'dispute.resolved': 'Dispute resolved',
   'dispute.withdrawn': 'Dispute withdrawn',
   'review.created': 'Review left',
+  'review.responded': 'Review answered',
   'campaign.completed': 'Campaign completed',
   'campaign.closed': 'Campaign closed',
 };
@@ -145,6 +186,19 @@ export class TimelineService {
         })
       : [];
 
+    /**
+     * Refunds hang off the escrow, and their audit rows are keyed on the refund
+     * rather than on the escrow — so registering `refund.settled` alone would
+     * have changed nothing. Money coming back is part of the deal's story, and
+     * `Refund.escrowId` is what puts it in this campaign rather than another.
+     */
+    const refunds = escrows.length
+      ? await this.prisma.refund.findMany({
+          where: { escrowId: { in: escrows.map((e) => e.id) } },
+          select: { id: true },
+        })
+      : [];
+
     const ids = [
       campaignId,
       ...applications.map((a) => a.id),
@@ -153,6 +207,7 @@ export class TimelineService {
       ...escrows.map((e) => e.id),
       ...milestones.map((m) => m.id),
       ...disputes.map((d) => d.id),
+      ...refunds.map((r) => r.id),
       ...reviews.map((r) => r.id),
     ];
 
