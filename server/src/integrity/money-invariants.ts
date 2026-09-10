@@ -35,6 +35,43 @@ import { LedgerAccountType, LedgerDirection } from '@prisma/client';
 
 export type Severity = 'CRITICAL' | 'WARNING';
 
+/**
+ * Every rule the detector can report, and how loudly.
+ *
+ * A named list rather than eighteen strings scattered through
+ * `integrity.service.ts`, because this is published now: the reconciliation
+ * endpoint says how many invariants were checked and names them, and a claim
+ * like that has to be derived from the thing it describes rather than typed
+ * alongside it and left to drift.
+ *
+ * No prose here on purpose. What each one means is already written where it is
+ * checked, and a second explanation beside the list is a second thing to keep
+ * true. The name is the handle; the code is the definition.
+ */
+export const INVARIANTS = {
+  'account-non-negative': 'CRITICAL',
+  'closed-escrow-has-refund': 'CRITICAL',
+  'escrow-credit-unattributable': 'CRITICAL',
+  'escrow-credit-wrong-creator': 'CRITICAL',
+  'escrow-held-exceeds-funding': 'CRITICAL',
+  'escrow-held-negative': 'CRITICAL',
+  'escrow-movement-unclassified': 'CRITICAL',
+  'global-double-entry': 'CRITICAL',
+  'platform-fee-missing': 'CRITICAL',
+  'platform-fee-negative': 'CRITICAL',
+  'platform-fee-overcharged': 'CRITICAL',
+  'platform-fee-unearned': 'CRITICAL',
+  'released-amount-matches-ledger': 'CRITICAL',
+  'tds-under-threshold': 'WARNING',
+  'terminal-escrow-empty': 'CRITICAL',
+  'wallet-cache-drift': 'WARNING',
+  'withdrawal-reservation': 'CRITICAL',
+  'withdrawal-reservation-release': 'CRITICAL',
+} as const;
+
+export type InvariantName = keyof typeof INVARIANTS;
+
+
 export type Violation = {
   /** Which rule was broken. Stable, so an operator can search for it. */
   invariant: string;

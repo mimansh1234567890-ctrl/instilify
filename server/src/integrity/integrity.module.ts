@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { TaxModule } from '../tax/tax.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { IntegrityService } from './integrity.service';
+import { ReconciliationController } from './reconciliation.controller';
 
 /**
  * The detector, as its own module.
@@ -15,6 +16,7 @@ import { IntegrityService } from './integrity.service';
   // TaxModule supplies WithholdingService, which the threshold check asks
   // whether the company is registered to deduct at all.
   imports: [LedgerModule, TaxModule],
+  controllers: [ReconciliationController],
   providers: [IntegrityService],
   exports: [IntegrityService],
 })

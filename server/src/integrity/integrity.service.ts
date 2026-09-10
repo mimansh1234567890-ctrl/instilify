@@ -20,6 +20,7 @@ import {
   violation,
   type MovementKind,
   type Violation,
+  INVARIANTS,
 } from './money-invariants';
 
 /** One ESCROW_HELD movement, with enough context to say what it was. */
@@ -53,6 +54,47 @@ export class IntegrityService {
     // deposit a deduction in the first place.
     private withholding: WithholdingService,
   ) {}
+
+  /**
+   * The last sweep, as much of it as is safe to say out loud.
+   *
+   * Published rather than kept for operations, because "your money is safe" is
+   * the whole product and an unverifiable claim is marketing. What goes out is
+   * the time it was checked, whether the ledger balanced, whether anything
+   * fired, and the names of the rules — all of which are properties of the
+   * system rather than of any person.
+   *
+   * What deliberately does not go out is `difference`: the size of an imbalance
+   * is a fact about somebody's money. And `healthy: false` is published as
+   * readily as `true`, because a proof you only show when it flatters you is
+   * not a proof.
+   *
+   * Reads the audit row the nightly sweep leaves rather than running the check.
+   * Eighteen invariants across every escrow is not something an unauthenticated
+   * route should be able to start.
+   */
+  async lastSweep() {
+    const row = await this.prisma.auditLog.findFirst({
+      where: { action: 'ops.integrity_swept' },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true },
+    });
+
+    const invariants = { checked: Object.keys(INVARIANTS).length, names: Object.keys(INVARIANTS) };
+    if (!row) {
+      // Never swept. Saying so is the honest answer; inventing a clean one is
+      // exactly the lie this endpoint exists to make impossible.
+      return { checkedAt: null, balanced: null, healthy: null, invariants };
+    }
+
+    const m = (row.metadata ?? {}) as Record<string, unknown>;
+    return {
+      checkedAt: row.createdAt.toISOString(),
+      balanced: m.globalBalanced === true,
+      healthy: m.healthy === true,
+      invariants,
+    };
+  }
 
   async check(): Promise<{
     healthy: boolean;
