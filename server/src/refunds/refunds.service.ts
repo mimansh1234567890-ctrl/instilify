@@ -5,9 +5,11 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { RefundStatus } from '@prisma/client';
+import { NotificationType, RefundStatus } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
+import { rupees } from '../common/money';
+import { DealNotifier } from '../notifications/deal-notifier.service';
 import { PrismaService } from '../common/prisma.service';
 import {
   PAYMENT_PROVIDER,
@@ -48,6 +50,7 @@ export class RefundsService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private notifier: DealNotifier,
     @Inject(PAYMENT_PROVIDER) private payments: PaymentProvider,
   ) {}
 
@@ -218,6 +221,38 @@ export class RefundsService {
         resourceId: refund.id,
         metadata: { escrowId: params.escrowId, amount: params.amount.toString(), cause: message },
       });
+
+      /**
+       * Tell the brand their money did not come back.
+       *
+       * A settled refund says "your refund has been sent". A failed one said
+       * nothing at all — the reason went into `failureReason`, where only staff
+       * can read it, and the throw below reaches whoever *triggered* the
+       * refund, which on the dispute path is a staff member resolving a case
+       * and never the brand. So a brand could win a dispute, have the refund
+       * fail, and go on believing the money was on its way.
+       *
+       * The provider's own message is not repeated: it is written for us, and
+       * `card_declined_by_issuer` tells a brand nothing it can act on. What
+       * they can act on is that somebody is looking.
+       *
+       * `notify` swallows its own failures, and this sits before the rethrow,
+       * so the caller still learns the refund failed.
+       */
+      const escrow = await this.prisma.escrow
+        .findUnique({ where: { id: params.escrowId }, select: { brandId: true } })
+        .catch(() => null);
+      if (escrow) {
+        await this.notifier.notify({
+          userId: escrow.brandId,
+          key: `refund.failed:${refund.id}`,
+          type: NotificationType.PAYMENT,
+          title: 'Your refund could not be sent',
+          body: `${rupees(params.amount)} could not be returned to your account. The money is still held and our team is looking at it — you do not need to do anything yet.`,
+          data: { escrowId: params.escrowId, refundId: refund.id },
+        });
+      }
+
       throw err;
     }
   }

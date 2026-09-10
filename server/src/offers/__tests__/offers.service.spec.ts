@@ -272,6 +272,42 @@ describe('rejecting and withdrawing', () => {
  * offer is next used — a deadline that only takes effect when some background
  * process happens to run is a deadline that can be accepted past.
  */
+/**
+ * `offer.proposed` and `offer.accepted` both announced themselves. The two ways
+ * an offer ends badly announced nothing — so whoever was waiting went on
+ * waiting on an offer that had already been decided.
+ */
+describe('the two ways an offer ends badly', () => {
+  it('tells the proposer their offer was turned down', async () => {
+    const { service, notifier } = makeService();
+    await service.reject('off-1', CREATOR);
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: BRAND, key: 'offer.rejected:off-1' }),
+    );
+  });
+
+  it('tells the other side when an offer is withdrawn', async () => {
+    const { service, notifier } = makeService();
+    notifier.counterpartyOf.mockResolvedValue(CREATOR);
+    await service.withdraw('off-1', BRAND);
+
+    expect(notifier.counterpartyOf).toHaveBeenCalledWith('camp-1', BRAND);
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: CREATOR, key: 'offer.withdrawn:off-1' }),
+    );
+  });
+
+  it('still withdraws when there is nobody on the other side yet', async () => {
+    // An application nobody has been accepted on has no counterparty to tell.
+    const { service, notifier } = makeService();
+    notifier.counterpartyOf.mockResolvedValue(null);
+
+    await expect(service.withdraw('off-1', BRAND)).resolves.toBeDefined();
+    expect(notifier.notify).not.toHaveBeenCalled();
+  });
+});
+
 describe('expiry', () => {
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);

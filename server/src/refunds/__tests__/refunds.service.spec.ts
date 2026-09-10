@@ -35,16 +35,24 @@ function makeService(
       count: jest.fn().mockResolvedValue(opts.undoableCount ?? 0),
     },
   };
+  // A failed refund looks up the brand so it can tell them.
+  (prisma as any).escrow = {
+    findUnique: jest.fn().mockResolvedValue({ brandId: 'brand-1' }),
+  };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
   const payments = {
     refund: opts.refundThrows
       ? jest.fn().mockRejectedValue(opts.refundThrows)
       : jest.fn().mockResolvedValue({ providerRef: 'cfrfnd_1' }),
   };
   return {
-    service: new RefundsService(prisma as never, audit as never, payments as never),
+    service: new RefundsService(
+      prisma as never, audit as never, notifier as never, payments as never,
+    ),
     prisma,
     audit,
+    notifier,
     payments,
   };
 }
@@ -394,5 +402,47 @@ describe('retrying a refund nobody got an answer for', () => {
     const { service, prisma } = makeService();
     prisma.refund.findUnique = jest.fn().mockResolvedValue(null);
     await expect(service.retryUnknown('nope', 'staff-1', 'x')).rejects.toThrow(/not found/i);
+  });
+});
+
+/**
+ * A settled refund says "your refund has been sent". A failed one said nothing.
+ *
+ * The reason went into `failureReason`, which only staff can read, and the
+ * rethrow reaches whoever *triggered* the refund — on the dispute path that is
+ * a staff member resolving a case, never the brand. So a brand could win a
+ * dispute, have the refund fail, and go on believing the money was coming.
+ */
+describe('a refund that fails', () => {
+  const refused = Object.assign(new Error('card_declined_by_issuer'), { definitive: true });
+
+  it('tells the brand their money did not come back', async () => {
+    const { service, notifier } = makeService({ refundThrows: refused });
+
+    await service.request(request).catch(() => {});
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'brand-1',
+        type: 'PAYMENT',
+        title: 'Your refund could not be sent',
+      }),
+    );
+  });
+
+  it('does not repeat the provider’s own words to them', async () => {
+    // `card_declined_by_issuer` is written for us and tells a brand nothing
+    // they can act on.
+    const { service, notifier } = makeService({ refundThrows: refused });
+
+    await service.request(request).catch(() => {});
+
+    const sent = notifier.notify.mock.calls[0]?.[0];
+    expect(JSON.stringify(sent)).not.toContain('card_declined_by_issuer');
+  });
+
+  it('still throws, so the caller knows the refund failed', async () => {
+    const { service } = makeService({ refundThrows: refused });
+    await expect(service.request(request)).rejects.toThrow();
   });
 });

@@ -299,7 +299,25 @@ export class OffersService {
     if (offer.proposedById === userId) {
       throw new BadRequestException('Withdraw your own offer rather than rejecting it');
     }
-    return this.move(offerId, userId, OfferStatus.REJECTED, 'offer.rejected', ctx);
+    const rejected = await this.move(offerId, userId, OfferStatus.REJECTED, 'offer.rejected', ctx);
+
+    /**
+     * The proposer is waiting on an answer, and "no" is an answer.
+     *
+     * `offer.proposed` and `offer.accepted` both announced themselves; the two
+     * ways an offer ends badly announced nothing, so the side that made it sat
+     * on a pending offer that had already been decided.
+     */
+    await this.notifier.notify({
+      userId: offer.proposedById,
+      key: `offer.rejected:${offerId}`,
+      type: NotificationType.APPLICATION,
+      title: 'Your offer was turned down',
+      body: `${rupees(offer.amount)} was not accepted. You can propose a different price on the same application.`,
+      data: { offerId, applicationId: offer.applicationId },
+    });
+
+    return rejected;
   }
 
   /** The author takes their own offer back. */
@@ -311,7 +329,26 @@ export class OffersService {
     if (offer.proposedById !== userId) {
       throw new ForbiddenException('Only the party that made this offer can withdraw it');
     }
-    return this.move(offerId, userId, OfferStatus.WITHDRAWN, 'offer.withdrawn', ctx);
+    const withdrawn = await this.move(offerId, userId, OfferStatus.WITHDRAWN, 'offer.withdrawn', ctx);
+
+    /**
+     * The other side may have been about to accept, or already treating the
+     * price as settled. Withdrawing in silence leaves them working against a
+     * number that no longer stands.
+     */
+    const other = await this.notifier.counterpartyOf(offer.application.campaignId, userId);
+    if (other) {
+      await this.notifier.notify({
+        userId: other,
+        key: `offer.withdrawn:${offerId}`,
+        type: NotificationType.APPLICATION,
+        title: 'An offer was withdrawn',
+        body: `${rupees(offer.amount)} is no longer on the table. Nothing was agreed, so nothing is owed either way.`,
+        data: { offerId, applicationId: offer.applicationId },
+      });
+    }
+
+    return withdrawn;
   }
 
   // ── internals ───────────────────────────────────────────────────────────

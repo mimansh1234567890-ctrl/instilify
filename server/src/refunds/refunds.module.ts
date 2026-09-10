@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuditModule } from '../audit/audit.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { RefundsService } from './refunds.service';
 
@@ -13,7 +14,7 @@ import { RefundsService } from './refunds.service';
  * leave the provider with nothing on record to settle it against.
  */
 @Module({
-  imports: [PaymentsModule, AuditModule],
+  imports: [PaymentsModule, AuditModule, NotificationsModule],
   providers: [RefundsService],
   exports: [RefundsService],
 })
