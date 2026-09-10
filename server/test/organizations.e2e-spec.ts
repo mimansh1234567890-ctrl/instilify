@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request = require('supertest');
 
+import { PrismaService } from '../src/common/prisma.service';
 import { assertTestDatabase, bootE2E, closeE2E, resetDb } from './app.e2e';
 
 assertTestDatabase();
@@ -23,10 +24,12 @@ assertTestDatabase();
 describe('organizations (e2e)', () => {
   let app: NestExpressApplication;
   let http: ReturnType<typeof request>;
+  let prisma: PrismaService;
 
   beforeAll(async () => {
     app = await bootE2E();
     http = request(app.getHttpServer());
+    prisma = app.get(PrismaService);
   });
 
   afterAll(async () => await closeE2E(app));
@@ -43,11 +46,26 @@ describe('organizations (e2e)', () => {
   };
 
   /** An owner with an organisation, which is the starting point for most of these. */
-  const withOrg = async (email: string, name = 'Bright Agency') => {
+  const withOrg = async (email: string, name = 'Bright Agency', seats = 1) => {
     const owner = await register(email);
     const org = await http.post('/organizations').set(auth(owner.token))
       .send({ name }).expect(201);
-    return { owner, orgId: org.body.id as string };
+    const orgId = org.body.id as string;
+
+    /*
+     * A new organisation is on FREE, which is one seat — the owner's. Every
+     * invite below is then correctly refused with "The Free plan includes 1
+     * seat and all of them are taken". These tests are about membership and
+     * the role boundary, not about billing, so the ones that need colleagues
+     * buy the seats for them.
+     */
+    if (seats > 1) {
+      await prisma.subscription.create({
+        data: { orgId, tier: 'PRO', status: 'active', seatsUsed: 1, seatsLimit: seats },
+      });
+    }
+
+    return { owner, orgId };
   };
 
   /** Adds somebody at a given role and returns a token that reflects it. */
@@ -98,7 +116,7 @@ describe('organizations (e2e)', () => {
 
   describe('membership', () => {
     it('lets an invited member actually see the organisation', async () => {
-      const { owner, orgId } = await withOrg('org-invite@instilify.com');
+      const { owner, orgId } = await withOrg('org-invite@instilify.com', 'Bright Agency', 3);
       const member = await addMember(owner.token, 'org-invited@instilify.com', 'member');
 
       // The bug this guards: invite wrote OrgMember and not User.orgId, so the
@@ -119,7 +137,7 @@ describe('organizations (e2e)', () => {
     });
 
     it('clears the org pointer when somebody is removed', async () => {
-      const { owner } = await withOrg('org-remove@instilify.com');
+      const { owner } = await withOrg('org-remove@instilify.com', 'Bright Agency', 3);
       const member = await addMember(owner.token, 'org-removed@instilify.com', 'member');
 
       const list = await http.get('/teams').set(auth(owner.token)).expect(200);
@@ -139,7 +157,7 @@ describe('organizations (e2e)', () => {
    */
   describe('privilege', () => {
     const setup = async (prefix: string) => {
-      const { owner } = await withOrg(`${prefix}-owner@instilify.com`);
+      const { owner } = await withOrg(`${prefix}-owner@instilify.com`, 'Bright Agency', 4);
       const admin = await addMember(owner.token, `${prefix}-admin@instilify.com`, 'admin');
       const viewer = await addMember(owner.token, `${prefix}-viewer@instilify.com`, 'viewer');
       const list = await http.get('/teams').set(auth(owner.token)).expect(200);
