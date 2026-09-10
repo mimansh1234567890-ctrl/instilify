@@ -20,8 +20,28 @@ the SVG is the source of truth.
 from math import cos, pi, sin
 from PIL import Image, ImageDraw
 
-INK = (18, 16, 15, 255)      # identity.ink as drawn in the icon's own <rect>
-SEAL = (224, 64, 47, 255)    # identity.seal / #E0402F
+def _from_theme(const: str) -> tuple:
+    """Read a colour out of constants/theme.ts rather than repeating it here.
+
+    The assets and the palette drifting apart is not hypothetical: there is a
+    test — `brand identity › matches the mark the icon and splash are drawn in`
+    — that exists because they did, and it caught exactly that the day the app
+    moved from orange to green while these PNGs were still red. Reading the
+    source is the only version of "they cannot drift" that survives someone
+    changing one and forgetting the other.
+    """
+    import re
+    from pathlib import Path
+    src = (Path(__file__).parent.parent / 'constants' / 'theme.ts').read_text()
+    m = re.search(rf"const {const} = '(#[0-9A-Fa-f]{{6}})'", src)
+    if not m:
+        raise SystemExit(f"{const} not found in constants/theme.ts")
+    h = m.group(1).lstrip('#')
+    return (*(int(h[i:i + 2], 16) for i in (0, 2, 4)), 255)
+
+
+INK = _from_theme('GROUND')   # the ground the mark is stamped on
+SEAL = _from_theme('SEAL')    # the mark itself
 WHITE = (255, 255, 255, 255)
 
 SS = 8            # supersample factor

@@ -10,6 +10,55 @@ only where the codebase contradicted itself.
 
 
 
+
+## The repaint: warm ink and a red seal became deep green and a mint
+
+On 10 September 2026 the whole product moved palette. The structure did not
+move at all — `Sheet`, `Rule`, `figure`, the record-prints-on-paper rule, the
+paper/ink split, state-as-weight — every one of those is architecture, and none
+of it knows what colour anything is. **Sixteen papered screens changed by
+editing four constants**, which is the entire argument for having tokens.
+
+| | was | is |
+|---|---|---|
+| ground | `#14100E` warm near-black | **`#0E1A14`** deep green |
+| raised | `#221B17` | **`#1B2E24`** |
+| paper | `#F2EAE0` cream | **`#EDF3EF`** cool |
+| the mark | `#E0402F` seal red | **`#158A5C`** |
+| accent | `#F2762E` orange | **`#A8E6C0`** mint |
+
+Four of those were **solved for, not chosen by eye**, because `contrast.test.ts`
+refuses anything that misses its bar on any ground it can land on.
+
+**The mark was the hard one.** The seal appears on paper *and* on ink, so it has
+to clear 3:1 against both. The obvious choice — the mint everything else uses —
+measures **1.27:1 on paper**: invisible. Walking the green axis, `#158A5C` is
+the most balanced value clearing both (4.10:1 on ink, 3.87:1 on paper), and
+`surfaceHigh` was darkened to `#1E3026` so it still clears 3:1 there too.
+
+**Paper went cool.** Cream on a green ground reads as a page borrowed from a
+different product. `#EDF3EF` belongs to the green while still being paper.
+
+**The primary is light now, so its label is dark.** White on `#A8E6C0` is
+1.42:1 — nothing. The ground on it is 12.86:1. That was true of the orange too
+for a different reason, and the conclusion is unchanged: a filled primary
+control takes dark ink on a light fill.
+
+### What the tests caught
+
+All 81 contrast assertions passed on the first run, which is what they were for.
+Two others failed, and both were right to:
+
+- **`brand identity › matches the mark the icon and splash are drawn in`** —
+  the palette had moved and the six PNGs in `assets/images` were still red.
+  `scripts/render-icon.py` now **reads the values out of `theme.ts`** instead of
+  repeating them, so the assets cannot fall behind again. The assertion stays,
+  because a script can be edited too.
+- **`the seal › is not merely a red`** asserted `r > g > b`. What it was
+  protecting is still worth having — that nobody points the seal at `danger` or
+  at the button mint — so it now pins that identity rather than a hue.
+
+
 ## One value per role
 
 Adding `identity` beside the existing `palette` quietly created a second set of

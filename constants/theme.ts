@@ -38,12 +38,30 @@ import type { TextStyle } from 'react-native';
  *
  * So there is one value per ground now, and where they disagreed the app's own
  * won: 140 files reach for `palette.bg` and three for `identity.ink`, and
- * making three follow a hundred and forty is the safe direction. The design
- * docs and artboards say #12100F; they are describing #14100E to within two
- * parts in 255, and this comment is the reconciliation.
+ * making three follow a hundred and forty is the safe direction.
+ *
+ * ── The green, and why each number is the number ───────────────────────
+ *
+ * The whole app moved from a warm near-black and an orange to a deep green and
+ * a mint. Four of these were not chosen by eye — they were solved for, because
+ * the tests in `contrast.test.ts` refuse anything that does not clear its bar
+ * on **every** ground it can land on.
+ *
+ *   GROUND  #0E1A14   the deep green everything sits on
+ *   RAISED  #1B2E24   1.24 contrast from the ground — a whisper, not a colour
+ *   PAPER   #EDF3EF   cool rather than cream, because a warm paper on a green
+ *                     ground reads as a different product's page
+ *   SEAL    #158A5C   the one that was hard
+ *
+ * The seal is the mark, and the mark appears on **both** grounds — so it has to
+ * clear 3:1 against the deep green AND against paper. The obvious choice, the
+ * mint used for buttons, measures **1.27:1 on paper**: invisible. Walking the
+ * green axis, #158A5C is the most balanced value that clears both (4.10:1 on
+ * ink, 3.87:1 on paper), and `surfaceHigh` was darkened to #1E3026 so it still
+ * clears 3:1 there too. Mint stays as the accent on ink only.
  */
-const GROUND = '#14100E';
-const GROUND_RAISED = '#221B17';
+const GROUND = '#0E1A14';
+const GROUND_RAISED = '#1B2E24';
 
 /**
  * The other two colours that were being kept twice.
@@ -60,8 +78,8 @@ const GROUND_RAISED = '#221B17';
  * the value, and `palette.text` now derives from it. 147 files shift by ΔE
  * 3.34, which is below the threshold anyone can see.
  */
-const SEAL = '#E0402F';
-const PAPER = '#F2EAE0';
+const SEAL = '#158A5C';
+const PAPER = '#EDF3EF';
 
 export const identity = {
   /** The ground. A warm near-black, not a neutral one. */
@@ -70,7 +88,7 @@ export const identity = {
   /** A real surface for records, not a text colour. */
   paper: PAPER,
   /** The second sheet showing behind the first. */
-  paperPly: '#E7DCCE',
+  paperPly: '#DDE7E1',
   /** Structure, never a tint. The seal itself. */
   seal: SEAL,
   sealDeep: '#B8452E',
@@ -85,8 +103,8 @@ export const identity = {
  * opacity — three steps is the hierarchy, and a fourth is somebody guessing.
  */
 export const onPaper = {
-  primary: '#12100F',
-  secondary: 'rgba(18,16,15,0.62)',
+  primary: '#0E1A14',
+  secondary: 'rgba(14,26,20,0.62)',
   /**
    * `faint` is the same ink as `secondary`, and that is the honest outcome
    * rather than an oversight — the same one `palette.textFaint` reached, for
@@ -103,19 +121,19 @@ export const onPaper = {
    * the quiet one" — and the hierarchy comes from size and weight, which those
    * sites already carry.
    */
-  faint: 'rgba(18,16,15,0.62)',
-  rule: 'rgba(18,16,15,0.14)',
-  hairline: 'rgba(18,16,15,0.08)',
+  faint: 'rgba(14,26,20,0.62)',
+  rule: 'rgba(14,26,20,0.14)',
+  hairline: 'rgba(14,26,20,0.08)',
 } as const;
 
 export const onInk = {
   primary: PAPER,
-  secondary: 'rgba(242,234,224,0.60)',
+  secondary: 'rgba(237,243,239,0.60)',
   /** Collapsed into `secondary` for the reason spelled out on `onPaper.faint`:
    *  at 0.42 it was 3.64:1 on the ground and lower still on a raised surface,
    *  and everything it carries is body-size text. */
-  faint: 'rgba(242,234,224,0.60)',
-  rule: 'rgba(242,234,224,0.13)',
+  faint: 'rgba(237,243,239,0.60)',
+  rule: 'rgba(237,243,239,0.13)',
 } as const;
 
 /**
@@ -149,14 +167,16 @@ export const figure: TextStyle = {
 export const palette = {
   // Surfaces
   bg: GROUND,
-  surface: '#1C1714',
+  surface: '#152520',
   surfaceRaised: GROUND_RAISED,
-  surfaceHigh: '#2A211C',
+  // Darkened from a straight lightening of the ground so `brandStrong`
+  // still clears 3:1 on it — see the note on SEAL above.
+  surfaceHigh: '#1E3026',
 
   // Text
   text: PAPER,
-  textMuted: '#B5A9A1',
-  textDim: '#9A8F88',
+  textMuted: '#B7C4BC',
+  textDim: '#93A49B',
 
   /**
    * `textFaint` and `textGhost` are the same colour as `textDim`, and that is
@@ -177,14 +197,14 @@ export const palette = {
    * rather than lightness. That is a design decision worth making
    * deliberately; `contrast.test.ts` will fail if these are darkened again.
    */
-  textFaint: '#9A8F88',
-  textGhost: '#9A8F88',
+  textFaint: '#93A49B',
+  textGhost: '#93A49B',
 
   /**
    * Reserved for genuinely disabled controls, which WCAG exempts. At 1.52:1
    * on the raised surface it must never carry text a user is meant to read.
    */
-  textDisabled: '#453F3B',
+  textDisabled: '#3B4B43',
 
   /**
    * The brand, and the colour the app is actually painted in.
@@ -210,25 +230,27 @@ export const palette = {
    * `brandInk` is a warm dark, not the app's current `bg`. That one is a cool
    * navy and a warm brand fights it; this is the ground the mark is drawn for.
    */
-  brand: '#F2762E',
+  brand: '#A8E6C0',
   brandStrong: SEAL,
-  brandInk: '#14100E',
+  brandInk: GROUND,
 
-  primary: '#F2762E',
-  primaryLight: '#F79553',
-  primarySoft: '#FAAE7B',
+  primary: '#A8E6C0',
+  primaryLight: '#8FDCAF',
+  primarySoft: '#76D19E',
 
   /**
    * What a label must be when it sits ON the primary fill.
    *
-   * The old primary was a purple dark enough for white text. Orange is not:
-   * #EDE7E3 on #F2762E is 2.31:1, which fails even the large-text bar, while
-   * the ink is 6.67:1. No orange gives good contrast with both — darkening it
-   * until white works drops it to 3.06:1 against the ground, where the button
-   * stops separating from the page. So filled primary controls take dark ink,
-   * which is what warm brands do.
+   * The primary has been a purple, then an orange, and is now a mint — and the
+   * answer has only got clearer. Mint is LIGHT: white on #A8E6C0 is 1.4:1,
+   * which is nothing at all, while the ground on it is 12.86:1. Darkening the
+   * mint until white worked would take it to roughly the value of the surface
+   * behind it, where the button stops being a button.
+   *
+   * So a filled primary control takes dark ink on a light fill. That is not a
+   * compromise here; it is the strongest a control can be.
    */
-  onPrimary: '#14100E',
+  onPrimary: GROUND,
   mint: '#30e8bd',
   cyan: '#22d3ee',
   pink: '#f0a8d0',
@@ -247,9 +269,9 @@ export const palette = {
 
 /** Brand gradients. Tuples, so they satisfy LinearGradient's `readonly [c, c, ...c[]]`. */
 export const gradients = {
-  primary: ['#F2762E', '#F79553'] as const,
+  primary: ['#A8E6C0', '#8FDCAF'] as const,
   /** The mark's own two colours, in its own order. */
-  brand: ['#F2762E', '#E0402F'] as const,
+  brand: ['#A8E6C0', '#158A5C'] as const,
   /* `sunset` lived here: ['#E0402F', '#F2762E'], `brand` reversed. It led with
      brandStrong, where the brand ink measures 4.45:1 and white 4.25:1 —
      neither reaching 4.5, so a label on it could only ever be large text. Its
@@ -260,8 +282,8 @@ export const gradients = {
   blush: ['#f0a8d0', '#fca5a5'] as const,
   gold: ['#ffb347', '#fcd34d'] as const,
   ocean: ['#3b82f6', '#818cf8'] as const,
-  card: ['#221B17', '#2A211C'] as const,
-  balance: ['#2A211C', '#221B17', '#1C1714'] as const,
+  card: [GROUND_RAISED, '#1E3026'] as const,
+  balance: ['#1E3026', GROUND_RAISED, '#152520'] as const,
 } as const;
 
 export type Gradient = readonly [string, string, ...string[]];

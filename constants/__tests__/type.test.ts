@@ -81,13 +81,20 @@ import { palette } from '../theme';
  */
 describe('brand identity', () => {
   it('matches the mark the icon and splash are drawn in', () => {
-    // These moved once, deliberately, when the mark was chosen: orange leads
-    // and red emphasises, so `brand` is the orange the icon's upper block uses
-    // and `brandStrong` is the red of its lower one. The ground went warm with
-    // them — a mark drawn for #14100E on the old cool navy shows a seam.
-    expect(palette.brand).toBe('#F2762E');
-    expect(palette.brandStrong).toBe('#E0402F');
-    expect(palette.brandInk).toBe('#14100E');
+    /*
+      These have moved twice. First when the mark was chosen — orange leading,
+      red emphasising. Then on 10 Sep 2026, when the whole product moved to a
+      deep green and a mint.
+
+      This test earned its place on that second move: the palette changed and
+      the six PNGs in assets/images were still red, and this is what said so.
+      `scripts/render-icon.py` now READS these values out of theme.ts rather
+      than repeating them, so the assets cannot fall behind the palette again —
+      but the assertion stays, because a script can be edited too.
+    */
+    expect(palette.brand).toBe('#A8E6C0');
+    expect(palette.brandStrong).toBe('#158A5C');
+    expect(palette.brandInk).toBe('#0E1A14');
   });
 
   it('keeps the two brand colours far enough apart to read as two', () => {

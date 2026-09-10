@@ -141,14 +141,21 @@ describe('the two grounds', () => {
 describe('the seal', () => {
   // Its contrast on both grounds lives in contrast.test.ts, with the rest of
   // this app's contrast policy. What belongs here is what it IS.
-  it('is not merely a red — it is warmer and deeper than a system danger red', () => {
-    // Guards against someone "simplifying" the palette by pointing seal at
-    // palette.danger. The seal is a wax colour; danger is a signal colour, and
-    // one of them is allowed to appear on a screen forty times.
-    const h = identity.seal.replace('#', '');
-    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-    expect(r).toBeGreaterThan(g);
-    expect(g).toBeGreaterThan(b);
+  it('is a colour of its own, not one of the status hues reused', () => {
+    /*
+      This asserted r > g > b — that the seal was a warm red — which stopped
+      being true when the product moved to green. What the test was actually
+      protecting is worth keeping: that nobody "simplifies" the palette by
+      pointing the seal at `danger`, or at the mint used for every button.
+
+      The seal is the one mark that appears on paper AND on ink, so it is
+      pinned by the property that makes it possible rather than by its hue:
+      it must clear 3:1 on both, and the mint does not — 1.27:1 on paper.
+      contrast.test.ts holds the ratios; this holds the identity.
+    */
+    expect(identity.seal).not.toBe(palette.danger);
+    expect(identity.seal).not.toBe(palette.primary);
+    expect(identity.seal).not.toBe(palette.mint);
   });
 });
 
