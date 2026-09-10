@@ -98,13 +98,39 @@ export class AffiliateService {
     return terms;
   }
 
-  async getTerms(campaignId: string) {
+  /**
+   * The commission terms for a campaign.
+   *
+   * This took no caller and carried no role, so any signed-in account could
+   * read any brand's rate, hold period and pool — and `overrides` names the
+   * creators who were given a better deal and why, which is the one part of it
+   * no creator should see about another.
+   *
+   * A creator who holds a code on the campaign has to know what they earn, so
+   * they get the terms with **only their own** override. Everyone else gets the
+   * same answer as a campaign that has no terms at all.
+   */
+  async getTerms(campaignId: string, userId: string) {
     const terms = await this.prisma.affiliateTerms.findUnique({
       where: { campaignId },
-      include: { overrides: { select: { creatorId: true, commissionBps: true, reason: true } } },
+      include: {
+        overrides: { select: { creatorId: true, commissionBps: true, reason: true } },
+        campaign: { select: { brandId: true } },
+      },
     });
-    if (!terms) throw new NotFoundException('This campaign has no affiliate terms.');
-    return terms;
+    const absent = new NotFoundException('This campaign has no affiliate terms.');
+    if (!terms) throw absent;
+
+    const { campaign, ...rest } = terms;
+    if (campaign.brandId === userId) return rest;
+
+    const holdsCode = await this.prisma.promoCode.findFirst({
+      where: { campaignId, creatorId: userId },
+      select: { id: true },
+    });
+    if (!holdsCode) throw absent;
+
+    return { ...rest, overrides: rest.overrides.filter((o) => o.creatorId === userId) };
   }
 
   async setOverride(
@@ -262,15 +288,37 @@ export class AffiliateService {
    */
   async redeem(
     code: string,
+    brandId: string,
     input: { externalId: string; revenueMinor: bigint; occurredAt?: Date; metadata?: Prisma.InputJsonValue },
   ) {
     const promo = await this.prisma.promoCode.findUnique({
       where: { code: code.toUpperCase() },
       include: {
-        campaign: { select: { id: true, affiliateTerms: { include: { overrides: true } } } },
+        campaign: {
+          select: { id: true, brandId: true, affiliateTerms: { include: { overrides: true } } },
+        },
       },
     });
-    if (!promo) throw new NotFoundException('No such code.');
+    /**
+     * The code alone was the whole authorisation.
+     *
+     * `@Roles(UserRole.BRAND)` proves the caller is *a* brand, never *this*
+     * brand, and nothing here read the campaign's owner — so any brand account
+     * could report sales against a competitor's code and drain their committed
+     * pool into commissions for a creator they had never hired. Promo codes are
+     * public by design: they are handed to creators and printed in captions,
+     * so knowing one is not evidence of anything.
+     *
+     * The comment above this method already claimed this was prevented. It was
+     * not; every other write in this module goes through `ownedCampaign` or the
+     * same brandId comparison, and this one was the exception.
+     *
+     * `NotFoundException`, like `ownedCampaign` and `clawBack`: a brand that
+     * does not own the code learns nothing about whether it exists. Checked
+     * before the idempotency lookup below, or the reply to a repeated
+     * `externalId` would answer that question anyway.
+     */
+    if (!promo || promo.campaign.brandId !== brandId) throw new NotFoundException('No such code.');
 
     const existing = await this.prisma.conversion.findFirst({
       where: { promoCodeId: promo.id, externalId: input.externalId },

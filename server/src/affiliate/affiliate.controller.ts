@@ -116,8 +116,9 @@ export class AffiliateController {
   }
 
   @Get('campaigns/:campaignId/terms')
-  getTerms(@Param('campaignId') campaignId: string) {
-    return this.affiliate.getTerms(campaignId);
+  @ApiOperation({ summary: 'The commission terms — the brand’s, or a creator’s own rate' })
+  getTerms(@Param('campaignId') campaignId: string, @Req() req: Request) {
+    return this.affiliate.getTerms(campaignId, caller(req));
   }
 
   @Post('campaigns/:campaignId/overrides')
@@ -174,8 +175,8 @@ export class AffiliateController {
     description:
       'Safe to repeat. A sale already reported under the same externalId returns what exists rather than crediting twice.',
   })
-  redeem(@Param('code') code: string, @Body() body: RedeemDto) {
-    return this.affiliate.redeem(code, {
+  redeem(@Param('code') code: string, @Req() req: Request, @Body() body: RedeemDto) {
+    return this.affiliate.redeem(code, caller(req), {
       externalId: body.externalId,
       revenueMinor: BigInt(body.revenueMinor),
       occurredAt: body.occurredAt ? new Date(body.occurredAt) : undefined,
