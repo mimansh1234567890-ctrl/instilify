@@ -33,11 +33,26 @@ export default tseslint.config(
     },
   },
   {
-    // Tests lean on jest globals and intentionally loose typing.
-    files: ['**/__tests__/**', '**/*.spec.ts'],
+    /**
+     * Tests lean on jest globals and intentionally loose typing.
+     *
+     * A `.spec.ts` glob does not match `foo.e2e-spec.ts` — there is a hyphen
+     * before "spec", not a dot — so none of this had ever applied to the fifty
+     * e2e suites. They were also outside the `lint` script's `src/**` glob, so
+     * nothing was checking them at all.
+     */
+    files: ['**/__tests__/**', '**/*.spec.ts', 'test/**'],
     languageOptions: {
       globals: { jest: 'readonly', describe: 'readonly', it: 'readonly', expect: 'readonly', beforeAll: 'readonly', afterAll: 'readonly', beforeEach: 'readonly', afterEach: 'readonly' },
     },
-    rules: { '@typescript-eslint/no-unused-vars': 'off' },
+    rules: {
+      '@typescript-eslint/no-unused-vars': 'off',
+      /*
+       * `import request = require('supertest')` is the correct form here:
+       * `esModuleInterop` is off, so a default import would type-check on
+       * `allowSyntheticDefaultImports` and then be undefined at runtime.
+       */
+      '@typescript-eslint/no-require-imports': 'off',
+    },
   },
 );
