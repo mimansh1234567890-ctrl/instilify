@@ -123,21 +123,39 @@ describe('deal loop (e2e)', () => {
     });
     await prisma.escrow.update({ where: { id: escrowId }, data: { status: 'FUNDED' } });
 
-    // 6. Brand releases the full creator share.
+    /*
+     * 6. Brand releases the full creator share.
+     *
+     * Read off the escrow rather than written here as 1,900,000. That figure
+     * was the old flat 95% split, and it went stale the day funding began
+     * snapshotting GST and the s.194-O deduction alongside the fee — this test
+     * then failed with "Only 17820 is left in this escrow" while the arithmetic
+     * it was checking was perfectly correct.
+     *
+     * What this test is actually for is that the loop runs and the books
+     * balance, not what the fee policy happens to be this quarter. Deriving the
+     * amount keeps it honest about the first and silent about the second.
+     */
+    const funding = await prisma.escrow.findUnique({ where: { id: escrowId } });
+    const creatorShare = funding!.creatorAmount;
+    expect(creatorShare).toBe(
+      funding!.amount - funding!.platformFee - funding!.gstOnFee - funding!.tdsAmount,
+    );
+
     const release = await http
       .post('/wallet/escrow/release')
       .set(auth(brand))
-      .send({ escrowId, creatorUserId: creatorId, amount: 1_900_000 })
+      .send({ escrowId, creatorUserId: creatorId, amount: Number(creatorShare) })
       .expect(201);
-    expect(release.body.released).toBe(1_900_000);
+    expect(release.body.released).toBe(Number(creatorShare));
 
-    // 7. The creator has exactly their 95%, and the escrow is emptied.
+    // 7. The creator has exactly their share, and the escrow is emptied.
     const balance = await http.get('/wallet/balance').set(auth(creator)).expect(200);
-    expect(balance.body.available).toBe(1_900_000);
+    expect(balance.body.available).toBe(Number(creatorShare));
 
     const escrow = await prisma.escrow.findUnique({ where: { id: escrowId } });
     expect(escrow?.status).toBe('RELEASED');
-    expect(escrow?.releasedAmount).toBe(1_900_000n);
+    expect(escrow?.releasedAmount).toBe(creatorShare);
 
     // 8. The ledger balances to zero across every account.
     const entries = await prisma.ledgerEntry.findMany();

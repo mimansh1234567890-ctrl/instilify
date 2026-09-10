@@ -28,6 +28,8 @@ import { TwoFactorService } from './two-factor.service';
   ],
   controllers: [AuthController],
   providers: [AuthService, EmailService, JwtStrategy, JwtAuthGuard, TwoFactorService, PendingAuthService, SessionsService, StepUpService, MagicLinkService, PasskeyService],
-  exports: [AuthService, EmailService, JwtAuthGuard, TwoFactorService, StepUpService],
+  // MagicLinkService is exported because the scheduler purges expired links
+  // nightly; without it `TaskHandlersService` cannot be constructed at all.
+  exports: [AuthService, EmailService, JwtAuthGuard, TwoFactorService, StepUpService, MagicLinkService],
 })
 export class AuthModule {}
