@@ -248,6 +248,25 @@ export class ReviewsService {
       resourceId: reviewId,
       ...ctx,
     });
+
+    /**
+     * The reviewer wrote something in public and is entitled to know it was
+     * answered.
+     *
+     * `review.created` tells the person reviewed; the one reply they are
+     * allowed said nothing back. A review is one-sided by design and the reply
+     * is what keeps that fair — which it cannot do if the other side never
+     * learns it exists.
+     */
+    await this.notifier.notify({
+      userId: review.reviewerId,
+      key: `review.responded:${reviewId}`,
+      type: NotificationType.REVIEW,
+      title: 'They replied to your review',
+      body: 'The person you reviewed has answered. Open the deal to read it.',
+      data: { reviewId, campaignId: review.campaignId },
+    });
+
     return updated;
   }
 

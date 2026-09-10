@@ -229,7 +229,7 @@ export class DisputesService {
 
     this.assertTransition(dispute.status, to);
 
-    return this.prisma.$transaction(async (tx) => {
+    const moved = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.dispute.update({
         where: { id },
         data: { status: to },
@@ -276,6 +276,27 @@ export class DisputesService {
 
       return updated;
     });
+
+    /**
+     * A withdrawal unfreezes the escrow, and the other side is the one it was
+     * frozen against.
+     *
+     * `dispute.filed` tells them their money just froze, precisely so they do
+     * not find out by trying to release it. Nothing told them when it thawed —
+     * so the same person went on believing the deal was stuck.
+     */
+    if (withdrawing) {
+      await this.notifier.notify({
+        userId: dispute.against,
+        key: `dispute.withdrawn:${id}`,
+        type: NotificationType.SYSTEM,
+        title: 'The dispute on your deal was withdrawn',
+        body: 'The escrow is no longer frozen and the deal carries on as it was.',
+        data: { disputeId: id, escrowId: dispute.escrowId },
+      });
+    }
+
+    return moved;
   }
 
   /**

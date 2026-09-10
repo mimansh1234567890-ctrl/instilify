@@ -366,7 +366,7 @@ export class ContractsService {
    * is why this is not a plain status transition.
    */
   async accept(id: string, userId: string, ctx: ActorContext = {}) {
-    return this.prisma.$transaction(async (tx) => {
+    const signed = await this.prisma.$transaction(async (tx) => {
       // Locked: two parties accepting at once would otherwise both read
       // "other side has not accepted" and neither would move it to SIGNED.
       await tx.$queryRaw`SELECT id FROM "Contract" WHERE id = ${id} FOR UPDATE`;
@@ -434,8 +434,36 @@ export class ContractsService {
         ...ctx,
       });
 
-      return updated;
+      return {
+        updated,
+        other: isBrand ? contract.creatorId : contract.brandId,
+        bothAccepted: !!otherAccepted,
+        title: contract.title,
+      };
     });
+
+    /**
+     * The other side is waiting to know.
+     *
+     * `contract.sent` announced itself; the acceptance did not, so a brand who
+     * sent a contract had no way of learning it had been signed except by
+     * opening it — and until it is signed by both they cannot fund.
+     *
+     * Outside the transaction, and the message says which of the two happened:
+     * one signature is progress, two is a document that binds.
+     */
+    await this.notifier.notify({
+      userId: signed.other,
+      key: `contract.accepted:${id}:${signed.bothAccepted ? 'both' : 'one'}`,
+      type: NotificationType.CONTRACT,
+      title: signed.bothAccepted ? 'Your contract is signed' : 'Your contract was accepted',
+      body: signed.bothAccepted
+        ? `Both sides have now signed “${signed.title}”. The escrow can be funded.`
+        : `“${signed.title}” was accepted. It binds once you have signed it too.`,
+      data: { contractId: id },
+    });
+
+    return signed.updated;
   }
 
   /** Moves an agreed contract into effect, or through the rest of its life. */

@@ -605,3 +605,18 @@ describe('accepting a partly-released deal on a registered platform', () => {
     expect(prisma.tdsRecord.createMany).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Proposed, declined and executed all announce themselves. Taking a proposal
+ * back did not — leaving the other party deciding on an offer that was gone.
+ */
+describe('withdrawing a cancellation', () => {
+  it('tells the other party there is nothing left to answer', async () => {
+    const { service, notifier } = makeService();
+    await service.withdraw('cx-1', BRAND);
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: CREATOR, key: 'cancellation.withdrawn:cx-1' }),
+    );
+  });
+});

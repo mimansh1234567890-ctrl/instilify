@@ -545,3 +545,34 @@ describe('terminating a contract', () => {
     await expect(service.transition('ct-1', BRAND, ContractStatus.TERMINATED)).resolves.toBeDefined();
   });
 });
+
+/**
+ * `contract.sent` announced itself; the acceptance did not. So a brand who sent
+ * a contract had no way of learning it had been signed except by opening it —
+ * and until both sides have signed, they cannot fund.
+ */
+describe('the other side hears about an acceptance', () => {
+  it('tells the counterparty, not the person who just signed', async () => {
+    const { service, notifier } = makeService({ status: ContractStatus.PENDING_SIGNATURE });
+    await service.accept('ct-1', BRAND);
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: CREATOR, key: 'contract.accepted:ct-1:one' }),
+    );
+  });
+
+  it('says the document binds once the second signature lands', async () => {
+    const { service, notifier } = makeService({
+      status: ContractStatus.PENDING_SIGNATURE,
+      creatorSignedAt: new Date('2026-09-01'),
+    });
+    await service.accept('ct-1', BRAND);
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'contract.accepted:ct-1:both',
+        title: 'Your contract is signed',
+      }),
+    );
+  });
+});

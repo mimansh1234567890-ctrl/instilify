@@ -508,3 +508,33 @@ describe('resolving a dispute on a registered platform', () => {
     expect(tx.tdsRecord.createMany).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * `dispute.filed` tells the other party their money just froze, precisely so
+ * they do not find out by trying to release it. Nothing told them when it
+ * thawed, so the same person went on believing the deal was stuck.
+ */
+describe('withdrawing a dispute', () => {
+  it('tells the party it was filed against that the freeze is over', async () => {
+    const { service, notifier } = makeService({ dispute: { status: DisputeStatus.OPEN } });
+    await service.transition('dsp-1', CREATOR, DisputeStatus.CLOSED);
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: BRAND.id, key: 'dispute.withdrawn:dsp-1' }),
+    );
+  });
+
+  it('says nothing when staff merely close a resolved one', async () => {
+    // Closing after a resolution is bookkeeping; resolve() has already told
+    // both sides where the money went.
+    const { service, notifier } = makeService({
+      dispute: { status: DisputeStatus.RESOLVED_CREATOR },
+    });
+    await service.transition('dsp-1', STAFF, DisputeStatus.CLOSED);
+
+    const withdrawn = notifier.notify.mock.calls.filter(
+      (c: any[]) => String(c[0].key).startsWith('dispute.withdrawn'),
+    );
+    expect(withdrawn).toHaveLength(0);
+  });
+});

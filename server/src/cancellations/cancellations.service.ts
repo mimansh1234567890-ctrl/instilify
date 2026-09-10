@@ -516,6 +516,29 @@ export class CancellationsService {
       metadata: { cancellationId },
       ...ctx,
     });
+
+    /**
+     * The other three outcomes announce themselves; this one did not.
+     *
+     * A proposal to end the deal sits with the other party as something to
+     * answer. Taking it back in silence leaves them deciding on an offer that
+     * is no longer there.
+     */
+    const escrow = await this.prisma.escrow.findUnique({
+      where: { id: proposal.escrowId },
+      select: { brandId: true, creatorId: true },
+    });
+    if (escrow) {
+      await this.notifier.notify({
+        userId: this.counterparty(escrow, userId),
+        key: `cancellation.withdrawn:${cancellationId}`,
+        type: NotificationType.ESCROW,
+        title: 'They took back the request to end the deal',
+        body: 'Nothing has changed — the deal is still on and the escrow is untouched.',
+        data: { escrowId: proposal.escrowId, cancellationId },
+      });
+    }
+
     return { id: cancellationId, status: CancellationStatus.WITHDRAWN };
   }
 

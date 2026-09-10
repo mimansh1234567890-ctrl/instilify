@@ -327,3 +327,21 @@ describe('the cached score follows the review', () => {
     await expect(service.create('camp-1', BRAND, good)).resolves.toBeDefined();
   });
 });
+
+/**
+ * `review.created` tells the person reviewed. The one reply they are allowed
+ * said nothing back — and a reply is what keeps a one-sided record fair, which
+ * it cannot do if the other side never learns it exists.
+ */
+describe('answering a review', () => {
+  it('tells the reviewer they were answered', async () => {
+    const { service, notifier } = makeService({
+      review: { id: 'rev-1', revieweeId: CREATOR, reviewerId: BRAND, campaignId: 'camp-1', response: '' },
+    });
+    await service.respond('rev-1', CREATOR, 'Thanks — good brief.');
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: BRAND, key: 'review.responded:rev-1' }),
+    );
+  });
+});
