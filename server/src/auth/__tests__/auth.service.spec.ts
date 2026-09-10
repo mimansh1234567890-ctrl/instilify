@@ -75,6 +75,8 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
     consume: jest.fn().mockResolvedValue(undefined),
   };
 
+  const sessions = { touch: jest.fn().mockResolvedValue(undefined) };
+
   const service = new AuthService(
     prisma as never,
     redis as never,
@@ -83,8 +85,9 @@ function makeService(opts: { user?: unknown; redis?: Record<string, string> } = 
     email as never,
     twoFactor as never,
     pending as never,
+    sessions as never,
   );
-  return { service, prisma, redis, email, store, counters, twoFactor, pending };
+  return { service, prisma, redis, email, store, counters, twoFactor, pending, sessions };
 }
 
 describe('login', () => {
@@ -279,11 +282,11 @@ describe('refresh tokens', () => {
   const HASH = createHash('sha256').update(TOKEN).digest('hex');
 
   function makeRefreshService(stored: unknown) {
-    const { service, prisma } = makeService();
+    const { service, prisma, sessions } = makeService();
     (prisma.refreshToken as any).findUnique = jest.fn().mockResolvedValue(stored);
     (prisma.refreshToken as any).update = jest.fn().mockResolvedValue({});
     (prisma.refreshToken as any).updateMany = jest.fn().mockResolvedValue({ count: 2 });
-    return { service, prisma };
+    return { service, prisma, sessions };
   }
 
   const live = {
@@ -601,4 +604,69 @@ describe('Google sign-in', () => {
     const { service } = withGoogleToken({ email_verified: true, sub: 'g-2' });
     await expect(service.googleAuth('id-token')).rejects.toThrow(/Invalid Google token/i);
   });
+});
+
+/**
+ * Who is signed in, and from where.
+ *
+ * `SessionsService.list` returns `device`, `ipAddress` and `userAgent` and
+ * orders by `lastUsedAt` — and nothing wrote any of those four columns. Every
+ * session came back with three nulls and an ordering key that was null for
+ * every row, on the one screen whose purpose is telling a stranger's session
+ * from your own.
+ */
+describe('a session records the device that opened it', () => {
+  const META = { ipAddress: '203.0.113.7', userAgent: 'Instilify/2.1 (iPhone)' };
+
+  it('stamps the session issued at sign-in', async () => {
+    const hash = await bcrypt.hash('correct-password', 4);
+    const { service, sessions } = makeService({
+      user: { id: 'u1', email: EMAIL, passwordHash: hash, role: 'CREATOR' },
+    });
+
+    await service.login(EMAIL, 'correct-password', META);
+
+    expect(sessions.touch).toHaveBeenCalledWith(expect.any(String), META);
+  });
+
+  it('stamps the new session on every rotation, since rotation writes a new row', async () => {
+    const { service, sessions } = makeRefreshServiceForStamping();
+    await service.refreshTokens('a-refresh-token', META);
+    expect(sessions.touch).toHaveBeenCalledWith(expect.any(String), META);
+  });
+
+  it('stamps the newly issued session, and passes only its hash', async () => {
+    // Rotation revokes the presented row and writes a new one, so the session
+    // that gets stamped is the new one — never the token itself.
+    const { service, sessions } = makeRefreshServiceForStamping();
+    const issued = await service.refreshTokens('a-refresh-token', META);
+
+    const [passed] = sessions.touch.mock.calls[0];
+    expect(passed).toBe(createHash('sha256').update(issued.refreshToken).digest('hex'));
+    expect(passed).not.toBe(issued.refreshToken);
+    expect(passed).not.toBe('a-refresh-token');
+  });
+
+  it('signs in even when the session cannot be stamped', async () => {
+    // Recording who is signed in must never be able to fail signing in.
+    const hash = await bcrypt.hash('correct-password', 4);
+    const { service, sessions } = makeService({
+      user: { id: 'u1', email: EMAIL, passwordHash: hash, role: 'CREATOR' },
+    });
+    sessions.touch.mockRejectedValue(new Error('database went away'));
+
+    await expect(service.login(EMAIL, 'correct-password', META)).resolves.toBeDefined();
+  });
+
+  function makeRefreshServiceForStamping() {
+    const { service, prisma, sessions } = makeService();
+    (prisma.refreshToken as any).findUnique = jest.fn().mockResolvedValue({
+      id: 'rt-1', userId: 'u-1', revokedAt: null, revokedReason: null,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      user: { id: 'u-1', email: EMAIL, role: 'CREATOR' },
+    });
+    (prisma.refreshToken as any).update = jest.fn().mockResolvedValue({});
+    (prisma.refreshToken as any).updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    return { service, sessions };
+  }
 });

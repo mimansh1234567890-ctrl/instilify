@@ -164,3 +164,51 @@ describe('reconcile', () => {
     expect(await service.reconcile()).toEqual({ balanced: false, difference: 1000n });
   });
 });
+
+/**
+ * Reading your own statement.
+ *
+ * `statement(accountId)` had existed since the ledger was written and nothing
+ * ever called it — because putting it on a route as it stands would let anyone
+ * read anyone else's ledger by naming an account id. This is the same read,
+ * addressed by owner, which is what makes it safe to expose.
+ */
+describe('a person can see the entries behind their own balance', () => {
+  it('resolves the account from the signed-in user, never from a supplied id', async () => {
+    const { service, prisma } = makeService({ account: { id: 'acct-1' } });
+
+    await service.statementForUser('user-7');
+
+    expect(prisma.ledgerAccount.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { type: LedgerAccountType.USER_AVAILABLE, userId: 'user-7', currency: 'INR' },
+      }),
+    );
+    expect(prisma.ledgerEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { accountId: 'acct-1' } }),
+    );
+  });
+
+  it('reads the pending balance when asked for it', async () => {
+    const { service, prisma } = makeService({ account: { id: 'acct-2' } });
+
+    await service.statementForUser('user-7', 'pending');
+
+    expect(prisma.ledgerAccount.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { type: LedgerAccountType.USER_PENDING, userId: 'user-7', currency: 'INR' },
+      }),
+    );
+  });
+
+  it('CREATES NOTHING for someone who has never transacted', async () => {
+    // `accountFor` would happily create the row. A GET must not write, and an
+    // empty list is the honest answer when nothing has ever happened.
+    const { service, prisma } = makeService({ account: null });
+
+    await expect(service.statementForUser('brand-new-user')).resolves.toEqual([]);
+
+    expect(prisma.ledgerAccount.create).not.toHaveBeenCalled();
+    expect(prisma.ledgerEntry.findMany).not.toHaveBeenCalled();
+  });
+});

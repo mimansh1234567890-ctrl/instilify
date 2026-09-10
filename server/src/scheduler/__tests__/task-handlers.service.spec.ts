@@ -1,9 +1,10 @@
 import { ApplicationStatus, ContractStatus, EscrowStatus, MilestoneStatus, TransactionStatus } from '@prisma/client';
 
 import { TaskHandlersService } from '../task-handlers.service';
+import { DAILY_KINDS } from '../task-registry';
 
 /**
- * The nine jobs.
+ * The jobs.
  *
  * Every assertion here is about restraint: what the scheduler must *not* do.
  * It must not expire an accepted offer, must not declare anyone in breach,
@@ -53,12 +54,15 @@ function makeService(opts: Record<string, any> = {}) {
   const subscriptions = { reconcile: jest.fn().mockResolvedValue(0) };
   const reports = { sendDue: jest.fn().mockResolvedValue(0) };
   const magic = { purgeExpired: jest.fn().mockResolvedValue(0) };
+  const affiliate = { confirmMatured: jest.fn().mockResolvedValue({ confirmed: 0 }) };
+  const partnerships = { expireMatured: jest.fn().mockResolvedValue({ expired: 0 }) };
   const tasks = { schedule: jest.fn().mockResolvedValue(undefined) };
   return {
     service: new TaskHandlersService(
       prisma as never, audit as never, notifier as never,
       offers as never, socialSync as never, exports as never, metrics as never,
-      subscriptions as never, reports as never, magic as never, tasks as never,
+      subscriptions as never, reports as never, magic as never,
+      affiliate as never, partnerships as never, tasks as never,
     ),
     prisma,
     audit,
@@ -70,6 +74,8 @@ function makeService(opts: Record<string, any> = {}) {
     subscriptions,
     reports,
     magic,
+    affiliate,
+    partnerships,
     tasks,
   };
 }
@@ -417,5 +423,91 @@ describe('outcome reminders', () => {
     const { service, audit } = makeService();
     await service.run('content-outcome-t7', { id: 'pub-1' });
     expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The nightly chain.
+ *
+ * There is no cron in this deployment: each nightly run is what schedules the
+ * next one, so the chain is the feature and a broken link is a job that quietly
+ * stops for ever. None of it was covered.
+ *
+ * The last test here is the one that matters most. `commission-maturity` and
+ * `ad-permission-expiry` were written, documented as "run on a schedule", and
+ * never registered — so a creator's affiliate commission sat PENDING for ever.
+ * Nothing failed, because nothing ran. A kind added to `DAILY_KINDS` without a
+ * case in `run` now fails here instead of going unnoticed in production.
+ */
+describe('the nightly chain', () => {
+  const DAY = '2026-09-09';
+
+  it('confirms commissions whose hold has passed', async () => {
+    const h = makeService();
+    h.affiliate.confirmMatured.mockResolvedValue({ confirmed: 3 });
+    await expect(h.service.run('commission-maturity', { id: DAY })).resolves.toBe('done');
+    expect(h.affiliate.confirmMatured).toHaveBeenCalled();
+  });
+
+  it('expires ad permissions and drops the stored authorisation code', async () => {
+    const h = makeService();
+    h.partnerships.expireMatured.mockResolvedValue({ expired: 2 });
+    await expect(h.service.run('ad-permission-expiry', { id: DAY })).resolves.toBe('done');
+    expect(h.partnerships.expireMatured).toHaveBeenCalled();
+  });
+
+  it('reports a quiet night as skipped, not as a failure', async () => {
+    const h = makeService();
+    h.affiliate.confirmMatured.mockResolvedValue({ confirmed: 0 });
+    await expect(h.service.run('commission-maturity', { id: DAY })).resolves.toBe('skipped');
+  });
+
+  it('queues tomorrow BEFORE doing the work, so a bad night does not end the chain', async () => {
+    const h = makeService();
+    h.affiliate.confirmMatured.mockRejectedValue(new Error('database went away'));
+
+    await expect(h.service.run('commission-maturity', { id: DAY })).rejects.toThrow('database went away');
+
+    // The successor survives the failure. Without this the chain stops for
+    // good the first night anything goes wrong.
+    expect(h.tasks.schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'commission-maturity',
+        payload: { id: '2026-09-10' },
+        idempotencyKey: 'commission-maturity:2026-09-10',
+      }),
+    );
+  });
+
+  it('keys tomorrow on the day, so a retry or a second instance collapses into one task', async () => {
+    const h = makeService();
+    await h.service.run('ad-permission-expiry', { id: DAY });
+    await h.service.run('ad-permission-expiry', { id: DAY });
+    const keys = h.tasks.schedule.mock.calls.map((c: any[]) => c[0].idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it('crosses a month end without inventing the 32nd', async () => {
+    const h = makeService();
+    await h.service.run('commission-maturity', { id: '2026-09-30' });
+    expect(h.tasks.schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { id: '2026-10-01' } }),
+    );
+  });
+
+  it('EVERY nightly kind is actually handled', async () => {
+    for (const kind of DAILY_KINDS) {
+      const h = makeService();
+      const outcome = await h.service.run(kind, { id: DAY });
+
+      // A kind with no case falls off the end of the switch and returns
+      // undefined — the exact shape of the defect this test exists to catch.
+      expect(['done', 'skipped']).toContain(outcome);
+
+      // And it must lay the next link, or it runs once and stops.
+      expect(h.tasks.schedule).toHaveBeenCalledWith(
+        expect.objectContaining({ kind, payload: { id: '2026-09-10' } }),
+      );
+    }
   });
 });

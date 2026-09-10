@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { AccountModule } from '../account/account.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
+import { AffiliateModule } from '../affiliate/affiliate.module';
+import { PartnershipsModule } from '../partnerships/partnerships.module';
 
 import { OffersModule } from '../offers/offers.module';
 import { SocialModule } from '../social/social.module';
@@ -17,7 +19,15 @@ import { TaskHandlersService } from './task-handlers.service';
  * `SocialSyncService.syncAccount`, and no handler here moves money.
  */
 @Module({
-  imports: [AccountModule, AnalyticsModule, ScheduledTaskModule, OffersModule, SocialModule],
+  imports: [
+    AccountModule,
+    AnalyticsModule,
+    AffiliateModule,
+    PartnershipsModule,
+    ScheduledTaskModule,
+    OffersModule,
+    SocialModule,
+  ],
   providers: [TaskHandlersService, SchedulerWorker],
   exports: [SchedulerWorker],
 })

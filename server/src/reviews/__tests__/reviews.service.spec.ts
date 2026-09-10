@@ -58,9 +58,12 @@ function makeService(
   };
   const audit = { record: jest.fn(), recordIn: jest.fn() };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+  const reputation = { refresh: jest.fn().mockResolvedValue(undefined) };
   return {
-    service: new ReviewsService(prisma as never, audit as never, notifier as never),
-    prisma, audit, notifier,
+    service: new ReviewsService(
+      prisma as never, audit as never, notifier as never, reputation as never,
+    ),
+    prisma, audit, notifier, reputation,
   };
 }
 
@@ -299,5 +302,28 @@ describe('eligibility proves money moved', () => {
     const where = prisma.escrow.findFirst.mock.calls[0][0].where;
     expect(where.OR).toEqual([{ brandId: BRAND }, { creatorId: BRAND }]);
     expect(where.campaignId).toBe('camp-1');
+  });
+});
+
+/**
+ * The cached score.
+ *
+ * `CreatorProfile.trustScore` is what Discover sorts on and what the "Trusted
+ * Creator" badge reads, and nothing had ever written it — every creator sat at
+ * the default 50, so the ranking ordered nothing and the badge was unreachable.
+ */
+describe('the cached score follows the review', () => {
+  it('refreshes the reviewed creator, not the reviewer', async () => {
+    const { service, reputation } = makeService();
+    await service.create('camp-1', BRAND, good);
+    expect(reputation.refresh).toHaveBeenCalledWith(CREATOR);
+    expect(reputation.refresh).not.toHaveBeenCalledWith(BRAND);
+  });
+
+  it('still returns the review when the cache cannot be written', async () => {
+    // The score is derived; a stale cache costs an ordering, never a review.
+    const { service, reputation } = makeService();
+    reputation.refresh.mockRejectedValue(new Error('database went away'));
+    await expect(service.create('camp-1', BRAND, good)).resolves.toBeDefined();
   });
 });

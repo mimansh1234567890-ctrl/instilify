@@ -20,12 +20,14 @@ import { CampaignMetricsService } from '../analytics/campaign-metrics.service';
 import { SavedReportsService } from '../analytics/saved-reports.service';
 import { MagicLinkService } from '../auth/magic-link.service';
 import { SubscriptionsService } from '../account/subscriptions.service';
+import { AffiliateService } from '../affiliate/affiliate.service';
+import { PartnershipsService } from '../partnerships/partnerships.service';
 import { ScheduledTaskService } from './scheduled-task.service';
 import { key } from './task-registry';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
 
 /**
- * The nine jobs.
+ * The jobs.
  *
  * Every one of these is orchestration. Not one of them contains a domain rule:
  * offer expiry is `OffersService.expireIfDue`, escrow arithmetic is untouched,
@@ -62,6 +64,8 @@ export class TaskHandlersService {
     private subscriptions: SubscriptionsService,
     private reports: SavedReportsService,
     private magic: MagicLinkService,
+    private affiliate: AffiliateService,
+    private partnerships: PartnershipsService,
     private tasks: ScheduledTaskService,
   ) {}
 
@@ -77,6 +81,18 @@ export class TaskHandlersService {
         return this.daily(kind, payload.id, () => this.reports.sendDue());
       case 'magic-link-purge':
         return this.daily(kind, payload.id, () => this.magic.purgeExpired());
+      /* Both domain methods report what they touched as a named count; `daily`
+         wants the bare number, and the name is what makes the call readable. */
+      case 'commission-maturity':
+        return this.daily(kind, payload.id, async () => {
+          const { confirmed } = await this.affiliate.confirmMatured();
+          return confirmed;
+        });
+      case 'ad-permission-expiry':
+        return this.daily(kind, payload.id, async () => {
+          const { expired } = await this.partnerships.expireMatured();
+          return expired;
+        });
       case 'offer-expiry':
         return this.offerExpiry(payload.id);
       case 'invitation-expiry':

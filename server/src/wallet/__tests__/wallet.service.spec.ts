@@ -810,6 +810,38 @@ describe('a release pays for one named piece of accepted work', () => {
     });
   });
 
+  /**
+   * `milestone.paid` is a registered timeline event labelled "Milestone paid",
+   * and the only thing that ever wrote it was `MilestonesService.markPaid` —
+   * which no route calls. So the money moved, the status changed, and the deal
+   * history said nothing about it.
+   */
+  it('records the payment in the deal history, not just in the ledger', async () => {
+    const { service, prisma, audit } = makeService({ escrow: heldEscrow, milestones: approved });
+    prisma.milestone.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500, 'ms-1');
+
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'milestone.paid',
+        resourceType: 'milestone',
+        resourceId: 'ms-1',
+      }),
+    );
+  });
+
+  it('writes no second history entry when the row was already PAID', async () => {
+    // A retry finds nothing to close. `escrow.released` still belongs on the
+    // escrow; a duplicate `milestone.paid` would show the work paid twice.
+    const { service, audit } = makeService({ escrow: heldEscrow, milestones: approved });
+    // updateMany keeps its default count of 0 — the row did not change.
+    await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 9500, 'ms-1');
+
+    const paid = audit.record.mock.calls.filter((c: any[]) => c[0].action === 'milestone.paid');
+    expect(paid).toHaveLength(0);
+  });
+
   it('rejects a sub-paise release instead of rounding it up', async () => {
     const { service } = makeService({ escrow: heldEscrow });
     await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 0.5)).rejects.toThrow(

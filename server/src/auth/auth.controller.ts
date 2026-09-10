@@ -171,6 +171,21 @@ class PasskeyLoginDto {
   response!: Record<string, unknown>;
 }
 
+/**
+ * What the request can say about the device signing in.
+ *
+ * Same derivation as the audit context elsewhere: `x-forwarded-for`'s first
+ * entry is the client when a proxy is in front, and `req.ip` is right when one
+ * is not. No device name is guessed from the user agent — a wrong one gets the
+ * wrong session revoked.
+ */
+function sessionMeta(req: any) {
+  return {
+    ipAddress: (req.headers?.['x-forwarded-for'] as string)?.split(',')[0].trim() ?? req.ip ?? null,
+    userAgent: (req.headers?.['user-agent'] as string) ?? null,
+  };
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -271,8 +286,8 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email/password' })
-  async login(@Body() dto: LoginDto) {
-    return this.authService.login(dto.email, dto.password);
+  async login(@Req() req: any, @Body() dto: LoginDto) {
+    return this.authService.login(dto.email, dto.password, sessionMeta(req));
   }
 
   @Post('google')
@@ -285,8 +300,8 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
-  async refresh(@Body() dto: RefreshDto) {
-    return this.authService.refreshTokens(dto.refreshToken);
+  async refresh(@Req() req: any, @Body() dto: RefreshDto) {
+    return this.authService.refreshTokens(dto.refreshToken, sessionMeta(req));
   }
 
   @Post('logout')

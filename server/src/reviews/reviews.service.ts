@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CampaignStatus, EscrowStatus, NotificationType, Prisma } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
+import { ReputationService } from './reputation.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 
@@ -67,10 +68,13 @@ const REVIEWABLE_ESCROW: Prisma.EscrowWhereInput[] = [
 
 @Injectable()
 export class ReviewsService {
+  private readonly log = new Logger(ReviewsService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
     private notifier: DealNotifier,
+    private reputation: ReputationService,
   ) {}
 
   /**
@@ -177,6 +181,28 @@ export class ReviewsService {
       body: `${input.rating} out of 5 on this deal. Open it to read what they wrote, and to reply.`,
       data: { reviewId: review.id, campaignId },
     });
+
+    /**
+     * Write the new score onto the profile that listings actually read.
+     *
+     * `CreatorProfile.trustScore` is a cache of `ReputationService.forCreator`,
+     * and **nothing had ever refreshed it**. Discover sorts creators by that
+     * column (`orderBy: { trustScore: 'desc' }`), so every creator sat at the
+     * default 50 for ever and the ranking ordered nothing; the "Trusted
+     * Creator" badge, which asks for 80, could not be earned at all.
+     *
+     * Best-effort and after the review is safely written: the score is derived,
+     * so a failure here costs a stale ordering until the next review, never the
+     * review itself. `forCreator` reads the underlying rows either way, so a
+     * stale cache can misorder a list but can never misreport a creator.
+     */
+    try {
+      await this.reputation.refresh(revieweeId);
+    } catch (err) {
+      this.log.warn(
+        `Could not refresh the cached score for ${revieweeId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
 
     return review;
   }

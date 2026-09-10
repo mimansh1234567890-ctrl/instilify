@@ -34,7 +34,7 @@ export const TASK_KINDS = [
    * The nightly jobs.
    *
    * There is no cron here and no recurring-task table — every other kind is
-   * scheduled by a domain event and runs once. These four are different, so
+   * scheduled by a domain event and runs once. The daily kinds are different, so
    * they carry **the day as their payload id** (`{ id: '2026-09-09' }`), which
    * satisfies `parsePayload`, gives a natural idempotency key, and lets each
    * handler enqueue tomorrow's run as it finishes. That is what keeps them
@@ -48,6 +48,24 @@ export const TASK_KINDS = [
   'subscription-reconcile',
   'saved-report-digest',
   'magic-link-purge',
+  /**
+   * Two more nightly jobs that had the same defect as `campaign-metrics-daily`
+   * before it: the domain method existed, its own comment said "Run on a
+   * schedule", and no schedule existed.
+   *
+   * `commission-maturity` is the one that cost money. A `CommissionAccrual`
+   * becomes payable by the passage of time, not by an event anyone sends —
+   * `AffiliateService.confirmMatured` moves PENDING past its hold to CONFIRMED.
+   * Nothing called it, so every accrual stayed PENDING for ever and no
+   * affiliate commission ever became withdrawable.
+   *
+   * `ad-permission-expiry` is hygiene rather than money: `effectiveStatus`
+   * already reads a stale row correctly, so nothing was *wrong* — but the
+   * stored authorisation code outlived the permission it belonged to, which is
+   * a credential kept past its purpose.
+   */
+  'commission-maturity',
+  'ad-permission-expiry',
 ] as const;
 
 /** The nightly kinds, for the bootstrap that seeds them. */
@@ -56,6 +74,8 @@ export const DAILY_KINDS = [
   'subscription-reconcile',
   'saved-report-digest',
   'magic-link-purge',
+  'commission-maturity',
+  'ad-permission-expiry',
 ] as const satisfies readonly TaskKind[];
 
 export type TaskKind = (typeof TASK_KINDS)[number];

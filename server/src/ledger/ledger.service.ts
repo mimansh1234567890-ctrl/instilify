@@ -347,6 +347,37 @@ export class LedgerService {
   }
 
   /**
+   * Every entry behind one of a person's own balances.
+   *
+   * Takes a **userId, never an accountId**. `statement` above addresses an
+   * account directly and has no idea who owns it, so putting it on a route as
+   * it stands would let anyone read anyone else's ledger by guessing an id —
+   * which is why it had sat unexposed since it was written rather than being
+   * wired up.
+   *
+   * A person who has never transacted has no account row yet. `accountFor`
+   * would create one, and a read must not write: the honest answer to "why is
+   * my balance what it is" when nothing has ever happened is an empty list.
+   */
+  async statementForUser(
+    userId: string,
+    which: 'available' | 'pending' = 'available',
+    take = 100,
+    currency = 'INR',
+  ) {
+    const type =
+      which === 'pending' ? LedgerAccountType.USER_PENDING : LedgerAccountType.USER_AVAILABLE;
+
+    const account = await this.prisma.ledgerAccount.findFirst({
+      where: { type, userId, currency },
+      select: { id: true },
+    });
+    if (!account) return [];
+
+    return this.statement(account.id, take);
+  }
+
+  /**
    * The books balance when every posting balances, so the sum of *all* entries
    * across every account is zero. A non-zero result means something wrote
    * entries outside `post()`.

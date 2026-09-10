@@ -963,6 +963,14 @@ export class WalletService {
     };
   }
 
+  /**
+   * The entries behind the caller's own balance — "why is this number what it
+   * is". Scoped to the caller here so no route ever accepts an account id.
+   */
+  async statement(userId: string, which: 'available' | 'pending' = 'available', take = 100) {
+    return this.ledger.statementForUser(userId, which, clampTake(take));
+  }
+
   async releaseEscrow(
     callerUserId: string,
     escrowId: string,
@@ -1139,6 +1147,16 @@ export class WalletService {
     const creatorPayout = minor;
     const platformFee = completesEscrow ? escrow.platformFee : 0n;
 
+    /**
+     * Which milestone this release actually closed, if any.
+     *
+     * Captured from inside the transaction because `audit.record` writes on
+     * `this.prisma`, not on `tx` — so the row has to be written afterwards,
+     * beside `escrow.released`, in the section that is already "the money is
+     * committed, nothing here may break it".
+     */
+    let closedMilestoneId: string | null = null;
+
     await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.escrow.updateMany({
         where: { id: escrowId, releasedAmount: escrow.releasedAmount },
@@ -1314,10 +1332,13 @@ export class WalletService {
        * APPROVED so it can never run twice on the same row.
        */
       if (target) {
-        await tx.milestone.updateMany({
+        const closed = await tx.milestone.updateMany({
           where: { id: target.id, status: MilestoneStatus.APPROVED },
           data: { status: MilestoneStatus.PAID, paidAt: new Date() },
         });
+        // The count, not the presence of a target: a retry finds the row
+        // already PAID and must not write a second history entry for it.
+        if (closed.count > 0) closedMilestoneId = target.id;
       }
     });
 
@@ -1340,6 +1361,27 @@ export class WalletService {
         ...(target && { milestoneId: target.id }),
       },
     });
+
+    /**
+     * The deal history's own record that this milestone was paid.
+     *
+     * `milestone.paid` is a registered timeline event with the label "Milestone
+     * paid", and the only thing that ever wrote it was `MilestonesService.markPaid`
+     * — which no route calls. So the status changed, the money moved, and the
+     * one place either party looks to see what happened stayed silent about it.
+     *
+     * `escrow.released` is not a substitute: it is keyed on the escrow, and a
+     * multi-milestone deal releases against it several times.
+     */
+    if (closedMilestoneId) {
+      await this.audit.record({
+        userId: callerUserId,
+        action: 'milestone.paid',
+        resourceType: 'milestone',
+        resourceId: closedMilestoneId,
+        metadata: { escrowId, amount: creatorPayout.toString() },
+      });
+    }
 
     await this.notifier.notify({
       userId: creatorUserId,

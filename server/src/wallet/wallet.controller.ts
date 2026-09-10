@@ -6,7 +6,7 @@ import { Roles } from '../auth/roles.decorator';
 import { StepUpAction, StepUpService } from '../auth/step-up.service';
 import { Switch, SwitchesService } from '../operations/switches.service';
 import { UserRole } from '@prisma/client';
-import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Length, Matches, Min } from 'class-validator';
+import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Length, Matches, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { WalletService } from './wallet.service';
 
@@ -71,6 +71,14 @@ class TransactionsQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
 }
 
+class StatementQueryDto {
+  /* Which of the caller's own two balances. Not an account id: the server
+     resolves the account from the signed-in user, so there is nothing here a
+     client could point at somebody else. */
+  @IsOptional() @IsIn(['available', 'pending']) which?: 'available' | 'pending';
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) take?: number;
+}
+
 @ApiTags('wallet')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -100,6 +108,20 @@ export class WalletController {
   @Get('transactions')
   async getTransactions(@Req() req: any, @Query() query: TransactionsQueryDto) {
     return this.walletService.getTransactions(req.user.id, query.page);
+  }
+
+  /**
+   * The double-entry record behind the balance.
+   *
+   * `transactions` above lists `Transaction` rows — what the user asked the
+   * platform to do. This is the ledger underneath: what actually moved, and
+   * against what. It is the answer to a dispute, and to "why is my balance
+   * this number", and until now nothing exposed it at all.
+   */
+  @Get('statement')
+  @ApiOperation({ summary: 'Every ledger entry behind your own balance' })
+  async getStatement(@Req() req: any, @Query() query: StatementQueryDto) {
+    return this.walletService.statement(req.user.id, query.which, query.take);
   }
 
   // Funding and releasing escrow is the brand's side of the deal.

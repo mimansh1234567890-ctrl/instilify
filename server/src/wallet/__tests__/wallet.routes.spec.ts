@@ -47,6 +47,10 @@ describe('wallet routes', () => {
       // return.
       'GET payment-methods',
       'GET payout/status',
+      // The double-entry record under the balance, scoped to the caller.
+      // `LedgerService.statement` takes an account id and cannot be exposed
+      // directly; this resolves the account from the signed-in user instead.
+      'GET statement',
       'GET transactions',
       'POST escrow/fund',
       'POST escrow/release',

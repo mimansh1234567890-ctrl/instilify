@@ -42,6 +42,7 @@ import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
 import { RevokeReason } from '@prisma/client';
 import { PendingAuthService } from './pending-auth.service';
+import { SessionsService } from './sessions.service';
 import { TwoFactorService } from './two-factor.service';
 import { isRegisterableRole } from './registerable-roles';
 import { UserRole, AuthProvider } from '@prisma/client';
@@ -73,6 +74,18 @@ export type LoginResult = TokenPair | PendingTwoFactor;
  * reason to pay a work factor on every refresh. What matters is that the
  * stored value cannot be presented as a credential.
  */
+/**
+ * What a session row can be told about the request that created it.
+ *
+ * The same shape controllers already build for the audit log, so a handler
+ * passes the one `ctx(req)` it already has rather than a second thing.
+ */
+export type SessionMeta = {
+  device?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+};
+
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -113,6 +126,7 @@ export class AuthService {
     private emailService: EmailService,
     private twoFactor: TwoFactorService,
     private pending: PendingAuthService,
+    private sessions: SessionsService,
   ) {}
 
   /**
@@ -207,7 +221,7 @@ export class AuthService {
 
   // ── Email/Password Login ──
 
-  async login(email: string, password: string): Promise<LoginResult> {
+  async login(email: string, password: string, meta: SessionMeta = {}): Promise<LoginResult> {
     // One message for every failure. Saying which it was turns login into a way
     // to test whether an email is registered — the same leak forgotPassword
     // had, and the reason the lockout below must answer identically for an
@@ -290,7 +304,7 @@ export class AuthService {
       return { twoFactorRequired: true, pendingToken, expiresIn };
     }
 
-    return this.issueTokens(user.id, user.email, user.role);
+    return this.issueTokens(user.id, user.email, user.role, meta);
   }
 
   /**
@@ -646,7 +660,7 @@ export class AuthService {
 
   // ── Refresh Token ──
 
-  async refreshTokens(refreshToken: string): Promise<TokenPair> {
+  async refreshTokens(refreshToken: string, meta: SessionMeta = {}): Promise<TokenPair> {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hashToken(refreshToken) },
       include: { user: true },
@@ -707,7 +721,7 @@ export class AuthService {
       where: { id: stored.id },
       data: { revokedAt: new Date(), revokedReason: RevokeReason.ROTATED },
     });
-    return this.issueTokens(stored.user.id, stored.user.email, stored.user.role);
+    return this.issueTokens(stored.user.id, stored.user.email, stored.user.role, meta);
   }
 
   // ── Logout ──
@@ -723,7 +737,12 @@ export class AuthService {
 
   // ── Helpers ──
 
-  private async issueTokens(userId: string, email: string, role: UserRole): Promise<TokenPair> {
+  private async issueTokens(
+    userId: string,
+    email: string,
+    role: UserRole,
+    meta: SessionMeta = {},
+  ): Promise<TokenPair> {
     const payload = { sub: userId, email, role };
 
     const accessToken = this.jwt.sign(payload);
@@ -738,6 +757,22 @@ export class AuthService {
         userId,
         expiresAt: new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000),
       },
+    });
+
+    /**
+     * Stamp the session that was just created.
+     *
+     * A second write rather than fields on the `create` above, because this is
+     * the one path every sign-in and every rotation goes through, and `touch`
+     * already swallows its own failures — recording who is signed in must never
+     * be able to fail signing in.
+     */
+    await this.sessions.touch(hashToken(refreshToken), meta).catch((err) => {
+      // `touch` already swallows its own failures, but signing in must not
+      // depend on that staying true: the guarantee belongs where it matters.
+      this.log.warn(
+        `Could not stamp the new session: ${err instanceof Error ? err.message : String(err)}`,
+      );
     });
 
     return {

@@ -106,12 +106,26 @@ export class SessionsService {
   }
 
   /**
-   * Records that a session was just used, on refresh.
+   * Stamps a session with who is using it and when.
+   *
+   * Called as each refresh token is issued — at sign-in and again on every
+   * rotation, since rotation writes a new row. Nothing wrote `device`,
+   * `ipAddress`, `userAgent` or `lastUsedAt` at all before this, so `list()`
+   * returned null for all three on every session and ordered them by a column
+   * that was null for every row. A screen whose whole purpose is "spot the
+   * session that is not yours" showed nothing to tell them apart.
+   *
+   * `device` stays whatever the caller passes and is never derived from the
+   * user agent: a guessed device name is a lie somebody acts on, and they
+   * revoke the wrong session.
    *
    * Best-effort: a failure here must not cost someone their sign-in, since the
    * only thing lost is a timestamp in a list.
    */
-  async touch(tokenHash: string, meta: { device?: string; ipAddress?: string; userAgent?: string }) {
+  async touch(
+    tokenHash: string,
+    meta: { device?: string | null; ipAddress?: string | null; userAgent?: string | null } = {},
+  ) {
     await this.prisma.refreshToken
       .updateMany({
         where: { tokenHash },
