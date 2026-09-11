@@ -581,31 +581,17 @@ export class MilestonesService {
     return updated;
   }
 
-  /**
-   * Marks an approved milestone paid.
+  /*
+   * `markPaid` was here.
    *
-   * Called after a release has actually moved the money, never as a way of
-   * moving it — the amount is not read from here and nothing is posted to the
-   * ledger. Scoped to APPROVED so a milestone cannot be marked paid twice, and
-   * cannot skip approval.
+   * It set an APPROVED milestone to PAID and wrote the `milestone.paid` audit
+   * row, and no route ever called it — the release does both, inside the
+   * transaction that moves the money, which is the only place either belongs.
+   * Left standing it was a second way to mark work paid that posts nothing to
+   * the ledger: a milestone could read PAID with no money behind it, and the
+   * method's own comment ("called after a release has actually moved the
+   * money") was a rule nothing enforced.
    */
-  async markPaid(id: string, actorId: string, ctx: ActorContext = {}) {
-    const claimed = await this.prisma.milestone.updateMany({
-      where: { id, status: MilestoneStatus.APPROVED },
-      data: { status: MilestoneStatus.PAID, paidAt: new Date() },
-    });
-    if (claimed.count === 0) {
-      throw new BadRequestException('Only an approved milestone can be marked paid');
-    }
-    await this.audit.record({
-      userId: actorId,
-      action: 'milestone.paid',
-      resourceType: 'milestone',
-      resourceId: id,
-      ...ctx,
-    });
-    return this.prisma.milestone.findUnique({ where: { id } });
-  }
 
   // ── internals ───────────────────────────────────────────────────────────
 

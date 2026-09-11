@@ -40,11 +40,16 @@ const DEAL_ACTIONS = [
   'contract.accepted',
   'contract.expired',
   /*
-   * `contract.declined` was here and nothing could ever write it: `ContractStatus`
-   * has no DECLINED and the service has no decline path. A label for something
-   * that cannot happen is the same defect as a screen calling a route that does
-   * not exist — it goes back the day a contract can actually be declined.
+   * Back, and now written.
+   *
+   * It was removed because nothing could produce it: there is no DECLINED
+   * status and a label for something that cannot happen is the same defect as a
+   * screen calling a route that does not exist. `ContractsService.transition`
+   * writes it when a contract ends out of PENDING_SIGNATURE — the status is
+   * still TERMINATED, because the document is over either way, but the event
+   * says it was never signed.
    */
+  'contract.declined',
   'escrow.funding_started',
   'escrow.funded',
   'escrow.payment_failed',
@@ -97,6 +102,7 @@ const LABELS: Record<string, string> = {
   'contract.accepted': 'Contract accepted',
   'contract.updated': 'Contract revised',
   'contract.expired': 'Contract expired',
+  'contract.declined': 'Contract was not signed',
   'escrow.funding_started': 'Payment started',
   'escrow.funded': 'Escrow funded',
   'escrow.payment_failed': 'Payment failed',

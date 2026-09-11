@@ -812,9 +812,9 @@ describe('a release pays for one named piece of accepted work', () => {
 
   /**
    * `milestone.paid` is a registered timeline event labelled "Milestone paid",
-   * and the only thing that ever wrote it was `MilestonesService.markPaid` —
-   * which no route calls. So the money moved, the status changed, and the deal
-   * history said nothing about it.
+   * and the only thing that ever wrote it was a method no route called. So the
+   * money moved, the status changed, and the deal history said nothing about
+   * it — and that method has since been removed, leaving this the only writer.
    */
   it('records the payment in the deal history, not just in the ledger', async () => {
     const { service, prisma, audit } = makeService({ escrow: heldEscrow, milestones: approved });

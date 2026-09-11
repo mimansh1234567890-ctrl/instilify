@@ -576,3 +576,63 @@ describe('the other side hears about an acceptance', () => {
     );
   });
 });
+
+/**
+ * A contract that ends before it was ever signed is a different fact.
+ *
+ * Both end as TERMINATED — the document is over either way, and a second status
+ * would be a migration to say what the dates already say. But "we ended our
+ * agreement" and "there was never an agreement" read identically in a record
+ * that calls both `contract.terminated`, and an arbitrator reading a dispute
+ * pack is deciding partly on which one happened.
+ */
+describe('a contract nobody signed', () => {
+  it('is recorded as declined, not as terminated', async () => {
+    const { service, audit } = makeService({ status: ContractStatus.PENDING_SIGNATURE });
+    await service.transition('ct-1', CREATOR, ContractStatus.TERMINATED);
+
+    expect(audit.recordIn).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'contract.declined' }),
+    );
+  });
+
+  it('INVENTS NO NEW STATUS — it is still TERMINATED', async () => {
+    // The distinction belongs in the event, not in a column somebody then has
+    // to handle everywhere a status is read.
+    const { service, tx } = makeService({ status: ContractStatus.PENDING_SIGNATURE });
+    await service.transition('ct-1', CREATOR, ContractStatus.TERMINATED);
+
+    expect(tx.contract.update.mock.calls[0][0].data.status).toBe(ContractStatus.TERMINATED);
+  });
+
+  it('says who ended it and whether they had signed', async () => {
+    // Refusing somebody else's document and taking back your own are not the
+    // same act. The record says which; it does not judge either.
+    const { service, audit } = makeService({ status: ContractStatus.PENDING_SIGNATURE });
+    await service.transition('ct-1', CREATOR, ContractStatus.TERMINATED);
+
+    const entry = audit.recordIn.mock.calls[0][1];
+    expect(entry.metadata).toMatchObject({ endedBy: 'creator', hadSigned: false });
+  });
+
+  it('tells the other side, who was waiting on a signature', async () => {
+    const { service, notifier } = makeService({ status: ContractStatus.PENDING_SIGNATURE });
+    await service.transition('ct-1', CREATOR, ContractStatus.TERMINATED);
+
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: BRAND, key: 'contract.declined:ct-1' }),
+    );
+  });
+
+  it('still calls it terminated when the contract was live', async () => {
+    // Ending an agreement that existed is the other fact, and it keeps its name.
+    const { service, audit } = makeService({ status: ContractStatus.ACTIVE });
+    await service.transition('ct-1', BRAND, ContractStatus.TERMINATED);
+
+    expect(audit.recordIn).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'contract.terminated' }),
+    );
+  });
+});

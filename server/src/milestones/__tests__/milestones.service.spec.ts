@@ -203,22 +203,6 @@ describe('revisions', () => {
   });
 });
 
-describe('markPaid', () => {
-  it('only moves an approved milestone, so it cannot be paid twice', async () => {
-    const { service, prisma } = makeService({ status: MilestoneStatus.APPROVED });
-    await service.markPaid('ms-1', BRAND);
-    expect(prisma.milestone.updateMany.mock.calls[0][0].where).toEqual({
-      id: 'ms-1',
-      status: MilestoneStatus.APPROVED,
-    });
-  });
-
-  it('refuses when the milestone was not approved', async () => {
-    const { service } = makeService({ status: MilestoneStatus.SUBMITTED }, { claimed: 0 });
-    await expect(service.markPaid('ms-1', BRAND)).rejects.toThrow('Only an approved milestone');
-  });
-});
-
 describe('assigning', () => {
   it('refuses a creator who is not accepted onto the campaign', async () => {
     const { service } = makeService({ status: MilestoneStatus.PENDING }, { accepted: false });

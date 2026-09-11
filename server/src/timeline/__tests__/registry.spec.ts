@@ -54,6 +54,7 @@ const WRITTEN_DYNAMICALLY: Record<string, string> = {
   'milestone.started': 'milestones.service — the `move()` helper takes the action',
   'milestone.revision_requested': 'milestones.service — the `move()` helper takes the action',
   'milestone.approved': 'milestones.service — the `move()` helper takes the action',
+  'contract.declined': 'contracts.service — the action is chosen before the write',
   'dispute.withdrawn': 'disputes.service — ternary on whether it is a withdrawal',
   'campaign.completed': 'campaigns.service — ternary on the next status',
   'campaign.closed': 'campaigns.service — ternary on the next status',

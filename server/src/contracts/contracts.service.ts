@@ -531,7 +531,24 @@ export class ContractsService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    /**
+     * A contract that ends before it was ever signed is a different fact.
+     *
+     * Both states are TERMINATED — the document is over either way, and a
+     * second status for it would be a migration to say what the dates already
+     * say. But the *event* is not the same: "we ended our agreement" and "there
+     * was never an agreement" read identically in a record that calls both
+     * `contract.terminated`, and an arbitrator reading a dispute pack is
+     * deciding partly on which one happened.
+     *
+     * `contract.declined` sat in the timeline registry with a label and nothing
+     * could write it, so it was removed. This is what writes it.
+     */
+    const neverSigned =
+      contract.status === ContractStatus.PENDING_SIGNATURE && to === ContractStatus.TERMINATED;
+    const action = neverSigned ? 'contract.declined' : `contract.${to.toLowerCase()}`;
+
+    const result = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.contract.update({
         where: { id },
         data: {
@@ -551,14 +568,47 @@ export class ContractsService {
       });
       await this.audit.recordIn(tx, {
         userId,
-        action: `contract.${to.toLowerCase()}`,
+        action,
         resourceType: 'contract',
         resourceId: id,
         changes: { before: { status: contract.status }, after: { status: to } },
+        /*
+         * Whether the person ending it had signed, because that is the
+         * difference between refusing somebody else's document and taking back
+         * your own. The record says which; it does not judge either.
+         */
+        ...(neverSigned && {
+          metadata: {
+            endedBy: contract.brandId === userId ? 'brand' : 'creator',
+            hadSigned:
+              contract.brandId === userId
+                ? contract.brandSignedAt !== null
+                : contract.creatorSignedAt !== null,
+          },
+        }),
         ...ctx,
       });
       return updated;
     });
+
+    /*
+     * The other side is waiting on a signature that is not coming.
+     *
+     * `contract.sent` announced itself and `contract.accepted` now does too;
+     * the one outcome that leaves somebody waiting indefinitely said nothing.
+     */
+    if (neverSigned) {
+      await this.notifier.notify({
+        userId: contract.brandId === userId ? contract.creatorId : contract.brandId,
+        key: `contract.declined:${id}`,
+        type: NotificationType.CONTRACT,
+        title: 'A contract was not signed',
+        body: `“${contract.title}” has been ended before both sides signed it. Nothing is agreed and nothing is owed either way.`,
+        data: { contractId: id },
+      });
+    }
+
+    return result;
   }
 
   /** Everything that has happened to this contract. */

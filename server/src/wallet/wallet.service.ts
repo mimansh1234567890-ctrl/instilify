@@ -1326,10 +1326,13 @@ export class WalletService {
       /**
        * The release closes the milestone it just paid for.
        *
-       * PAID was otherwise unreachable — `markPaid` exists but no route calls
-       * it, so every delivered milestone stayed APPROVED forever and neither
-       * party could see which work had actually been paid. Conditional on
-       * APPROVED so it can never run twice on the same row.
+       * PAID was otherwise unreachable: `MilestonesService.markPaid` set it and
+       * no route called that, so every delivered milestone stayed APPROVED for
+       * ever and neither party could see which work had actually been paid.
+       * That method has since been removed — this is the only place a milestone
+       * becomes PAID, and it is inside the transaction that moves the money,
+       * which is the only place it belongs. Conditional on APPROVED so it can
+       * never run twice on the same row.
        */
       if (target) {
         const closed = await tx.milestone.updateMany({
@@ -1366,9 +1369,9 @@ export class WalletService {
      * The deal history's own record that this milestone was paid.
      *
      * `milestone.paid` is a registered timeline event with the label "Milestone
-     * paid", and the only thing that ever wrote it was `MilestonesService.markPaid`
-     * — which no route calls. So the status changed, the money moved, and the
-     * one place either party looks to see what happened stayed silent about it.
+     * paid", and the only thing that ever wrote it was a method no route
+     * called. So the status changed, the money moved, and the one place either
+     * party looks to see what happened stayed silent about it.
      *
      * `escrow.released` is not a substitute: it is keyed on the escrow, and a
      * multi-milestone deal releases against it several times.
