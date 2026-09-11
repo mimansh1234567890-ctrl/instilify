@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { DisputeStatus, Prisma } from '@prisma/client';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Length, Min } from 'class-validator';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { DisputePackService } from './dispute-pack.service';
 import { DisputesService } from './disputes.service';
 
 /**
@@ -48,7 +49,27 @@ function caller(req: any) {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('disputes')
 export class DisputesController {
-  constructor(private disputes: DisputesService) {}
+  constructor(
+    private disputes: DisputesService,
+    private packs: DisputePackService,
+  ) {}
+
+  /**
+   * A link either party can hand to an arbitrator.
+   *
+   * Both sides may ask. A pack only the filer could produce would be a document
+   * the other side had no way to put in front of anybody, which is the
+   * imbalance this exists to remove.
+   */
+  @Post(':id/pack')
+  @ApiOperation({
+    summary: 'A shareable link to the whole record of this deal',
+    description:
+      'Signed and time-limited, so it can be forwarded to somebody with no Instilify account. It states the record and takes no side.',
+  })
+  packLink(@Param('id') id: string, @Req() req: any) {
+    return this.packs.linkFor(id, req.user.id);
+  }
 
   @Get()
   findAll(
@@ -93,5 +114,34 @@ export class DisputesController {
   })
   resolve(@Param('id') id: string, @Req() req: any, @Body() body: ResolveDisputeDto) {
     return this.disputes.resolve(id, caller(req), body, actor(req));
+  }
+}
+
+/**
+ * The pack itself, opened by whoever was sent the link.
+ *
+ * A separate controller because it must not carry the class-level guard above:
+ * the reader is an arbitrator, a lawyer or a mutual acquaintance with no
+ * Instilify account, and requiring one would defeat the document. The signature
+ * is what authorises it, and it expires.
+ */
+@ApiTags('disputes')
+@Controller()
+export class DisputePackController {
+  constructor(private packs: DisputePackService) {}
+
+  @Get('disputes/:id/pack')
+  @ApiExcludeEndpoint()
+  async pack(
+    @Param('id') id: string,
+    @Query('expires') expires: string,
+    @Query('signature') signature: string,
+    @Res() res: Response,
+  ) {
+    const html = await this.packs.render(id, expires, signature);
+    // Never cached: the record changes as the dispute does, and a shared cache
+    // would keep serving a version of it that has moved on.
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(html);
   }
 }
