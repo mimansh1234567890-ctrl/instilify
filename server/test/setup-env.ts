@@ -18,6 +18,13 @@ process.env.REDIS_URL = process.env.E2E_REDIS_URL ?? 'redis://localhost:6380';
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'e2e-test-secret-not-for-production';
 process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '15m';
 process.env.NODE_ENV = 'test';
+
+/*
+ * Hashing is most of this suite's runtime, and it is not what the suite is for.
+ * Four is the lowest bcrypt accepts; `BCRYPT_COST` refuses anything under 12
+ * outside a test environment, so this cannot escape into production.
+ */
+process.env.BCRYPT_COST = '4';
 process.env.SMTP_HOST = '127.0.0.1';
 process.env.SMTP_PORT = '25888'; // dummy port to fail fast
 

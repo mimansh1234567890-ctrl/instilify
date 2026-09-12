@@ -23,7 +23,33 @@ import { hash as bcryptHash, verify as bcryptVerify } from '@node-rs/bcrypt';
  * The two formats are interchangeable — each verifies the other's hashes —
  * so stored passwords keep working and reverting stays safe.
  */
-export const BCRYPT_COST = 12;
+/**
+ * The password hashing work factor.
+ *
+ * Twelve everywhere that matters. The end-to-end suite registers and signs in
+ * several hundred times against a real server, and at cost 12 that is most of
+ * its runtime — tests were failing on a 30-second timeout while every
+ * assertion in them passed, and the suite that happened to lose the race
+ * changed on every run. A test suite that fails on a busy machine is one people
+ * learn to ignore.
+ *
+ * So a test environment may lower it and nothing else may: a weak cost outside
+ * `NODE_ENV=test` throws at import rather than being quietly accepted, which is
+ * the same fail-closed shape the metrics token uses. The work factor is a
+ * tuning parameter and not behaviour — nothing about hashing changes with it.
+ */
+export const BCRYPT_COST = resolveBcryptCost();
+
+function resolveBcryptCost(): number {
+  const raw = Number(process.env.BCRYPT_COST);
+  if (!Number.isInteger(raw) || raw < 4 || raw > 15) return 12;
+  if (raw < 12 && process.env.NODE_ENV !== 'test') {
+    throw new Error(
+      `BCRYPT_COST ${raw} is too weak outside a test environment. Unset it, or set it to 12 or more.`,
+    );
+  }
+  return raw;
+}
 
 /**
  * A real hash of a value nobody can log in with, compared against when the
