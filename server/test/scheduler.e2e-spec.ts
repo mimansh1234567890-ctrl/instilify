@@ -34,11 +34,25 @@ describe('scheduler locking (e2e)', () => {
     await resetDb(app);
   });
 
+  /**
+   * A task that is due, by a margin wider than the two clocks disagree.
+   *
+   * `claim` asks Postgres `"runAt" <= NOW()`, and this sets `runAt` from the
+   * Node process — two clocks, and in Docker on a machine that has slept they
+   * drift. Measured at 807ms here, in the direction that happened to be
+   * harmless; a second of drift the other way makes a task scheduled "one
+   * second ago" not yet due, and every test in this file then claims nothing.
+   *
+   * That is exactly what was happening: the suite passed alone and failed six
+   * ways in a full run, with no timeouts and no assertion about time anywhere
+   * in it. A minute is not a slower test — nothing waits for it — it is a
+   * margin that does not depend on two clocks agreeing to within a second.
+   */
   const due = (key: string) =>
     tasks.schedule({
       kind: 'offer-expiry',
       idempotencyKey: key,
-      runAt: new Date(Date.now() - 1000),
+      runAt: new Date(Date.now() - 60_000),
       payload: { id: 'o1' },
     });
 
