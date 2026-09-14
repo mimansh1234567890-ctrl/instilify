@@ -307,6 +307,55 @@ describe('payout lifecycle (e2e)', () => {
   });
 
   describe('refusals', () => {
+    it('pays once when two withdrawals of the whole balance arrive together', async () => {
+      /**
+       * The double-spend this path exists to make impossible.
+       *
+       * Two requests for the entire balance, fired at the same moment. A
+       * read-then-write balance check passes both: each reads the same figure
+       * before either has written. What stops it is `postIfSufficient` taking
+       * `SELECT ... FOR UPDATE` on the account before it sums the entries, so
+       * the second request queues behind the first's commit and then sees a
+       * balance of zero.
+       *
+       * Releases already prove this shape with two and with five simultaneous
+       * requests. Withdrawals had only a *sequential* test — the honest amount
+       * after a refused one — and this is the direction where money leaves the
+       * platform rather than moving inside it.
+       */
+      const { creator, creatorId, earned } = await creatorWithBalance('race');
+
+      const results = await Promise.all([
+        http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }),
+        http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }),
+      ]);
+
+      const accepted = results.filter((r) => r.status < 400);
+      const refused = results.filter((r) => r.status >= 400);
+      expect(accepted).toHaveLength(1);
+      expect(refused).toHaveLength(1);
+      expect(JSON.stringify(refused[0].body)).toMatch(/insufficient/i);
+
+      /**
+       * Two rows, and that is correct — one PENDING, one FAILED.
+       *
+       * The loser's row is kept rather than deleted: its id **is** the
+       * idempotency key for the ledger posting, so reusing it later has to stay
+       * impossible. It is marked FAILED with the reason, which is what keeps a
+       * refused request from looking like a payout still in flight.
+       *
+       * What must be exactly one is the *reservation*. The balance is spent
+       * once, not twice, and not left untouched because both were refused.
+       */
+      expect(
+        await prisma.withdrawal.count({ where: { userId: creatorId, status: 'PENDING' } }),
+      ).toBe(1);
+      expect(
+        await prisma.withdrawal.count({ where: { userId: creatorId, status: 'FAILED' } }),
+      ).toBe(1);
+      expect(await availableFor(creatorId)).toBe(0n);
+    });
+
     it('refuses to withdraw more than has been earned', async () => {
       const { creator, creatorId, earned } = await creatorWithBalance('greedy');
       const res = await http
