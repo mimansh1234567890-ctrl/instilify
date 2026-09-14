@@ -148,6 +148,22 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = (client as any).userId;
     if (!userId) return;
 
+    /**
+     * Membership first, like every other handler here.
+     *
+     * `markRead` is safe on its own — its `updateMany` is scoped to
+     * `{ conversationId, userId }`, so a non-member updates nothing. The emit
+     * below was not scoped to anything: it went to `convo:<id>` whether or not
+     * a row had changed, so anyone who knew a conversation id could inject a
+     * false "they read your message" into a conversation they are not in.
+     *
+     * Not a disclosure — they never join the room, so nothing comes back — but
+     * `typing` and `stopTyping` both check this and `sendMessage` lets the
+     * service throw. This was the one handler that did neither and still
+     * broadcast.
+     */
+    if (!(await this.chatService.isMember(data.conversationId, userId))) return;
+
     await this.chatService.markRead(data.conversationId, userId);
     this.server.to(`convo:${data.conversationId}`).emit('messagesRead', {
       conversationId: data.conversationId,

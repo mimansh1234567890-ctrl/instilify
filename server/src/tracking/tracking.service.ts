@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { timingSafeEqual } from 'crypto';
 import { createHash, randomBytes } from 'crypto';
 
 import { AuditService } from '../audit/audit.service';
@@ -280,7 +281,22 @@ export class TrackingService {
       throw new NotFoundException('Tracking link not found');
     }
 
-    if (link.conversionApiKey !== params.apiKey) {
+    /**
+     * Constant time, like the metrics token and the receipt signature.
+     *
+     * A plain `!==` returns as soon as two bytes differ, which leaks the key a
+     * character at a time to a caller willing to measure. This endpoint creates
+     * commission accruals, so the key guards money. `metrics.controller.ts`
+     * says the same thing in its own comment; this call site had simply not
+     * been given the same treatment.
+     *
+     * Lengths are compared first because `timingSafeEqual` throws on a
+     * mismatch — and a length check leaks only the length, which the caller
+     * chose.
+     */
+    const expected = Buffer.from(link.conversionApiKey ?? '');
+    const supplied = Buffer.from(params.apiKey ?? '');
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
       throw new ForbiddenException('Invalid conversion API key');
     }
 

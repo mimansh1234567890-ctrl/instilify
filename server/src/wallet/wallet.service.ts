@@ -1408,7 +1408,14 @@ export class WalletService {
      * it". The service swallows its own failures for the same reason: a growth
      * mechanic must never be able to fail a payment.
      */
-    void this.referralConversion.onDealCompleted(creatorUserId);
+    void this.referralConversion.onDealCompleted(creatorUserId).catch((err) => {
+      // The service already swallows its own failures, so this cannot fire
+      // today. It is here because this was the only `void` in src/ without a
+      // catch, it sits on the release path, and its safety depended on another
+      // file never throwing before its own try block. The API has been killed
+      // once by exactly that shape -- SchedulerWorker's `void this.tick()`.
+      this.log.error(`Referral conversion rejected for ${creatorUserId}: ${String(err)}`);
+    });
 
     /**
      * The tax figures ride along so a receipt can show them without a second
