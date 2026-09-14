@@ -140,6 +140,70 @@ No other tests were added. §16 says to add them only for verified issues; none 
 
 ---
 
+## 9a. Serialization regression guard
+
+Added after this matrix, because §10.3 below asked for it and the reasoning held.
+
+### Protected-field registry
+
+Derived by reading **every field in `schema.prisma`**, not by assuming the five the previous pass happened to hit. `test/protected-fields.ts`.
+
+**Nine credentials, by exact name:**
+
+| Field | Model | What it is |
+|---|---|---|
+| `passwordHash` | User | bcrypt hash |
+| `secretEnc` | TwoFactor | the TOTP seed |
+| `backupCodeHashes` | TwoFactor | recovery codes |
+| `accessTokenEnc` | CreatorSocialAccount | OAuth access token |
+| `refreshTokenEnc` | CreatorSocialAccount | OAuth refresh token |
+| `tokenHash` | MagicLink, RefreshToken | sign-in and session tokens |
+| `conversionApiKey` | TrackingLink | authenticates a money-bearing postback |
+| `panEnc` | TaxProfile | a national identifier |
+| `authorizationCodeEnc` | AdPermission | a partnership credential |
+
+**Plus one convention:** any key ending in **`Enc`**. That is this codebase's own marker for ciphertext at rest, and it covers the seven `ShippingAddress`/`Shipment` fields today *and* whatever `…Enc` column somebody adds next without touching this file. A registry alone rots; the convention is what stops it.
+
+### What is deliberately **not** protected
+
+Named explicitly so nobody "helpfully" adds one and starts failing honest responses: `hashtags`, `tokensUsed`, `tokenExpiresAt`, `credentialId` (a WebAuthn id is public by design), `signature` on `EarningsProof` (**a stranger being able to verify it is the feature**), `termsHash`, `brandSignature`, `creatorSignature`, `ipHash`.
+
+Matching is on the **whole key**, never a substring — `secretaryName` is not `secretEnc`. A test asserts exactly that, because a guard that cries wolf gets switched off within a week.
+
+### Boundaries covered
+
+Real HTTP bodies from a booted application — not types, not Prisma queries, since neither is what reaches a client.
+
+| Boundary | Surfaces |
+|---|---|
+| Authenticated user | `/users/me`, `/profile` |
+| Public / stranger | `/users/:id` viewed by another account |
+| Discovery | `/discover/creators`, `/search` |
+| Financial | `/wallet`, `/wallet/balance`, `/wallet/escrows`, `/wallet/payouts`, `/invoices`, `/tax`, `/earnings` |
+| Social (where OAuth tokens live) | `/social/accounts` |
+| Messaging | `/chat/conversations` |
+| Organisation / agency | `/organizations/current`, `/agency/dashboard`, `/roster`, `/clients`, `/billing` |
+| Error payloads | bad login, unknown escrow, unauthenticated, malformed payout |
+
+### The guard cannot pass vacuously
+
+A 4xx cannot leak, so refusals are skipped — but skipping *silently* is how a guard becomes decorative: rename a route, every surface 404s, every assertion passes, nothing is checked. So `inspect()` returns how many bodies it actually read and each block asserts a floor.
+
+**This caught a real defect in the guard itself before it shipped.** The org/agency block originally asked a freshly-registered brand for `/agency/roster` — a brand with no organisation gets a 4xx from all of it, so the block passed having inspected **zero** responses. It now creates an organisation first and inspects five surfaces, including the money routes the owner outranks the `admin` gate to reach.
+
+### What it does not prove
+
+- **Not every endpoint.** Representative boundaries chosen by risk, not coverage percentage.
+- **Nothing about authorization** — whether a given caller should see a given *business* field is a different question, answered in §4–§7 above.
+- **Nothing about what the backend loads.** `auth.service.ts` must read `passwordHash` to verify a password. The boundary is the response, not the query.
+- **Not a data-minimisation rule.** `amount`, `status`, a transaction id and your own `email` are legitimate.
+
+### Static analysis — considered and declined
+
+A lint rule detecting "controller returns a Prisma object" was considered per §13 and **not added**. It would need to follow values across service boundaries to be correct, and a rule that is merely approximate on a security property is worse than none: it trains people to suppress it. The runtime guard asserts the actual property against the actual payload.
+
+---
+
 ## 10. Remaining future risks
 
 1. **Delegation without enforcement.** Storage exists, mechanism does not. Guarded.
