@@ -206,7 +206,21 @@ export class GamificationService {
 
   // ── Creator Score ─────────────────────────────────────────────────────
 
-  async getCreatorScore(userId: string) {
+  /**
+   * `viewerId` is who is asking. A creator looking at their own score sees the
+   * stored row; anyone else sees what that creator has agreed to show.
+   *
+   * This route takes the subject from the path, so every authenticated user
+   * could read every creator's row — and the row carries `totalEarnings`, which
+   * no public path returns at all, not even with every visibility flag on.
+   * `totalFollowers` and `avgEngagement` are the two `showAudienceSize`
+   * governs, and `UsersService.findPublicProfile` was honouring that flag while
+   * this returned the same numbers beside it.
+   *
+   * Omitted rather than zeroed, for the reason given there: a zero is a
+   * statement about the account, and a client cannot tell it from a refusal.
+   */
+  async getCreatorScore(userId: string, viewerId?: string) {
     const profile = await this.prisma.creatorProfile.findUnique({
       where: { userId },
       select: {
@@ -273,7 +287,32 @@ export class GamificationService {
         badgeCount,
       },
       /* The stored row as it is, column defaults included — not an assessment. */
-      profile: profile ?? null,
+      profile: await this.visibleProfile(userId, viewerId, profile),
+    };
+  }
+
+  /** The score row as the asker is allowed to see it. */
+  private async visibleProfile<T extends { totalEarnings: bigint; totalFollowers: number; avgEngagement: number }>(
+    userId: string,
+    viewerId: string | undefined,
+    profile: T | null,
+  ) {
+    if (!profile) return null;
+    if (viewerId === userId) return profile;
+
+    const privacy = await this.prisma.privacyPreference.findUnique({
+      where: { userId },
+      select: { showAudienceSize: true },
+    });
+    // Absent means default, and the default is to show — a row only exists once
+    // someone has changed something, so treating it as "hide" would blank every
+    // existing creator the moment this shipped.
+    const showAudienceSize = privacy?.showAudienceSize ?? true;
+
+    const { totalEarnings: _earnings, totalFollowers, avgEngagement, ...rest } = profile;
+    return {
+      ...rest,
+      ...(showAudienceSize ? { totalFollowers, avgEngagement } : {}),
     };
   }
 

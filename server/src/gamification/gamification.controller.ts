@@ -46,13 +46,18 @@ export class GamificationController {
   @Get('score')
   @ApiOperation({ summary: 'My composite creator score' })
   myScore(@Req() req: any) {
-    return this.gamification.getCreatorScore(req.user.id);
+    // Subject and viewer are the same person here, so nothing is withheld.
+    return this.gamification.getCreatorScore(req.user.id, req.user.id);
   }
 
   @Get('score/:userId')
-  @ApiOperation({ summary: 'Creator score for a user' })
-  userScore(@Param('userId') userId: string) {
-    return this.gamification.getCreatorScore(userId);
+  @ApiOperation({
+    summary: 'Creator score for a user',
+    description:
+      "Lifetime earnings are never returned for someone else, and follower and engagement figures follow that creator's showAudienceSize setting.",
+  })
+  userScore(@Req() req: any, @Param('userId') userId: string) {
+    return this.gamification.getCreatorScore(userId, req.user.id);
   }
 
   @Get('wrapped')
