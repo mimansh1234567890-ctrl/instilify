@@ -12,7 +12,7 @@
 **The engine is in better shape than the launch checklist is.** The correctness work is largely done; what remains is almost entirely outside the repository.
 
 - **310 of 336 routes carry a guard.** The 26 that do not are auth endpoints, health probes, the Cashfree webhook, and four signed-link readers — each verified below, none of them an opening.
-- **The money spine is complete and tested to the provider boundary**, with a double-entry ledger, 21 integrity checks, and a nightly sweep that now runs on a schedule rather than when somebody remembers.
+- **The money spine is complete and tested to the provider boundary**, with a double-entry ledger, 18 integrity checks, and a nightly sweep that now runs on a schedule rather than when somebody remembers.
 - **Two stages of the payment pipeline have never executed**: the provider call and the payout call. Not because they are unwritten — because `CASHFREE_CLIENT_ID` is empty.
 - **Three small defects were found in this pass**, all low severity, all fixed in the commit that follows this document. None of them is in the money arithmetic.
 
@@ -77,7 +77,7 @@ Per the brief's classification. **Evidence column is what makes the label defens
 | **Payment provider call** | **UNVERIFIED** | `CashfreeProvider` is the bound `PAYMENT_PROVIDER`; `CASHFREE_CLIENT_ID` is **empty**. The outbound HTTP call has never executed. |
 | Webhook | **IMPLEMENTED** | the **real** `CashfreeProvider.verifyWebhook` runs in e2e against payloads the mock signs with the real scheme; only the outbound call is substituted |
 | Escrow | **IMPLEMENTED** | `PENDING_PAYMENT → FUNDED` only on webhook confirmation; conditional claim at `wallet.service.ts:1161` |
-| Ledger | **IMPLEMENTED** | double-entry, immutable, idempotency-keyed; 21 integrity checks |
+| Ledger | **IMPLEMENTED** | double-entry, immutable, idempotency-keyed; 18 integrity checks |
 | Approval | **IMPLEMENTED** | `milestone-transitions.e2e-spec.ts` |
 | Release | **IMPLEMENTED** | per-milestone, fee withheld once at funding, last milestone sweeps the remainder |
 | **Payout** | **UNVERIFIED** | `CashfreePayoutsService` written; same missing credentials |
@@ -101,7 +101,7 @@ Verified patterns, all present:
 
 - **Structured logging, request IDs** — present (`id=…` on every HTTP log line).
 - **Prometheus metrics** — present and token-guarded.
-- **21 integrity checks on a nightly schedule** — `integrity-sweep` is a registered task (`task-registry.ts:81`), and the result is published at `GET /reconciliation`. This is the strongest single piece of production hygiene in the repository.
+- **18 integrity checks on a nightly schedule** — `integrity-sweep` is a registered task (`task-registry.ts:81`), and the result is published at `GET /reconciliation`. This is the strongest single piece of production hygiene in the repository.
 - **Sentry** — `SENTRY_DSN` is **required in production** by `env.validation.ts:242`, and is absent locally. Owner action, not a code gap.
 
 **Where a production failure would still be invisible:** an unhandled promise rejection from a fire-and-forget call. The codebase was killed by exactly this once — `SchedulerWorker` called `void this.tick()`, a `P2028` pool timeout became an unhandled rejection, and Node terminated the whole API from a timer nobody was awaiting. Every such call site now carries a `.catch()` **except one**, in §21.

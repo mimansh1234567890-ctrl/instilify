@@ -223,6 +223,36 @@ describe('operational docs', () => {
     expect(doc).toContain(`There are ${actual} migrations.`);
   });
 
+  /**
+   * The readiness audit calls the nightly sweep "the strongest single piece of
+   * production hygiene in the repository" and then states how many invariants
+   * it runs. It said twenty-one; the detector emits eighteen, and
+   * `GET /reconciliation` publishes that number to anyone who asks — so the
+   * document contradicted a public endpoint it was citing as evidence.
+   *
+   * The registry is already held against the detector by
+   * `integrity/__tests__/reconciliation.spec`. This is the other half: the
+   * count a person reads is held against the registry, so the three of them
+   * cannot drift apart in the direction nobody checks.
+   */
+  it('states the real number of integrity invariants', () => {
+    const doc = readFileSync(join(DOCS, 'BACKEND_READINESS_AUDIT.md'), 'utf8');
+    const source = readFileSync(
+      join(ROOT, 'server', 'src', 'integrity', 'money-invariants.ts'),
+      'utf8',
+    );
+    const registry = source.slice(
+      source.indexOf('export const INVARIANTS'),
+      source.indexOf('} as const;'),
+    );
+    const actual = (registry.match(/'[a-z-]+':/g) ?? []).length;
+
+    expect(actual).toBeGreaterThan(0);
+    for (const claim of doc.match(/\b\d+ integrity checks\b/g) ?? []) {
+      expect(claim).toBe(`${actual} integrity checks`);
+    }
+  });
+
   it('does not claim the backup mechanism is absent', () => {
     const doc = readFileSync(join(DOCS, 'database-migrations.md'), 'utf8');
     // Present tense only: the sentence explaining that this used to be claimed
