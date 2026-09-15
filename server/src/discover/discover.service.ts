@@ -1,6 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SocialAccountStatus } from '@prisma/client';
 import { audienceOf } from './audience';
+import {
+  DISCOVERABLE,
+  PRIVACY_SELECT,
+  SHOWS_AUDIENCE,
+  showsAudience,
+  visibleCreator,
+} from './visibility';
 import { SETTLED_ESCROW_STATUSES } from '../reviews/reputation.service';
 import { ConfigService } from '@nestjs/config';
 import { fromMinor } from '../common/money';
@@ -70,7 +77,7 @@ export class DiscoverService {
       ...where.user,
       AND: [
         ...(Array.isArray(where.user?.AND) ? where.user.AND : []),
-        { OR: [{ privacy: { is: null } }, { privacy: { discoverable: true } }] },
+        DISCOVERABLE,
       ],
     };
 
@@ -81,6 +88,7 @@ export class DiscoverService {
           user: {
             select: {
               id: true, name: true, handle: true, avatarUrl: true, verified: true,
+              ...PRIVACY_SELECT,
               socialAccounts: {
                 where: { status: 'CONNECTED' },
                 select: {
@@ -163,8 +171,21 @@ export class DiscoverService {
     );
 
     const withAudience = creators.map((c: any) => ({
-      ...c,
-      audience: audienceOf({ totalFollowers: c.totalFollowers, accounts: c.user?.socialAccounts }),
+      ...visibleCreator(c),
+      /*
+       * Derived from the same numbers `showAudienceSize` governs, so it is
+       * computed only when they may be shown. Pruning the columns and then
+       * publishing the total assembled from them would say the quiet part
+       * anyway.
+       */
+      ...(showsAudience(c)
+        ? {
+            audience: audienceOf({
+              totalFollowers: c.totalFollowers,
+              accounts: c.user?.socialAccounts,
+            }),
+          }
+        : {}),
       /**
        * `false` means new, not bad. The card has to be able to tell those
        * apart, and it cannot do that from a number that is present either way.
@@ -185,16 +206,32 @@ export class DiscoverService {
     const cached = await this.redis.getCache<string[]>(cacheKey);
     if (cached) {
       const creators = await this.prisma.creatorProfile.findMany({
-        where: { userId: { in: cached } },
-        include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true, verified: true } } },
+        where: { userId: { in: cached }, user: DISCOVERABLE },
+        include: {
+          user: {
+            select: { id: true, name: true, handle: true, avatarUrl: true, verified: true, ...PRIVACY_SELECT },
+          },
+        },
       });
-      return { creators, source: 'cache' };
+      return { creators: creators.map(visibleCreator), source: 'cache' };
     }
 
     // Get all relevant creators
+    /*
+     * Discoverability is honoured here too. Ranking by a language model is
+     * still a brand-facing list of creators, and this path used to build its
+     * pool from every profile in the table — so a creator who had turned
+     * discovery off stayed out of search and came back through the match
+     * endpoint beside it.
+     */
     const allCreators = await this.prisma.creatorProfile.findMany({
-      where: niche ? { niche: { contains: niche, mode: 'insensitive' } } : {},
-      include: { user: { select: { id: true, name: true, handle: true, verified: true } } },
+      where: {
+        ...(niche ? { niche: { contains: niche, mode: 'insensitive' } } : {}),
+        user: DISCOVERABLE,
+      },
+      include: {
+        user: { select: { id: true, name: true, handle: true, verified: true, ...PRIVACY_SELECT } },
+      },
       take: 100,
     });
 
@@ -231,20 +268,43 @@ export class DiscoverService {
       // Cache for 5 minutes
       await this.redis.setCache(cacheKey, matched.map(c => c.userId), 300);
 
-      return { creators: matched, source: 'ai' };
+      return { creators: matched.map(visibleCreator), source: 'ai' };
     } catch (err) {
       this.log.error(`AI matching failed, falling back to engagement sort: ${err}`);
       const fallback = allCreators
         .sort((a, b) => b.avgEngagement - a.avgEngagement)
         .slice(0, maxResults);
-      return { creators: fallback, source: 'fallback' };
+      return { creators: fallback.map(visibleCreator), source: 'fallback' };
     }
   }
 
   /** Leaderboard logic */
+  /**
+   * A public ranking of named people, so every category asks permission first.
+   *
+   * `earnings` read every wallet in the table, ordered by lifetime total, and
+   * printed the exact rupee figure beside a real name and handle. Nothing was
+   * filtered — not discoverability, and certainly not consent, because no
+   * setting existed that could have granted this. `showEarnings` is that
+   * setting and it is off until a creator turns it on, so this board is empty
+   * until someone opts in. Empty is the correct answer to a question nobody
+   * has agreed to.
+   *
+   * The other three rank figures the creator already publishes, so
+   * discoverability is the right bar — except `growth` and `engagement`, which
+   * are the audience numbers `showAudienceSize` governs. A creator who hides
+   * how big their following is should not be findable at number four on a
+   * board that sorts by it.
+   */
   async getLeaderboard(category: 'earnings' | 'engagement' | 'growth' | 'campaigns', limit = 10) {
     if (category === 'earnings') {
       const wallets = await this.prisma.wallet.findMany({
+        where: {
+          user: {
+            role: 'CREATOR',
+            AND: [DISCOVERABLE, { privacy: { showEarnings: true } }],
+          },
+        },
         orderBy: { totalEarned: 'desc' },
         take: limit,
         include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true, role: true } } },
@@ -266,6 +326,13 @@ export class DiscoverService {
     if (category === 'campaigns') orderBy = { trustScore: 'desc' };
 
     const creators = await this.prisma.creatorProfile.findMany({
+      where: {
+        user:
+          category === 'campaigns'
+            ? DISCOVERABLE
+            : // `engagement` and `growth` both rank audience figures.
+              { AND: [DISCOVERABLE, SHOWS_AUDIENCE] },
+      },
       orderBy,
       take: limit,
       include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
@@ -342,18 +409,24 @@ export class DiscoverService {
 
     // Top creators who produced content for campaigns mentioning this hashtag
     const creatorIds = [...new Set(contentItems.map(c => c.creatorId))];
-    const topCreators = creatorIds.length > 0
-      ? await this.prisma.creatorProfile.findMany({
-          where: { userId: { in: creatorIds } },
-          take: 3,
-          orderBy: { verifiedFollowers: 'desc' },
-          include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
-        })
-      : await this.prisma.creatorProfile.findMany({
-          take: 3,
-          orderBy: { verifiedFollowers: 'desc' },
-          include: { user: { select: { name: true, handle: true, avatarUrl: true } } },
-        });
+    const topCreatorSelect = {
+      take: 3,
+      orderBy: { verifiedFollowers: 'desc' as const },
+      include: {
+        user: { select: { name: true, handle: true, avatarUrl: true, ...PRIVACY_SELECT } },
+      },
+    };
+    const topCreators = (
+      creatorIds.length > 0
+        ? await this.prisma.creatorProfile.findMany({
+            where: { userId: { in: creatorIds }, user: DISCOVERABLE },
+            ...topCreatorSelect,
+          })
+        : await this.prisma.creatorProfile.findMany({
+            where: { user: DISCOVERABLE },
+            ...topCreatorSelect,
+          })
+    ).map(visibleCreator);
 
     // Count recent publications (last 30 days)
     const thirtyDaysAgo = new Date();
@@ -392,10 +465,13 @@ export class DiscoverService {
       where: {
         userId: { not: userId },
         niche: profile.niche,
-        totalFollowers: { gte: min, lte: max }
+        totalFollowers: { gte: min, lte: max },
+        user: DISCOVERABLE,
       },
       take: 5,
-      include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } },
+      include: {
+        user: { select: { id: true, name: true, handle: true, avatarUrl: true, ...PRIVACY_SELECT } },
+      },
       orderBy: { verifiedFollowers: 'desc' }
     });
 
@@ -403,7 +479,12 @@ export class DiscoverService {
       const diff = Math.abs(c.totalFollowers - profile.totalFollowers);
       const percentDiff = profile.totalFollowers ? diff / profile.totalFollowers : 0;
       const matchScore = Math.max(70, Math.floor(100 - (percentDiff * 100)));
-      return { ...c, matchScore };
+      /*
+       * `matchScore` is computed from follower counts and then published, which
+       * is fine — it says how close two creators are, not how big either is.
+       * The counts it was computed from go if the creator hides them.
+       */
+      return { ...visibleCreator(c), matchScore };
     });
   }
 
