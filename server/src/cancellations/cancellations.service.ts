@@ -193,7 +193,23 @@ export class CancellationsService {
      * what makes a double refund impossible rather than unlikely.
      */
     const claimed = await this.prisma.escrow.updateMany({
-      where: { id: escrow.id, status: { in: [...CANCELLABLE] } },
+      /*
+       * `releasedAmount` as well as the status, because the split above was
+       * computed from it.
+       *
+       * The check against `proposedRefund` catches a release that landed before
+       * `loadEscrow`. It cannot catch one that lands after: this claim pinned
+       * only the status, `PARTIAL_RELEASE` is cancellable, so a release
+       * committing in that window matched anyway — and the refund that followed
+       * was for the whole escrow while the creator kept what had just been
+       * released. Both claims succeeded because each pinned the column the
+       * other did not write.
+       */
+      where: {
+        id: escrow.id,
+        status: { in: [...CANCELLABLE] },
+        releasedAmount: escrow.releasedAmount,
+      },
       data: { status: EscrowStatus.CANCELLED },
     });
     if (claimed.count === 0) {

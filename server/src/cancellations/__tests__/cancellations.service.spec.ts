@@ -237,6 +237,24 @@ describe('accepting', () => {
     expect(claim.where.status.in).toEqual([EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE]);
   });
 
+  it('PINS THE RELEASED AMOUNT THE REFUND WAS COMPUTED FROM', async () => {
+    /*
+     * The check against `proposedRefund` above catches a release that landed
+     * before `loadEscrow`. It cannot catch one that lands after it.
+     *
+     * This claim pinned only the status, and `PARTIAL_RELEASE` is cancellable —
+     * so a release committing in that window matched anyway, and the refund
+     * that followed was for the whole escrow while the creator kept what had
+     * just been released. `releaseEscrow` pinned the amount and not the status,
+     * so each claim was blind to exactly what the other wrote and both won.
+     */
+    const { service, prisma } = makeService();
+    await service.accept('cx-1', CREATOR);
+
+    const claim = prisma.escrow.updateMany.mock.calls[0][0];
+    expect(claim.where).toHaveProperty('releasedAmount');
+  });
+
   it('refuses when another request got there first', async () => {
     // Two acceptances arriving together: only one changes a row.
     const { service, payments } = makeService({ claimed: 0 });

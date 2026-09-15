@@ -411,9 +411,32 @@ describe('releaseEscrow', () => {
     const { service, prisma } = makeService({ escrow: { ...heldEscrow, releasedAmount: 2000n } });
     await service.releaseEscrow(BRAND, 'esc-1', CREATOR, 3000);
     const claim = prisma.escrow.updateMany.mock.calls[0][0];
-    expect(claim.where).toEqual({ id: 'esc-1', releasedAmount: 2000n });
+    expect(claim.where).toEqual({
+      id: 'esc-1',
+      releasedAmount: 2000n,
+      /*
+       * The status too, and it is not decoration.
+       *
+       * The status checks in this method are a non-transactional read several
+       * statements earlier. `CancellationsService.accept` claims on the status
+       * and not the amount; this claimed on the amount and not the status — so
+       * each pinned the column the other did not write, both matched, and a
+       * deal could be cancelled and refunded in full while the creator kept
+       * what had just been released. Neither claim alone closes it.
+       */
+      status: { in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE] },
+    });
     expect(claim.data.releasedAmount).toBe(5000n);
     expect(claim.data.status).toBe(EscrowStatus.PARTIAL_RELEASE);
+  });
+
+  it('will not land on an escrow that was cancelled or disputed while it worked', async () => {
+    // The mirror of the test above: a release must not win against a
+    // cancellation or a dispute that committed after its status read.
+    const { service, prisma } = makeService({ escrow: { ...heldEscrow, releasedAmount: 2000n } });
+    prisma.escrow.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.releaseEscrow(BRAND, 'esc-1', CREATOR, 3000)).rejects.toThrow();
   });
 
   it('refuses to release an escrow the brand has not paid for yet', async () => {

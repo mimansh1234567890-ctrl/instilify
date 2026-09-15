@@ -1159,7 +1159,22 @@ export class WalletService {
 
     await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.escrow.updateMany({
-        where: { id: escrowId, releasedAmount: escrow.releasedAmount },
+        /*
+         * The status as well as `releasedAmount`, and for the mirror of the
+         * reason `accept` now pins the amount.
+         *
+         * The status checks above are a non-transactional read several
+         * statements earlier, so a cancellation or a dispute committing in
+         * between was invisible here — this claim only pinned the amount, which
+         * neither of them writes. A release could then land on an escrow that
+         * had just been cancelled, or write `PARTIAL_RELEASE` straight over a
+         * `DISPUTED` an open dispute was relying on.
+         */
+        where: {
+          id: escrowId,
+          releasedAmount: escrow.releasedAmount,
+          status: { in: [EscrowStatus.FUNDED, EscrowStatus.PARTIAL_RELEASE] },
+        },
         data: {
           releasedAmount: newReleased,
           status: completesEscrow ? EscrowStatus.RELEASED : EscrowStatus.PARTIAL_RELEASE,
