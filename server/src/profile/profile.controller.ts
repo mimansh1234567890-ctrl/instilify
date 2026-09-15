@@ -5,6 +5,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { CampaignStatus, DeliverableStatus, MilestoneStatus } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
+import { audienceOf } from '../discover/audience';
 
 /** The four formats CreatorProfile prices, in the order a brand reads them. */
 const RATE_KINDS = [
@@ -22,12 +23,34 @@ export class ProfileController {
   constructor(private prisma: PrismaService) {}
 
   @Get('media-kit')
+  /**
+   * The document a creator sends a brand, so it has to be honest about which
+   * of its numbers were measured and which were typed in.
+   *
+   * This advertised "real aggregated data" and then headlined
+   * `followers: profile.totalFollowers` and `engagement: profile.avgEngagement`
+   * — both in `EDITABLE_CREATOR_FIELDS`, which is to say both a number the
+   * creator enters in a form. `demographics` came from `CreatorProfile.
+   * audienceData`, which the description called aggregated and which nothing in
+   * this codebase has ever written; the column defaults to `{}` and stays there.
+   *
+   * The genuinely aggregated parts are real: `platforms` comes from provider
+   * snapshots on connected accounts and `recentMetrics` sums ContentOutcome
+   * over ninety days. So the fix is not to remove anything but to say which is
+   * which — and to publish `audience`, the same verified-against-self-reported
+   * split `DiscoverService` uses, so a brand reading this can tell a connected
+   * account's figure from a claim.
+   */
   @ApiOperation({
-    summary: 'Returns the user\'s media kit with real aggregated data',
+    summary: 'The creator\'s media kit',
     description:
-      'Aggregates follower data from connected social accounts (AudienceSnapshot), ' +
-      'engagement from ContentOutcome, audience demographics from CreatorProfile, ' +
-      'and any custom blocks the creator has saved.',
+      'Measured: `platforms` (latest AudienceSnapshot per connected account), `recentMetrics` ' +
+      '(ContentOutcome over 90 days), `pastWorks` (completed campaigns), and ' +
+      '`audience.verifiedFollowers` (summed from provider snapshots, null when nothing is ' +
+      'connected). Self-reported: `followers`, `engagement` and the rate card, all typed by ' +
+      'the creator — `audience.selfReportedFollowers` is the same figure, named for what it is. ' +
+      '`demographics` is whatever is stored on CreatorProfile.audienceData; no collection path ' +
+      'writes it today, so it is an empty object for every account.',
   })
   async getMediaKit(@Req() req: any) {
     const userId = req.user.id;
@@ -72,7 +95,15 @@ export class ProfileController {
         snapshots: {
           take: 1,
           orderBy: { fetchedAt: 'desc' },
-          select: { followers: true, mediaCount: true, totalViews: true, fetchedAt: true },
+          // `source` so `audienceOf` can refuse to count a snapshot that did
+          // not come from the platform's own API.
+          select: {
+            followers: true,
+            mediaCount: true,
+            totalViews: true,
+            fetchedAt: true,
+            source: true,
+          },
         },
       },
     });
@@ -137,6 +168,14 @@ export class ProfileController {
       mediaKit: {
         followers: profile.totalFollowers,
         engagement: profile.avgEngagement,
+        /*
+         * Both figures, told apart — additive, so nothing reading `followers`
+         * breaks while a card that wants to show the difference now can.
+         */
+        audience: audienceOf({
+          totalFollowers: profile.totalFollowers,
+          accounts: socialAccounts,
+        }),
         niche: profile.niche,
         category: profile.category,
         demographics: profile.audienceData,
