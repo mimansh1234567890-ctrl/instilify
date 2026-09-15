@@ -220,9 +220,22 @@ export class AutomationsService {
     let ran = 0;
     for (const rule of rules) {
       try {
+        /**
+         * Counted only if something actually happened.
+         *
+         * `runCount` used to increment whenever a rule was reached, and both
+         * CRM actions begin `if (!context.contactId) return`. So a rule that
+         * tagged nothing, on an event that carried no contact, reported having
+         * run — and the screen told its owner it had fired fourteen times while
+         * it had never once done anything. A counter that counts attempts is
+         * worse than no counter, because it is read as evidence.
+         */
+        let acted = false;
         for (const action of (rule.actions as Action[]) ?? []) {
-          await this.perform(action, context);
+          acted = (await this.perform(action, context)) || acted;
         }
+        if (!acted) continue;
+
         await this.prisma.automation.update({
           where: { id: rule.id },
           data: { runCount: { increment: 1 }, lastRunAt: new Date() },
@@ -245,8 +258,8 @@ export class AutomationsService {
   private async perform(
     action: Action,
     context: { userId: string; contactId?: string; subject?: string },
-  ) {
-    if (!isAction(action.type)) return;
+  ): Promise<boolean> {
+    if (!isAction(action.type)) return false;
 
     if (action.type === 'notify') {
       await this.notifications.create(
@@ -257,32 +270,36 @@ export class AutomationsService {
         String(action.config?.message ?? ''),
         { subject: context.subject ?? null },
       );
-      return;
+      return true;
     }
 
     // Both remaining actions touch one CRM contact, and only one the caller
     // named. Nothing here looks a contact up by anything but its id, so a rule
     // cannot reach across accounts.
-    if (!context.contactId) return;
+    if (!context.contactId) return false;
 
     if (action.type === 'tag_contact') {
       const contact = await this.prisma.crmContact.findFirst({
         where: { id: context.contactId, ownerId: context.userId },
         select: { id: true, tags: true },
       });
-      if (!contact) return;
+      if (!contact) return false;
       const tag = String(action.config?.tag ?? '');
-      if (contact.tags.includes(tag)) return;
+      // Already tagged is not a failure, but it is not work either.
+      if (contact.tags.includes(tag)) return false;
       await this.prisma.crmContact.update({
         where: { id: contact.id },
         data: { tags: { set: [...contact.tags, tag] } },
       });
-      return;
+      return true;
     }
 
-    await this.prisma.crmContact.updateMany({
+    const moved = await this.prisma.crmContact.updateMany({
       where: { id: context.contactId, ownerId: context.userId },
       data: { stage: String(action.config?.stage ?? '') },
     });
+    // Zero means the contact is not this owner's, which is the cross-account
+    // case the `where` is there to refuse.
+    return moved.count > 0;
   }
 }

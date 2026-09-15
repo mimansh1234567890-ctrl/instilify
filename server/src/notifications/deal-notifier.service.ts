@@ -56,7 +56,21 @@ type DealEvent = {
    * does not have to know the feature exists; it adds one field to a call it
    * was already making.
    */
-  automation?: { trigger: string; ownerId: string; contactId?: string };
+  automation?: {
+    trigger: string;
+    ownerId: string;
+    contactId?: string;
+    /**
+     * The other side of the deal, so the CRM actions can find who to act on.
+     *
+     * `tag_contact` and `set_contact_stage` both begin `if (!context.contactId)
+     * return`, and not one of the five producers ever set it — so both actions
+     * were unreachable while the rules that used them still reported having
+     * run. Resolving the contact is done once below rather than in each
+     * producer, which knows the counterparty's user id and nothing about CRM.
+     */
+    counterpartyId?: string;
+  };
 };
 
 /** Two of the same event inside this window is a duplicate, not two events. */
@@ -88,7 +102,9 @@ export class DealNotifier {
     if (event.automation) {
       await this.automations.fire(event.automation.trigger, {
         userId: event.automation.ownerId,
-        contactId: event.automation.contactId,
+        contactId:
+          event.automation.contactId ??
+          (await this.contactFor(event.automation.ownerId, event.automation.counterpartyId)),
         subject: event.key,
       });
     }
@@ -196,5 +212,31 @@ export class DealNotifier {
       select: { creatorId: true },
     });
     return accepted?.creatorId ?? null;
+  }
+
+  /**
+   * The owner's CRM contact for the person on the other side, if they have one.
+   *
+   * `CrmContact` carries `linkedUserId` with a unique on `(ownerId,
+   * linkedUserId)`, which is how saved creators are stored — so a brand that
+   * has saved a creator already has the row these actions need. Nobody who has
+   * not saved them gets one, and `undefined` is the right answer then: the
+   * rule simply does not tag anything.
+   *
+   * Never throws. This sits in front of a notification, and a CRM lookup is not
+   * a reason a deal event fails to reach somebody.
+   */
+  private async contactFor(ownerId: string, counterpartyId?: string) {
+    if (!counterpartyId) return undefined;
+    try {
+      const contact = await this.prisma.crmContact.findUnique({
+        where: { ownerId_linkedUserId: { ownerId, linkedUserId: counterpartyId } },
+        select: { id: true, deletedAt: true },
+      });
+      return contact && !contact.deletedAt ? contact.id : undefined;
+    } catch (err) {
+      this.log.warn(`Could not resolve a CRM contact for an automation: ${(err as Error).message}`);
+      return undefined;
+    }
   }
 }

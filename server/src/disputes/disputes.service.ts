@@ -210,7 +210,7 @@ export class DisputesService {
       data: { disputeId: filed.id, escrowId: escrow.id },
       // The party being disputed against is who this needs to reach, and whose
       // own rules should run on it.
-      automation: { trigger: 'dispute.opened', ownerId: against },
+      automation: { trigger: 'dispute.opened', ownerId: against, counterpartyId: userId },
     });
 
     return filed;

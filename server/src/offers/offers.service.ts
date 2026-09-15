@@ -284,7 +284,12 @@ export class OffersService {
       body: `${rupees(offer.amount)} is the agreed price. The escrow has to be funded at exactly that before work starts.`,
       data: { offerId, applicationId: offer.applicationId },
       // Whoever proposed the offer is the one whose rules run on it.
-      automation: { trigger: 'offer.accepted', ownerId: offer.proposedById },
+      automation: {
+        trigger: 'offer.accepted',
+        ownerId: offer.proposedById,
+        // Whoever accepted is the other side of this deal.
+        counterpartyId: userId,
+      },
     });
 
     return accepted;

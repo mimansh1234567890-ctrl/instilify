@@ -190,7 +190,11 @@ export class WebhooksService {
         type: NotificationType.ESCROW,
         title: 'Payment secured',
         body: `${rupees(escrow.amount)} is held in escrow for ${escrow.creator.name}. They have been told they can start.`,
-        automation: { trigger: 'escrow.funded', ownerId: escrow.brandId },
+        automation: {
+          trigger: 'escrow.funded',
+          ownerId: escrow.brandId,
+          counterpartyId: escrow.creatorId,
+        },
         data: { escrowId: escrow.id, campaignId: escrow.campaignId },
       });
     } catch (err) {

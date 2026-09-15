@@ -319,7 +319,11 @@ export class MilestonesService {
       body: `"${milestone.title}" is ready for you to look at.`,
       data: { milestoneId: id, campaignId: milestone.campaignId },
       // The brand's rules, on the brand's event.
-      automation: { trigger: 'milestone.submitted', ownerId: milestone.campaign.brandId },
+      automation: {
+        trigger: 'milestone.submitted',
+        ownerId: milestone.campaign.brandId,
+        counterpartyId: milestone.creatorId ?? undefined,
+      },
     });
 
     /**
@@ -543,7 +547,11 @@ export class MilestonesService {
         title: 'Your work was approved',
         body: `"${milestone.title}" has been accepted. Payment is released against approved work.`,
         data: { milestoneId: id, campaignId: milestone.campaignId },
-        automation: { trigger: 'milestone.approved', ownerId: milestone.creatorId },
+        automation: {
+          trigger: 'milestone.approved',
+          ownerId: milestone.creatorId,
+          counterpartyId: milestone.campaign.brandId,
+        },
       });
     }
     return updated;
