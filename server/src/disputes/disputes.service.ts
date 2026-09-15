@@ -151,6 +151,13 @@ export class DisputesService {
 
     const against = escrow.brandId === userId ? escrow.creatorId : escrow.brandId;
 
+    /*
+     * The check above is a read outside this transaction, so two parties filing
+     * at once both passed it. `Dispute_one_open_per_escrow` now refuses the
+     * second, and this turns that refusal into the same sentence the check
+     * gives — losing a race and arriving second should read identically to a
+     * caller, not as a 500.
+     */
     const filed = await this.prisma.$transaction(async (tx) => {
       const dispute = await tx.dispute.create({
         data: {
@@ -183,6 +190,11 @@ export class DisputesService {
       });
 
       return dispute;
+    }).catch((err) => {
+      if (this.isOpenDisputeConflict(err)) {
+        throw new BadRequestException('This escrow already has an open dispute');
+      }
+      throw err;
     });
 
     /**
@@ -202,6 +214,18 @@ export class DisputesService {
     });
 
     return filed;
+  }
+
+  /** The partial unique index refusing a second open dispute on one escrow. */
+  private isOpenDisputeConflict(err: unknown): boolean {
+    return (
+      typeof err === 'object' &&
+      err !== null &&
+      (err as { code?: string }).code === 'P2002' &&
+      String((err as { meta?: { target?: unknown } }).meta?.target ?? '').includes(
+        'Dispute_one_open_per_escrow',
+      )
+    );
   }
 
   /** Moves a dispute through the states that do not touch money. */

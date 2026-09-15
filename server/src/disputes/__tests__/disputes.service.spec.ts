@@ -538,3 +538,45 @@ describe('withdrawing a dispute', () => {
     expect(withdrawn).toHaveLength(0);
   });
 });
+
+/**
+ * Arriving second should read the same as being refused first.
+ *
+ * `file()` checks for an existing open dispute with a read outside the
+ * transaction that creates the row, so two parties filing at once both passed
+ * it — and either party may file on the same frozen deal, which makes it a
+ * realistic shape rather than a double-tap. The money was never at risk:
+ * `resolve()` requires the award to equal what the ledger says is held, so the
+ * second one's resolution refuses. What it left was a dispute stuck OPEN in the
+ * staff queue with no way through.
+ *
+ * `Dispute_one_open_per_escrow` refuses it now. This is the other half: the
+ * refusal has to reach the caller as the sentence they would have got a
+ * moment earlier, not as a 500.
+ */
+describe('two parties filing at the same moment', () => {
+  const conflict = Object.assign(new Error('Unique constraint failed'), {
+    code: 'P2002',
+    meta: { target: 'Dispute_one_open_per_escrow' },
+  });
+
+  it('tells the one who lost exactly what the check tells the one who is late', async () => {
+    const { service, prisma } = makeService();
+    prisma.$transaction.mockRejectedValue(conflict);
+
+    await expect(
+      service.file(CREATOR.id, { escrowId: escrow.id, reason: 'Not delivered' }),
+    ).rejects.toThrow('This escrow already has an open dispute');
+  });
+
+  it('does not swallow a failure that is not that one', async () => {
+    // A constraint we did not anticipate must still surface, not be reported as
+    // a duplicate dispute.
+    const { service, prisma } = makeService();
+    prisma.$transaction.mockRejectedValue(new Error('database went away'));
+
+    await expect(
+      service.file(CREATOR.id, { escrowId: escrow.id, reason: 'Not delivered' }),
+    ).rejects.toThrow('database went away');
+  });
+});

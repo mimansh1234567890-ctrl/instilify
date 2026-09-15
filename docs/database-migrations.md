@@ -7,7 +7,7 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 48 migrations. Six contain destructive statements, classified below.
+There are 49 migrations. Six contain destructive statements, classified below.
 
 `20260915120000_outcome_manual_corrections` drops one unique index on
 `ContentOutcome` and replaces it with a partial one plus a plain index. The
