@@ -41,7 +41,20 @@ export class GamificationService {
 
   /**
    * Checks and awards badges the user has earned but not yet received.
-   * Called after milestone completion, review submission, etc.
+   *
+   * Two callers, and neither is what this comment used to claim. It said
+   * "called after milestone completion, review submission, etc.", describing a
+   * design nothing ever wired: `ReferralConversionService` calls it when a
+   * referral converts, and `POST /gamification/badges/check` calls it when the
+   * user asks. Completing a milestone or receiving a review awards nothing
+   * until one of those two happens.
+   *
+   * That gap is real and is not a one-line fix. `GamificationModule` imports
+   * `ReviewsModule` for `ReputationService`, so calling this from
+   * `ReviewsService` closes a cycle — it needs `forwardRef` or an event bus,
+   * which is a decision rather than a patch. Until then the achievements screen
+   * can read 100% on a badge that has not been granted, because
+   * `getBadgeProgress` measures live and only this method writes.
    */
   /**
    * The measurements every badge criterion is checked against.
