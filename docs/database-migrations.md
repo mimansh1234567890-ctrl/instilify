@@ -7,7 +7,7 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 50 migrations. Seven contain destructive statements, classified below.
+There are 51 migrations. Seven contain destructive statements, classified below.
 
 `20260915160000_commission_accruals_are_financial_records` drops two foreign
 key constraints and adds them back with `ON DELETE RESTRICT`, plus one new

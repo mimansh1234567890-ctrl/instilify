@@ -119,16 +119,23 @@ export class AccountService {
   /**
    * The defaults, which are also what an account with no row yet means.
    *
-   * Every one is permissive. That matches how the product behaved before these
-   * were storable, so adding them changes nothing for anyone who never opens
-   * the screen — a migration that silently made existing profiles private would
-   * cost creators work they were already receiving.
+   * All but one are permissive. That matches how the product behaved before
+   * these were storable, so adding them changes nothing for anyone who never
+   * opens the screen — a migration that silently made existing profiles private
+   * would cost creators work they were already receiving.
+   *
+   * `showEarnings` is the exception, and defaults to off. The others describe
+   * figures the creator publishes about themselves; that one is what the
+   * platform paid them, and the leaderboard was printing it beside their name
+   * with nothing to turn off. Carrying that forward under a default of `true`
+   * would have been the same disclosure with a switch drawn next to it.
    */
   static readonly PRIVACY_DEFAULTS = {
     discoverable: true,
     showAudienceSize: true,
     showRates: true,
     allowDirectMessages: true,
+    showEarnings: false,
   };
 
   /**
@@ -145,6 +152,7 @@ export class AccountService {
       showRates: row?.showRates ?? AccountService.PRIVACY_DEFAULTS.showRates,
       allowDirectMessages:
         row?.allowDirectMessages ?? AccountService.PRIVACY_DEFAULTS.allowDirectMessages,
+      showEarnings: row?.showEarnings ?? AccountService.PRIVACY_DEFAULTS.showEarnings,
     };
   }
 

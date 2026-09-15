@@ -712,6 +712,17 @@ model PrivacyPreference {
   /// Enforced in UsersService.findPublicProfile.
   showRates Boolean @default(true)
 
+  /// Whether this creator may be named on the public earnings leaderboard.
+  ///
+  /// The only one of these that defaults to *off*. The others describe figures
+  /// the creator publishes themselves; this one is what the platform paid them,
+  /// and no setting existed that granted it — the leaderboard simply ranked
+  /// every wallet by lifetime earnings and printed the names beside the rupees.
+  /// Defaulting it to true would have published the same table under a flag.
+  ///
+  /// Enforced in DiscoverService.getLeaderboard.
+  showEarnings Boolean @default(false)
+
   /// Whether a brand can open a conversation without an existing campaign
   /// relationship. Enforced where conversations are created.
   allowDirectMessages Boolean @default(true)

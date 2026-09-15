@@ -39,6 +39,7 @@ class PrivacyDto {
   @IsOptional() @IsBoolean() discoverable?: boolean;
   @IsOptional() @IsBoolean() showAudienceSize?: boolean;
   @IsOptional() @IsBoolean() showRates?: boolean;
+  @IsOptional() @IsBoolean() showEarnings?: boolean;
   @IsOptional() @IsBoolean() allowDirectMessages?: boolean;
 }
 
