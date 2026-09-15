@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ShipmentStatus } from '@prisma/client';
+import { ApplicationStatus, ShipmentStatus } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
 import { decryptSecret, encryptSecret } from '../auth/secret-crypto';
@@ -174,6 +174,34 @@ export class ShippingService {
     if (campaign.type !== 'PRODUCT_SEEDING') {
       throw new BadRequestException(
         'Only a product seeding campaign ships anything. Change the campaign type first.',
+      );
+    }
+
+    /**
+     * The creator has to actually be on this campaign.
+     *
+     * The campaign was checked and the creator was not, so `creatorId` was any
+     * user id the caller cared to send. What this endpoint does is ask somebody
+     * for their home address — the creator sees a shipment waiting and is
+     * prompted to supply one — so an unchecked id turned "I run a brand
+     * account" into "I can ask any user on the platform where they live, under
+     * a campaign name they have never heard of".
+     *
+     * ACCEPTED or COMPLETED, because both mean the creator agreed to work on
+     * this campaign. A pending or shortlisted applicant has not, and the point
+     * of seeding is that the product follows the agreement.
+     */
+    const application = await this.prisma.campaignApplication.findFirst({
+      where: {
+        campaignId,
+        creatorId,
+        status: { in: [ApplicationStatus.ACCEPTED, ApplicationStatus.COMPLETED] },
+      },
+      select: { id: true },
+    });
+    if (!application) {
+      throw new BadRequestException(
+        'That creator has not been accepted onto this campaign. Accept their application first.',
       );
     }
 
