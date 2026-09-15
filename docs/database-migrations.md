@@ -7,7 +7,22 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 49 migrations. Six contain destructive statements, classified below.
+There are 50 migrations. Seven contain destructive statements, classified below.
+
+`20260915160000_commission_accruals_are_financial_records` drops two foreign
+key constraints and adds them back with `ON DELETE RESTRICT`, plus one new
+constraint. The drops are the destructive statements and they are momentary: the
+same columns, the same targets, a stricter delete rule.
+
+`CommissionAccrual` was the one financial table a delete could reach. Every
+other record of money that moved is unreachable — `Escrow`, `Transaction`,
+`Refund` and `Withdrawal` take Prisma's default restrict and `TdsRecord` says
+it outright — while this one cascaded from `Conversion` and `Campaign`, and
+`Conversion` cascades from `PromoCode` and `TrackingLink`. A hard delete of a
+promo code would have taken RELEASED accruals with it. Nothing hard-deletes those
+today, so it was latent; it is closed before something adds the delete. The new
+constraint is on `escrowId`, which had no foreign key at all — the same gap
+`TdsRecord.escrowId` had, and given a key for the same reason.
 
 `20260915120000_outcome_manual_corrections` drops one unique index on
 `ContentOutcome` and replaces it with a partial one plus a plain index. The

@@ -1291,6 +1291,8 @@ model Escrow {
   disputes      Dispute[]
   cancellations DealCancellation[]
   refunds       Refund[]
+  /// Affiliate commissions this release settled. See `CommissionAccrual`.
+  commissions   CommissionAccrual[] @relation("commissionEscrow")
 
   @@index([campaignId])
   @@index([brandId])
@@ -2076,10 +2078,23 @@ enum PromoCodeStatus {
 model CommissionAccrual {
   id           String     @id @default(uuid())
   conversionId String     @unique
-  conversion   Conversion @relation(fields: [conversionId], references: [id], onDelete: Cascade)
+  /// `Restrict`, like every other table that records money that moved.
+  ///
+  /// This was `Cascade`, and so is `Conversion`'s own link to `PromoCode` and
+  /// `TrackingLink` — so deleting a promo code would have taken RELEASED
+  /// accruals with it, which are records of commission that reached a creator
+  /// through an escrow. Every other financial table here is unreachable from a
+  /// delete: `Escrow`, `Transaction`, `Refund` and `Withdrawal` take Prisma's
+  /// default restrict and `TdsRecord` says it outright. This was the exception.
+  ///
+  /// The cascade above it can stay. It stops here and raises, which is the
+  /// answer wanted: you do not delete the thing a payment hangs off.
+  conversion   Conversion @relation(fields: [conversionId], references: [id], onDelete: Restrict)
 
   campaignId String
-  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  /// `Restrict`, for the same reason as `conversion`. Campaigns are
+  /// soft-deleted with `deletedAt` in any case, so nothing loses a capability.
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
   creatorId  String
   creator    User     @relation("commissionCreator", fields: [creatorId], references: [id])
 
@@ -2106,6 +2121,13 @@ model CommissionAccrual {
   /// twice out of one release. The available `[status, payableAt]` index leads
   /// with a column of two or three values, so it cannot serve this.
   escrowId String?
+  /// A real reference now, not a loose id.
+  ///
+  /// It had no foreign key, so the escrow it names was guaranteed by nothing —
+  /// the same gap `TdsRecord.escrowId` had and was given a constraint for.
+  /// `Restrict`, so an escrow cannot be removed out from under a commission
+  /// that settled against it.
+  escrow   Escrow? @relation("commissionEscrow", fields: [escrowId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
