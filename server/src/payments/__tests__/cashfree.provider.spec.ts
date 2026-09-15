@@ -136,9 +136,21 @@ describe('verifyWebhook', () => {
     expect(deliver().metadata).toEqual({ escrowId: 'esc-1', campaignId: 'camp-1' });
   });
 
-  it('uses the provider payment id as the event id', () => {
-    // Which is the idempotency key for a redelivery.
-    expect(deliver().id).toBe('cfpay_1');
+  /**
+   * This asserted `id === 'cfpay_1'` — the payment's own id — and that was the
+   * defect written down as a requirement. `(provider, eventId)` is unique and
+   * `handle` returns `duplicate` for any row already PROCESSED or IGNORED, so
+   * keying on the object meant the second thing Cashfree said about it was
+   * thrown away before `apply` ran.
+   */
+  it('keys a delivery on the event, not on the payment it is about', () => {
+    expect(deliver().id).toContain('cfpay_1');
+    expect(deliver().id).toContain('PAYMENT_SUCCESS_WEBHOOK');
+  });
+
+  it('gives the same key to a genuine redelivery', () => {
+    // Which is the whole point of the key: a repeat must still deduplicate.
+    expect(deliver().id).toBe(deliver().id);
   });
 
   it('rejects a signature made with a different secret', () => {
@@ -342,8 +354,36 @@ describe('verifyWebhook — payouts', () => {
     expect(read(transferEvent('TRANSFER_SUCCESS')).providerRef).toBe('JUNOB2018');
   });
 
-  it("keys redelivery on Cashfree's own transfer id", () => {
-    expect(read(transferEvent('TRANSFER_SUCCESS')).id).toBe('123456');
+  it('keys a delivery on the event, not on the transfer it is about', () => {
+    // `'123456'` is `cf_transfer_id`, stable for the life of the transfer. Every
+    // event about one transfer shared it, and all but the first were dropped.
+    const id = read(transferEvent('TRANSFER_SUCCESS')).id;
+    expect(id).toContain('123456');
+    expect(id).toContain('TRANSFER_SUCCESS');
+  });
+
+  it('GIVES TWO DIFFERENT EVENTS ABOUT ONE TRANSFER DIFFERENT KEYS', () => {
+    /*
+     * The three deliveries that were being lost, all ordinary:
+     *
+     *   ACKNOWLEDGED then SUCCESS — the first is not in `EVENT_MAP`, so it is
+     *   recorded IGNORED and the settlement behind it is a duplicate. The
+     *   withdrawal stays PENDING for ever on a payout that landed.
+     *
+     *   SUCCESS then REVERSED — the reversal is dropped, so
+     *   `reverseSettledPayout` never runs and the ledger says money left a
+     *   creator that Cashfree has back.
+     */
+    const keys = ['TRANSFER_ACKNOWLEDGED', 'TRANSFER_SUCCESS', 'TRANSFER_REVERSED', 'TRANSFER_FAILED']
+      .map((t) => read(transferEvent(t)).id);
+
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('gives the same key to a genuine redelivery', () => {
+    expect(read(transferEvent('TRANSFER_SUCCESS')).id).toBe(
+      read(transferEvent('TRANSFER_SUCCESS')).id,
+    );
   });
 
   it('reads ₹1 as 100 paise', () => {
@@ -398,6 +438,18 @@ describe('verifyWebhook — refunds', () => {
       refund: { cf_refund_id: 'ref_1', refund_id: 'my_ref_1', refund_amount: 30, refund_status: status },
       order: { order_id: 'order_1', order_currency: 'INR' },
     },
+  });
+
+  it('DOES NOT DROP THE SETTLEMENT BEHIND A PENDING NOTICE', () => {
+    /*
+     * One event type, one `cf_refund_id`, two deliveries. Keying on the refund
+     * meant the SUCCESS behind the PENDING was recorded as a duplicate of it and
+     * never applied — so `ESCROW_HELD` was never debited, the `Refund` stayed
+     * PROCESSING, and the brand was never told the money had gone back.
+     *
+     * The status is what separates them; they share everything else.
+     */
+    expect(read(refundEvent('PENDING')).id).not.toBe(read(refundEvent('SUCCESS')).id);
   });
 
   it('surfaces the refund status rather than assuming success', () => {

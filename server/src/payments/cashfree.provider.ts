@@ -118,6 +118,44 @@ const EVENT_MAP: Record<string, NormalisedEventType> = {
  *
  * <https://www.cashfree.com/docs/api-reference/payouts/v2/webhooks/webhooks-v2>
  */
+/**
+ * The key that decides whether a delivery has already been handled.
+ *
+ * It has to identify the **event**, and for a long time it identified the
+ * **object**: `cf_transfer_id`, `cf_payment_id`, `cf_refund_id`. Those are
+ * stable for the life of the thing they name, and the comment beside them
+ * argued that made them right — "unique per transfer, so it is the right
+ * idempotency key". Unique per transfer is the problem. Every event about one
+ * transfer shared a key, `(provider, eventId)` is unique, and
+ * `WebhookService.handle` returns `duplicate` for any row already PROCESSED or
+ * IGNORED before `apply` is reached. So the second thing Cashfree said about
+ * anything was thrown away:
+ *
+ *   - `TRANSFER_ACKNOWLEDGED` is in `PAYOUT_EVENTS` and not in `EVENT_MAP`, so
+ *     it normalises to `unknown` and is recorded IGNORED. The `TRANSFER_SUCCESS`
+ *     behind it was then a duplicate: the withdrawal stayed PENDING for ever,
+ *     the creator's transaction stayed PENDING, and nobody was told the payout
+ *     had landed — for a payout that had.
+ *   - `TRANSFER_SUCCESS` then `TRANSFER_REVERSED` made `reverseSettledPayout`
+ *     unreachable. The ledger said the money had left the creator and Cashfree
+ *     had it back.
+ *   - A refund reporting PENDING and then SUCCESS dropped the settlement, so
+ *     `ESCROW_HELD` was never debited.
+ *
+ * Type, object and status together: a genuine redelivery is byte-identical in
+ * all three and still deduplicates, while two different things said about one
+ * object no longer collide. The status is what separates a refund's PENDING
+ * from its SUCCESS, which share both the other two.
+ */
+function eventKey(rawType: string, objectId: unknown, status: unknown, rawBody: Buffer): string {
+  if (objectId === undefined || objectId === null || objectId === '') {
+    // Unidentifiable, so the body is its own identity — a redelivery hashes the
+    // same, and two different unidentifiable events no longer share `''`.
+    return `${rawType}:${createHash('sha256').update(rawBody).digest('hex').slice(0, 32)}`;
+  }
+  return `${rawType}:${String(objectId)}:${status == null ? '' : String(status)}`;
+}
+
 const PAYOUT_EVENTS = new Set([
   'TRANSFER_SUCCESS',
   'TRANSFER_FAILED',
@@ -528,18 +566,8 @@ export class CashfreeProvider implements PaymentProvider {
     if (PAYOUT_EVENTS.has(rawType)) {
       const amount = data.transfer_amount;
       return {
-        /**
-         * `cf_transfer_id` is Cashfree's own id and is unique per transfer, so
-         * it is the right idempotency key for a redelivery. Falling back to the
-         * merchant id keeps the key non-empty — an empty id would collide with
-         * every other unidentifiable event under the unique index and silently
-         * drop all but the first.
-         */
-        id: String(
-          data.cf_transfer_id ??
-            data.transfer_id ??
-            `${rawType}:${createHash('sha256').update(rawBody).digest('hex').slice(0, 32)}`,
-        ),
+        /** See `eventKey`: the event, not the transfer it is about. */
+        id: eventKey(rawType, data.cf_transfer_id ?? data.transfer_id, data.status, rawBody),
         type,
         // The merchant id, which is what `withdrawal.providerTxId` holds.
         providerRef: data.transfer_id != null ? String(data.transfer_id) : undefined,
@@ -570,20 +598,18 @@ export class CashfreeProvider implements PaymentProvider {
 
     return {
       /**
-       * Never empty.
+       * See `eventKey`: the event, not the payment, refund or order it is about.
        *
-       * This fell through to `''`, and the idempotency index is
-       * `(provider, eventId)` — so two events that both failed to identify
-       * themselves shared the key `''`, and the second was recorded as a
-       * duplicate of the first and silently never processed. Hashing the body
-       * gives an unidentifiable event a stable id of its own: a genuine
-       * redelivery still deduplicates, two different events no longer collide.
+       * The status matters most here. `REFUND_STATUS_WEBHOOK` is one type and
+       * one `cf_refund_id` for both the PENDING report and the SUCCESS behind
+       * it, so without it the settlement was a duplicate of the notice and
+       * `ESCROW_HELD` was never debited.
        */
-      id: String(
-        payment.cf_payment_id ??
-          refundData.cf_refund_id ??
-          order.order_id ??
-          `${rawType}:${createHash('sha256').update(rawBody).digest('hex').slice(0, 32)}`,
+      id: eventKey(
+        rawType,
+        payment.cf_payment_id ?? refundData.cf_refund_id ?? order.order_id,
+        refundData.refund_status ?? payment.payment_status ?? order.order_status,
+        rawBody,
       ),
       type,
       // The merchant order id — the same value stored as escrow.paymentIntentId.
