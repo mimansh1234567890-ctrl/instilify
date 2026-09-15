@@ -606,8 +606,17 @@ export class TaskHandlersService {
     });
     if (!publication) return 'skipped';
 
-    const already = await this.prisma.contentOutcome.findUnique({
-      where: { publicationId_window: { publicationId, window } },
+    /*
+     * `findFirst`, because the pair is no longer unique across every window.
+     *
+     * It still is for these two: `ContentOutcome_one_scheduled_per_window` is a
+     * partial unique index excluding MANUAL, and `window` here is only ever
+     * DAY_7 or DAY_30 — the line below picks between exactly those. MANUAL is
+     * outside the constraint on purpose, so that a creator can correct a figure
+     * by recording another beside it.
+     */
+    const already = await this.prisma.contentOutcome.findFirst({
+      where: { publicationId, window },
       select: { id: true },
     });
     if (already) return 'skipped';

@@ -884,6 +884,22 @@ model CreatorProfile {
   @@index([totalFollowers(sort: Desc)])
   @@index([trustScore(sort: Desc)])
   @@index([available])
+
+  /// Discovery's ordering, declared here as well as in the migrations that made
+  /// it.
+  ///
+  /// Both were created by raw SQL in `20260908090000_verified_pro` and
+  /// `20260908140000_verified_audience_rank` and never written down in this
+  /// model — so `migrate diff` against the migrations emitted exactly two
+  /// statements, and both were `DROP INDEX`. Prisma treats this file as the
+  /// desired state, so the next `migrate dev` would have generated a migration
+  /// removing them, silently, and the marketplace's default ordering would have
+  /// lost its index with nothing failing to say so.
+  ///
+  /// An index has to lead with the columns the sort leads with, or the sort
+  /// falls back to a scan. That is why both are composites in this order.
+  @@index([verifiedPro(sort: Desc), totalFollowers(sort: Desc)])
+  @@index([verifiedPro(sort: Desc), verifiedFollowers(sort: Desc)])
 }
 
 model BrandProfile {
@@ -2794,12 +2810,20 @@ model ContentOutcome {
 
   createdAt DateTime @default(now())
 
-  /// One snapshot per window. MANUAL is deliberately excluded from this by
-  /// carrying its own timestamp — a creator may correct a manual figure by
-  /// adding another, but the scheduled DAY_7 and DAY_30 rows are written once.
-  /// One scheduled snapshot per post per window. A correction is a MANUAL row,
-  /// which keeps both the original figure and the correction.
-  @@unique([publicationId, window])
+  /// One *scheduled* snapshot per post per window — enforced by a partial
+  /// unique index in migration `outcome_manual_corrections`, because Prisma
+  /// cannot express `WHERE window <> 'MANUAL'` here.
+  ///
+  /// This said MANUAL was "deliberately excluded" and it was not: `@@unique`
+  /// covered every window, MANUAL included. `window` is optional on the DTO and
+  /// defaults to MANUAL, so the first un-windowed figure recorded against a
+  /// post made every later one impossible — and the duplicate handler told the
+  /// caller to "add a manual one instead", which is the thing that had just
+  /// failed. The correction path the comment described could not be taken.
+  ///
+  /// DAY_7 and DAY_30 are still written once: those are the scheduled readings,
+  /// and a second would rewrite an observation rather than stand beside it.
+  @@index([publicationId, window])
   @@index([contentId])
   @@index([publicationId])
 }

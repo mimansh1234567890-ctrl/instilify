@@ -7,7 +7,20 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 47 migrations. Five contain destructive statements, classified below.
+There are 48 migrations. Six contain destructive statements, classified below.
+
+`20260915120000_outcome_manual_corrections` drops one unique index on
+`ContentOutcome` and replaces it with a partial one plus a plain index. The
+dropped index is the destructive statement, and widening a constraint loses
+nothing: every row that satisfied the old index satisfies the new one.
+
+`@@unique([publicationId, window])` was documented as excluding MANUAL — "a
+creator may correct a manual figure by adding another" — and excluded nothing.
+`window` is optional on the outcome DTO and defaults to MANUAL, so the first
+un-windowed figure recorded against a post made every later one fail, and the
+duplicate handler answered "add a manual one instead", which is what had just
+been refused. DAY_7 and DAY_30 are still written once; those are scheduled
+readings, and a second would rewrite an observation rather than stand beside it.
 
 `20260911010000_earnings_proof_tds` renames one column on `EarningsProof` and
 adds one. `grossPaise` never held a gross figure: it sums `USER_AVAILABLE`

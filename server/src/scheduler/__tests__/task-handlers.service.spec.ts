@@ -40,7 +40,10 @@ function makeService(opts: Record<string, any> = {}) {
     },
     // The reminder reads this to stay quiet once answered, and never writes.
     contentOutcome: {
-      findUnique: jest.fn().mockResolvedValue((opts as any).existingOutcome ?? null),
+      // `findFirst`, because `(publicationId, window)` is unique only for the
+      // scheduled windows now — MANUAL is outside the partial index so a
+      // creator can correct a figure by recording another beside it.
+      findFirst: jest.fn().mockResolvedValue((opts as any).existingOutcome ?? null),
       create: jest.fn(),
     },
     ledgerPosting: { create: jest.fn() },
