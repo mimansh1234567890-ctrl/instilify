@@ -93,6 +93,14 @@ function makeService(over: {
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
   };
   const ledger = {
+    /*
+     * What is still held, which `DisputesService` now asks the ledger for
+     * rather than computing from `escrow.amount` minus escrow-keyed debits.
+     * The old copy could not see refund postings at all.
+     */
+    heldAgainstEscrow: jest.fn().mockResolvedValue(
+      (escrowRow.amount as bigint) - ((over.released as bigint | undefined) ?? 0n),
+    ),
     accountFor: jest.fn().mockImplementation((ref) => Promise.resolve(`acct-${ref.type}`)),
     post: jest.fn().mockResolvedValue({}),
   };

@@ -312,6 +312,48 @@ export class LedgerService {
    * Credits increase it, debits decrease it. Summed from entries every time —
    * there is no cached number that can drift.
    */
+  /**
+   * What is still held against one escrow, from the ledger.
+   *
+   * Two things are easy to get wrong here and both were got wrong in one of the
+   * two copies of this that existed.
+   *
+   * **Refunds post under their own reference.** A refund debits `ESCROW_HELD`
+   * with `refType: 'refund'` and the `Refund` row's id, deliberately — an
+   * escrow-keyed posting could not be attributed back to a refund, which is why
+   * "how much is still held" was not computable before. So a sum that filters
+   * `refType: 'escrow'` cannot see refunds at all, and `DisputesService.heldFor`
+   * filtered exactly that: after a dispute refund had settled it still reported
+   * the whole escrow, and staff resolving a second dispute were shown a pot
+   * that had already left.
+   *
+   * **Funded is not a column.** That copy also took the opening balance from
+   * `escrow.amount`. This sums what the ledger actually says, which is the only
+   * figure a settlement may be checked against.
+   *
+   * One implementation, because two answers to "what is held" is the shape of
+   * every double-spend in this domain.
+   */
+  async heldAgainstEscrow(escrowId: string, db: Db = this.prisma): Promise<bigint> {
+    const refunds = await db.refund.findMany({ where: { escrowId }, select: { id: true } });
+    const entries = await db.ledgerEntry.findMany({
+      where: {
+        account: { type: LedgerAccountType.ESCROW_HELD },
+        posting: {
+          OR: [
+            { refType: 'escrow', refId: escrowId },
+            { refType: 'refund', refId: { in: refunds.map((r) => r.id) } },
+          ],
+        },
+      },
+      select: { direction: true, amount: true },
+    });
+    return entries.reduce(
+      (sum, e) => sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
+      0n,
+    );
+  }
+
   async balanceOf(accountId: string): Promise<bigint> {
     const rows = await this.prisma.ledgerEntry.groupBy({
       by: ['direction'],

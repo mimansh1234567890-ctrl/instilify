@@ -18,7 +18,7 @@ describe('the password hashing work factor', () => {
 
   const load = () => {
     jest.resetModules();
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+     
     return require('../auth.service').BCRYPT_COST as number;
   };
 

@@ -364,7 +364,17 @@ export class DisputesService {
         : DisputeStatus.RESOLVED_BRAND;
     this.assertTransition(dispute.status, decision);
 
-    const held = await this.heldFor(dispute.escrow.id, dispute.escrow.amount);
+    /*
+      * From the ledger, refunds included.
+      *
+      * This called a local `heldFor` that summed only `refType: 'escrow'`
+      * debits and took the opening balance from `escrow.amount`. A dispute
+      * refund posts under `refType: 'refund'`, so it was invisible: once a
+      * first dispute had been resolved in the brand's favour and its refund was
+      * travelling, a second dispute on the same escrow was shown the whole pot
+      * again — and awarding it paid out money that had already gone.
+      */
+     const held = await this.ledger.heldAgainstEscrow(dispute.escrow.id);
     if (held <= 0n) {
       throw new BadRequestException('Nothing is held against this escrow any more');
     }
@@ -696,18 +706,17 @@ export class DisputesService {
    * with `refId` set to the escrow. So the remainder is the funded amount less
    * what has been debited against that reference.
    */
-  private async heldFor(escrowId: string, funded: bigint): Promise<bigint> {
-    const escrowAcct = await this.ledger.accountFor({ type: LedgerAccountType.ESCROW_HELD });
-    const debits = await this.prisma.ledgerEntry.aggregate({
-      _sum: { amount: true },
-      where: {
-        accountId: escrowAcct,
-        direction: LedgerDirection.DEBIT,
-        posting: { refType: 'escrow', refId: escrowId },
-      },
-    });
-    return funded - (debits._sum.amount ?? 0n);
-  }
+  /*
+   * `heldFor` was here.
+   *
+   * It summed `ESCROW_HELD` debits filtered to `refType: 'escrow'` and
+   * subtracted them from `escrow.amount`. Both halves were wrong: refunds post
+   * under `refType: 'refund'` and were never counted, and the opening balance
+   * came from a column rather than from the funding posting. `LedgerService`
+   * owns the one implementation now — two answers to "what is held" is the
+   * shape of every double-spend in this domain.
+   */
+
 
   private isStaff(caller: Caller) {
     return caller.role === UserRole.ADMIN || caller.role === UserRole.SUPER_ADMIN;

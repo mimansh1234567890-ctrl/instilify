@@ -166,6 +166,8 @@ function makeService(
     notification: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const ledger = {
+    /** The same figure `escrowHeld` already expressed, now asked of the ledger. */
+    heldAgainstEscrow: jest.fn().mockResolvedValue(opts.escrowHeld ?? 1_000_000n),
     accountFor: jest.fn().mockImplementation(({ type }) => Promise.resolve(`acct-${type}`)),
     post: opts.postThrows
       ? jest.fn().mockRejectedValue(new Error('ledger refused'))

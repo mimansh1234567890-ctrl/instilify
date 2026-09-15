@@ -33,7 +33,7 @@ process.env.REDIS_URL ??= 'redis://localhost:6380';
 process.env.JWT_SECRET ??= 'module-graph-spec-secret-not-for-production';
 process.env.NODE_ENV = 'test';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+ 
 const { AppModule } = require('../app.module');
 
 describe('the application module graph', () => {

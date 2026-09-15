@@ -45,12 +45,6 @@ const FUNDABLE_ON_PAYMENT: EscrowStatus[] = [
   EscrowStatus.RELEASED,
 ];
 
-/** Either the Prisma client or a transaction client — both read the same. */
-type PrismaLike = {
-  refund: { findMany: (args: any) => Promise<{ id: string }[]> };
-  ledgerEntry: { findMany: (args: any) => Promise<{ direction: LedgerDirection; amount: bigint }[]> };
-};
-
 @Injectable()
 export class WebhooksService {
   private readonly log = new Logger(WebhooksService.name);
@@ -265,29 +259,16 @@ export class WebhooksService {
    * unit as the posting that depends on it — reading it outside was how two
    * refunds could both decide there was room for the same money.
    */
-  private async heldAgainst(escrowId: string, db: PrismaLike = this.prisma): Promise<bigint> {
-    const refunds = await db.refund.findMany({
-      where: { escrowId },
-      select: { id: true },
-    });
-    const entries = await db.ledgerEntry.findMany({
-      where: {
-        account: { type: LedgerAccountType.ESCROW_HELD },
-        posting: {
-          OR: [
-            { refType: 'escrow', refId: escrowId },
-            { refType: 'refund', refId: { in: refunds.map((r) => r.id) } },
-          ],
-        },
-      },
-      select: { direction: true, amount: true },
-    });
-    return entries.reduce(
-      (sum: bigint, e: { direction: LedgerDirection; amount: bigint }) =>
-        sum + (e.direction === LedgerDirection.CREDIT ? e.amount : -e.amount),
-      0n,
-    );
-  }
+  /*
+   * `heldAgainst` was here, and it was the correct one of the two.
+   *
+   * `DisputesService` had its own, which counted only `refType: 'escrow'`
+   * debits and so could not see a refund. Rather than fix that copy, both now
+   * call `LedgerService.heldAgainstEscrow`: the question "what is still held
+   * against this escrow" gets one answer, and a settlement checked against a
+   * different one is how money goes out twice.
+   */
+
 
   private async apply(provider: string, event: NormalisedEvent): Promise<'PROCESSED' | 'IGNORED'> {
     const { money, metadata } = event;
@@ -623,7 +604,7 @@ export class WebhooksService {
            * negative — and the global reconciliation would still report
            * balanced, because the posting itself balances.
            */
-          const held = await this.heldAgainst(refund.escrowId, tx);
+          const held = await this.ledger.heldAgainstEscrow(refund.escrowId, tx);
           if (money.amount > held) {
             throw new Error(
               `Refund ${refund.id} for ${money.amount} exceeds the ${held} still held against escrow ${refund.escrowId} — refusing to post it`,

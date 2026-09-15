@@ -1,7 +1,7 @@
 {
   "name": "instilify-server",
   "version": "1.0.0",
-  "description": "Instilify — Creator Commerce API",
+  "description": "Instilify \u2014 Creator Commerce API",
   "scripts": {
     "dev": "nest start --watch",
     "start": "node dist/main",
@@ -100,6 +100,9 @@
     "maxWorkers": "50%",
     "transformIgnorePatterns": [
       "node_modules/(?!(@scure|@noble|otplib|@otplib)/)"
+    ],
+    "setupFiles": [
+      "<rootDir>/src/test-env.ts"
     ]
   }
 }
