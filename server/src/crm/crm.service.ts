@@ -210,6 +210,39 @@ export class CrmService {
     return { deals, total };
   }
 
+  /**
+   * A contact or deal id arriving in a request body is a claim, not a fact.
+   *
+   * Both are written straight onto the new row, and both are read back with the
+   * linked record joined in: `listDeals` includes the contact's name and email,
+   * `listActivities` the deal's title. So an id belonging to someone else,
+   * accepted here, puts that person's CRM data on the caller's own screen —
+   * `ownerId` on the new row says the caller owns it, and the join says nothing
+   * about who owns what it points at.
+   *
+   * Not-found rather than forbidden: an id the caller may not see should not be
+   * confirmed to exist.
+   */
+  private async ownedContactId(userId: string, contactId?: string) {
+    if (contactId === undefined) return undefined;
+    const contact = await this.prisma.crmContact.findFirst({
+      where: { id: contactId, ownerId: userId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!contact) throw new NotFoundException('Contact not found');
+    return contact.id;
+  }
+
+  private async ownedDealId(userId: string, dealId?: string) {
+    if (dealId === undefined) return undefined;
+    const deal = await this.prisma.crmDeal.findFirst({
+      where: { id: dealId, ownerId: userId },
+      select: { id: true },
+    });
+    if (!deal) throw new NotFoundException('Deal not found');
+    return deal.id;
+  }
+
   async createDeal(
     userId: string,
     orgId: string | null,
@@ -224,11 +257,13 @@ export class CrmService {
       closeDate?: string;
     },
   ) {
+    const contactId = await this.ownedContactId(userId, data.contactId);
+
     const deal = await this.prisma.crmDeal.create({
       data: {
         ownerId: userId,
         orgId,
-        contactId: data.contactId,
+        contactId,
         campaignId: data.campaignId,
         title: data.title.trim(),
         value: BigInt(data.value ?? 0),
@@ -341,14 +376,17 @@ export class CrmService {
       dueDate?: string;
     },
   ) {
+    const contactId = await this.ownedContactId(userId, data.contactId);
+    const dealId = await this.ownedDealId(userId, data.dealId);
+
     return this.prisma.crmActivity.create({
       data: {
         ownerId: userId,
         type: data.type,
         title: data.title.trim(),
         description: data.description?.trim() ?? '',
-        contactId: data.contactId,
-        dealId: data.dealId,
+        contactId,
+        dealId,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
       },
     });
