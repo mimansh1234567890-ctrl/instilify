@@ -17,10 +17,15 @@ import { clampTake } from '../common/pagination';
  * The rule that matters is what makes a review *possible*. Reputation is only
  * worth anything if it cannot be manufactured, so a review requires proof that
  * a deal actually happened between these two people: the campaign is
- * COMPLETED, and an escrow between them was RELEASED. Money moved, or there is
- * nothing to review. That is deliberately stricter than "the campaign is over"
- * — a brand that never funded anything has nothing to say about a creator, and
- * no way to say it.
+ * COMPLETED, and an escrow between them either was RELEASED or was CANCELLED
+ * after part of it had already been paid. Money reached the creator, or there
+ * is nothing to review. That is deliberately stricter than "the campaign is
+ * over" — a brand that never funded anything has nothing to say about a
+ * creator, and no way to say it.
+ *
+ * `REVIEWABLE_ESCROW` below is the definition, and the comment on it explains
+ * why the second branch carries a `releasedAmount` condition and the first
+ * deliberately does not.
  */
 
 export type ReviewInput = {

@@ -59,7 +59,7 @@ export class ReviewsController {
   @ApiOperation({
     summary: 'Review the other side of a completed deal',
     description:
-      'Requires the campaign to be COMPLETED and an escrow between the two parties to have been RELEASED.',
+      'Requires the campaign to be COMPLETED and an escrow between the two parties to have paid the creator — either RELEASED, or CANCELLED after a partial release. A campaign cut short by agreement is still a working relationship worth reviewing.',
   })
   create(@Param('campaignId') campaignId: string, @Req() req: any, @Body() body: CreateReviewDto) {
     return this.reviews.create(campaignId, req.user.id, body, actor(req));
