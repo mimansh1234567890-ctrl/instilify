@@ -62,6 +62,18 @@ describe('product seeding (e2e)', () => {
         budgetTotal: 0n, type: 'PRODUCT_SEEDING', status: 'ACTIVE',
       },
     });
+    /*
+     * The creator is actually on the campaign.
+     *
+     * This fixture used to create a campaign and nothing else, and every
+     * shipment below was requested against a creator who had never applied —
+     * which is exactly the hole `requestAddress` now refuses. Asking for a
+     * shipment is asking somebody where they live, so it takes an agreement,
+     * and the suite has to model one.
+     */
+    await prisma.campaignApplication.create({
+      data: { campaignId: campaign.id, creatorId: idOf(creator), status: 'ACCEPTED' },
+    });
     return { brand, creator, campaign };
   };
 
@@ -130,6 +142,54 @@ describe('product seeding (e2e)', () => {
       const { creator } = await setUp();
       await http.post('/seeding/addresses').set(auth(creator))
         .send({ ...ADDRESS, postalCode: '' }).expect(400);
+    });
+  });
+
+  describe('who may be asked for an address', () => {
+    /*
+     * This endpoint puts "where do you live?" in front of somebody. It checked
+     * that the campaign belonged to the caller and then wrote whatever
+     * creatorId the body carried — so a brand account could name any user on
+     * the platform and prompt them, under a campaign they had never heard of.
+     */
+    it('REFUSES A CREATOR WHO NEVER APPLIED TO THE CAMPAIGN', async () => {
+      const { brand, campaign } = await setUp();
+      const stranger = await register(`stranger-${Date.now()}@test.local`, 'CREATOR');
+
+      await http.post(`/seeding/campaigns/${campaign.id}/shipments`)
+        .set(auth(brand))
+        .send({ creatorId: idOf(stranger), name: 'A winter kit' })
+        .expect(400);
+
+      expect(await prisma.shipment.count()).toBe(0);
+    });
+
+    it('refuses one who applied but was never accepted', async () => {
+      const { brand, campaign } = await setUp();
+      const applicant = await register(`applicant-${Date.now()}@test.local`, 'CREATOR');
+      await prisma.campaignApplication.create({
+        // Pending is not agreement, and seeding is the case where the parcel
+        // follows the deal.
+        data: { campaignId: campaign.id, creatorId: idOf(applicant), status: 'PENDING' },
+      });
+
+      await http.post(`/seeding/campaigns/${campaign.id}/shipments`)
+        .set(auth(brand))
+        .send({ creatorId: idOf(applicant), name: 'A winter kit' })
+        .expect(400);
+
+      expect(await prisma.shipment.count()).toBe(0);
+    });
+
+    it('allows the creator who was accepted onto it', async () => {
+      const { brand, creator, campaign } = await setUp();
+
+      const res = await http.post(`/seeding/campaigns/${campaign.id}/shipments`)
+        .set(auth(brand))
+        .send({ creatorId: idOf(creator), name: 'A winter kit' })
+        .expect(201);
+
+      expect(res.body.creatorId).toBe(idOf(creator));
     });
   });
 

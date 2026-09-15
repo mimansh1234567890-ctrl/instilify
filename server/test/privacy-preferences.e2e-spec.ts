@@ -52,11 +52,18 @@ describe('privacy preferences (e2e)', () => {
     // Permissive by default, because that is how the product behaved before
     // these were storable. A migration that quietly hid existing creators would
     // cost them work they were already getting.
+    //
+    // `showEarnings` is the exception and starts off. The other four describe
+    // figures a creator publishes about themselves; that one is what the
+    // platform paid them, and the earnings leaderboard was printing it beside
+    // their name with nothing to turn off. Defaulting it to true would have
+    // been the same disclosure with a switch drawn next to it.
     expect(res.body).toEqual({
       discoverable: true,
       showAudienceSize: true,
       showRates: true,
       allowDirectMessages: true,
+      showEarnings: false,
     });
   });
 
@@ -72,6 +79,7 @@ describe('privacy preferences (e2e)', () => {
       showAudienceSize: true,
       showRates: false,
       allowDirectMessages: true,
+      showEarnings: false,
     });
   });
 
