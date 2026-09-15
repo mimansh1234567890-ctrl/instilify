@@ -69,7 +69,7 @@ export const TASK_KINDS = [
   /**
    * The books, checked whether or not anybody is looking.
    *
-   * `IntegrityService.check()` tests eleven money invariants — the ledger
+   * `IntegrityService.check()` tests 18 money invariants — the ledger
    * balancing globally, no account going negative, what left an escrow
    * reaching the creator it was held for, the wallet cache agreeing with the
    * ledger, withdrawal reservations, the platform's fee, the tax actually

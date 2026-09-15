@@ -528,7 +528,7 @@ describe('the nightly chain', () => {
 /**
  * The books, checked whether or not anybody is looking.
  *
- * `IntegrityService.check()` runs eleven money invariants and its only caller
+ * `IntegrityService.check()` runs 18 money invariants and its only caller
  * was a staff route — so nothing watched the money unless a person opened a
  * page. A detector that runs when somebody remembers is not a detector.
  */

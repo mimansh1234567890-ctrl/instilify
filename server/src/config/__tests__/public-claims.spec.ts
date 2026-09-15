@@ -190,6 +190,25 @@ describe('backups', () => {
 describe('operational docs', () => {
   const DOCS = join(ROOT, 'docs');
 
+/**
+ * The documents that describe the system as it is now, and are therefore held
+ * against it.
+ *
+ * Deliberately a list rather than every file under `docs/`. Some of these
+ * documents are dated snapshots — `EXISTING_SYSTEM_AUDIT.md` opens with "45
+ * endpoints · 3 migrations", which was true when it was written and is the
+ * point of it; `launch-readiness.json` records a measurement with its own
+ * correction note. Holding a historical record against today's codebase would
+ * force someone to falsify it to get the build green, which is the opposite of
+ * what these tests are for.
+ */
+const CURRENT_STATE_DOCS = [
+  'BACKEND_READINESS_AUDIT.md',
+  'PRODUCTION_READINESS_MATRIX.md',
+  'CASHFREE_SANDBOX_VERIFICATION.md',
+  'database-migrations.md',
+];
+
   const docFiles = () =>
     readdirSync(DOCS).filter((f) => f.endsWith('.md'));
 
@@ -221,6 +240,18 @@ describe('operational docs', () => {
       .filter((d) => /^\d/.test(d)).length;
 
     expect(doc).toContain(`There are ${actual} migrations.`);
+
+    /*
+     * And anywhere else that states it. The readiness matrix said 46 while this
+     * file said 50, because the guard only ever read this file — the number was
+     * pinned in the one place somebody had already thought about.
+     */
+    for (const file of CURRENT_STATE_DOCS) {
+      const other = readFileSync(join(DOCS, file), 'utf8');
+      for (const [claim, n] of other.matchAll(/\b(\d+) migrations\b/g)) {
+        expect(`${file}: ${claim}`).toBe(`${file}: ${claim.replace(n, String(actual))}`);
+      }
+    }
   });
 
   /**
@@ -236,7 +267,34 @@ describe('operational docs', () => {
    * cannot drift apart in the direction nobody checks.
    */
   it('states the real number of integrity invariants', () => {
-    const doc = readFileSync(join(DOCS, 'BACKEND_READINESS_AUDIT.md'), 'utf8');
+    const source = readFileSync(
+      join(ROOT, 'server', 'src', 'integrity', 'money-invariants.ts'),
+      'utf8',
+    );
+    const registry = source.slice(
+      source.indexOf('export const INVARIANTS'),
+      source.indexOf('} as const;'),
+    );
+    const actual = (registry.match(/'[a-z-]+':/g) ?? []).length;
+    expect(actual).toBeGreaterThan(0);
+
+    for (const file of CURRENT_STATE_DOCS) {
+      const doc = readFileSync(join(DOCS, file), 'utf8');
+      for (const [claim, n] of doc.matchAll(/\b(\d+) (?:integrity checks|invariants)\b/g)) {
+        expect(`${file}: ${claim}`).toBe(`${file}: ${claim.replace(n, String(actual))}`);
+      }
+    }
+  });
+
+  /**
+   * And the number in the source comments, which drifted furthest of all.
+   *
+   * `task-registry.ts` said eleven for long enough that a spec copied the
+   * sentence. Spelled-out numbers are invisible to a check like this one, so
+   * both now use digits — a comment nobody can verify is worth less than one
+   * that fails the build.
+   */
+  it('states it the same way in the source', () => {
     const source = readFileSync(
       join(ROOT, 'server', 'src', 'integrity', 'money-invariants.ts'),
       'utf8',
@@ -247,9 +305,14 @@ describe('operational docs', () => {
     );
     const actual = (registry.match(/'[a-z-]+':/g) ?? []).length;
 
-    expect(actual).toBeGreaterThan(0);
-    for (const claim of doc.match(/\b\d+ integrity checks\b/g) ?? []) {
-      expect(claim).toBe(`${actual} integrity checks`);
+    for (const file of [
+      join('scheduler', 'task-registry.ts'),
+      join('scheduler', '__tests__', 'task-handlers.service.spec.ts'),
+    ]) {
+      const text = readFileSync(join(ROOT, 'server', 'src', file), 'utf8');
+      for (const [claim, n] of text.matchAll(/\b(\d+) money invariants\b/g)) {
+        expect(`${file}: ${claim}`).toBe(`${file}: ${claim.replace(n, String(actual))}`);
+      }
     }
   });
 

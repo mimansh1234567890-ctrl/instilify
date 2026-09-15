@@ -23,7 +23,7 @@ Colours mean one thing only: **GREEN** = proven by code *and* an automated test.
 | Webhook verification | 🟢 | real `verifyWebhook` runs in e2e; scheme matches official docs exactly (§2 below) | provider's own signature never seen | no | runbook §5.4 |
 | Webhook idempotency / replay | 🟢 | duplicate, racing duplicate, replay, tampered body, no signature, malformed JSON — all covered | no | no | — |
 | Escrow state machine | 🟢 | `FUNDED` only on webhook; conditional claim; failure leaves the row payable again | no | no | — |
-| Ledger | 🟢 | double-entry, immutable, BigInt paise, 21 invariants, nightly sweep, `GET /reconciliation` | no | no | — |
+| Ledger | 🟢 | double-entry, immutable, BigInt paise, 18 invariants, nightly sweep, `GET /reconciliation` | no | no | — |
 | Release | 🟢 | per-milestone; concurrent release proven at 2 and at 5 simultaneous | no | no | — |
 | **Withdrawal concurrency** | 🟢 | **newly proven this pass** — two simultaneous full-balance withdrawals, one wins | no | no | test added |
 | **Payout (provider)** | 🔴 | `CashfreePayoutsService` written; same missing credentials | **never executed** | **YES** | runbook §5.7 |
@@ -34,7 +34,7 @@ Colours mean one thing only: **GREEN** = proven by code *and* an automated test.
 | Data integrity | 🟢 | conditional claims, row-locking `postIfSufficient`, unique webhook `(provider,eventId)` | no | no | — |
 | Privacy | 🟡 | `privacy-preferences` e2e; PAN encrypted at rest under its own key | field-level response audit not done | no | §3 P2 |
 | Observability | 🟡 | request ids, Prometheus (token-guarded), nightly integrity sweep | `SENTRY_DSN` unset | no | set the DSN |
-| Database | 🟢 | 46 migrations, FKs, unique constraints, partial index for platform ledger accounts | no | no | — |
+| Database | 🟢 | 51 migrations, FKs, unique constraints, partial index for platform ledger accounts | no | no | — |
 | Tests | 🟢 | 118 suites / 1,905 unit + 50 e2e specs | no | no | — |
 | **Deployment** | 🔴 | `render.yaml`, `vercel.json`, `Dockerfile`, `eas.json` all present | nothing deployed | **YES** | pick a host |
 | Mobile store build | 🔴 | EAS `projectId` absent | app cannot be built for stores | **YES** | create an EAS project |
@@ -62,7 +62,7 @@ The table the whole document exists for: what can be proven from this repository
 | Payout transfer | ✅ written | ⚠️ boundary only | ❌ **never** |
 | Payout settlement webhook | ✅ | ✅ | ❌ never seen a real one |
 | Refund | ✅ | ✅ | ❌ **never** |
-| Reconciliation | ✅ | ✅ 21 invariants nightly | n/a — internal |
+| Reconciliation | ✅ | ✅ 18 invariants nightly | n/a — internal |
 
 **Read the last column.** Everything internal is proven. Everything that crosses the boundary is not, and one missing credential is why.
 

@@ -130,7 +130,7 @@ Confirm: the webhook URL registered in the dashboard is `<PUBLIC_URL>/api/webhoo
 ### 5.5 Escrow and ledger
 - Escrow becomes `FUNDED` only on the webhook, never on the redirect.
 - `GET /reconciliation` still reports healthy.
-- Run `/ops/integrity` — 21 invariants, expect 0 critical.
+- Run `/ops/integrity` — 18 invariants, expect 0 critical.
 
 ### 5.6 Release
 - Approve a milestone, release it, confirm the creator's ledger balance moves and `ESCROW_HELD` draws down.
