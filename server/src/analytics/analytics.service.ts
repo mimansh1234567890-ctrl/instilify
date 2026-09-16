@@ -4,6 +4,10 @@ import { PrismaService } from '../common/prisma.service';
 import { TransactionStatus, CampaignStatus, UserRole } from '@prisma/client';
 import { reliabilityFrom, type Reliability } from './reliability';
 import { productMetrics, type ProductMetrics } from './product-metrics';
+import { clampWindow } from '../common/pagination';
+
+/** Five years of revenue is already more than any chart plots. */
+const MAX_REVENUE_MONTHS = 60;
 
 @Injectable()
 export class AnalyticsService {
@@ -69,13 +73,21 @@ export class AnalyticsService {
    * month has a first.
    */
   async getMonthlyRevenue(userId: string, months = 12) {
+    /*
+     * Bounded for the same reason as the growth tracker, and one worse: this
+     * loop allocates a map entry per month rather than querying, so an
+     * unchecked `?months=1000000000` did not merely hold a connection — it
+     * exhausted the heap and took the process down with it.
+     */
+    const window = clampWindow(months, 12, MAX_REVENUE_MONTHS);
+
     /** The first of the month, `back` months ago. */
     const monthStart = (back: number) => {
       const now = new Date();
       return new Date(now.getFullYear(), now.getMonth() - back, 1);
     };
 
-    const startDate = monthStart(months);
+    const startDate = monthStart(window);
 
     const transactions = await this.prisma.transaction.findMany({
       where: { userId, status: TransactionStatus.COMPLETED, createdAt: { gte: startDate } },
@@ -84,7 +96,7 @@ export class AnalyticsService {
 
     // Group by month
     const monthly = new Map<string, bigint>();
-    for (let i = 0; i < months; i++) {
+    for (let i = 0; i < window; i++) {
       const d = monthStart(i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       monthly.set(key, 0n);

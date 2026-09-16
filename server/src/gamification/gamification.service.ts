@@ -6,6 +6,10 @@ import { PrismaService } from '../common/prisma.service';
 import { SocialAccountStatus } from '@prisma/client';
 
 import { ReputationService } from '../reviews/reputation.service';
+import { clampWindow } from '../common/pagination';
+
+/** Five years of growth is already more than any card plots. */
+const MAX_GROWTH_MONTHS = 60;
 
 /**
  * Gamification: achievements, badges, creator score, wrapped stats, growth tracking.
@@ -426,10 +430,17 @@ export class GamificationService {
   // ── Growth Tracker ────────────────────────────────────────────────────
 
   async getGrowthData(userId: string, months = 6) {
+    /*
+     * `months` is the bound of a loop that awaits three queries per pass, so it
+     * decides how much database work one request may ask for. It arrived from
+     * `?months=` unchecked: `?months=100000` was three hundred thousand queries
+     * on one held connection.
+     */
+    const window = clampWindow(months, 6, MAX_GROWTH_MONTHS);
     const now = new Date();
     const periods: { month: string; campaigns: number; earnings: bigint; reviews: number }[] = [];
 
-    for (let i = months - 1; i >= 0; i--) {
+    for (let i = window - 1; i >= 0; i--) {
       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
       const label = start.toISOString().slice(0, 7); // YYYY-MM

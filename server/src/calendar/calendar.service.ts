@@ -1,8 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
-import { clampTake } from '../common/pagination';
+import { clampTake, clampWindow } from '../common/pagination';
+
+/** A year of lookahead; the screen shows a week. */
+const MAX_UPCOMING_DAYS = 365;
 
 @Injectable()
 export class CalendarService {
@@ -17,15 +20,27 @@ export class CalendarService {
       ...(filters.campaignId && { campaignId: filters.campaignId }),
     };
 
+    /*
+     * Every branch here builds a `Date` out of something the caller sent, and
+     * Prisma rejects an invalid `Date` rather than ignoring it — so `?from=abc`,
+     * or a year far enough out that the date does not exist, answered a list
+     * request with a 500. A date the server cannot read is the caller's mistake
+     * and should say so.
+     */
+    const checked = (d: Date, field: string) => {
+      if (Number.isNaN(d.getTime())) throw new BadRequestException(`\`${field}\` is not a date we can read`);
+      return d;
+    };
+
     // Date range filter
     if (filters.month !== undefined && filters.year !== undefined) {
-      const start = new Date(filters.year, filters.month - 1, 1);
-      const end = new Date(filters.year, filters.month, 0, 23, 59, 59);
+      const start = checked(new Date(filters.year, filters.month - 1, 1), 'year');
+      const end = checked(new Date(filters.year, filters.month, 0, 23, 59, 59), 'year');
       where.startTime = { gte: start, lte: end };
     } else if (filters.from || filters.to) {
       where.startTime = {};
-      if (filters.from) where.startTime.gte = new Date(filters.from);
-      if (filters.to) where.startTime.lte = new Date(filters.to);
+      if (filters.from) where.startTime.gte = checked(new Date(filters.from), 'from');
+      if (filters.to) where.startTime.lte = checked(new Date(filters.to), 'to');
     }
 
     return this.prisma.calendarEvent.findMany({
@@ -130,7 +145,7 @@ export class CalendarService {
 
   async getUpcoming(userId: string, days = 7) {
     const now = new Date();
-    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const end = new Date(now.getTime() + clampWindow(days, 7, MAX_UPCOMING_DAYS) * 24 * 60 * 60 * 1000);
     return this.prisma.calendarEvent.findMany({
       where: { userId, startTime: { gte: now, lte: end } },
       orderBy: { startTime: 'asc' },

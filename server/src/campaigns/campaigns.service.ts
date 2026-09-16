@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PrismaService } from '../common/prisma.service';
 import { copyTitle, duplicateData } from './duplicate';
 import { AuditService } from '../audit/audit.service';
-import { clampTake } from '../common/pagination';
+import { clampPage, clampTake } from '../common/pagination';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { CampaignStatus, ApplicationStatus, ContentPlatform, EscrowStatus, DisputeStatus, NotificationType, Prisma, UserRole } from '@prisma/client';
 import { fromMinor, rupees } from '../common/money';
@@ -122,30 +122,48 @@ export class CampaignsService {
     page?: number;
     limit?: number;
   }) {
-    const page = filters?.page || 1;
-    const limit = filters?.limit || 20;
+    const page = clampPage(filters?.page);
+    const limit = clampTake(filters?.limit ?? 20);
+
+    /*
+     * `BigInt()` throws a RangeError on anything that is not an integer, and
+     * `?minBudget=` arrives as `+value` — so `?minBudget=abc` (NaN) and
+     * `?minBudget=1.5` each turned the marketplace's own browse endpoint into a
+     * 500. Paise are whole numbers; a fractional bound is floored to the nearest
+     * one rather than refused, and junk drops the filter it could not express.
+     */
+    const paise = (v?: number) =>
+      v != null && Number.isFinite(v) ? BigInt(Math.floor(v)) : undefined;
+    const minBudget = paise(filters?.minBudget);
+    const maxBudget = paise(filters?.maxBudget);
+
+    /**
+     * One `where`, used by both queries.
+     *
+     * Budget filtering happens here, not on the client. The app filtered a page
+     * of twenty campaigns it had already downloaded, so "campaigns over ₹20,000"
+     * meant "the ones on this page over ₹20,000" — which looks like a filter and
+     * is closer to a coincidence.
+     *
+     * It is hoisted because it used to be written out twice, once for the page
+     * and once for the count. The two copies drift: the guard below landed on
+     * the page query first and missed the count entirely, which still threw.
+     */
+    const where: Prisma.CampaignWhereInput = {
+      ...(filters?.status && { status: filters.status }),
+      ...(filters?.niche && { niche: { contains: filters.niche, mode: 'insensitive' as const } }),
+      ...(filters?.brandId && { brandId: filters.brandId }),
+      ...((minBudget != null || maxBudget != null) && {
+        budgetTotal: {
+          ...(minBudget != null && { gte: minBudget }),
+          ...(maxBudget != null && { lte: maxBudget }),
+        },
+      }),
+    };
 
     const [campaigns, total] = await Promise.all([
       this.prisma.campaign.findMany({
-        where: {
-          ...(filters?.status && { status: filters.status }),
-          ...(filters?.niche && { niche: { contains: filters.niche, mode: 'insensitive' as const } }),
-          ...(filters?.brandId && { brandId: filters.brandId }),
-          /**
-           * Budget filtering happens here, not on the client.
-           *
-           * The app filtered a page of twenty campaigns it had already
-           * downloaded, so "campaigns over ₹20,000" meant "the ones on this
-           * page over ₹20,000" — which looks like a filter and is closer to a
-           * coincidence.
-           */
-          ...((filters?.minBudget != null || filters?.maxBudget != null) && {
-            budgetTotal: {
-              ...(filters.minBudget != null && { gte: BigInt(filters.minBudget) }),
-              ...(filters.maxBudget != null && { lte: BigInt(filters.maxBudget) }),
-            },
-          }),
-        },
+        where,
         include: {
           brand: { select: { id: true, name: true, avatarUrl: true } },
           _count: { select: { applications: true, milestones: true } },
@@ -155,25 +173,7 @@ export class CampaignsService {
         take: limit,
       }),
       this.prisma.campaign.count({
-        where: {
-          ...(filters?.status && { status: filters.status }),
-          ...(filters?.niche && { niche: { contains: filters.niche, mode: 'insensitive' as const } }),
-          ...(filters?.brandId && { brandId: filters.brandId }),
-          /**
-           * Budget filtering happens here, not on the client.
-           *
-           * The app filtered a page of twenty campaigns it had already
-           * downloaded, so "campaigns over ₹20,000" meant "the ones on this
-           * page over ₹20,000" — which looks like a filter and is closer to a
-           * coincidence.
-           */
-          ...((filters?.minBudget != null || filters?.maxBudget != null) && {
-            budgetTotal: {
-              ...(filters.minBudget != null && { gte: BigInt(filters.minBudget) }),
-              ...(filters.maxBudget != null && { lte: BigInt(filters.maxBudget) }),
-            },
-          }),
-        },
+        where,
       }),
     ]);
 

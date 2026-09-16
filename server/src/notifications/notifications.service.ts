@@ -5,6 +5,7 @@ import { NotificationType } from '@prisma/client';
 import Expo, { ExpoPushMessage } from 'expo-server-sdk';
 
 import { pushAllowed } from './push-preferences';
+import { clampPage, clampTake } from '../common/pagination';
 
 @Injectable()
 export class NotificationsService {
@@ -142,8 +143,8 @@ export class NotificationsService {
   }
 
   async findAll(userId: string, filters?: { type?: NotificationType; page?: number; limit?: number }) {
-    const page = filters?.page || 1;
-    const limit = filters?.limit || 30;
+    const page = clampPage(filters?.page);
+    const limit = clampTake(filters?.limit ?? 30);
 
     const [notifications, total] = await Promise.all([
       this.prisma.notification.findMany({

@@ -14,6 +14,7 @@ import { fromMinor } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import OpenAI from 'openai';
+import { clampPage, clampTake } from '../common/pagination';
 
 @Injectable()
 export class DiscoverService {
@@ -40,8 +41,8 @@ export class DiscoverService {
     page?: number;
     limit?: number;
   }) {
-    const page = filters.page || 1;
-    const limit = filters.limit || 20;
+    const page = clampPage(filters.page);
+    const limit = clampTake(filters.limit ?? 20);
 
     const where: any = {};
 

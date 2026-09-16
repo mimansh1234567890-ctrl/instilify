@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma.service';
 import { MessageType } from '@prisma/client';
 
 import { SafetyService } from '../safety/safety.service';
+import { clampTake } from '../common/pagination';
 
 @Injectable()
 export class ChatService {
@@ -168,7 +169,7 @@ export class ChatService {
     return this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { createdAt: 'asc' },
-      take: limit,
+      take: clampTake(limit),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: {
         sender: { select: { id: true, name: true, handle: true, avatarUrl: true } },

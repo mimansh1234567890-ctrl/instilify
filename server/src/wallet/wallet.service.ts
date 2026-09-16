@@ -5,7 +5,7 @@ import { fromMinor, rupees } from '../common/money';
 import { WithholdingService } from '../tax/withholding.service';
 import { ReferralConversionService } from '../referrals/referral-conversion.service';
 import { splitWithholdings, deductionPeriodOf } from '../tax/withholding';
-import { clampTake } from '../common/pagination';
+import { clampPage, clampTake } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { ConfigKey, SystemConfigService } from '../operations/system-config.service';
 import { Inject } from '@nestjs/common';
@@ -259,6 +259,8 @@ export class WalletService {
 
   /** Get transaction history for a user. */
   async getTransactions(userId: string, page = 1, limit = 20) {
+    page = clampPage(page);
+    limit = clampTake(limit);
     const [transactions, total] = await Promise.all([
       this.prisma.transaction.findMany({
         where: { userId },

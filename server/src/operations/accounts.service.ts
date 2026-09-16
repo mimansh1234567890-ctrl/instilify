@@ -3,6 +3,7 @@ import { NotificationType, Prisma, UserRole } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
+import { clampTake } from '../common/pagination';
 
 /**
  * Staff actions on an account, and platform-wide announcements.
@@ -54,7 +55,7 @@ export class AccountsService {
         where,
         select: this.card,
         orderBy: { createdAt: 'desc' },
-        take: Math.min(Math.max(take, 1), 100),
+        take: clampTake(take),
       }),
       this.prisma.user.count({ where }),
     ]);
