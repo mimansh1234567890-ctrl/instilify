@@ -18,6 +18,7 @@
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint:ci": "eslint \"src/**/*.ts\" \"test/**/*.ts\" --max-warnings 20",
     "test:e2e": "jest --config jest-e2e.config.js --runInBand",
+    "lint:promises": "eslint --no-config-lookup -c eslint.promises.mjs src",
     "grant-admin": "ts-node scripts/grant-admin.ts",
     "migrate:deploy": "prisma migrate deploy",
     "preflight": "ts-node scripts/preflight.ts",

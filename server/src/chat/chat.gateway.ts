@@ -66,13 +66,24 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       }
       this.onlineUsers.get(userId)!.add(client.id);
 
+      /*
+        * `void` on each `join` below, not `await`.
+        *
+        * `Socket.join` is typed `void | Promise<void>`: it is synchronous under
+        * the in-memory adapter this server runs, and returns a promise only
+        * under a multi-node adapter such as `@socket.io/redis-adapter`. None is
+        * configured. If one is ever added for horizontal scaling these three
+        * calls have to become `await`, and the race the comment in
+        * `handleSendMessage` describes comes back — joining would no longer
+        * have finished before the broadcast.
+        */
       // Join personal room
-      client.join(`user:${userId}`);
+      void client.join(`user:${userId}`);
 
       // Join all conversation rooms
       const conversations = await this.chatService.getConversations(userId);
       for (const convo of conversations) {
-        client.join(`convo:${convo.id}`);
+        void client.join(`convo:${convo.id}`);
       }
 
       // Broadcast online status
@@ -132,7 +143,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     // was saved but broadcast to a room the sender had not joined — it
     // persisted and then appeared to vanish. Membership is already proven
     // above, and joining twice is a no-op.
-    client.join(`convo:${data.conversationId}`);
+    void client.join(`convo:${data.conversationId}`);
 
     // Broadcast to all participants in the conversation
     this.server.to(`convo:${data.conversationId}`).emit('newMessage', message);

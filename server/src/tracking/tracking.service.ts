@@ -153,7 +153,7 @@ export class TrackingService {
         },
       });
 
-      this.audit.record({
+      await this.audit.record({
         userId: params.requesterId,
         action: 'tracking_link.created',
         resourceType: 'TrackingLink',
@@ -441,7 +441,7 @@ export class TrackingService {
       data: { active: false },
     });
 
-    this.audit.record({
+    await this.audit.record({
       userId: requesterId,
       action: 'tracking_link.deactivated',
       resourceType: 'TrackingLink',
