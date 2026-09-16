@@ -154,9 +154,30 @@ export class DataExportService {
       throw new BadRequestException(`You can request ${limit} exports a day.`);
     }
 
-    const row = await this.prisma.dataExport.create({
-      data: { userId, type, status: 'pending', filters: filters as any },
-    });
+    /**
+     * The index decides it, not the two reads above.
+     *
+     * Both checks are a read followed by a create, outside any transaction, so
+     * two requests arriving together both saw nothing in flight and both
+     * counted the same number for today. The rate limiter is no help: 120
+     * requests a minute is 120 simultaneous exports against a limit an operator
+     * set to five, and an export reads an account's tables to build a file.
+     *
+     * `DataExport_one_in_flight_per_user` makes the second create fail, which
+     * closes the daily count too — two creates cannot pass it together if only
+     * one of them can land.
+     */
+    let row;
+    try {
+      row = await this.prisma.dataExport.create({
+        data: { userId, type, status: 'pending', filters: filters as any },
+      });
+    } catch (err) {
+      if ((err as { code?: string })?.code !== 'P2002') throw err;
+      throw new BadRequestException(
+        'An export is already being prepared. It will appear here when it is ready.',
+      );
+    }
 
     /* Queued, not built here. `idempotencyKey` is the row id, so a retried
        request cannot produce two files for the same export. */

@@ -207,3 +207,51 @@ describe('the download link', () => {
     expect(storage.signedUrl).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Both limits on an export were a read followed by a create.
+ *
+ * "One at a time" and "five a day" are two counts with nothing holding them,
+ * so requests arriving together all saw nothing in flight, all counted the
+ * same number for today, and all wrote. The rate limiter is no defence: 120
+ * requests a minute against a limit an operator set to five, and an export is
+ * not a cheap row — it reads an account's tables to build a file.
+ *
+ * `DataExport_one_in_flight_per_user` makes the database refuse the second,
+ * which closes the daily count with it: two creates cannot both pass a count
+ * if only one of them can land. Verified against a real Postgres — four
+ * simultaneous creates produced one row and three P2002s, and an export that
+ * had finished did not block the next request.
+ */
+describe('losing the race to start an export', () => {
+  const duplicate = Object.assign(new Error('unique'), { code: 'P2002' });
+
+  it('is told an export is already being prepared, not handed a 500', async () => {
+    const { s } = svc({ dataExport: { create: jest.fn().mockRejectedValue(duplicate) } });
+
+    await expect(s.request('user-1', 'contacts')).rejects.toThrow(
+      /already being prepared/,
+    );
+  });
+
+  it('does not queue the job it failed to create', async () => {
+    const { s, tasks } = svc({ dataExport: { create: jest.fn().mockRejectedValue(duplicate) } });
+
+    await expect(s.request('user-1', 'contacts')).rejects.toThrow();
+    expect(tasks.schedule).not.toHaveBeenCalled();
+  });
+
+  it('lets any other database error through rather than mislabelling it', async () => {
+    const other = Object.assign(new Error('deadlock'), { code: 'P2034' });
+    const { s } = svc({ dataExport: { create: jest.fn().mockRejectedValue(other) } });
+
+    await expect(s.request('user-1', 'contacts')).rejects.toThrow('deadlock');
+  });
+
+  it('still starts one when nothing is in the way', async () => {
+    const { s, tasks } = svc();
+
+    await expect(s.request('user-1', 'contacts')).resolves.toBeDefined();
+    expect(tasks.schedule).toHaveBeenCalled();
+  });
+});

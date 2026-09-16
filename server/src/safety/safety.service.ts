@@ -50,27 +50,50 @@ export class SafetyService {
   ) {
     await this.assertUserExists(subjectId);
 
-    const openAlready = await this.prisma.abuseReport.count({
-      where: {
-        reporterId,
-        subjectId,
-        status: { in: [ReportStatus.OPEN, ReportStatus.REVIEWING] },
-      },
-    });
+    /**
+     * Counted and created under a lock on this reporter-and-subject pair.
+     *
+     * "One open report at a time" was a read followed by a create with nothing
+     * in between, so it only held against a caller who waited for the answer.
+     * The rate limiter allows 120 requests a minute; sent together they all
+     * counted zero open reports and all wrote one, which turns the control that
+     * exists to stop report-flooding into the thing that enables it — against
+     * one named victim, straight into the moderation queue.
+     *
+     * An advisory lock rather than a unique index, because the rows this would
+     * have to deduplicate are moderation records, and a migration should not be
+     * deciding which complaint to delete. `pg_advisory_xact_lock` is held to the
+     * end of the transaction and needs no row to exist yet, which is the whole
+     * problem with locking a row here. A hash collision between two unrelated
+     * pairs costs a moment of serialisation and nothing else.
+     */
+    const report = await this.prisma.$transaction(async (tx) => {
+      // `$executeRaw`, not `$queryRaw`: the function returns `void`, and Prisma
+      // cannot deserialize a void column — the query itself throws.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`abuse:${reporterId}:${subjectId}`}))`;
 
-    const verdict = mayReport(reporterId, subjectId, openAlready > 0);
-    if (!verdict.allowed) throw new BadRequestException(verdict.reason);
+      const openAlready = await tx.abuseReport.count({
+        where: {
+          reporterId,
+          subjectId,
+          status: { in: [ReportStatus.OPEN, ReportStatus.REVIEWING] },
+        },
+      });
 
-    const report = await this.prisma.abuseReport.create({
-      data: {
-        reporterId,
-        subjectId,
-        reason: input.reason,
-        detail: input.detail,
-        conversationId: input.conversationId ?? null,
-        campaignId: input.campaignId ?? null,
-      },
-      select: { id: true, reason: true, status: true, createdAt: true },
+      const verdict = mayReport(reporterId, subjectId, openAlready > 0);
+      if (!verdict.allowed) throw new BadRequestException(verdict.reason);
+
+      return tx.abuseReport.create({
+        data: {
+          reporterId,
+          subjectId,
+          reason: input.reason,
+          detail: input.detail,
+          conversationId: input.conversationId ?? null,
+          campaignId: input.campaignId ?? null,
+        },
+        select: { id: true, reason: true, status: true, createdAt: true },
+      });
     });
 
     /**

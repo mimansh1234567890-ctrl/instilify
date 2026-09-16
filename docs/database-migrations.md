@@ -7,7 +7,21 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 52 migrations. Eight contain destructive statements, classified below.
+There are 53 migrations. Nine contain destructive statements, classified below.
+
+`20260917020000_one_export_in_flight` is the second of the two that delete rows,
+and for the same reason: a partial unique index cannot be created over existing
+duplicates. `DataExportService.request` refuses a second export while one is
+pending or processing and then caps how many an account may ask for in a day,
+and both are a read followed by a create with nothing between them. The rate
+limiter does not cover it — 120 requests a minute is 120 simultaneous exports
+against a limit an operator set to five, and an export reads an account's tables
+to build a file.
+
+The delete keeps one in-flight export per account: a row already being processed
+ahead of a queued one, and the earliest ask otherwise. These are queued jobs
+rather than records of anything that happened, so removing the redundant ones
+loses nothing.
 
 `20260917010000_one_handle_wide_ad_permission` adds a partial unique index and,
 before it, deletes duplicate rows that would prevent the index being created.
@@ -219,6 +233,7 @@ on a condition that had already been met, via a file the reader could not open.
 | `20260810011500_hash_refresh_tokens` | `DROP COLUMN IF EXISTS "token"` | **Safe.** Replaced by `tokenHash`; the plaintext column was the thing being eliminated. Dropping it is the point of the migration. |
 | `20260811020000_remove_stripe_for_cashfree` | `DROP COLUMN IF EXISTS "razorpayAccountId"` | **Safe.** Dead column from a provider that was never live. |
 | `20260816090000_verified_work_record` | `DROP TABLE "PortfolioItem"` | **Safe at the time, unsafe to repeat.** It was empty and unreferenced when written. A migration that drops a table is only ever safe against the data that existed when it was authored. |
+| `20260917020000_one_export_in_flight` | `DELETE FROM "DataExport"` (in-flight duplicates only) | **Safe.** Scoped to pending or processing exports of the same account, which the new partial unique index forbids. A queued job, not a record of anything that happened. Keeps one already processing ahead of one merely queued. |
 | `20260917010000_one_handle_wide_ad_permission` | `DELETE FROM "AdPermission"` (duplicates only) | **Safe, and the only one that deletes rows.** Scoped to handle-wide duplicates of the same campaign, creator and platform, which the new partial unique index forbids. Keeps a `GRANTED` row ahead of any other so a live permission is never the one removed, and the most recent ask otherwise. No row has ever matched it. |
 | `20260818140000_auth_sessions_and_2fa_storage` | `DROP TABLE IF EXISTS "Session"`, `DROP COLUMN "secret"` | **Safe.** `Session` had no code writing to it, so it could only be empty. `TwoFactor.secret` held plaintext secrets and was replaced by `secretEnc` — the plaintext was deliberately not migrated, because hashing it would have required handling it again. |
 
