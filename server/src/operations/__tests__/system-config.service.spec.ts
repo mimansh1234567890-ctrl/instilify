@@ -136,3 +136,30 @@ describe('changing one leaves a name behind', () => {
     expect(out).toEqual({ key: 'announcement', value: '', isDefault: true });
   });
 });
+
+/**
+ * The guard the integer branch already made, now made for text too.
+ *
+ * `String()` accepts everything, so an object reached `ANNOUNCEMENT` as the
+ * literal "[object Object]" — fifteen characters, comfortably inside the length
+ * limit — and the banner then said that to every user who read it.
+ */
+describe('a text setting is text or it is nothing', () => {
+  it.each([
+    ['an object', { a: 1 }],
+    ['an array', ['a']],
+    ['a boolean', true],
+  ])('refuses an announcement that is %s', (_label, value) => {
+    expect(() => validate(ConfigKey.ANNOUNCEMENT, value)).toThrow(BadRequestException);
+  });
+
+  it('refuses an email address that is an object', () => {
+    expect(() => validate(ConfigKey.SUPPORT_EMAIL, { a: 1 })).toThrow(BadRequestException);
+  });
+
+  it('still takes real text, a number, and a null that clears the setting', () => {
+    expect(validate(ConfigKey.ANNOUNCEMENT, '  down for maintenance  ')).toBe('down for maintenance');
+    expect(validate(ConfigKey.ANNOUNCEMENT, 7)).toBe('7');
+    expect(validate(ConfigKey.ANNOUNCEMENT, null)).toBe('');
+  });
+});

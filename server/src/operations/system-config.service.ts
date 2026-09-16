@@ -128,6 +128,17 @@ export function validate(key: ConfigKey, value: unknown): string | number {
     return n;
   }
 
+  /*
+   * The same guard the integer branch above already makes, for the same
+   * reason. `String()` accepts everything, so an object reached a text setting
+   * as the literal "[object Object]" — fifteen characters, comfortably inside
+   * every length limit — and an operator's support banner then said that to
+   * every user who read it. Null still clears a setting; a structure is not a
+   * value anybody meant to type.
+   */
+  if (value != null && typeof value !== 'string' && typeof value !== 'number') {
+    throw new BadRequestException(`${key} must be text`);
+  }
   const s = String(value ?? '').trim();
 
   if (spec.type === 'email') {

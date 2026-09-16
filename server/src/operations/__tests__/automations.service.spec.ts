@@ -202,3 +202,66 @@ describe('firing', () => {
     expect(prisma.crmContact.update).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * `String()` accepts everything, and that is the whole defect.
+ *
+ * An object sent as a message became the literal "[object Object]": fifteen
+ * non-empty characters, so it passed the "a notify action needs a message"
+ * check, passed the 280-character check, and was stored as a real automation.
+ * It then told its owner "[object Object]" on every run, or wrote that text
+ * onto a CRM contact's stage where it looked like something somebody chose.
+ */
+describe('a field that is not text is a field that was not sent', () => {
+  it.each([
+    ['an object', { nested: true }],
+    ['an array', ['a']],
+    ['a number', 7],
+    ['a boolean', true],
+  ])('refuses a notify message that is %s', (_label, message) => {
+    expect(() => validateActions([{ type: 'notify', config: { message } }])).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('refuses a tag and a stage that are not text', () => {
+    expect(() => validateActions([{ type: 'tag_contact', config: { tag: {} } }])).toThrow(
+      BadRequestException,
+    );
+    expect(() => validateActions([{ type: 'move_stage', config: { stage: {} } }])).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('still takes a real message', () => {
+    expect(validateActions([{ type: 'notify', config: { message: ' ship it ' } }])).toEqual([
+      { type: 'notify', config: { message: 'ship it' } },
+    ]);
+  });
+
+  it('a stored action whose field is not text writes nothing at all', async () => {
+    // Rows written before the guard existed can still hold anything, so the
+    // run path refuses them too rather than writing the coerced string.
+    const { s, prisma, notifications } = svc();
+    const automation = {
+      id: 'a1',
+      userId: USER,
+      active: true,
+      trigger: TRIGGERS[0],
+      actions: [
+        { type: 'tag_contact', config: { tag: { nope: 1 } } },
+        { type: 'move_stage', config: { stage: ['nope'] } },
+      ],
+    };
+    prisma.automation.findMany.mockResolvedValue([automation]);
+
+    await s.fire(TRIGGERS[0] as never, { userId: USER, contactId: 'ct-1' });
+
+    // Proves the action was reached and then refused, rather than the rule
+    // never running: `tag_contact` looks the contact up before it reads the tag.
+    expect(prisma.crmContact.findFirst).toHaveBeenCalled();
+    expect(prisma.crmContact.update).not.toHaveBeenCalled();
+    expect(prisma.crmContact.updateMany).not.toHaveBeenCalled();
+    expect(notifications.create).not.toHaveBeenCalled();
+  });
+});

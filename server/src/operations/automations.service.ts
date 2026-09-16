@@ -81,6 +81,19 @@ export type AutomationDraft = {
 /** One rule may do a few things, not a hundred. */
 const MAX_ACTIONS = 5;
 
+/**
+ * A field the caller sent, as text, or nothing at all.
+ *
+ * `String()` accepts everything. An object arrived as the literal
+ * "[object Object]" — fifteen non-empty characters, which satisfies every
+ * check below: a valid message, a valid tag, a valid stage. The automation
+ * then notified its owner with that text, or wrote it onto a CRM contact,
+ * where it sat in the pipeline looking like a stage somebody had chosen.
+ *
+ * A field that is not text is a field that was not sent.
+ */
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
 export function isTrigger(v: string): v is Trigger {
   return (TRIGGERS as readonly string[]).includes(v);
 }
@@ -112,18 +125,18 @@ export function validateActions(actions: unknown): Action[] {
       );
     }
     if (a.type === 'notify') {
-      const message = String(a.config?.message ?? '').trim();
+      const message = text(a.config?.message);
       if (!message) throw new BadRequestException('A notify action needs a message');
       if (message.length > 280) throw new BadRequestException('That message is too long');
       // No recipient field, deliberately: notifications go to the owner.
       return { type: a.type, config: { message } };
     }
     if (a.type === 'tag_contact') {
-      const tag = String(a.config?.tag ?? '').trim();
+      const tag = text(a.config?.tag);
       if (!tag) throw new BadRequestException('A tag action needs a tag');
       return { type: a.type, config: { tag } };
     }
-    const stage = String(a.config?.stage ?? '').trim();
+    const stage = text(a.config?.stage);
     if (!stage) throw new BadRequestException('A stage action needs a stage');
     return { type: a.type, config: { stage } };
   });
@@ -267,7 +280,7 @@ export class AutomationsService {
         context.userId,
         NotificationType.SYSTEM,
         'Automation',
-        String(action.config?.message ?? ''),
+        text(action.config?.message),
         { subject: context.subject ?? null },
       );
       return true;
@@ -284,7 +297,10 @@ export class AutomationsService {
         select: { id: true, tags: true },
       });
       if (!contact) return false;
-      const tag = String(action.config?.tag ?? '');
+      const tag = text(action.config?.tag);
+      // A stored action whose field is not text does nothing, rather than
+      // writing the word "[object Object]" onto somebody's contact.
+      if (!tag) return false;
       // Already tagged is not a failure, but it is not work either.
       if (contact.tags.includes(tag)) return false;
       await this.prisma.crmContact.update({
@@ -294,9 +310,11 @@ export class AutomationsService {
       return true;
     }
 
+    const stage = text(action.config?.stage);
+    if (!stage) return false;
     const moved = await this.prisma.crmContact.updateMany({
       where: { id: context.contactId, ownerId: context.userId },
-      data: { stage: String(action.config?.stage ?? '') },
+      data: { stage },
     });
     // Zero means the contact is not this owner's, which is the cross-account
     // case the `where` is there to refuse.
