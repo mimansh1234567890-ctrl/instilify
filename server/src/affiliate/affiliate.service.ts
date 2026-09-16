@@ -450,14 +450,45 @@ export class AffiliateService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.commissionAccrual.update({
-        where: { id: accrual.id },
+      /**
+       * Guarded on status inside the write, not only in the read above.
+       *
+       * The refusal a few lines up — a released commission is a refund, not a
+       * clawback — was enforced by reading the row, deciding, and then writing
+       * unconditionally. A settlement committing in that window turns the
+       * refusal into exactly the thing it refuses: `settleForEscrow` moves
+       * CONFIRMED to RELEASED and pays the creator through the escrow, and this
+       * would then overwrite RELEASED with CLAWED_BACK and hand the pool back
+       * money that had already left it. The accrual would read reversed while
+       * the payment stood.
+       *
+       * Settlement already does exactly this, and says so in its own comment.
+       * Clawback is the one side of the pair that was left on a read-then-write
+       * check.
+       */
+      const claimed = await tx.commissionAccrual.updateMany({
+        where: {
+          id: accrual.id,
+          status: { in: [CommissionStatus.PENDING, CommissionStatus.CONFIRMED] },
+        },
         data: {
           status: CommissionStatus.CLAWED_BACK,
           clawedBackAt: new Date(),
           clawedBackReason: reason,
         },
       });
+
+      if (claimed.count === 0) {
+        // Somebody settled it between the read and here. Say the same thing the
+        // sequential path says, rather than reporting a reversal that did not
+        // happen.
+        throw new BadRequestException(
+          'That commission has already been paid. Recovering it is a refund, not a clawback, and has to go through the escrow it was released from.',
+        );
+      }
+
+      // Only once the claim is won: a pool given back money that was never
+      // set aside is the same defect in the other direction.
       const terms = await tx.affiliateTerms.findUnique({
         where: { campaignId: accrual.campaignId },
       });
@@ -467,7 +498,8 @@ export class AffiliateService {
           data: { accruedMinor: { decrement: accrual.commissionMinor } },
         });
       }
-      return row;
+
+      return tx.commissionAccrual.findUniqueOrThrow({ where: { id: accrual.id } });
     });
 
     await this.audit.record({
