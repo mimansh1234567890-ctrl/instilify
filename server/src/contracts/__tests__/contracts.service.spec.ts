@@ -43,6 +43,8 @@ function makeService(
     campaign?: { brandId: string } | null;
     /** A price the two sides accepted, if an offer was agreed. */
     agreedAmount?: bigint | null;
+    /** False for a template belonging to another organisation. */
+    templateVisible?: boolean;
     /** Money still held against this deal, which blocks termination. */
     liveEscrow?: { id: string } | null;
   } = {},
@@ -85,9 +87,21 @@ function makeService(
   // Deadlines are booked at the domain boundary; the worker is separate.
   const tasks = { schedule: jest.fn().mockResolvedValue(null) };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
+  /*
+   * `get` carries the template visibility rule and throws NotFound for one this
+   * brand may not see, so it stands in for the real service here. A stub that
+   * always resolved would let a foreign template through and prove nothing.
+   */
+  const templates = {
+    countUse: jest.fn(),
+    get: jest.fn(async (_userId: string, id: string) => {
+      if (opts.templateVisible === false) throw new NotFoundException('That template does not exist');
+      return { id };
+    }),
+  };
   return {
-    service: new ContractsService(prisma as never, audit as never, tasks as never, notifier as never, { countUse: jest.fn() } as never),
-    prisma, tx, audit, notifier,
+    service: new ContractsService(prisma as never, audit as never, tasks as never, notifier as never, templates as never),
+    prisma, tx, audit, notifier, templates,
   };
 }
 
@@ -634,5 +648,46 @@ describe('a contract nobody signed', () => {
       expect.anything(),
       expect.objectContaining({ action: 'contract.terminated' }),
     );
+  });
+});
+
+describe('the template a contract is drafted from', () => {
+  /*
+   * `templateId` was taken from the body and stored unchecked, then handed to
+   * `countUse`, which increments `usageCount` on that row. `list()` orders by
+   * that number — so any brand could reorder another organisation's shelf of
+   * templates without being able to read a single one of them.
+   *
+   * Nothing leaked, and `get` still refuses the body. That is the reason this
+   * is a small finding and not a large one; it is not a reason to leave a write
+   * to somebody else's row in place.
+   */
+  it('REFUSES ONE BELONGING TO ANOTHER ORGANISATION', async () => {
+    const { service, prisma, templates } = makeService(base, { templateVisible: false });
+
+    await expect(
+      service.create(BRAND, { ...draft, templateId: 'tpl-theirs' }),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(prisma.contract.create).not.toHaveBeenCalled();
+    expect(templates.countUse).not.toHaveBeenCalled();
+  });
+
+  it('accepts one the brand may see, and counts the use', async () => {
+    const { service, templates } = makeService();
+
+    await service.create(BRAND, { ...draft, templateId: 'tpl-mine' });
+
+    expect(templates.get).toHaveBeenCalledWith(BRAND, 'tpl-mine');
+    expect(templates.countUse).toHaveBeenCalledWith('tpl-mine');
+  });
+
+  it('still drafts a contract with no template at all', async () => {
+    const { service, templates } = makeService();
+
+    await service.create(BRAND, draft);
+
+    expect(templates.get).not.toHaveBeenCalled();
+    expect(templates.countUse).not.toHaveBeenCalled();
   });
 });

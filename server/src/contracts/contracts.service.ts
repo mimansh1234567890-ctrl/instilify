@@ -171,6 +171,21 @@ export class ContractsService {
       await this.assertMatchesAgreedPrice(data.campaignId, data.creatorId, BigInt(data.totalAmount));
     }
 
+    /**
+     * And the template has to be one this brand may see.
+     *
+     * `templateId` was stored unchecked and handed to `countUse` below, which
+     * increments `usageCount` on the row — so any brand could inflate another
+     * organisation's template counter, and `list()` orders by exactly that
+     * number. Nothing leaked; a private template's body is still refused by
+     * `get`. It is their shelf being reordered by somebody who cannot read it.
+     *
+     * `get` already carries the visibility rule — this org's own templates plus
+     * the platform defaults — and throws NotFound for anything else, so it is
+     * reused rather than restated.
+     */
+    if (data.templateId) await this.templates.get(brandId, data.templateId);
+
     const start = data.startDate ? new Date(data.startDate) : null;
     const end = data.endDate ? new Date(data.endDate) : null;
     if (start && end && end < start) {
