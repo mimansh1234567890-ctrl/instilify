@@ -3,6 +3,7 @@ import { CampaignStatus, EscrowStatus, NotificationType, Prisma } from '@prisma/
 
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
+import { GamificationService } from '../gamification/gamification.service';
 import { ReputationService } from './reputation.service';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
@@ -80,6 +81,7 @@ export class ReviewsService {
     private audit: AuditService,
     private notifier: DealNotifier,
     private reputation: ReputationService,
+    private gamification: GamificationService,
   ) {}
 
   /**
@@ -206,6 +208,32 @@ export class ReviewsService {
     } catch (err) {
       this.log.warn(
         `Could not refresh the cached score for ${revieweeId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+
+    /**
+     * And the badges a review may have just earned.
+     *
+     * `checkAndAward` carried a comment saying it was "called after milestone
+     * completion, review submission, etc." — describing wiring that never
+     * existed. Its only callers were a referral converting and the user tapping
+     * a button, so a creator whose fifth five-star review had just landed saw
+     * 100% on the achievements screen and no badge, because `getBadgeProgress`
+     * measures live and only this writes.
+     *
+     * It was not wired because `GamificationModule` imported `ReviewsModule` to
+     * reach `ReputationService`, and calling it from here closed that loop.
+     * Reputation is its own module now, so there is no loop and no `forwardRef`.
+     *
+     * Best-effort, after the review is safely written, and for the same reason
+     * as the refresh above: a badge is a consequence of the review, never a
+     * condition of it.
+     */
+    try {
+      await this.gamification.checkAndAward(revieweeId);
+    } catch (err) {
+      this.log.warn(
+        `Could not check badges for ${revieweeId}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
 

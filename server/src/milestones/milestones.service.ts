@@ -4,6 +4,7 @@ import { DeliverableStatus, MilestoneStatus, NotificationType } from '@prisma/cl
 import { AuditService } from '../audit/audit.service';
 import { DealNotifier } from '../notifications/deal-notifier.service';
 import { ContentService } from '../content/content.service';
+import { GamificationService } from '../gamification/gamification.service';
 import { ScheduledTaskService } from '../scheduler/scheduled-task.service';
 import { key, THRESHOLDS } from '../scheduler/task-registry';
 import { withinISTBusinessHours } from '../scheduler/scheduled-task.service';
@@ -42,6 +43,7 @@ export class MilestonesService {
     private notifier: DealNotifier,
     private content: ContentService,
     private tasks: ScheduledTaskService,
+    private gamification: GamificationService,
   ) {}
 
   /** Milestones on a campaign the caller is party to. */
@@ -553,6 +555,26 @@ export class MilestonesService {
           counterpartyId: milestone.campaign.brandId,
         },
       });
+
+      /**
+       * And the badges this approval may have earned.
+       *
+       * `checkAndAward` said it was "called after milestone completion, review
+       * submission, etc." and was called from neither — only a referral
+       * converting and the user tapping a button. Approved work is the thing
+       * most of the catalogue counts, so a creator could finish ten campaigns
+       * and be told 100% on a badge nobody had granted.
+       *
+       * Best-effort and after the approval is written: the work is approved
+       * either way, and a badge is a consequence of that, never a condition.
+       */
+      try {
+        await this.gamification.checkAndAward(milestone.creatorId);
+      } catch (err) {
+        this.log.warn(
+          `Could not check badges for ${milestone.creatorId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
     return updated;
   }

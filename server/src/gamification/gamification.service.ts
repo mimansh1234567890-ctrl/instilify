@@ -42,19 +42,22 @@ export class GamificationService {
   /**
    * Checks and awards badges the user has earned but not yet received.
    *
-   * Two callers, and neither is what this comment used to claim. It said
-   * "called after milestone completion, review submission, etc.", describing a
-   * design nothing ever wired: `ReferralConversionService` calls it when a
-   * referral converts, and `POST /gamification/badges/check` calls it when the
-   * user asks. Completing a milestone or receiving a review awards nothing
-   * until one of those two happens.
+   * Called when work is approved (`MilestonesService.approve`), when a review
+   * lands (`ReviewsService.create`), when a referral converts, and when the
+   * user taps the button.
    *
-   * That gap is real and is not a one-line fix. `GamificationModule` imports
-   * `ReviewsModule` for `ReputationService`, so calling this from
-   * `ReviewsService` closes a cycle — it needs `forwardRef` or an event bus,
-   * which is a decision rather than a patch. Until then the achievements screen
-   * can read 100% on a badge that has not been granted, because
-   * `getBadgeProgress` measures live and only this method writes.
+   * The first two are new. This comment used to claim them while nothing did
+   * either, and the reason was the import graph: `GamificationModule` pulled in
+   * the whole of `ReviewsModule` to reach `ReputationService`, so calling this
+   * from reviews closed a cycle. `ReputationModule` was split out — it depends
+   * on nothing but Prisma — and the cycle went with it, no `forwardRef`
+   * required.
+   *
+   * Both new callers are best-effort and run after their own work is committed.
+   * A badge is a consequence of approved work or of a review, never a condition
+   * of it, and `getBadgeProgress` measures live either way — so the worst a
+   * failure here costs is a badge granted on the next event instead of this
+   * one.
    */
   /**
    * The measurements every badge criterion is checked against.

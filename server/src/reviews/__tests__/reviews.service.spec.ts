@@ -59,11 +59,13 @@ function makeService(
   const audit = { record: jest.fn(), recordIn: jest.fn() };
   const notifier = { notify: jest.fn().mockResolvedValue(undefined) };
   const reputation = { refresh: jest.fn().mockResolvedValue(undefined) };
+  const gamification = { checkAndAward: jest.fn().mockResolvedValue([]) };
   return {
     service: new ReviewsService(
       prisma as never, audit as never, notifier as never, reputation as never,
+      gamification as never,
     ),
-    prisma, audit, notifier, reputation,
+    prisma, audit, notifier, reputation, gamification,
   };
 }
 

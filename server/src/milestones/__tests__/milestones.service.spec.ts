@@ -89,12 +89,18 @@ function makeService(
   const content = { createOnApproval: jest.fn().mockResolvedValue({ id: 'content-1' }) };
   // Deadlines are booked at the domain boundary; the worker is separate.
   const tasks = { schedule: jest.fn().mockResolvedValue(null) };
+  // Approved work is what most of the badge catalogue counts.
+  const gamification = { checkAndAward: jest.fn().mockResolvedValue([]) };
   return {
-    service: new MilestonesService(prisma as never, audit as never, notifier as never, content as never, tasks as never),
+    service: new MilestonesService(
+      prisma as never, audit as never, notifier as never, content as never, tasks as never,
+      gamification as never,
+    ),
     prisma,
     tx,
     audit,
     notifier,
+    gamification,
     content,
     tasks,
   };
