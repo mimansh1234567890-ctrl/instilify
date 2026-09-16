@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, ScheduledTaskStatus } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
+import { ERROR_REPORTER, type ErrorReporter } from '../observability/error-reporter.interface';
 import type { TaskKind } from './task-registry';
 
 /**
@@ -33,7 +34,10 @@ const BACKOFF_MINUTES = [1, 5, 15, 60];
 export class ScheduledTaskService {
   private readonly log = new Logger(ScheduledTaskService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Inject(ERROR_REPORTER) private reporter: ErrorReporter,
+  ) {}
 
   /**
    * Schedules work, or does nothing if it is already scheduled.
@@ -48,6 +52,30 @@ export class ScheduledTaskService {
     idempotencyKey: string;
     runAt: Date;
     payload?: Prisma.InputJsonValue;
+    /**
+     * Whether losing this one is survivable.
+     *
+     * Two kinds of caller reach this method and the right answer differs. A
+     * domain action scheduling a one-off — an offer's expiry — is the case the
+     * swallow below was written for: the offer is still a valid offer if its
+     * expiry job could not be written, and failing the request would be worse
+     * than losing the job.
+     *
+     * A nightly job re-queueing tomorrow's run is the opposite. There is no
+     * cron here; the chain is the only thing that creates the next link while
+     * the process is up. A swallowed failure there does not lose one run — it
+     * stops that job until someone restarts the server, because `seedDaily` at
+     * boot is the only other thing that seeds one. The sweep that watches the
+     * money is one of those jobs, and on a server that stays up for weeks that
+     * is weeks of nobody checking the books. The only trace would be one line
+     * on stdout, which the observability module warns is lost on restart —
+     * meaning the evidence disappears at the same moment the problem does.
+     *
+     * So the chained callers pass `required` and get an exception, which the
+     * task machinery retries with backoff. Scheduling happens before the work,
+     * so a retry re-queues and then works: it does not repeat anything.
+     */
+    required?: boolean;
   }) {
     try {
       return await this.prisma.scheduledTask.create({
@@ -63,8 +91,20 @@ export class ScheduledTaskService {
         // Already scheduled. That is the point of the key.
         return null;
       }
-      // Scheduling must never break the domain action that asked for it — an
-      // offer is still a valid offer if its expiry job could not be written.
+
+      if (params.required) {
+        this.reporter.captureMessage(`Could not queue the next ${params.kind}`, {
+          extra: {
+            kind: params.kind,
+            idempotencyKey: params.idempotencyKey,
+            runAt: params.runAt.toISOString(),
+            error: String(err),
+            why: 'This job re-queues itself; until the next restart nothing else will.',
+          },
+        });
+        throw err;
+      }
+
       this.log.error(`Could not schedule ${params.kind}: ${String(err)}`);
       return null;
     }
@@ -132,7 +172,7 @@ export class ScheduledTaskService {
    */
   async fail(id: string, attempts: number, error: string, permanent = false) {
     if (permanent || attempts >= MAX_ATTEMPTS) {
-      await this.prisma.scheduledTask.update({
+      const dead = await this.prisma.scheduledTask.update({
         where: { id },
         data: {
           status: ScheduledTaskStatus.DEAD,
@@ -140,6 +180,18 @@ export class ScheduledTaskService {
           lockedAt: null,
           lockedBy: null,
         },
+      });
+      /*
+       * Reported, not just logged.
+       *
+       * DEAD is the end of the line: every retry is spent and nothing will run
+       * this again. For a chained nightly job it also means that whole chain
+       * has stopped. A `log.error` reaches a container's stdout, which the
+       * observability module's own warning says is lost on restart — so the
+       * strongest signal the scheduler can produce was the one nobody received.
+       */
+      this.reporter.captureMessage(`Scheduled task ${dead.kind} is DEAD`, {
+        extra: { taskId: id, kind: dead.kind, attempts, error: error.slice(0, 1000) },
       });
       this.log.error(`Task ${id} is DEAD after ${attempts} attempt(s): ${error}`);
       return;

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ApplicationStatus,
   ContractStatus,
@@ -23,6 +23,7 @@ import { SubscriptionsService } from '../account/subscriptions.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { PartnershipsService } from '../partnerships/partnerships.service';
 import { IntegrityService } from '../integrity/integrity.service';
+import { ERROR_REPORTER, type ErrorReporter } from '../observability/error-reporter.interface';
 import { ScheduledTaskService } from './scheduled-task.service';
 import { key } from './task-registry';
 import { THRESHOLDS, type TaskKind, type TaskPayload } from './task-registry';
@@ -68,6 +69,7 @@ export class TaskHandlersService {
     private affiliate: AffiliateService,
     private partnerships: PartnershipsService,
     private integrity: IntegrityService,
+    @Inject(ERROR_REPORTER) private reporter: ErrorReporter,
     private tasks: ScheduledTaskService,
   ) {}
 
@@ -161,6 +163,21 @@ export class TaskHandlersService {
       idempotencyKey: key.daily(kind, nextDay),
       // Small hours IST, when nothing else is happening.
       runAt: new Date(`${nextDay}T20:00:00Z`),
+      /*
+       * Tomorrow's run matters more than today's work.
+       *
+       * There is no cron behind any of this: today's task queueing tomorrow's
+       * is the only thing that creates the next one while the process is up.
+       * `schedule` used to swallow a write failure and return null — correct
+       * for a one-off, and quietly wrong here, because a single transient
+       * error stopped the job until someone restarted the server and
+       * `seedDaily` seeded it again.
+       *
+       * `required` makes it throw instead, and the task machinery retries with
+       * backoff. This runs before the work, so a retry re-queues and then
+       * works rather than doing anything twice.
+       */
+      required: true,
     });
 
     const done = await work();
@@ -200,15 +217,35 @@ export class TaskHandlersService {
       },
     });
 
+    /*
+     * Reported, not only logged.
+     *
+     * The comment here used to say this was "the one log line that should page
+     * somebody" — an intention, not a fact. `log.error` writes to stdout and
+     * stops there; only `ErrorReporter` leaves the process, and the
+     * observability module warns in as many words that container logs are lost
+     * on restart. So the single detector watching the money was announcing its
+     * findings to nobody.
+     *
+     * Names of broken invariants, never the violations themselves: those carry
+     * per-escrow amounts, and an error report is not the place to keep a second
+     * copy of the books.
+     */
     if (result.counts.critical > 0) {
-      // Error rather than warn: this is the one log line that should page
-      // somebody. The violations themselves stay out of it — they carry
-      // per-escrow amounts, and a log is not the place to duplicate the books.
-      this.log.error(
-        `Integrity sweep found ${result.counts.critical} critical violation(s): ` +
-          [...new Set(result.violations.filter((v) => v.severity === 'CRITICAL').map((v) => v.invariant))].join(', '),
+      const broken = [
+        ...new Set(
+          result.violations.filter((v) => v.severity === 'CRITICAL').map((v) => v.invariant),
+        ),
+      ];
+      this.reporter.captureMessage(
+        `Integrity sweep found ${result.counts.critical} critical violation(s)`,
+        { extra: { invariants: broken, critical: result.counts.critical, warning: result.counts.warning } },
       );
+      this.log.error(`Integrity sweep found ${result.counts.critical} critical violation(s): ${broken.join(', ')}`);
     } else if (!result.global.balanced) {
+      this.reporter.captureMessage('The ledger does not balance globally', {
+        extra: { difference: String(result.global.difference) },
+      });
       this.log.error(`The ledger does not balance globally: difference ${result.global.difference}`);
     }
 

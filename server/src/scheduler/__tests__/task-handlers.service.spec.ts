@@ -69,12 +69,15 @@ function makeService(opts: Record<string, any> = {}) {
     }),
   };
   const tasks = { schedule: jest.fn().mockResolvedValue(undefined) };
+  const reporter = { name: 'test', captureException: jest.fn(), captureMessage: jest.fn() };
   return {
+    reporter,
     service: new TaskHandlersService(
       prisma as never, audit as never, notifier as never,
       offers as never, socialSync as never, exports as never, metrics as never,
       subscriptions as never, reports as never, magic as never,
-      affiliate as never, partnerships as never, integrity as never, tasks as never,
+      affiliate as never, partnerships as never, integrity as never,
+      reporter as never, tasks as never,
     ),
     prisma,
     audit,

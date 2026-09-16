@@ -27,7 +27,10 @@ function makeService(opts: { createThrows?: unknown } = {}) {
     $queryRaw: jest.fn().mockResolvedValue([]),
     $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(prisma)),
   };
-  return { service: new ScheduledTaskService(prisma as never), prisma };
+  // Reporting is what makes a DEAD task and a broken chain visible, so the
+  // tests hold it rather than passing a bare stub.
+  const reporter = { name: 'test', captureException: jest.fn(), captureMessage: jest.fn() };
+  return { service: new ScheduledTaskService(prisma as never, reporter as never), prisma, reporter };
 }
 
 describe('scheduling', () => {
