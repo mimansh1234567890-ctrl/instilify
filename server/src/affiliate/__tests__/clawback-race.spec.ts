@@ -71,12 +71,7 @@ function makeService(opts: { statusAtRead: CommissionStatus; claimed: number }) 
 
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
 
-  const service = new AffiliateService(
-    prisma as never,
-    audit as never,
-    {} as never,
-    {} as never,
-  );
+  const service = new AffiliateService(prisma as never, audit as never);
 
   return { service, prisma, tx };
 }

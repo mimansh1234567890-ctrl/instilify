@@ -244,8 +244,33 @@ export class OffersService {
        * with one place left must not be able to accept two creators because
        * they each happened to accept an offer.
        */
-      // Only claim a place if this creator does not already hold one.
-      if (offer.application.status !== ApplicationStatus.ACCEPTED) {
+      /**
+       * The place is claimed by whoever moves the application to ACCEPTED,
+       * decided here rather than from the row read before the transaction.
+       *
+       * `offer.application.status` comes from `loadOffer`, which ran outside
+       * this transaction. Two offers can be PENDING on one application at the
+       * same time — nothing in the database forbids it, and two simultaneous
+       * counters produce it, because the `updateMany` that supersedes the live
+       * offer cannot see a sibling created by a transaction that has not
+       * committed. Accepting both then had each read a not-yet-ACCEPTED
+       * application and each take a place, so one creator consumed two of them
+       * on a campaign that may only have had one.
+       *
+       * Moving the status transition into a conditional update makes exactly
+       * one acceptance the one that claims: `count` is 1 for the first and 0
+       * for any other, whatever the read said.
+       *
+       * Re-accepting after a renegotiation is still allowed and still must not
+       * take a second place — that is the same `count === 0` branch, which is
+       * why this does not refuse it.
+       */
+      const claimedPlace = await tx.campaignApplication.updateMany({
+        where: { id: offer.applicationId, status: { not: ApplicationStatus.ACCEPTED } },
+        data: { status: ApplicationStatus.ACCEPTED },
+      });
+
+      if (claimedPlace.count === 1) {
         const place = await tx.campaign.updateMany({
           where: {
             id: offer.application.campaignId,
@@ -258,9 +283,11 @@ export class OffersService {
         }
       }
 
+      // The agreed price follows the offer that was accepted, on the first
+      // acceptance and on a renegotiated one alike.
       const application = await tx.campaignApplication.update({
         where: { id: offer.applicationId },
-        data: { agreedAmount: offer.amount, status: ApplicationStatus.ACCEPTED },
+        data: { agreedAmount: offer.amount },
       });
 
       await this.audit.recordIn(tx, {

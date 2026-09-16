@@ -57,8 +57,31 @@ function makeService(
     },
     campaignApplication: {
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'app-1', ...data })),
-      // Marking the application NEGOTIATING when an offer is made.
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      /**
+       * Honours `where.status`, because the place claim now turns on it.
+       *
+       * Acceptance decides whether to take a place from whether *this* write is
+       * the one that moved the application to ACCEPTED — a count, not the
+       * status read before the transaction. A double that always answered 1
+       * would have reported a place claimed for an application already
+       * accepted, which is the behaviour the test below exists to forbid.
+       *
+       * `{ status: { not: ACCEPTED } }` matches nothing when the row is already
+       * ACCEPTED, exactly as Postgres would.
+       */
+      updateMany: jest.fn().mockImplementation(({ where }: { where?: Record<string, unknown> }) => {
+        const wantsUnaccepted =
+          typeof where?.status === 'object' &&
+          (where.status as Record<string, unknown>)?.not === ApplicationStatus.ACCEPTED;
+        const current = (
+          (opts.offer as { application?: { status?: ApplicationStatus } } | undefined)?.application ??
+          pendingOffer.application
+        ).status;
+        if (wantsUnaccepted && current === ApplicationStatus.ACCEPTED) {
+          return Promise.resolve({ count: 0 });
+        }
+        return Promise.resolve({ count: 1 });
+      }),
     },
     campaign: {
       // The conditional slot claim; 0 means the campaign is full.
@@ -178,10 +201,28 @@ describe('accepting', () => {
     await service.accept('off-1', CREATOR);
     expect(tx.campaignApplication.update).toHaveBeenCalledWith({
       where: { id: 'app-1' },
-      // ACCEPTED comes with it: funding requires an accepted applicant, so
-      // agreeing a price and then being unable to pay it was two steps for one
-      // decision, with the second one invisible.
-      data: { agreedAmount: 500_000n, status: ApplicationStatus.ACCEPTED },
+      data: { agreedAmount: 500_000n },
+    });
+  });
+
+  it('accepts the applicant onto the campaign, conditionally', async () => {
+    /**
+     * ACCEPTED comes with the price: funding requires an accepted applicant, so
+     * agreeing an amount and then being unable to pay it was two steps for one
+     * decision, with the second invisible.
+     *
+     * It is set by a conditional write rather than alongside the amount,
+     * because that write is also what decides who takes a campaign place. Two
+     * offers can be PENDING on one application at once — nothing in the
+     * database forbids it — and deciding from the status read before the
+     * transaction let both acceptances claim a place for the same creator.
+     */
+    const { service, tx } = makeService();
+    await service.accept('off-1', CREATOR);
+
+    expect(tx.campaignApplication.updateMany).toHaveBeenCalledWith({
+      where: { id: 'app-1', status: { not: ApplicationStatus.ACCEPTED } },
+      data: { status: ApplicationStatus.ACCEPTED },
     });
   });
 
