@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { VERIFIED_PRO, type BadgeStatKey } from './badge-catalogue';
+import { calendarYearRangeUtc } from '../tax/withholding';
 import { PrismaService } from '../common/prisma.service';
 import { SocialAccountStatus } from '@prisma/client';
 
@@ -335,26 +336,48 @@ export class GamificationService {
   // ── Creator Wrapped (Annual Summary) ──────────────────────────────────
 
   async getCreatorWrapped(userId: string, year: number) {
-    const startOfYear = new Date(year, 0, 1);
-    const endOfYear = new Date(year, 11, 31, 23, 59, 59);
+    /**
+     * A year, or a refusal.
+     *
+     * `@Query('year') year?: number` converts `?year=abc` to NaN, and NaN is
+     * not nullish — so it passed the `??` default, reached `new Date(NaN, 0, 1)`
+     * and became an Invalid Date that Prisma rejects deep inside the query. A
+     * mistyped query string answered 500 where it should have answered 400.
+     * `getTaxSummary` had the same shape and the same fix.
+     */
+    if (!Number.isInteger(year) || year < 2000 || year > 2200) {
+      throw new BadRequestException('year must be a calendar year, e.g. 2026');
+    }
+
+    /**
+     * The year is Indian, and half-open.
+     *
+     * This was `new Date(year, 0, 1)` to `new Date(year, 11, 31, 23, 59, 59)`,
+     * which is two separate problems on an endpoint that reports what somebody
+     * earned. It is midnight in **the server's** timezone rather than the
+     * user's country — the correction `tax.service.ts` already carries — and it
+     * is a closed interval ending one second early, so a deal released in the
+     * last second of the year is missing from the year's total.
+     */
+    const { start: startOfYear, end: endOfYear } = calendarYearRangeUtc(year);
 
     const [campaigns, escrows, reviews, content, milestones] = await Promise.all([
       this.prisma.campaignApplication.count({
-        where: { creatorId: userId, appliedAt: { gte: startOfYear, lte: endOfYear } },
+        where: { creatorId: userId, appliedAt: { gte: startOfYear, lt: endOfYear } },
       }),
       this.prisma.escrow.findMany({
-        where: { creatorId: userId, status: 'RELEASED', releasedAt: { gte: startOfYear, lte: endOfYear } },
+        where: { creatorId: userId, status: 'RELEASED', releasedAt: { gte: startOfYear, lt: endOfYear } },
         select: { creatorAmount: true, campaign: { select: { niche: true, platforms: true } } },
       }),
       this.prisma.review.findMany({
-        where: { revieweeId: userId, createdAt: { gte: startOfYear, lte: endOfYear } },
+        where: { revieweeId: userId, createdAt: { gte: startOfYear, lt: endOfYear } },
         select: { rating: true },
       }),
       this.prisma.content.count({
-        where: { creatorId: userId, createdAt: { gte: startOfYear, lte: endOfYear } },
+        where: { creatorId: userId, createdAt: { gte: startOfYear, lt: endOfYear } },
       }),
       this.prisma.milestone.count({
-        where: { creatorId: userId, status: 'APPROVED', approvedAt: { gte: startOfYear, lte: endOfYear } },
+        where: { creatorId: userId, status: 'APPROVED', approvedAt: { gte: startOfYear, lt: endOfYear } },
       }),
     ]);
 

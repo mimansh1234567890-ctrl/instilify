@@ -294,6 +294,25 @@ export function financialYearRangeUtc(at: Date): { start: Date; end: Date } {
   return { start: toUtc(startYear), end: toUtc(startYear + 1) };
 }
 
+/**
+ * The UTC half-open range `[start, end)` of an Indian **calendar** year.
+ *
+ * The financial year above is the one tax cares about; a year-in-review is the
+ * ordinary one. Both need the same correction, and it lives here because this
+ * is where the knowledge that India's day does not begin at midnight UTC is
+ * already written down.
+ *
+ * Half-open for the same reason: a deal released at the boundary belongs to
+ * exactly one year rather than to both or neither. A closed interval ending at
+ * `23:59:59` — which is what a hand-built year usually is — silently drops
+ * anything that happened in the last second of it.
+ */
+export function calendarYearRangeUtc(year: number): { start: Date; end: Date } {
+  const toUtc = (y: number) =>
+    new Date(Date.UTC(y, 0, 1, 0, 0, 0) - IST_OFFSET_MINUTES * 60_000);
+  return { start: toUtc(year), end: toUtc(year + 1) };
+}
+
 /** The same year as it is written on a return, for an instant. */
 export function financialYearLabelUtc(at: Date): string {
   return financialYearOf(new Date(at.getTime() + IST_OFFSET_MINUTES * 60_000));
