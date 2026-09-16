@@ -163,7 +163,9 @@ describe('two sales racing for the last of the pool', () => {
   function makeRedeem(poolClaimed: number) {
     const tx = {
       conversion: { create: jest.fn().mockResolvedValue({ id: 'conv-1' }) },
-      promoCode: { update: jest.fn().mockResolvedValue({}) },
+      // The redemption limit is claimed the same way the pool is: a guarded
+      // write whose count says whether this sale got in under the cap.
+      promoCode: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       affiliateTerms: {
         updateMany: jest.fn().mockResolvedValue({ count: poolClaimed }),
       },
@@ -229,5 +231,90 @@ describe('two sales racing for the last of the pool', () => {
     const claimOrder = tx.affiliateTerms.updateMany.mock.invocationCallOrder[0];
     const accrualOrder = tx.commissionAccrual.create.mock.invocationCallOrder[0];
     expect(claimOrder).toBeLessThan(accrualOrder);
+  });
+});
+
+describe('two sales racing for the last redemption of a capped code', () => {
+  /**
+   * The cap is a promise to the brand about how many times it will pay. It was
+   * checked against `promo.redemptionCount` read before the transaction, then
+   * incremented unconditionally — so a code limited to one use could be
+   * redeemed twice by two sales arriving together. The e2e suite covers the
+   * sequential refusal; this is the one that needed the write to say no.
+   */
+  function makeCapped(redemptionClaimed: number, maxRedemptions: number | null = 1) {
+    const tx = {
+      conversion: { create: jest.fn().mockResolvedValue({ id: 'conv-1' }) },
+      promoCode: { updateMany: jest.fn().mockResolvedValue({ count: redemptionClaimed }) },
+      affiliateTerms: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      commissionAccrual: { create: jest.fn().mockResolvedValue({ id: 'acc-1' }) },
+    };
+    const prisma = {
+      promoCode: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'promo-1',
+          creatorId: 'creator-1',
+          campaignId: 'camp-1',
+          status: PromoCodeStatus.ACTIVE,
+          expiresAt: null,
+          maxRedemptions,
+          redemptionCount: 0,
+          createdAt: new Date(),
+          campaign: {
+            id: 'camp-1',
+            brandId: BRAND_ID,
+            affiliateTerms: {
+              id: 'terms-1',
+              committedPoolMinor: 1_000_000n,
+              accruedMinor: 0n,
+              releasedMinor: 0n,
+              holdDays: 7,
+              commissionBps: 1_000,
+              attributionWindowDays: 30,
+              overrides: [],
+            },
+          },
+        }),
+      },
+      conversion: { findFirst: jest.fn().mockResolvedValue(null) },
+      $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    return { service: new AffiliateService(prisma as never, audit as never), tx };
+  }
+
+  it('refuses the one that arrived second, rather than redeeming twice', async () => {
+    const { service, tx } = makeCapped(0);
+
+    await expect(
+      service.redeem('CODE', BRAND_ID, { externalId: 'order-1', revenueMinor: 100_000n }),
+    ).rejects.toThrow(/redemption limit/i);
+
+    // No commission is promised against a redemption that did not happen.
+    expect(tx.commissionAccrual.create).not.toHaveBeenCalled();
+  });
+
+  it('pins the cap inside the write, using the limit read above', async () => {
+    // The cap itself does not race — only the count does — so comparing against
+    // the literal is correct, and the `where` is what stops the count passing it.
+    const { service, tx } = makeCapped(1);
+    await service.redeem('CODE', BRAND_ID, { externalId: 'order-2', revenueMinor: 100_000n });
+
+    expect(tx.promoCode.updateMany.mock.calls[0][0].where).toEqual({
+      id: 'promo-1',
+      redemptionCount: { lt: 1 },
+    });
+  });
+
+  it('places no cap on a code that has none', async () => {
+    /**
+     * An uncapped code must not acquire a ceiling of `undefined` — a `where`
+     * of `{ redemptionCount: { lt: undefined } }` would be a filter nobody
+     * wrote, and the safest reading of it is the one that refuses every sale.
+     */
+    const { service, tx } = makeCapped(1, null);
+    await service.redeem('CODE', BRAND_ID, { externalId: 'order-3', revenueMinor: 100_000n });
+
+    expect(tx.promoCode.updateMany.mock.calls[0][0].where).toEqual({ id: 'promo-1' });
   });
 });

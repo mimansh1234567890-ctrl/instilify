@@ -378,13 +378,38 @@ export class AffiliateService {
         },
       });
 
-      await tx.promoCode.update({
-        where: { id: promo.id },
+      /**
+       * The redemption limit is re-tested here, for the same reason the pool is.
+       *
+       * The check near the top compares `promo.redemptionCount` — read before
+       * this transaction — against `maxRedemptions`. Two sales arriving
+       * together both read the same count, both find room, and both increment,
+       * so a code capped at one use can be redeemed twice. The limit is a
+       * promise to the brand about how many times it will pay.
+       *
+       * The cap itself does not race; only the count does. So the literal read
+       * above is safe to compare against, and the `where` simply refuses to let
+       * the count pass it.
+       */
+      const limitGuard =
+        promo.maxRedemptions == null
+          ? {}
+          : { redemptionCount: { lt: promo.maxRedemptions } };
+
+      const claimedRedemption = await tx.promoCode.updateMany({
+        where: { id: promo.id, ...limitGuard },
         data: {
           redemptionCount: { increment: 1 },
           revenueMinor: { increment: input.revenueMinor },
         },
       });
+
+      if (claimedRedemption.count === 0) {
+        // Rolls the conversion back with it: a sale that was never allowed to
+        // redeem should leave nothing behind, which is what the sequential
+        // refusal above already does.
+        throw new BadRequestException('That code has reached its redemption limit.');
+      }
 
       if (!decision.accrue) {
         // The sale is still recorded. A brand whose pool ran dry needs to see
