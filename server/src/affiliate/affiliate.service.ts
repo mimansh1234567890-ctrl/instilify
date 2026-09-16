@@ -392,6 +392,33 @@ export class AffiliateService {
         return { conversion, accrual: null, repeated: false, poolEmpty: true, capped: false };
       }
 
+      /**
+       * The pool is claimed before the accrual is written, and conditionally.
+       *
+       * `accrualFor` decided there was headroom from `terms`, which was read
+       * before this transaction opened. Two sales arriving together both read
+       * the same `accruedMinor`, both find the same room, and both increment —
+       * so a campaign can accrue past its own ceiling by as much as the
+       * headroom, twice over. `poolHeadroom` says what that costs in as many
+       * words: it "would let a campaign accrue commissions it has no money
+       * behind, and the creator would find out at payout".
+       *
+       * The `where` re-tests the ceiling against the row as it stands now:
+       * `accruedMinor` may only grow while what is already claimed plus this
+       * accrual still fits inside what the brand committed. A sale that loses
+       * the race is recorded and simply earns nothing, which is the behaviour a
+       * dry pool already has.
+       */
+      const ceiling = terms.committedPoolMinor - terms.releasedMinor - decision.amountMinor;
+      const claimedPool = await tx.affiliateTerms.updateMany({
+        where: { id: terms.id, accruedMinor: { lte: ceiling } },
+        data: { accruedMinor: { increment: decision.amountMinor } },
+      });
+
+      if (claimedPool.count === 0) {
+        return { conversion, accrual: null, repeated: false, poolEmpty: true, capped: false };
+      }
+
       const accrual = await tx.commissionAccrual.create({
         data: {
           conversionId: conversion.id,
@@ -403,11 +430,6 @@ export class AffiliateService {
           status: CommissionStatus.PENDING,
           payableAt: payableAt(occurredAt, terms.holdDays),
         },
-      });
-
-      await tx.affiliateTerms.update({
-        where: { id: terms.id },
-        data: { accruedMinor: { increment: decision.amountMinor } },
       });
 
       return {

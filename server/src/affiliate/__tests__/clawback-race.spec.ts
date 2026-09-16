@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { CommissionStatus } from '@prisma/client';
+import { CommissionStatus, PromoCodeStatus } from '@prisma/client';
 
 import { AffiliateService } from '../affiliate.service';
 
@@ -130,5 +130,104 @@ describe('clawing back a commission that is being settled at the same moment', (
       where: { id: 'terms-1' },
       data: { accruedMinor: { decrement: 10_000n } },
     });
+  });
+});
+
+/**
+ * Two sales landing together must not accrue past the brand's ceiling.
+ *
+ * `accrualFor` decides there is headroom from an `AffiliateTerms` row read
+ * before the transaction opens. Two conversions arriving at once both read the
+ * same `accruedMinor`, both find the same room, and — while the increment was
+ * unconditional — both took it. A campaign could then owe commissions beyond
+ * what its brand had committed, which `poolHeadroom` describes exactly: it
+ * "would let a campaign accrue commissions it has no money behind, and the
+ * creator would find out at payout".
+ *
+ * The claim is now conditional and comes before the accrual is written, so a
+ * sale that loses the race is still recorded and simply earns nothing — the
+ * behaviour a dry pool already had.
+ */
+describe('two sales racing for the last of the pool', () => {
+  const TERMS = {
+    id: 'terms-1',
+    committedPoolMinor: 100_000n,
+    accruedMinor: 90_000n,
+    releasedMinor: 0n,
+    holdDays: 7,
+    commissionBps: 1_000,
+    attributionWindowDays: 30,
+    overrides: [],
+  };
+
+  function makeRedeem(poolClaimed: number) {
+    const tx = {
+      conversion: { create: jest.fn().mockResolvedValue({ id: 'conv-1' }) },
+      promoCode: { update: jest.fn().mockResolvedValue({}) },
+      affiliateTerms: {
+        updateMany: jest.fn().mockResolvedValue({ count: poolClaimed }),
+      },
+      commissionAccrual: { create: jest.fn().mockResolvedValue({ id: 'acc-1' }) },
+    };
+    const prisma = {
+      promoCode: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'promo-1',
+          creatorId: 'creator-1',
+          campaignId: 'camp-1',
+          status: PromoCodeStatus.ACTIVE,
+          expiresAt: null,
+          maxRedemptions: null,
+          redemptionCount: 0,
+          createdAt: new Date(),
+          campaign: { id: 'camp-1', brandId: BRAND_ID, affiliateTerms: TERMS },
+        }),
+      },
+      conversion: { findFirst: jest.fn().mockResolvedValue(null) },
+      $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    return {
+      service: new AffiliateService(prisma as never, audit as never),
+      tx,
+    };
+  }
+
+  it('re-tests the ceiling against the row as it stands, not as it was read', async () => {
+    const { service, tx } = makeRedeem(1);
+    await service.redeem('CODE', BRAND_ID, { externalId: 'order-1', revenueMinor: 100_000n });
+
+    const where = tx.affiliateTerms.updateMany.mock.calls[0][0].where;
+    expect(where.id).toBe('terms-1');
+    // Only grow while what is already claimed plus this accrual still fits.
+    expect(where.accruedMinor).toHaveProperty('lte');
+  });
+
+  it('records the sale but accrues nothing when the pool filled underneath', async () => {
+    const { service, tx } = makeRedeem(0);
+    const result = await service.redeem('CODE', BRAND_ID, {
+      externalId: 'order-2',
+      revenueMinor: 100_000n,
+    });
+
+    // `redeem` returns a union — a repeated sale carries no `poolEmpty` — so
+    // this narrows rather than reaching past the type.
+    expect('poolEmpty' in result && result.poolEmpty).toBe(true);
+    expect(result.accrual).toBeNull();
+    // The brand still needs to see the sale it is not paying for.
+    expect(tx.conversion.create).toHaveBeenCalled();
+    // And nothing is promised against money that is no longer there.
+    expect(tx.commissionAccrual.create).not.toHaveBeenCalled();
+  });
+
+  it('writes the accrual only after the pool is claimed', async () => {
+    // Order matters: an accrual written first and then abandoned would leave a
+    // promise behind on the losing side of the race.
+    const { service, tx } = makeRedeem(1);
+    await service.redeem('CODE', BRAND_ID, { externalId: 'order-3', revenueMinor: 100_000n });
+
+    const claimOrder = tx.affiliateTerms.updateMany.mock.invocationCallOrder[0];
+    const accrualOrder = tx.commissionAccrual.create.mock.invocationCallOrder[0];
+    expect(claimOrder).toBeLessThan(accrualOrder);
   });
 });
