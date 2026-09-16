@@ -167,18 +167,47 @@ export class PartnershipsService {
       return this.forBrand(existing.id, brandId);
     }
 
-    const created = await this.prisma.adPermission.create({
-      data: {
-        campaignId,
-        brandId,
-        creatorId: input.creatorId,
-        platform: input.platform,
-        contentId: input.contentId ?? null,
-        message: input.message ?? '',
-        durationDays,
-      },
-      select: { id: true },
-    });
+    /**
+     * The index decides the race, not the read above.
+     *
+     * `findFirst` then `create` is two statements: two requests sent at once
+     * both read nothing and both write. A duplicate is worse here than it looks
+     * — `revoke` takes one id, so a second granted row would keep its
+     * authorization code and outlive the revocation.
+     *
+     * A unique violation therefore means somebody else's identical request
+     * landed first, which is the same ask. Return theirs, exactly as the
+     * REQUESTED branch above returns an open one.
+     */
+    let created: { id: string };
+    try {
+      created = await this.prisma.adPermission.create({
+        data: {
+          campaignId,
+          brandId,
+          creatorId: input.creatorId,
+          platform: input.platform,
+          contentId: input.contentId ?? null,
+          message: input.message ?? '',
+          durationDays,
+        },
+        select: { id: true },
+      });
+    } catch (err) {
+      if ((err as { code?: string })?.code !== 'P2002') throw err;
+      const won = await this.prisma.adPermission.findFirst({
+        where: {
+          campaignId,
+          creatorId: input.creatorId,
+          platform: input.platform,
+          contentId: input.contentId ?? null,
+        },
+        select: { id: true },
+        orderBy: { requestedAt: 'desc' },
+      });
+      if (!won) throw err;
+      return this.forBrand(won.id, brandId);
+    }
 
     await this.audit.record({
       userId: brandId,

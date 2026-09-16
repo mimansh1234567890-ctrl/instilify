@@ -34,7 +34,7 @@ Colours mean one thing only: **GREEN** = proven by code *and* an automated test.
 | Data integrity | 🟢 | conditional claims, row-locking `postIfSufficient`, unique webhook `(provider,eventId)` | no | no | — |
 | Privacy | 🟡 | `privacy-preferences` e2e; PAN encrypted at rest under its own key | field-level response audit not done | no | §3 P2 |
 | Observability | 🟡 | request ids, Prometheus (token-guarded), nightly integrity sweep | `SENTRY_DSN` unset | no | set the DSN |
-| Database | 🟢 | 51 migrations, FKs, unique constraints, partial index for platform ledger accounts | no | no | — |
+| Database | 🟢 | 52 migrations, FKs, unique constraints, partial indexes where a nullable column defeats a plain one | no | no | — |
 | Tests | 🟢 | 118 suites / 1,905 unit + 50 e2e specs | no | no | — |
 | **Deployment** | 🔴 | `render.yaml`, `vercel.json`, `Dockerfile`, `eas.json` all present | nothing deployed | **YES** | pick a host |
 | Mobile store build | 🔴 | EAS `projectId` absent | app cannot be built for stores | **YES** | create an EAS project |

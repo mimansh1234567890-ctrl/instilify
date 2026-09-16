@@ -3282,10 +3282,17 @@ model AdPermission {
 
   /// One permission per campaign, creator, platform and post.
   ///
-  /// Partial: `contentId` is nullable and Postgres treats NULLs as distinct,
-  /// so this stops a duplicate *per-post* request and does nothing about two
-  /// handle-wide ones. `PartnershipsService.request` carries the real check —
-  /// this index is a backstop for the case it covers, not the guard.
+  /// `contentId` is nullable and Postgres treats NULLs as distinct, so this
+  /// stops a duplicate *per-post* request and cannot see the handle-wide ones
+  /// at all. Those are covered by a partial unique index in migration
+  /// `one_handle_wide_ad_permission`, because Prisma cannot express
+  /// `WHERE "contentId" IS NULL` here.
+  ///
+  /// `PartnershipsService.request` used to be the only guard on that case, and
+  /// it reads for an existing row before creating one — so two requests sent at
+  /// once both passed. A duplicate matters here because `revoke` takes a single
+  /// id: a second granted row keeps its authorization code and outlives the
+  /// revocation the creator thought they had made.
   @@unique([campaignId, creatorId, platform, contentId])
   @@index([creatorId, status])
   @@index([brandId, status])
