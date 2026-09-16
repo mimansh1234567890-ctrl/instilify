@@ -72,6 +72,7 @@ export class TeamsService {
      */
     const seats = await this.subscriptions.canAddMember(orgId);
     if (!seats.allowed) throw new BadRequestException(seats.reason);
+    const seatsLimit = (await this.subscriptions.current(orgId)).seatsLimit;
 
     /**
      * Somebody already in another organisation is refused rather than moved.
@@ -91,15 +92,41 @@ export class TeamsService {
      * org-scoped read actually uses. Creating one without the other produces a
      * member who appears in the team list and cannot see anything.
      */
-    const [member] = await this.prisma.$transaction([
-      this.prisma.orgMember.create({
+    return this.prisma.$transaction(async (tx) => {
+      /**
+       * The seat is counted again here, under a lock on the organisation.
+       *
+       * `canAddMember` above reads `seatsUsed` and compares it to the plan, and
+       * that answer is stale the moment it is given. Two invitations to the
+       * last seat both read the same count, both pass, and both create a
+       * member — an organisation ends up with one more seat than it pays for,
+       * and nothing afterwards notices, because every later read simply
+       * reports the larger number as the truth.
+       *
+       * `FOR UPDATE` on the organisation row is what serialises them: the
+       * second invitation waits for the first to commit and then counts a
+       * membership that now exists. Same shape as `postIfSufficient` in the
+       * ledger, which locks the account before it sums the entries for exactly
+       * this reason.
+       *
+       * The check above is kept rather than replaced: it produces the specific,
+       * plan-aware message a person reads, and this one only has to be right.
+       */
+      await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${orgId} FOR UPDATE`;
+
+      const used = await tx.orgMember.count({ where: { orgId } });
+      if (used >= seatsLimit) {
+        throw new BadRequestException(seats.reason ?? 'All of this plan’s seats are taken.');
+      }
+
+      const member = await tx.orgMember.create({
         data: { orgId, userId: user.id, role, invitedBy: inviterId },
         include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
-      }),
-      this.prisma.user.update({ where: { id: user.id }, data: { orgId } }),
-    ]);
+      });
+      await tx.user.update({ where: { id: user.id }, data: { orgId } });
 
-    return member;
+      return member;
+    });
   }
 
   async updateRole(orgId: string, memberId: string, role: string, actorId: string) {

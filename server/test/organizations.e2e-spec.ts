@@ -68,6 +68,45 @@ describe('organizations (e2e)', () => {
     return { owner, orgId };
   };
 
+  describe('the last seat', () => {
+    it('is taken by one invitation when two arrive together', async () => {
+      /**
+       * `canAddMember` reads `seatsUsed`, compares it to the plan, and answers.
+       * That answer is stale the moment it is given: two invitations to the
+       * last seat both read the same count, both pass, and — while the
+       * membership was created without re-checking — both landed. The
+       * organisation ended up with one more seat than it pays for, and nothing
+       * afterwards noticed, because every later read reports the larger number
+       * as the truth.
+       *
+       * The seat is now counted again inside the transaction, under
+       * `SELECT ... FOR UPDATE` on the organisation, so the second invitation
+       * waits for the first to commit and then counts a membership that exists.
+       *
+       * Two seats: the owner holds one, leaving exactly one to race for.
+       */
+      const { owner, orgId } = await withOrg('seat-race@instilify.com', 'Seat Race', 2);
+      await register('racer-a@instilify.com');
+      await register('racer-b@instilify.com');
+
+      const results = await Promise.all([
+        http.post('/teams/invite').set(auth(owner.token))
+          .send({ email: 'racer-a@instilify.com', role: 'member' }),
+        http.post('/teams/invite').set(auth(owner.token))
+          .send({ email: 'racer-b@instilify.com', role: 'member' }),
+      ]);
+
+      const accepted = results.filter((r) => r.status < 400);
+      const refused = results.filter((r) => r.status >= 400);
+      expect(accepted).toHaveLength(1);
+      expect(refused).toHaveLength(1);
+      expect(String(refused[0].body.message)).toMatch(/seat/i);
+
+      // Two members in total — the owner and exactly one of the two racers.
+      expect(await prisma.orgMember.count({ where: { orgId } })).toBe(2);
+    });
+  });
+
   /** Adds somebody at a given role and returns a token that reflects it. */
   const addMember = async (ownerToken: string, email: string, role: string) => {
     const member = await register(email);
