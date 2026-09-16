@@ -58,18 +58,56 @@ export class ChatService {
 
     await this.assertMayOpenConversation(userIdA, userIdB);
 
-    // Create new conversation
-    return this.prisma.conversation.create({
-      data: {
-        members: {
-          createMany: {
-            data: [{ userId: userIdA }, { userId: userIdB }],
+    /**
+     * Created under a lock on the pair, because two threads is worse than none.
+     *
+     * The read above and this create are two statements. Two people opening
+     * each other at the same moment — or one screen mounting twice — both found
+     * nothing and both created a conversation, and from then on the history
+     * split: each side wrote into their own thread and saw a silence from the
+     * other. That is the same complaint `handleSendMessage` was already written
+     * to answer, arriving by a different route.
+     *
+     * There is no row and no column to make unique here: the pair lives in a
+     * join table, so uniqueness would need a derived key and a migration. An
+     * advisory lock needs neither, and it is keyed on the two ids *sorted*, so
+     * that A opening B and B opening A queue behind the same lock.
+     *
+     * Only the create path pays for it. An existing conversation returned
+     * above never reaches this.
+     */
+    const pair = [userIdA, userIdB].sort().join(':');
+    return this.prisma.$transaction(async (tx) => {
+      // `$executeRaw`: the function returns `void`, which Prisma cannot
+      // deserialize through `$queryRaw`.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`convo:${pair}`}))`;
+
+      // Read again now that nobody else can be between the read and the write.
+      const raced = await tx.conversation.findFirst({
+        where: {
+          AND: [
+            { members: { some: { userId: userIdA } } },
+            { members: { some: { userId: userIdB } } },
+          ],
+        },
+        include: {
+          members: { include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } } },
+        },
+      });
+      if (raced) return raced;
+
+      return tx.conversation.create({
+        data: {
+          members: {
+            createMany: {
+              data: [{ userId: userIdA }, { userId: userIdB }],
+            },
           },
         },
-      },
-      include: {
-        members: { include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } } },
-      },
+        include: {
+          members: { include: { user: { select: { id: true, name: true, handle: true, avatarUrl: true } } } },
+        },
+      });
     });
   }
 
