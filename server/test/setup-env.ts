@@ -57,3 +57,13 @@ process.env.SHIPPING_ENCRYPTION_KEY ??= 'e2e-shipping-encryption-key-not-a-real-
  * the same reason as the two above.
  */
 process.env.SOCIAL_ENCRYPTION_KEY ??= 'e2e-social-encryption-key-not-a-real-secret';
+
+/**
+ * Rate limiting off, effectively.
+ *
+ * The counter is in Redis now, so it survives each application this suite
+ * constructs — and fifty-one suites driving six hundred requests from one
+ * address is not a caller any limit is meant to describe. `requestsPerMinute`
+ * in `app.module` only reads this when NODE_ENV is test, so it cannot escape.
+ */
+process.env.THROTTLE_LIMIT = process.env.THROTTLE_LIMIT ?? '1000000';

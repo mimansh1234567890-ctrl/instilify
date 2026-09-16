@@ -58,14 +58,30 @@ import { SavedModule } from './saved/saved.module';
 import { SeedingModule } from './seeding/seeding.module';
 import { AgencyModule } from './agency/agency.module';
 import { validateEnv } from './config/env.validation';
+import { requestsPerMinute } from './config/request-rate';
+import { RedisThrottlerStorage } from './common/redis-throttler.storage';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    // Nothing limited request rates, so /auth/login and /auth/forgot-password
-    // could be hammered. 120/min is generous for real use and still caps a
-    // brute-force attempt.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    /*
+     * Nothing limited request rates, so /auth/login and /auth/forgot-password
+     * could be hammered. 120/min is generous for real use and still caps a
+     * brute-force attempt.
+     *
+     * The counter lives in Redis rather than in the process. Without a storage
+     * the module keeps a `Map` per instance, and this API is meant to scale
+     * horizontally — LAUNCH.md says so, the scheduler was built for it — so the
+     * documented 120/min was really N × 120 across N replicas, and every deploy
+     * reset it. `RedisThrottlerStorage` explains why it fails open.
+     */
+    ThrottlerModule.forRootAsync({
+      inject: [RedisThrottlerStorage],
+      useFactory: (storage: RedisThrottlerStorage) => ({
+        throttlers: [{ ttl: 60_000, limit: requestsPerMinute() }],
+        storage,
+      }),
+    }),
     // First, so its filter and interceptor wrap everything below it.
     ObservabilityModule,
     PrismaModule,
