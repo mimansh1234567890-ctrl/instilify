@@ -70,6 +70,15 @@ jobs:
         run: npx prisma generate
       - name: Type-check (src and test)
         run: npm run typecheck
+      # `lint:ci` existed for this and nothing ran it, so the lint had never
+      # gated anything.
+      - name: Lint
+        run: npm run lint:ci
+      # Type-aware, and kept separate because the main lint is not. This is the
+      # rule that would have caught `void this.tick()` — a discarded rejected
+      # promise that became an unhandled rejection and killed the API process.
+      - name: Floating promises
+        run: npm run lint:promises
       - name: Unit tests
         run: npm test
       - name: Migrate the e2e database

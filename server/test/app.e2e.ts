@@ -1,4 +1,4 @@
-import { closeSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readdirSync, unlinkSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -155,6 +155,8 @@ async function bootE2EInner(): Promise<NestExpressApplication> {
   configureApp(app);
 
   await app.init();
+
+  await assertSchemaCurrent(app.get(PrismaService));
 
   /**
    * Listen once, here, rather than letting supertest do it per request.
@@ -352,6 +354,49 @@ export async function closeE2E(app: NestExpressApplication | undefined): Promise
     // Released even if the shutdown throws, or the next suite in this run
     // inherits a lock nothing will ever clear.
     releaseDatabase();
+  }
+}
+
+/**
+ * A guard so a run cannot happen against a schema older than the code.
+ *
+ * `instilify_e2e` is a separate database, and nothing applies migrations to it
+ * on the way into a run — `migrate deploy` against `DATABASE_URL` updates the
+ * development database and leaves this one exactly where it was. The failure
+ * that produces is the worst kind: the suites still pass, because a test that
+ * never exercises the new constraint cannot notice that it is missing, and the
+ * ones that do fail turn into 500s with no obvious cause.
+ *
+ * Two partial unique indexes went in and this database did not have them; a
+ * full 605-test run went green without ever touching either. So the run now
+ * says so, once, with the command that fixes it.
+ *
+ * Checked after `init` rather than before, so it borrows the application's own
+ * connection instead of opening a second one. Memoised: `maxWorkers` is 1, so
+ * one process boots every suite and this costs one query per run.
+ */
+let schemaChecked = false;
+
+export async function assertSchemaCurrent(prisma: PrismaService): Promise<void> {
+  if (schemaChecked) return;
+  schemaChecked = true;
+
+  const onDisk = readdirSync(join(__dirname, '..', 'prisma', 'migrations'))
+    .filter((d) => /^\d/.test(d));
+  const applied = await prisma.$queryRawUnsafe<{ migration_name: string }[]>(
+    'SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL',
+  );
+  const have = new Set(applied.map((r) => r.migration_name));
+  const missing = onDisk.filter((m) => !have.has(m));
+
+  if (missing.length > 0) {
+    throw new Error(
+      `The e2e database is behind the code by ${missing.length} migration(s):\n` +
+        missing.map((m) => `  - ${m}`).join('\n') +
+        '\n\nNothing applies migrations to instilify_e2e automatically. Run:\n' +
+        "  DATABASE_URL='postgresql://instilify:instilify_dev_2026@localhost:5433/instilify_e2e?schema=public' \\\n" +
+        '  DIRECT_DATABASE_URL="$DATABASE_URL" npx prisma migrate deploy',
+    );
   }
 }
 
