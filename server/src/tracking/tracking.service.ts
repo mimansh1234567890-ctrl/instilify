@@ -294,8 +294,32 @@ export class TrackingService {
      * mismatch — and a length check leaks only the length, which the caller
      * chose.
      */
-    const expected = Buffer.from(link.conversionApiKey ?? '');
-    const supplied = Buffer.from(params.apiKey ?? '');
+    /*
+     * A missing key refuses; it does not match a missing header.
+     *
+     * `conversionApiKey` is nullable. `Buffer.from(null ?? '')` is empty, a
+     * caller who sends no header supplies an empty buffer too, and
+     * `timingSafeEqual` of two empty buffers is `true` — so a link with no key
+     * would accept a conversion from anyone able to read the short code, which
+     * is printed in a creator's bio. This endpoint creates commission accruals,
+     * so that is money.
+     *
+     * No row can be null today: the column has been nullable since the table
+     * was created, and the one code path that writes a link always generates a
+     * key. That is a property of today's code rather than of the schema, and a
+     * guard on money should not depend on it — a seed, a data migration or a
+     * second way to create a link would open the endpoint permanently and
+     * silently. `metrics.controller.ts` already refuses rather than comparing
+     * when its own token is unset; this is the same rule.
+     *
+     * One message for both, so nothing says which side was missing.
+     */
+    if (!link.conversionApiKey || !params.apiKey) {
+      throw new ForbiddenException('Invalid conversion API key');
+    }
+
+    const expected = Buffer.from(link.conversionApiKey);
+    const supplied = Buffer.from(params.apiKey);
     if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
       throw new ForbiddenException('Invalid conversion API key');
     }

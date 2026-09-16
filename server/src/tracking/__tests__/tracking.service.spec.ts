@@ -187,3 +187,78 @@ describe('TrackingService', () => {
     });
   });
 });
+
+/**
+ * The conversion key guard has to refuse a missing key, not match one.
+ *
+ * `conversionApiKey` is nullable in the schema. `Buffer.from(null ?? '')` is
+ * empty; a caller who sends no `X-Tracking-Key` header supplies an empty buffer
+ * too; and `timingSafeEqual` of two empty buffers returns **true**. A link with
+ * no key would therefore have accepted a conversion from anyone able to read
+ * the short code — which is printed in the creator's bio — and a conversion
+ * creates a commission accrual, so the key guards money.
+ *
+ * No row can be null through today's code: the column has been nullable since
+ * the table was created and `createLink` always generates a key. That is a
+ * property of the code rather than of the schema, which is exactly why the
+ * guard should not rest on it. `metrics.controller.ts` already refuses rather
+ * than comparing when its own token is unset.
+ */
+describe('a conversion key that is not there', () => {
+  const link = (conversionApiKey: string | null) => ({
+    id: 'link-1',
+    conversionApiKey,
+    active: true,
+  });
+
+  it('refuses a link with no key even when no header is sent', async () => {
+    const { service, prisma } = makeService({ link: link(null) });
+
+    await expect(
+      service.recordConversion({ shortCode: 'abc', apiKey: '', externalId: 'order-1' }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.conversion.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a link with no key when a header is sent too', async () => {
+    const { service, prisma } = makeService({ link: link(null) });
+
+    await expect(
+      service.recordConversion({ shortCode: 'abc', apiKey: 'guessed', externalId: 'order-1' }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.conversion.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses an empty header against a real key', async () => {
+    const { service, prisma } = makeService({ link: link('real-key') });
+
+    await expect(
+      service.recordConversion({ shortCode: 'abc', apiKey: '', externalId: 'order-1' }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.conversion.create).not.toHaveBeenCalled();
+  });
+
+  it('says the same thing however the key is wrong, so nothing leaks which side was missing', async () => {
+    const { service } = makeService({ link: link(null) });
+    const noKey = await service
+      .recordConversion({ shortCode: 'abc', apiKey: '', externalId: 'o' })
+      .catch((e) => e.message);
+    const { service: s2 } = makeService({ link: link('real-key') });
+    const wrongKey = await s2
+      .recordConversion({ shortCode: 'abc', apiKey: 'nope', externalId: 'o' })
+      .catch((e) => e.message);
+
+    expect(noKey).toBe(wrongKey);
+  });
+
+  it('still accepts the right key', async () => {
+    const { service, prisma } = makeService({ link: link('real-key') });
+
+    await service.recordConversion({ shortCode: 'abc', apiKey: 'real-key', externalId: 'order-1' });
+
+    expect(prisma.conversion.create).toHaveBeenCalled();
+  });
+});
