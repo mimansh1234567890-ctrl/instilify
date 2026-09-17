@@ -274,6 +274,45 @@ describe('payout lifecycle (e2e)', () => {
       expect((await ledger.reconcile()).balanced).toBe(true);
     });
 
+    /**
+     * Two different ways of saying the payout did not happen, at the same
+     * moment.
+     *
+     * Redelivering one payload is stopped by the webhook table's unique
+     * `(provider, eventId)` — which is what the test above proves. This is the
+     * other shape: Cashfree has more than one event for a transfer that did not
+     * land, they carry different ids, and the handler read the withdrawal's
+     * status at the top and credited the wallet at the bottom. The reversal
+     * posting is keyed on the withdrawal, so the loser's `ledger.post` returned
+     * the winner's row without complaint and carried straight on to credit the
+     * balance a second time.
+     *
+     * The claim on the withdrawal row is what stops it, and this is what
+     * measures that.
+     */
+    it('credits back once when two different failure events arrive together', async () => {
+      const { creator, creatorId, earned } = await creatorWithBalance('twoevents');
+      await http.post('/wallet/payout').set(auth(creator)).send({ amount: Number(earned) }).expect(201);
+      const transfer = mockProvider.transfers.at(-1)!;
+
+      const results = await Promise.all([
+        deliver(transferWebhook(transfer, 'failed', { eventId: 'fail_a' })),
+        deliver(transferWebhook(transfer, 'rejected', { eventId: 'reject_b' })),
+      ]);
+
+      // Both are accepted deliveries; only one may move money.
+      for (const r of results) expect(r.status).toBe(201);
+
+      expect(await availableFor(creatorId)).toBe(earned);
+
+      const wallet = await prisma.wallet.findUnique({ where: { userId: creatorId } });
+      expect(wallet?.balance).toBe(earned);
+      // Credited back once means withdrawn came back to zero, not below it.
+      expect(wallet?.totalWithdrawn).toBe(0n);
+
+      expect((await ledger.reconcile()).balanced).toBe(true);
+    });
+
     it('reverses a rejection, which used to be an unmapped event', async () => {
       // TRANSFER_REJECTED normalised to 'unknown' and was IGNORED, so a
       // rejected payout left the creator's balance debited with nothing in

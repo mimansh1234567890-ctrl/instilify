@@ -162,3 +162,72 @@ describe('list endpoints bound what the caller asks for', () => {
     expect(Number.isFinite(findMany.mock.calls[0][0].take)).toBe(true);
   });
 });
+
+/**
+ * The boundary table, because a clamp is only worth what its edges are worth.
+ *
+ * Each value is checked for two things: what the window becomes, and that the
+ * expensive work is bounded by that window rather than by what was asked for.
+ * The second is the one that matters — a validator that runs after the loop is
+ * decoration.
+ */
+describe('the months window, value by value', () => {
+  const MAX = 60;
+  const FALLBACK = 6;
+
+  it.each([
+    ['-1', -1, FALLBACK],
+    ['0', 0, FALLBACK],
+    ['1', 1, 1],
+    ['12', 12, 12],
+    ['120', 120, MAX],
+    ['1000', 1_000, MAX],
+    ['10000', 10_000, MAX],
+    ['100000', 100_000, MAX],
+    ['1e6', 1e6, MAX],
+    ['1e9', 1e9, MAX],
+    // Written as a parse rather than a literal: 1e309 overflows to Infinity, and the literal itself is a lint error.
+    ['1e309 overflows to Infinity', Number('1e309'), FALLBACK],
+    ['NaN', NaN, FALLBACK],
+    ['Infinity', Infinity, FALLBACK],
+    ['fractional 7.9', 7.9, 7],
+  ])('%s becomes %i', (_label, input, expected) => {
+    expect(clampWindow(input as number, FALLBACK, MAX)).toBe(expected);
+  });
+
+  it('bounds the database work, not just the returned array', async () => {
+    let queries = 0;
+    const tally = () => {
+      queries++;
+      return Promise.resolve(0);
+    };
+    const prisma = {
+      campaignApplication: { count: jest.fn(tally) },
+      review: { count: jest.fn(tally) },
+      escrow: {
+        aggregate: jest.fn(() => {
+          queries++;
+          return Promise.resolve({ _sum: { creatorAmount: null } });
+        }),
+      },
+      creatorSocialAccount: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const svc = new GamificationService(prisma as never, {} as never);
+
+    for (const months of [1e6, 1e9, Number.MAX_SAFE_INTEGER]) {
+      queries = 0;
+      await svc.getGrowthData('user-1', months);
+      // Three queries per month of window, and never more than the cap.
+      expect(queries).toBeLessThanOrEqual(MAX * 3);
+    }
+  });
+
+  it('allocates nothing proportional to what was asked for', async () => {
+    const prisma = { transaction: { findMany: jest.fn().mockResolvedValue([]) } };
+    const svc = new AnalyticsService(prisma as never);
+
+    for (const months of [1e6, 1e9, Number.MAX_SAFE_INTEGER]) {
+      expect((await svc.getMonthlyRevenue('user-1', months)).length).toBeLessThanOrEqual(MAX);
+    }
+  });
+});

@@ -331,4 +331,81 @@ describe('dispute resolution (e2e)', () => {
     expect(wallet?.totalEarned).toBe(rows[0].netAmount);
   });
 
+
+  /**
+   * The same race at four concurrency levels, checking the books each time.
+   *
+   * Two was enough to reproduce the defect, and two is not enough to trust the
+   * fix: a compare-and-set that holds for a pair can still be wrong when twenty
+   * callers queue on the same row. Each level asserts the state that actually
+   * matters rather than the status codes — exactly one `Transaction` row for
+   * the dispute, exactly one `RESOLVED_*` dispute, the wallet cache equal to
+   * the balance derived from ledger entries, and the whole ledger balanced.
+   */
+  it.each([2, 5, 10, 20])('stays correct with %i simultaneous resolutions', async (n) => {
+    const seed = `c${n}`;
+    const brand = await register(`dc-${seed}-brand@instilify.com`, 'BRAND');
+    const creator = await register(`dc-${seed}-creator@instilify.com`, 'CREATOR');
+    const creatorId = idOf(creator);
+    const escrowId = await fundedEscrow(brand, creatorId, 2_000_000, creator);
+
+    const dispute = await http
+      .post('/disputes')
+      .set(auth(creator))
+      .send({ escrowId, reason: 'Delivered and approved, never released.' })
+      .expect(201);
+
+    const staff = await makeStaff(`dc-${seed}-staff@instilify.com`);
+    await http
+      .post(`/disputes/${dispute.body.id}/status`)
+      .set(auth(staff))
+      .send({ status: 'UNDER_REVIEW' })
+      .expect(201);
+
+    const award = { amountBrand: 0, amountCreator: 2_000_000, resolution: 'Delivered as agreed.' };
+    const results = await Promise.all(
+      Array.from({ length: n }, () =>
+        http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(staff)).send(award),
+      ),
+    );
+
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    // Every loser is a refusal, never a fault.
+    for (const r of results.filter((r) => r.status !== 201)) {
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      expect(r.status).toBeLessThan(500);
+    }
+
+    // ── The books ───────────────────────────────────────────────────────
+    const rows = await prisma.transaction.findMany({
+      where: { referenceType: 'dispute', referenceId: dispute.body.id },
+    });
+    expect(rows).toHaveLength(1);
+
+    const resolvedRows = await prisma.dispute.findMany({
+      where: { id: dispute.body.id, status: { in: ['RESOLVED_CREATOR', 'RESOLVED_BRAND'] } },
+    });
+    expect(resolvedRows).toHaveLength(1);
+
+    const creatorAcct = await ledger.accountFor({
+      type: LedgerAccountType.USER_AVAILABLE,
+      userId: creatorId,
+    });
+    const entries = await prisma.ledgerEntry.findMany({
+      where: { accountId: creatorAcct },
+      select: { direction: true, amount: true },
+    });
+    const fromLedger = entries.reduce(
+      (acc, e) => (e.direction === LedgerDirection.CREDIT ? acc + e.amount : acc - e.amount),
+      0n,
+    );
+
+    const wallet = await prisma.wallet.findUnique({ where: { userId: creatorId } });
+    expect(wallet?.balance).toBe(fromLedger);
+    expect(wallet?.totalEarned).toBe(rows[0].netAmount);
+
+    // And nothing anywhere else moved to compensate.
+    expect((await ledger.reconcile()).balanced).toBe(true);
+  }, 120_000);
+
 });

@@ -253,6 +253,206 @@ that the code was read past.
 | Pagination | yes | 1 (E-1) | yes | yes | — |
 | CI / process | yes | 2 | yes | yes (drift guard) | — |
 
+## Post-adversarial verification
+
+A second pass independently re-derived the findings rather than re-reading the
+fixes. What it changed, and what it confirmed.
+
+### Historical corrections
+
+**Correction 1 — the credential incident was understated.** The first pass
+reported "a GitHub token in `~/.zsh_history`". Measured: **two distinct classic
+personal access tokens**, in **two** locations — `~/.zsh_history` (8
+occurrences) and a per-session file under `~/.zsh_sessions/` (8 occurrences).
+Scrubbing the first file alone would have left the second. The finding stands;
+its scope was wrong. Token values were never printed, copied or transmitted;
+the two are distinguished here only by a truncated SHA-256 of each
+(`40c244820f7a`, `49195d60be53`) so the owner can tell them apart after
+revoking.
+
+**Correction 2 — the finding count reconciles.** Recounted from the table rows
+rather than from the prose: 25 findings, clusters A=8, B=10, C=1, D=1, E=5, and
+severities 3×P1, 10×P2, 12×P3. The document's own totals were right.
+
+**No correction needed to the "all fixed" wording** — it was already fixed once
+before commit, and 23 of 25 are fixed with A-7 and A-8 recorded as deliberately
+left.
+
+### Fix presence, checked mechanically
+
+All 23 fixes were located in the code by pattern rather than by memory. One
+initially read as missing (B-8) and was a fault in the checking regex, not in
+the fix; confirmed present by direct inspection.
+
+### C-1 is isolated, and that was not assumed
+
+Eight places in the tree catch P2002 and then issue a query. The question is
+whether the failing write was on a transaction, because only then is the
+follow-up query issued against a connection Postgres has already poisoned. Six
+run on the plain client and their recovery works. One — `disputes.service.ts`
+— attaches its `.catch` to the whole `$transaction` call, so it inspects the
+error after the rollback and issues no query at all, which is the correct
+pattern. The ledger was the eighth and the only one that was wrong.
+
+### Concurrency, measured at four levels
+
+Dispute resolution is now exercised at 2, 5, 10 and 20 simultaneous requests.
+Each level asserts state rather than status codes: exactly one `Transaction`
+row for the dispute, exactly one `RESOLVED_*` row, `wallet.balance` equal to the
+balance derived from that creator's ledger entries, `totalEarned` equal to the
+single transaction's net, and `reconcile().balanced`.
+
+| Operation | 2 | 5 | 10 | 20 | Final state checked |
+|---|---|---|---|---|---|
+| Dispute resolve | pass | pass | pass | pass | transaction rows, dispute rows, wallet vs ledger, reconcile |
+| Withdrawal | pass | — | — | — | balance spent once, one PENDING + one FAILED |
+| Release | pass | pass | — | — | `releasedAmount`, wallet, reconcile |
+| Refund settlement | 3 deliveries | — | — | — | one posting of two legs, held = 0 |
+| Cancellation accept | pass | — | — | — | one ACCEPTED row, reconcile |
+| Payout failure events | pass | — | — | — | credited back once, `totalWithdrawn` back to zero |
+| Ledger post (duplicate) | pass | — | — | — | one posting; conflict, not a fault |
+
+The payout-failure row is new and is the proof A-2 previously lacked: two
+*different* failure events (`TRANSFER_FAILED` and `TRANSFER_REJECTED`, distinct
+event ids so the webhook table cannot collapse them) delivered together.
+Removing the claim makes that test fail with exactly double the balance —
+267,300 paise expected, 534,600 received.
+
+### Every regression test was checked by breaking the fix
+
+Not a sample. For C-1, A-2, E-1 and D-1 the protection was removed, the test was
+watched failing with the original symptom, and the protection restored. The
+ledger test fails on the 25P02 path; the payout test fails at double the money;
+the cursor guard names the file and line; the gateway test fails if a payload is
+typed inline again.
+
+### Wallet mutation audit, completed
+
+| Site | Operation | Guarded | Ledger-linked | In a transaction | Concurrency tested |
+|---|---|---|---|---|---|
+| `wallet.service.ts` release | credit | yes | yes | yes | yes |
+| `wallet.service.ts` payout | debit | row lock | yes | yes | yes |
+| `disputes.service.ts` award | credit | yes (A-1) | yes | yes | yes, 2–20 |
+| `webhooks.service.ts` failure | credit back | yes (A-2) | yes | no | yes, new |
+| `webhooks.service.ts` reversal | credit back | yes | yes | yes | no |
+
+Five sites, all guarded. One gap remains and is stated rather than closed: the
+withdrawal-failure path runs its four writes as separate statements rather than
+one transaction, where the settled-payout reversal beside it uses one. A crash
+between the claim and the credit would leave the withdrawal FAILED and the cache
+un-credited. The ledger is the source of truth for payouts so no money is lost,
+and the nightly sweep would surface the drift — but the asymmetry is real and
+should be closed deliberately rather than by me widening a transaction boundary
+in a webhook handler on the way past.
+
+### Cursor stability, re-measured under insertion
+
+Twenty rows sharing one `createdAt`, walked four at a time: 20 walked, 20
+distinct, 0 duplicates. Repeated with three more tied rows inserted after the
+second page: 21 walked, 21 distinct, 0 duplicates, and all 20 original rows
+still seen.
+
+### Resource exhaustion, boundary by boundary
+
+`-1, 0, 1, 12, 120, 1000, 10000, 100000, 1e6, 1e9, 1e309, NaN, Infinity, 7.9`
+each checked for what the window becomes *and* for the work actually done.
+`getGrowthData` issues at most three queries per month of the capped window at
+any input, and `getMonthlyRevenue` returns at most the cap — so the bound is on
+the work, not on the returned array.
+
+## Credential incident
+
+**Do not treat this as closed.**
+
+| Field | Value |
+|---|---|
+| Credential | Two GitHub classic personal access tokens (`ghp_` format) |
+| Location | `~/.zsh_history`, and a per-session file under `~/.zsh_sessions/` |
+| Occurrences | 8 in each file |
+| In the repository? | **No.** No working-tree file matches any token pattern. |
+| In git history? | **No.** `git log --all -G` across every ref returns zero commits for classic, fine-grained and OAuth token patterns, and zero for AWS keys and private-key blocks. |
+| Revocation status | **NOT REVOKED.** Cannot be done from here: a classic PAT is revoked by its owner at github.com/settings/tokens, and the GitHub API does not expose self-revocation for them. |
+| Rotation status | Not started. |
+| Active? | **Unverified, and deliberately so.** Determining it means transmitting the secret to GitHub, which is not something to do unasked with a leaked credential. Assume active. |
+| Risk | The `gh` CLI on this machine holds scopes `gist, read:org, repo, workflow`. If either exposed token carries comparable scopes, it can read and write every repository the account can reach. |
+
+Separately: `gh` itself is authenticated through the system keyring, not a file,
+which is correct and is not part of this incident.
+
+**Required actions, in order.** Revoke both tokens first — scrubbing the history
+first gives the appearance of closure while the credential stays valid. Then
+rotate anything that depended on them, then scrub both files, then review
+GitHub's audit log for use of either token.
+
+## Repository-wide secret scan
+
+Patterns: GitHub classic, fine-grained and OAuth tokens; AWS access keys; Slack
+tokens; Stripe live keys; Google API keys; private-key blocks; database URLs
+carrying a password.
+
+| Result | Detail |
+|---|---|
+| Tokens and keys in the working tree | **NOT FOUND** |
+| Tokens and keys in git history | **NOT FOUND** |
+| Database URLs with a password | FOUND — 15 sites, all the local development or CI credential (`localhost:5433`), in `.env` (untracked, gitignored), `.env.example`, `docker-compose.yml`, the two workflows, two test files and two docs |
+| `server/.env` tracked? | No — gitignored by `.env`, and no `.env` has ever been committed on any ref |
+| `server/.env.bak.*` tracked? | No — gitignored by `.env.*` |
+
+The database credential is a CI service container on localhost and is not a
+secret in any meaningful sense, but it is hardcoded in four committed files and
+should become a CI secret if that database is ever anything but a throwaway.
+
+## Concurrent authorship during this pass
+
+Another process was writing to this working tree while the verification ran: a
+new `server/src/compliance/` module, a `server/test/disclosure-check.e2e-spec.ts`,
+and a modification to `server/src/app.module.ts` appeared untracked partway
+through. None of it is mine and none of it was committed here. Two `lint:ci`
+errors currently in the tree (irregular whitespace in
+`compliance/__tests__/disclosure.spec.ts`) belong to that work in progress, not
+to this audit; the three files this pass touched lint clean on their own. The
+unit test count below therefore includes that other work.
+
+## Full end-to-end results
+
+Run with the repository's own command, unpiped, so the exit status is jest's.
+
+| | |
+|---|---|
+| Command | `npx jest --config jest-e2e.config.js --runInBand` |
+| Suites | 52 passed / 52 |
+| Tests | 622 passed / 622 |
+| Failed | 0 |
+| Skipped | 0 |
+| Hook timeouts | 0 |
+| Schema-drift guard fired | no |
+| Duration | 2,485 s |
+| Exit code | **0** |
+
+Nothing was triaged because nothing failed. For context on why that sentence is
+worth trusting this time: an earlier run in the previous pass reported ten
+failures, every one of them a `resetDb` hook timeout rather than an assertion,
+on a run that took 15,192 seconds against a normal 741 because a unit suite and
+several database probes were competing with it. Repeating it with nothing else
+on the machine was green on the same code. Concurrency in the *harness* is a
+confound, and it is worth naming rather than filing as flake.
+
+## Final test matrix
+
+| Layer | Result | Numbers |
+|---|---|---|
+| Unit | PASS | 142 suites / 2,127 passed, 2 skipped (excluding a module another process is mid-way through writing; 143 / 2,160 including it) |
+| E2E | PASS | 52 suites / 622 tests, exit 0 |
+| Security-specific | PASS | serialization guard, `idor-money`, `hostile-auth`, `authorization`, `signed-links`, `two-factor`, `step-up`, `recovery-codes`, `sessions` |
+| Concurrency | PASS | dispute 2/5/10/20, withdrawal, release, refund, cancellation, payout failure, ledger duplicate |
+| Payment | PASS against a mock | `payment-lifecycle`, `payout-lifecycle`, `refund-lifecycle`, `checkout`, `money-integrity` |
+| Webhook | PASS against a mock | duplicate, racing duplicate, replay, tampered body, missing signature, malformed JSON, unmapped event |
+| Typecheck | PASS | exit 0, no output |
+| Lint (`lint:ci`) | **FAIL — not this audit's code** | 3 errors, all in another process's untracked work in progress; the three files this pass touched lint clean |
+| Lint (`lint:promises`) | PASS | exit 0 |
+| Secret scan | PASS for the repository | no token or key in the tree or in any ref's history |
+| Provider (real Cashfree) | **NOT RUN** | no credentials, no public origin |
+
 ## Production blockers
 
 Unchanged, and none of them is code:
@@ -264,5 +464,6 @@ Unchanged, and none of them is code:
 4. `SENTRY_DSN` unset.
 5. A named grievance officer, as the IT Rules require.
 6. The s.194-O threshold question, which needs a chartered accountant.
-7. **A GitHub personal access token found in shell history is still live and
-   must be revoked.** This cannot be done from here.
+7. **Two GitHub personal access tokens are exposed in local shell history and
+   must be revoked.** See the credential section below. This cannot be done
+   from here.
