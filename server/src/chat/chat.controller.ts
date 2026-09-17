@@ -6,11 +6,12 @@ import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
 import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
 import { AIAssistantService } from './ai-assistant.service';
+import { MAX_MESSAGE_LENGTH } from './message-input';
 import { Type } from 'class-transformer';
 import { ValidateNested, IsArray, IsIn } from 'class-validator';
 
 class SendMessageDto {
-  @IsString() @Length(1, 4000) text: string;
+  @IsString() @Length(1, MAX_MESSAGE_LENGTH) text: string;
   @IsOptional() @IsUrl({ require_tld: false }) attachmentUrl?: string;
 }
 

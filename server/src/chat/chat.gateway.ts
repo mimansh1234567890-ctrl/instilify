@@ -8,9 +8,12 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
-import { Logger } from '@nestjs/common';
+import { Logger, UsePipes, ValidationPipe } from '@nestjs/common';
+import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
 import { Server, Socket } from 'socket.io';
+import { WsException } from '@nestjs/websockets';
 import { ChatService } from './chat.service';
+import { MAX_MESSAGE_LENGTH } from './message-input';
 import { RedisService } from '../common/redis.service';
 
 /**
@@ -26,6 +29,48 @@ const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:8081,http:/
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
+
+/**
+ * Payload classes, because an inline type is not validated.
+ *
+ * `@MessageBody() data: { conversationId: string; text: string }` compiles to a
+ * `design:paramtype` of `Object`, and `ValidationPipe.toValidate` returns false
+ * for `Object` — so the pipe ran and checked nothing. Every rule the HTTP route
+ * enforces was absent here: a message could be empty, could be as large as the
+ * socket buffer allows (one megabyte by default, against the route's four
+ * thousand characters), and `attachmentUrl` could be any string at all where
+ * the route requires a URL.
+ */
+class ConversationPayload {
+  @IsString() @Length(1, 100) conversationId: string;
+}
+
+class SendMessagePayload extends ConversationPayload {
+  @IsString() @Length(1, MAX_MESSAGE_LENGTH) text: string;
+  @IsOptional() @IsUrl({ require_tld: false }) attachmentUrl?: string;
+}
+
+/**
+ * Declared here rather than relying on the global pipe.
+ *
+ * The global one does reach gateway handlers — `WsContextCreator` builds its
+ * pipes through the same context creator that folds in the global ones — but a
+ * `BadRequestException` raised in a socket context is reported to the client as
+ * a bare "Internal server error", which is neither true nor useful. A
+ * `WsException` carries the reason.
+ */
+const wsValidation = new ValidationPipe({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  transform: true,
+  transformOptions: { enableImplicitConversion: true },
+  exceptionFactory: (errors) =>
+    new WsException(
+      errors
+        .flatMap((e) => Object.values(e.constraints ?? {}))
+        .join('; ') || 'That message could not be accepted',
+    ),
+});
 
 @WebSocketGateway({
   cors: {
@@ -125,9 +170,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('sendMessage')
+  @UsePipes(wsValidation)
   async handleMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { conversationId: string; text: string; attachmentUrl?: string },
+    @MessageBody() data: SendMessagePayload,
   ) {
     const userId = (client as any).userId;
     if (!userId) return;
@@ -152,9 +198,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('markRead')
+  @UsePipes(wsValidation)
   async handleMarkRead(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { conversationId: string },
+    @MessageBody() data: ConversationPayload,
   ) {
     const userId = (client as any).userId;
     if (!userId) return;
@@ -183,9 +230,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('typing')
+  @UsePipes(wsValidation)
   async handleTyping(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { conversationId: string },
+    @MessageBody() data: ConversationPayload,
   ) {
     const userId = (client as any).userId;
     if (!userId) return;
@@ -210,9 +258,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('stopTyping')
+  @UsePipes(wsValidation)
   async handleStopTyping(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { conversationId: string },
+    @MessageBody() data: ConversationPayload,
   ) {
     const userId = (client as any).userId;
     if (!userId) return;
