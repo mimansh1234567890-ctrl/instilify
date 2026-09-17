@@ -16,6 +16,14 @@ import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import OpenAI from 'openai';
 import type { Prisma } from '@prisma/client';
+
+/** Which column a `maxRate` filter is asking about. */
+const RATE_COLUMN = {
+  post: 'ratePerPost',
+  story: 'ratePerStory',
+  reel: 'ratePerReel',
+  video: 'ratePerVideo',
+} as const;
 import { clampPage, clampTake } from '../common/pagination';
 
 @Injectable()
@@ -38,6 +46,17 @@ export class DiscoverService {
     category?: string;
     minFollowers?: number;
     maxRate?: number;
+    /** Which rate `maxRate` is about. Defaults to a feed post. */
+    format?: 'post' | 'story' | 'reel' | 'video';
+    /** What the brand has to spend, against the creator's own floor. */
+    budget?: number;
+    minEngagement?: number;
+    minCompletionRate?: number;
+    /** Matches either the city or the country, case-insensitively. */
+    location?: string;
+    language?: string;
+    /** ISO date the brand needs the work done on. */
+    availableOn?: string;
     platforms?: string[];
     verified?: boolean;
     page?: number;
@@ -81,9 +100,75 @@ export class DiscoverService {
       gated.push(SHOWS_AUDIENCE);
     }
     if (filters.maxRate) {
-      where.ratePerPost = { lte: filters.maxRate };
+      /*
+       * A rate is per format, and a brand buying a reel is not helped by being
+       * shown who is cheap on a feed post. The column defaults to the post rate
+       * because that is what the parameter has always meant.
+       */
+      where[RATE_COLUMN[filters.format ?? 'post']] = { lte: BigInt(filters.maxRate) };
       gated.push(SHOWS_RATES);
     }
+
+    /*
+     * "What I have to spend", against the creator's own floor — the question a
+     * brand actually starts from, and the one the profile has always been able
+     * to answer. `minimumBudget` is a rate field, so it is gated like the rest.
+     */
+    if (filters.budget != null) {
+      where.minimumBudget = { lte: BigInt(filters.budget) };
+      gated.push(SHOWS_RATES);
+    }
+
+    if (filters.minEngagement != null) {
+      where.avgEngagement = { gte: filters.minEngagement };
+      gated.push(SHOWS_AUDIENCE);
+    }
+
+    /*
+     * Earned rather than typed, so no privacy flag governs it: `completionRate`
+     * is what this platform watched the creator do. It is the filter
+     * `ranking-trust.spec.ts` exists to protect the spirit of — a brand can ask
+     * for people who finish, and nobody can set that number about themselves.
+     */
+    if (filters.minCompletionRate != null) {
+      where.completionRate = { gte: filters.minCompletionRate };
+    }
+
+    /*
+     * Composed into an AND array rather than assigned, for the same reason the
+     * `user` clause below is: two filters that each want an `OR` would
+     * otherwise overwrite one another and quietly widen the search.
+     */
+    const profileAnd: Prisma.CreatorProfileWhereInput[] = [];
+
+    if (filters.location) {
+      const contains = { contains: filters.location, mode: 'insensitive' as const };
+      profileAnd.push({ OR: [{ locationCity: contains }, { locationCountry: contains }] });
+    }
+
+    if (filters.language) {
+      profileAnd.push({ languages: { has: filters.language } });
+    }
+
+    /*
+     * Available on a given day, which is not the same as "available".
+     *
+     * A null bound is open at that end — a creator who set no start is free
+     * now, and one who set no end has not said when they stop. Both columns are
+     * nullable and most rows have neither.
+     */
+    if (filters.availableOn) {
+      const on = new Date(filters.availableOn);
+      profileAnd.push({
+        available: true,
+        AND: [
+          { OR: [{ availableFrom: null }, { availableFrom: { lte: on } }] },
+          { OR: [{ availableUntil: null }, { availableUntil: { gte: on } }] },
+        ],
+      });
+    }
+
+    if (profileAnd.length) where.AND = profileAnd;
     if (filters.verified) where.user = { ...where.user, verified: true };
     if (filters.platforms?.length) {
       where.platforms = { hasSome: filters.platforms };

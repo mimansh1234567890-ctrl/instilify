@@ -132,6 +132,14 @@ export class UsersService {
      */
     'ratePerPost', 'ratePerStory', 'ratePerReel', 'ratePerVideo',
     'platforms', 'locationCountry', 'locationCity',
+    /*
+     * Three more columns that existed with nothing able to write to them —
+     * exactly the case the rates above describe. A brand can now search on
+     * language, on what a creator will take, and on whether they are free when
+     * the work has to happen; none of that was answerable while these were
+     * unreachable.
+     */
+    'languages', 'minimumBudget', 'available', 'availableFrom', 'availableUntil',
     'instagramHandle', 'tiktokHandle', 'youtubeHandle',
     // Self-declared reach, with a screenshot a brand can judge for itself.
     'followerProofUrl',

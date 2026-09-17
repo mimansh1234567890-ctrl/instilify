@@ -171,9 +171,23 @@ describe('privacy preferences (e2e)', () => {
 
       await setPrivacy(creator.token, { discoverable: false });
 
-      const res = await http.get('/discover/creators?query=pp-query-hidden')
+      /*
+       * `q`, not `query`. This sent `?query=` — a parameter the controller has
+       * never read — so the text query this test is named for was never
+       * applied, and it passed because the creator was hidden for the *other*
+       * reason. Whitelisting the search parameters turned the typo into a 400
+       * and exposed it. With the real name, the composition is actually under
+       * test: the name matches, and the creator must still be absent.
+       */
+      const res = await http.get('/discover/creators?q=pp-query-hidden')
         .set(auth(brand.token)).expect(200);
       expect(found(res.body, creator.id)).toBe(false);
+
+      // And the query itself works, or the assertion above proves nothing.
+      const visible = await register('pp-query-visible@instilify.com');
+      const shown = await http.get('/discover/creators?q=pp-query-visible')
+        .set(auth(brand.token)).expect(200);
+      expect(found(shown.body, visible.id)).toBe(true);
     });
   });
 

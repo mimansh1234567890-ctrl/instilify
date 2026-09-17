@@ -1,9 +1,20 @@
 import { Controller, Get, Put, Body, UseGuards, Req, Param } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import {
-  IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl,
-  Length, Max, Min,
+  IsArray,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Length,
+  Max,
+  Min,
 } from 'class-validator';
+
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { ContentPlatform } from '@prisma/client';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -66,6 +77,26 @@ class UpdateCreatorProfileDto {
   @IsOptional() @IsString() @Length(0, 40) instagramHandle?: string;
   @IsOptional() @IsString() @Length(0, 40) tiktokHandle?: string;
   @IsOptional() @IsString() @Length(0, 40) youtubeHandle?: string;
+
+  /*
+   * Three things the profile has always stored and no creator could set.
+   *
+   * The same shape as the rates above: `languages`, `minimumBudget` and the
+   * availability window have been columns on `CreatorProfile` since the
+   * beginning with nothing writing to them. A brand searching for "Hindi
+   * creators free in November under ₹50,000" was searching three empty
+   * columns, so the marketplace could only answer questions about niche and
+   * reach.
+   */
+  @IsOptional() @IsArray() @IsString({ each: true }) @Length(2, 40, { each: true })
+  languages?: string[];
+
+  /** Paise. The least a creator will take, and the first thing a brand asks. */
+  @IsOptional() @IsInt() @Min(0) minimumBudget?: number;
+
+  @IsOptional() @IsStrictBoolean() available?: boolean;
+  @IsOptional() @IsDateString() availableFrom?: string;
+  @IsOptional() @IsDateString() availableUntil?: string;
 }
 
 class PushTokenDto {
