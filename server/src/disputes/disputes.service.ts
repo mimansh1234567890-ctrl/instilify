@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   DisputeStatus,
   EscrowStatus,
@@ -548,8 +542,25 @@ export class DisputesService {
     }
 
     const resolved = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.dispute.update({
-        where: { id },
+      /**
+       * Claim the dispute, rather than assume the status read at the top still
+       * holds.
+       *
+       * Everything above this is idempotent by key — the refund on
+       * `dispute-refund:<id>`, the postings on `dispute-award:<id>` and
+       * `dispute-tds:<id>` — and the money was never the exposure. This was.
+       * Two staff resolving at the same moment both read UNDER_REVIEW, both
+       * passed `assertTransition`, and both arrived here, where the wallet
+       * increment and the `Transaction` row are written unconditionally. The
+       * ledger would have been credited once and the cache twice, which is
+       * precisely the drift the comment on that increment exists to prevent,
+       * reached by a different route. A double-click on "resolve" is enough.
+       *
+       * `status: dispute.status` is a compare-and-set against the value the
+       * transition was actually checked against, so the loser writes nothing.
+       */
+      const claimed = await tx.dispute.updateMany({
+        where: { id, status: dispute.status },
         data: {
           status: decision,
           resolution: award.resolution.trim(),
@@ -558,6 +569,11 @@ export class DisputesService {
           resolvedBy: caller.id,
           resolvedAt: new Date(),
         },
+      });
+      if (claimed.count === 0) return null;
+
+      const updated = await tx.dispute.findUniqueOrThrow({
+        where: { id },
         include: this.parties,
       });
 
@@ -653,6 +669,12 @@ export class DisputesService {
 
       return updated;
     });
+
+    // The loser of that race. A 409 rather than a 500: a race is an expected
+    // outcome here and the caller has to be able to tell it from a fault.
+    if (!resolved) {
+      throw new ConflictException('That dispute has already been resolved.');
+    }
 
     /**
      * Both sides, once the split has actually committed.

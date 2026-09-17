@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { LedgerAccountType, LedgerDirection, type Prisma } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
@@ -224,14 +224,37 @@ export class LedgerService {
         err !== null &&
         (err as { code?: string }).code === 'P2002'
       ) {
+        /**
+         * The read back only works outside a transaction.
+         *
+         * Postgres aborts the entire transaction on a constraint violation, so
+         * a query issued after one inside `tx` fails with 25P02, "current
+         * transaction is aborted". The recovery below then threw a
+         * `PrismaClientUnknownRequestError` naming a line in this file — a 500,
+         * which is the exact outcome the recovery was written to prevent, and
+         * it had never worked for eleven of the fourteen call sites, because
+         * eleven of them pass a transaction.
+         *
+         * Inside one there is nothing to recover: rolling the whole operation
+         * back is right, because a duplicate must not half-commit. What was
+         * wrong was the shape of the failure. A `ConflictException` says the
+         * true thing — somebody else posted this exact key — and a racing
+         * caller can tell it apart from a server fault without reading a stack
+         * trace.
+         */
+        this.count(params.refType, 'duplicate');
+
+        if (db !== this.prisma) {
+          throw new ConflictException(
+            'That entry has already been posted; another request got there first',
+          );
+        }
+
         const winner = await db.ledgerPosting.findUnique({
           where: { idempotencyKey },
           include: { entries: true },
         });
-        if (winner) {
-          this.count(params.refType, 'duplicate');
-          return winner;
-        }
+        if (winner) return winner;
       }
       throw err;
     }

@@ -251,4 +251,84 @@ describe('dispute resolution (e2e)', () => {
       .send({ escrowId, creatorUserId: creatorId, amount: 100_000 })
       .expect(201);
   });
+
+  /**
+   * Two staff resolving the same dispute at the same moment.
+   *
+   * The readiness matrix carried this as an untested risk, reasoning that the
+   * idempotency keys made it "likely safe". They do protect the money: the
+   * refund is keyed `dispute-refund:<id>` and the two ledger postings
+   * `dispute-award:<id>` and `dispute-tds:<id>`, so none of those can run
+   * twice.
+   *
+   * Nothing protected the rest. `resolve` reads the dispute, checks the
+   * transition against what it read, and then — in a transaction that guards
+   * nothing — writes `dispute.update({ where: { id } })`, increments
+   * `wallet.balance`, and creates a `Transaction` row. Two calls that both read
+   * UNDER_REVIEW both reach it, so the ledger is credited once and the wallet
+   * cache twice, which is exactly the drift the comment above that increment
+   * was written to prevent arriving by a different route.
+   *
+   * A double-click on "resolve" is enough.
+   */
+  it('resolves once when two staff resolve it at the same moment', async () => {
+    const brand = await register('dr-brand@instilify.com', 'BRAND');
+    const creator = await register('dr-creator@instilify.com', 'CREATOR');
+    const creatorId = idOf(creator);
+    const escrowId = await fundedEscrow(brand, creatorId, 2_000_000, creator);
+
+    const dispute = await http
+      .post('/disputes')
+      .set(auth(creator))
+      .send({ escrowId, reason: 'Delivered and approved, never released.' })
+      .expect(201);
+
+    const staff = await makeStaff('dr-staff@instilify.com');
+    await http
+      .post(`/disputes/${dispute.body.id}/status`)
+      .set(auth(staff))
+      .send({ status: 'UNDER_REVIEW' })
+      .expect(201);
+
+    const award = { amountBrand: 0, amountCreator: 2_000_000, resolution: 'Delivered as agreed.' };
+    const resolve = () =>
+      http.post(`/disputes/${dispute.body.id}/resolve`).set(auth(staff)).send(award);
+
+    const results = await Promise.all([resolve(), resolve()]);
+
+    const ok = results.filter((r) => r.status === 201);
+    expect(ok).toHaveLength(1);
+
+    // A race is an expected outcome, so the loser must be able to tell
+    // "already done" from "the server broke".
+    const refused = results.find((r) => r.status !== 201)!;
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(refused.status).toBeLessThan(500);
+
+    // ── What actually matters: the books ────────────────────────────────
+    const rows = await prisma.transaction.findMany({
+      where: { referenceType: 'dispute', referenceId: dispute.body.id },
+    });
+    expect(rows).toHaveLength(1);
+
+    const wallet = await prisma.wallet.findUnique({ where: { userId: creatorId } });
+    const creatorAcct = await ledger.accountFor({
+      type: LedgerAccountType.USER_AVAILABLE,
+      userId: creatorId,
+    });
+    const entries = await prisma.ledgerEntry.findMany({
+      where: { accountId: creatorAcct },
+      select: { direction: true, amount: true },
+    });
+    const fromLedger = entries.reduce(
+      (n, e) => (e.direction === LedgerDirection.CREDIT ? n + e.amount : n - e.amount),
+      0n,
+    );
+
+    // The cache and the ledger have to agree. Double-crediting the cache is
+    // what this test exists to catch.
+    expect(wallet?.balance).toBe(fromLedger);
+    expect(wallet?.totalEarned).toBe(rows[0].netAmount);
+  });
+
 });

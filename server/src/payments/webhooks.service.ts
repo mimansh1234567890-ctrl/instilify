@@ -904,13 +904,27 @@ export class WebhooksService {
       ],
     });
 
-    await this.prisma.withdrawal.updateMany({
+    /*
+     * The claim decides whether the rest of this runs.
+     *
+     * The status was read at the top and the writes are down here, which holds
+     * against a second delivery arriving later — it reads FAILED and returns
+     * IGNORED — and not against two arriving together. Cashfree has more than
+     * one way to say a transfer did not happen (`TRANSFER_FAILED`,
+     * `TRANSFER_REJECTED`), they carry different event ids so the webhook
+     * table does not collapse them, and the reversal posting below is keyed on
+     * the withdrawal, so the loser's `ledger.post` returns the winner's row
+     * without complaint and carries straight on to credit the wallet a second
+     * time. `reverseSettledPayout` already claims before it writes.
+     */
+    const claimed = await this.prisma.withdrawal.updateMany({
       where: { id: withdrawal.id, status: { in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING] } },
       data: {
         status: TransactionStatus.FAILED,
         failedReason: 'The payout failed at the provider. The amount is back in your balance.',
       },
     });
+    if (claimed.count === 0) return 'IGNORED';
 
     // And the transaction row, which is what the creator's history shows.
     await this.prisma.transaction.updateMany({

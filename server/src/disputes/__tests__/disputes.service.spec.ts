@@ -60,6 +60,22 @@ function makeService(over: {
     dispute: {
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'dsp-new', ...data })),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...disputeRow, ...data })),
+      /*
+       * `resolve` claims the dispute rather than writing over it, so two staff
+       * resolving at once cannot both credit the wallet. The double honours
+       * `where.status` for the same reason the offers double honours its own:
+       * a stub that always answers `{ count: 1 }` would let the assertion pass
+       * whatever the guard said.
+       */
+      updateMany: jest.fn().mockImplementation(({ where, data }) => {
+        if (!disputeRow) return Promise.resolve({ count: 0 });
+        if (where?.status !== undefined && where.status !== disputeRow.status) {
+          return Promise.resolve({ count: 0 });
+        }
+        Object.assign(disputeRow, data);
+        return Promise.resolve({ count: 1 });
+      }),
+      findUniqueOrThrow: jest.fn().mockImplementation(() => Promise.resolve({ ...disputeRow })),
     },
     escrow: {
       update: jest.fn().mockResolvedValue(escrowRow),
@@ -261,7 +277,11 @@ describe('resolve', () => {
   it('records who resolved it', async () => {
     const { service, tx } = makeService();
     await service.resolve('dsp-1', STAFF, award);
-    expect(tx.dispute.update.mock.calls[0][0].data.resolvedBy).toBe(STAFF.id);
+    const claim = tx.dispute.updateMany.mock.calls[0][0];
+    expect(claim.data.resolvedBy).toBe(STAFF.id);
+    // And the claim is conditional, which is what stops a second staff member
+    // resolving the same dispute and crediting the wallet twice.
+    expect(claim.where).toMatchObject({ id: 'dsp-1', status: expect.anything() });
   });
 
   /*
