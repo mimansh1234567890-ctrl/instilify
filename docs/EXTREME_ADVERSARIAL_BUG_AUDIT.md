@@ -453,6 +453,44 @@ confound, and it is worth naming rather than filing as flake.
 | Secret scan | PASS for the repository | no token or key in the tree or in any ref's history |
 | Provider (real Cashfree) | **NOT RUN** | no credentials, no public origin |
 
+## WebSocket: what is proven, and what is not
+
+The socket findings (D-1, E-5) are real and fixed, but the evidence behind them
+is weaker than the rest of this audit and saying so is more useful than a table
+that implies otherwise.
+
+| Message | HTTP equivalent | Size limit | Validation | Authorization | Rate limit |
+|---|---|---|---|---|---|
+| `sendMessage` | `POST /conversations/:id/messages` | 4,000 chars, shared constant | `SendMessagePayload` | service refuses a non-member | **none** |
+| `markRead` | — | id ≤ 100 | `ConversationPayload` | `isMember` before the emit | **none** |
+| `typing` | — | id ≤ 100 | `ConversationPayload` | `isMember` before the emit | **none** |
+| `stopTyping` | — | id ≤ 100 | `ConversationPayload` | `isMember` before the emit | **none** |
+| `userOnline` / `userOffline` | — | n/a | n/a | emitted only into the sender's own conversation rooms | n/a |
+
+Three things follow that the fix itself does not settle.
+
+**The gateway has no end-to-end coverage.** Every gateway test calls the handler
+method directly, which bypasses the pipes and the guards entirely — the two
+layers the D-1 fix depends on. That the pipe reaches a `@SubscribeMessage`
+handler was established by reading `WsContextCreator` in the installed
+framework, not by sending a message over a socket. The validator rules
+themselves are executed and proven; their delivery is inferred. Closing this
+means a dev dependency on `socket.io-client` and one real-socket spec, which is
+a change worth making deliberately rather than at the end of an audit.
+
+**Socket messages are not rate limited.** The global `ThrottlerGuard` is
+registered as an `APP_GUARD` and bounds HTTP at 120 requests a minute. Its
+`getRequestResponse` calls `switchToHttp()` with no context-type check, so what
+it does in a socket context is unclear and — with no end-to-end coverage — has
+never been observed either way. A member of a conversation can write to it as
+fast as the socket allows, where the same action over HTTP is bounded. Bounded
+in blast radius, because membership is still required and the thread is one they
+are already part of.
+
+**These are stated as open rather than fixed.** Adding a socket rate limiter
+means a custom guard with its own tracker, which is a design decision, not a
+minimal fix.
+
 ## Production blockers
 
 Unchanged, and none of them is code:
