@@ -32,11 +32,22 @@ const payloadOf = (method: string) => {
   return types.at(-1) as (new () => object) | undefined;
 };
 
+/*
+ * The same options the gateway's own pipe uses, because a test that transforms
+ * differently from production measures a fiction. This one did: it called
+ * `plainToInstance` with no options while the pipe ran with
+ * `enableImplicitConversion`, so `{ nested: true }` was rejected here and
+ * accepted there, stored as the literal "[object Object]". The real socket
+ * test found it; this test had said it could not happen.
+ */
 const check = (cls: new () => object, value: object) =>
-  validateSync(plainToInstance(cls, value) as object, {
+  validateSync(plainToInstance(cls, value, GATEWAY_TRANSFORM) as object, {
     whitelist: true,
     forbidNonWhitelisted: true,
   });
+
+/** Kept beside the pipe's own configuration deliberately. */
+const GATEWAY_TRANSFORM = {};
 
 describe('every gateway handler payload is something the pipe will look at', () => {
   it.each(['handleMessage', 'handleMarkRead', 'handleTyping', 'handleStopTyping'])(
@@ -70,6 +81,12 @@ describe('what the socket will now refuse', () => {
     expect(
       check(sendMessage(), { conversationId: 'c1', text: 'hi', attachmentUrl: 'https://x.test/a.png' }),
     ).toEqual([]);
+  });
+
+  it('refuses text that is an object rather than coercing it to "[object Object]"', () => {
+    expect(check(sendMessage(), { conversationId: 'c1', text: { nested: true } })).not.toEqual([]);
+    expect(check(sendMessage(), { conversationId: 'c1', text: ['a'] })).not.toEqual([]);
+    expect(check(sendMessage(), { conversationId: 'c1', text: 42 })).not.toEqual([]);
   });
 
   it('refuses a field nobody declared', () => {

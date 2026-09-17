@@ -4,14 +4,22 @@
 
 ## Executive summary
 
-Twenty-five confirmed defects. Twenty-three are fixed with a regression test
-each; two are recorded and deliberately left, because neither has a consequence
-worth the lock it would take. Two of the twenty-five could take the API process
+**Twenty-six confirmed defects** — twenty-five in the adversarial pass and one
+more, F-1, found by the real-socket suite built during verification. Twenty-four
+are fixed with a regression test each. Two (A-7, A-8) are recorded and
+deliberately left, with the evidence for that decision set out under "Final
+open-risk verification" rather than asserted. F-1 is **open and sized**: the
+minimal-looking fix changes the coercion contract of every endpoint in the API,
+which is a deliberate piece of work rather than something to do at the end of an
+audit. Two of the twenty-five could take the API process
 down from a single authenticated request. One is a money-integrity defect: a
 dispute resolved twice at the same moment credited the ledger once and the wallet
 cache twice. One is a flaw in the ledger itself — its duplicate-posting recovery
 has never worked inside a transaction, which is eleven of its fourteen call
 sites.
+
+Counts reconcile against the finding rows, not the prose: A=8, B=10, C=1, D=1,
+E=5 and F=1, which is 26; by severity 3×P1, 11×P2, 12×P3.
 
 The dominant shape, by a wide margin, is **read, then write, with nothing in
 between**: a status or a count read outside a transaction and then acted on
@@ -490,6 +498,202 @@ are already part of.
 **These are stated as open rather than fixed.** Adding a socket rate limiter
 means a custom guard with its own tracker, which is a design decision, not a
 minimal fix.
+
+## Final open-risk verification
+
+A third pass, closing or explicitly preserving every risk the second pass left
+open. It produced one new confirmed finding and one correction to something the
+second pass asserted without measuring.
+
+### Correction: the global pipe does not reach socket handlers
+
+The second pass wrote that the global `ValidationPipe` reaches gateway handlers
+and that declaring one on the gateway was "for the error shape". That was read
+out of `WsContextCreator` in the installed framework and never executed.
+Measurement disagrees. Removing the four `@UsePipes(wsValidation)` decorators
+makes five transport-level tests fail and an oversized or empty message is
+written to the database. **The explicit pipe is the only validation on the
+socket**, not a clearer version of validation that already existed. The claim is
+withdrawn and the comment in `chat.gateway.ts` now says so.
+
+### F-1 — every `@IsString()` field in the API accepts an object (NEW, P2)
+
+Found by the real-socket test, not by reading. The global pipe runs with
+`transformOptions: { enableImplicitConversion: true }`, and implicit conversion
+to a string is `String(value)`. So an object sent where a string is expected
+arrives at `@IsString()` already converted to the literal `"[object Object]"` —
+fifteen characters, which satisfies every length rule.
+
+Reproduced over real HTTP, not inferred:
+
+```
+POST /campaigns  { "title": { "nested": true }, ... }   ->  201
+stored title:    "[object Object]"
+```
+
+Measured coercion under the global pipe's own options: `{nested:true}` →
+`"[object Object]"` accepted, `123` → `"123"` accepted, `true` → `"true"`
+accepted; an array is rejected.
+
+This is the same root cause as E-3, which was fixed in two services by hand. It
+is not two services. It is **163 `@IsString()` fields**, including ones whose
+contents matter later — a dispute resolution, a contract's terms, a campaign
+title, a cancellation reason.
+
+**Status: OPEN, sized, deliberately not fixed here.** The obvious fix — turning
+off `enableImplicitConversion` — would also stop **74 numeric and boolean DTO
+fields that carry no `@Type()`** from accepting a number sent as a string, and
+several of those are money (`amount`, `proposedRelease`, `proposedRefund`).
+Changing the coercion contract of every endpoint at the end of an audit, on a
+suite that takes forty minutes to run, is not a minimal fix. The two candidate
+routes are: add `@Type(() => Number)` to those 74 and then disable implicit
+conversion globally; or add a `@Transform` that drops non-strings on the string
+fields that matter. Both are deliberate pieces of work.
+
+Fixed where it was mine to fix: the gateway's own pipe no longer enables
+implicit conversion, because every field in those payloads is a string and
+coercion bought nothing there.
+
+Worth recording: a second process working in this repository independently hit
+the same root cause from the boolean side — a switch sent as the string
+`"false"` was recorded as `true` — and added `@IsStrictBoolean`. Two
+independent discoveries of one option.
+
+### A-7 — tracking unique-click window
+
+```
+STATUS:              OPEN, and correctly so
+IMPACT:              A click count can over-count by one under simultaneous
+                     clicks from the same IP. Nothing financial reads it:
+                     `uniqueClicks` and `totalClicks` are read only by the
+                     tracking module's own attribution view.
+EXPLOITABILITY:      None added by the race. The window only deduplicates the
+                     same IP within 60 seconds, so anyone wanting to inflate the
+                     number waits 61 seconds or uses another address. The race
+                     grants nothing that is not already available.
+EXISTING MITIGATION: The public redirect carries no `@SkipThrottle`, so it sits
+                     under the global 120-per-minute limit.
+WHY OPEN:            Two clicks arriving in the same instant from one IP are, as
+                     often as not, two people behind one NAT — which the current
+                     behaviour counts as two. A lock would make that case less
+                     accurate, not more.
+RECOMMENDED ACTION:  Leave it. Revisit only if a payout is ever derived from
+                     click counts, which today it is not.
+```
+
+### A-8 — duplicate subscription trial rows
+
+```
+STATUS:              OPEN, and correctly so
+IMPACT:              Two identical `Subscription` rows for one organisation and
+                     tier. No financial effect: nothing in this codebase charges
+                     per subscription row, and `providerSubId` is stored but
+                     never billed against.
+EXPLOITABILITY:      None. `current()` reads the newest row by `createdAt`, so
+                     two identical rows are one plan. The "already trialled"
+                     check looks for any row with a non-null `trialEnd`, so a
+                     duplicate does not enable a second trial later. The nightly
+                     `reconcile` sets each expired row to `past_due` and the
+                     organisation to `FREE` — the same value twice.
+EXISTING MITIGATION: The read-newest semantics of `current()`, and the trial
+                     check being existence-based rather than count-based.
+WHY OPEN:            The only observable consequence is a duplicate row in an
+                     admin list. A lock on the path that sells plans is a worse
+                     trade.
+RECOMMENDED ACTION:  Leave it. If subscriptions ever become billable, close it
+                     with a partial unique index before the first charge.
+```
+
+### WebSocket — the evidence gap is closed
+
+There is now a real socket suite: `test/socket-transport.e2e-spec.ts`. It speaks
+the Engine.IO and Socket.IO wire protocol over a raw `ws` connection — a real
+TCP socket, a real handshake, a real namespace connect carrying a real JWT, real
+event frames, the real Nest pipeline, the real database. No `socket.io-client`
+was added; `ws` was already a transitive dependency.
+
+18 tests. What they establish:
+
+| Area | Result |
+|---|---|
+| Handshake and auth | A valid token connects; a socket with no token is refused |
+| Validation | Empty text, text past 4,000, non-string text, a non-URL attachment, an undeclared field and a missing conversation id are all refused **and write nothing** |
+| Boundary | 3,999 and 4,000 characters are stored; 4,001 is refused |
+| Authorization | A non-member cannot write into a conversation and cannot read it back |
+| Spoofing | A non-member's `markRead` and `typing` reach no member of the room |
+| Delivery | The other member receives `newMessage`; an unrelated connected account does not |
+| Read receipts | A member's `markRead` reaches the other side |
+| Presence | Reaches someone who shares a conversation; **does not reach a stranger** — E-5, measured over the transport rather than through a mock |
+
+Every one of those assertions checks the database or the absence of a delivered
+event, not a status code.
+
+Proven to bite: removing the four `@UsePipes` decorators fails five of them.
+
+### WebSocket rate limiting — the risk, before the reflex
+
+| Message | DB cost | External cost | Broadcast | Abuse potential | Current limit |
+|---|---|---|---|---|---|
+| `sendMessage` | membership read, member list, a block check per member, a transaction writing a message and touching the conversation | none | room | Highest. Bounded by membership: the only thread you can flood is one you are already in. | none |
+| `markRead` | membership read, one `updateMany` | none | room | Low | none |
+| `typing` / `stopTyping` | membership read | none | room | Low, one read per event | none |
+| connect | conversation list read | none | rooms | One read per connection | none |
+
+No message reaches an LLM, an external API or a notification fan-out. Every one
+requires membership first, so nothing here is a way to touch an account you have
+no relationship with — the exposure is write amplification against a thread you
+are already part of, and against your own socket's CPU.
+
+**Status: OPEN, deliberately.** A socket limiter needs a custom guard with its
+own tracker, and a number chosen from what a message costs rather than copied
+from the HTTP limit. That is a design decision. Recording the costs above is the
+part that has to exist before the number is chosen.
+
+### Withdrawal-failure transaction asymmetry — analysed, then fixed
+
+The sequence is: post the reversal to the ledger (keyed
+`withdrawal-reversal:<id>`), claim the withdrawal row, update the transaction
+row, credit the wallet.
+
+| Crash point | Withdrawal | Ledger | Wallet | Recovers on redelivery? |
+|---|---|---|---|---|
+| Before the posting | PENDING | — | — | Yes, full replay |
+| After the posting | PENDING | reversed | not credited | Yes — the posting is reused, the claim still matches |
+| **After the claim** | FAILED | reversed | **not credited** | **No** — the claim matches nothing and the handler returns IGNORED |
+| After the transaction row | FAILED | reversed | **not credited** | **No**, same |
+| After the credit | FAILED | reversed | credited | Complete |
+
+So there was one state a retry could not heal, and it is one the previous pass
+introduced: before the claim existed a redelivery would have credited the wallet
+again, which is a double credit under two simultaneous failure events and the
+reason the claim is there. The claim closed a reachable bug and opened a narrow
+crash window.
+
+Both are closed now. The claim, the transaction row and the wallet credit commit
+as one transaction — which is what `reverseSettledPayout` beside it already did.
+The ledger posting stays outside it, idempotent by key, so a replay reuses it.
+
+### Systemic class sweep, re-run
+
+| Class | Verdict | Evidence |
+|---|---|---|
+| Read-then-write races | PARTIALLY SYSTEMIC, now closed | 8 found, 6 fixed, 2 preserved with reasons above |
+| Wallet mutation without a guard | CLOSED | 5 sites, all guarded, all ledger-linked; the last transactional gap closed this pass |
+| P2002 recovery inside a transaction | ISOLATED | 8 handlers examined; 6 on the plain client, 1 correctly outside the transaction, the ledger was the only one wrong |
+| Unbounded numeric input | CLOSED | 14 boundary values, work bounded not just output |
+| Transport validation bypass | CLOSED for the socket | real-transport suite; the HTTP side is F-1 |
+| Cursor ordering | CLOSED | 15/15 given a total order, re-measured under concurrent insertion |
+| Presence overbroadcast | CLOSED | measured over a real socket |
+| Unvalidated financial postback | CLOSED | `ConvertDto`, proven over HTTP |
+| **Implicit string coercion** | **SYSTEMIC, OPEN** | **F-1 — 163 fields** |
+
+### Repository isolation
+
+Another process was writing here throughout. At the start of this pass it had
+committed its work (`bfc0767`, `a189954`) and the tree was clean; nothing of
+theirs was ever staged, edited or reverted by me. The `lint:ci` failures the
+previous pass reported as contamination were in that work in progress and are
+gone now that it is committed — `lint:ci` exits 0.
 
 ## Production blockers
 

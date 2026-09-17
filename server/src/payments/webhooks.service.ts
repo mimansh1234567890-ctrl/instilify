@@ -917,24 +917,40 @@ export class WebhooksService {
      * without complaint and carries straight on to credit the wallet a second
      * time. `reverseSettledPayout` already claims before it writes.
      */
-    const claimed = await this.prisma.withdrawal.updateMany({
-      where: { id: withdrawal.id, status: { in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING] } },
-      data: {
-        status: TransactionStatus.FAILED,
-        failedReason: 'The payout failed at the provider. The amount is back in your balance.',
-      },
-    });
-    if (claimed.count === 0) return 'IGNORED';
+    /*
+     * The claim and everything it authorises commit together.
+     *
+     * Three separate statements had a window the retry could not heal: a crash
+     * after the claim leaves the withdrawal FAILED with the wallet never
+     * credited, and the redelivery then reads FAILED, matches nothing and
+     * returns IGNORED — so the cache stays behind the ledger permanently.
+     * Before the claim existed a retry would have credited it (twice, under two
+     * simultaneous failure events, which is why the claim is there), so this
+     * window is one the fix introduced and one transaction closes.
+     *
+     * `reverseSettledPayout` beside this already works this way. The ledger
+     * posting stays outside: it is keyed on the withdrawal and idempotent, so a
+     * replay reuses it rather than writing a second.
+     */
+    const applied = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.withdrawal.updateMany({
+        where: { id: withdrawal.id, status: { in: [TransactionStatus.PENDING, TransactionStatus.PROCESSING] } },
+        data: {
+          status: TransactionStatus.FAILED,
+          failedReason: 'The payout failed at the provider. The amount is back in your balance.',
+        },
+      });
+      if (claimed.count === 0) return false;
 
-    // And the transaction row, which is what the creator's history shows.
-    await this.prisma.transaction.updateMany({
-      where: {
-        providerTxId: event.providerRef,
-        type: TransactionType.PAYOUT,
-        status: TransactionStatus.PENDING,
-      },
-      data: { status: TransactionStatus.FAILED },
-    });
+      // And the transaction row, which is what the creator's history shows.
+      await tx.transaction.updateMany({
+        where: {
+          providerTxId: event.providerRef,
+          type: TransactionType.PAYOUT,
+          status: TransactionStatus.PENDING,
+        },
+        data: { status: TransactionStatus.FAILED },
+      });
 
     /**
      * The wallet cache mirrors the ledger; leaving it down would show the
@@ -946,15 +962,18 @@ export class WebhooksService {
      * permanently included money that never left, and the two halves of the
      * same screen disagreed.
      */
-    await this.prisma.wallet.updateMany({
-      where: { userId: withdrawal.userId },
-      data: {
-        balance: { increment: withdrawal.amount },
-        totalWithdrawn: { decrement: withdrawal.amount },
-      },
+      await tx.wallet.updateMany({
+        where: { userId: withdrawal.userId },
+        data: {
+          balance: { increment: withdrawal.amount },
+          totalWithdrawn: { decrement: withdrawal.amount },
+        },
+      });
+
+      return true;
     });
 
-    return 'PROCESSED';
+    return applied ? 'PROCESSED' : 'IGNORED';
   }
 
   /**

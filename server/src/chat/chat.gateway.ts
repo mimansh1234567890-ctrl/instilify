@@ -51,19 +51,34 @@ class SendMessagePayload extends ConversationPayload {
 }
 
 /**
- * Declared here rather than relying on the global pipe.
+ * Declared here because nothing else validates a socket message.
  *
- * The global one does reach gateway handlers — `WsContextCreator` builds its
- * pipes through the same context creator that folds in the global ones — but a
- * `BadRequestException` raised in a socket context is reported to the client as
- * a bare "Internal server error", which is neither true nor useful. A
- * `WsException` carries the reason.
+ * This comment used to say the global pipe reaches gateway handlers too, and
+ * that this declaration was for the error shape. That was read out of
+ * `WsContextCreator` rather than measured, and measurement disagrees: removing
+ * the four `@UsePipes` below makes five transport-level tests fail, and an
+ * oversized or empty message is written to the database. The global pipe does
+ * not apply here. This is the only validation on the socket, not a clearer
+ * version of validation that already existed.
+ *
+ * The `WsException` still matters for a second reason: a `BadRequestException`
+ * raised in a socket context reaches the client as a bare "Internal server
+ * error", which is neither true nor useful.
  */
 const wsValidation = new ValidationPipe({
   whitelist: true,
   forbidNonWhitelisted: true,
   transform: true,
-  transformOptions: { enableImplicitConversion: true },
+  /*
+   * No implicit conversion, unlike the global pipe, and the difference is the
+   * point. `enableImplicitConversion` coerces with `String(value)`, so an
+   * object sent as `text` arrives at `@IsString()` already converted to the
+   * literal "[object Object]" — fifteen characters, which is a valid message.
+   * A real socket test caught it storing exactly that.
+   *
+   * Every field in these payloads is a string. Coercion buys nothing here and
+   * costs the one check that matters.
+   */
   exceptionFactory: (errors) =>
     new WsException(
       errors
