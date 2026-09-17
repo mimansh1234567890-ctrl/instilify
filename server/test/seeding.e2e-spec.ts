@@ -358,3 +358,81 @@ describe('product seeding (e2e)', () => {
     });
   });
 });
+
+/**
+ * `declaredValueMinor` is a string that reaches `BigInt()`.
+ *
+ * A string so a large paise figure survives JSON intact — but the DTO only
+ * said `@IsString()`, and `BigInt('abc')` raises a SyntaxError rather than
+ * returning anything. A mistyped declared value on a parcel therefore answered
+ * 500, and a negative one would have been stored as written.
+ *
+ * Same defect as the campaign budget filter and the conversion postback: a
+ * client number reaching `BigInt()` with nothing between them.
+ */
+describe('the declared value on a shipment (e2e)', () => {
+  let app: NestExpressApplication;
+  let http: ReturnType<typeof request>;
+  const prisma = new PrismaClient();
+
+  beforeAll(async () => {
+    app = await bootE2E();
+    http = request(app.getHttpServer());
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+    await closeE2E(app);
+  });
+  beforeEach(async () => await resetDb(app));
+
+  const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+  const idOf = (token: string) =>
+    JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString()).sub as string;
+
+  async function setUp() {
+    const seed = `${Date.now()}-${Math.random()}`;
+    const reg = async (email: string, role: 'CREATOR' | 'BRAND') =>
+      (await http.post('/auth/register')
+        .send({ name: 'x', email, password: 'password123', role })
+        .expect(201)).body.accessToken as string;
+
+    const brand = await reg(`dv-brand-${seed}@test.local`, 'BRAND');
+    const creator = await reg(`dv-creator-${seed}@test.local`, 'CREATOR');
+    const campaign = await prisma.campaign.create({
+      data: {
+        brandId: idOf(brand), title: 'Declared value', description: 'kit',
+        budgetTotal: 0n, type: 'PRODUCT_SEEDING', status: 'ACTIVE',
+      },
+    });
+    await prisma.campaignApplication.create({
+      data: { campaignId: campaign.id, creatorId: idOf(creator), status: 'ACCEPTED' },
+    });
+    return { brand, creatorId: idOf(creator), campaignId: campaign.id };
+  }
+
+  const ship = (brand: string, campaignId: string, creatorId: string, extra: object) =>
+    http.post(`/seeding/campaigns/${campaignId}/shipments`)
+      .set(auth(brand))
+      .send({ creatorId, name: 'Winter kit', ...extra });
+
+  it('refuses anything that is not a whole number of paise', async () => {
+    const { brand, creatorId, campaignId } = await setUp();
+
+    for (const declaredValueMinor of ['abc', '1.5', '-500', '', '1e5', ' 100']) {
+      const res = await ship(brand, campaignId, creatorId, { declaredValueMinor });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('still takes a real one', async () => {
+    const { brand, creatorId, campaignId } = await setUp();
+    const res = await ship(brand, campaignId, creatorId, { declaredValueMinor: '250000' });
+    expect(res.status).toBe(201);
+  });
+
+  it('is optional, as it always was', async () => {
+    const { brand, creatorId, campaignId } = await setUp();
+    expect((await ship(brand, campaignId, creatorId, {})).status).toBe(201);
+  });
+});

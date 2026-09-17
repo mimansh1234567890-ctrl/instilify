@@ -2,8 +2,7 @@ import {
   Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsIn, IsOptional, IsString, Length, IsNumber, Min, Max } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsArray, IsDateString, IsIn, IsInt, IsOptional, IsString, Length, Min, Max } from 'class-validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CrmService } from './crm.service';
@@ -37,20 +36,34 @@ class CreateDealDto {
   @IsString() @Length(1, 200) title!: string;
   @IsOptional() @IsString() contactId?: string;
   @IsOptional() @IsString() campaignId?: string;
-  @IsOptional() @IsNumber() @Type(() => Number) value?: number;
+  /*
+   * `@IsInt`, not `@IsNumber`, on all three — each of these is written to a
+   * column that cannot hold a fraction, and each reached that column without
+   * anything checking.
+   *
+   *   - `value` is `BigInt` paise and goes through `BigInt()`, which raises a
+   *     RangeError on a fraction: a deal worth 1.5 answered 500.
+   *   - `probability` is an `Int`; 50.5 reached Prisma and was rejected there.
+   *   - `closeDate` was any string at all, so `new Date('garbage')` produced an
+   *     invalid Date, which Prisma also rejects rather than ignores.
+   *
+   * `@Min(0)` on the value because a deal worth less than nothing is not a
+   * deal, and nothing downstream subtracts.
+   */
+  @IsOptional() @IsInt() @Min(0) value?: number;
   @IsOptional() @IsString() stage?: string;
   @IsOptional() @IsString() pipeline?: string;
-  @IsOptional() @IsNumber() @Type(() => Number) @Min(0) @Max(100) probability?: number;
-  @IsOptional() @IsString() closeDate?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100) probability?: number;
+  @IsOptional() @IsDateString() closeDate?: string;
 }
 
 class UpdateDealDto {
   @IsOptional() @IsString() @Length(1, 200) title?: string;
-  @IsOptional() @IsNumber() @Type(() => Number) value?: number;
+  @IsOptional() @IsInt() @Min(0) value?: number;
   @IsOptional() @IsString() stage?: string;
   @IsOptional() @IsString() pipeline?: string;
-  @IsOptional() @IsNumber() @Type(() => Number) @Min(0) @Max(100) probability?: number;
-  @IsOptional() @IsString() closeDate?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100) probability?: number;
+  @IsOptional() @IsDateString() closeDate?: string;
   @IsOptional() @IsString() lostReason?: string;
 }
 

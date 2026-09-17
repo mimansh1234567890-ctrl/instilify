@@ -14,6 +14,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ConversionType } from '@prisma/client';
+import {
+  IsEnum,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TrackingService } from './tracking.service';
@@ -28,6 +39,42 @@ import { TrackingService } from './tracking.service';
  * The redirect sits at `/t/:code` to keep it short in bio links. Everything
  * else sits behind the auth guard.
  */
+/**
+ * The conversion postback body, as a class so it is actually validated.
+ *
+ * It was an inline type, and an inline type has no runtime metatype — the
+ * global `ValidationPipe` skips the parameter entirely, so `whitelist` and
+ * `forbidNonWhitelisted` never applied and nothing checked a single field.
+ * `auth.controller.ts`, `users.controller.ts` and `subscriptions.controller.ts`
+ * each carry a note saying exactly this; this endpoint had not been given one.
+ *
+ * What got through:
+ *
+ *   - `revenuePaise` reached `BigInt()`, which throws on anything that is not
+ *     an integer. `"abc"` and `{}` raise a SyntaxError and `1.5` a RangeError,
+ *     so a postback with a mistyped amount answered 500 instead of 400.
+ *   - A negative amount was accepted and summed into the campaign's reported
+ *     revenue, where it subtracts. The affiliate channel writing the same
+ *     column already refuses one — "A sale cannot be negative. Report a
+ *     reversal as a clawback." — so the two ways of recording a sale disagreed
+ *     about a rule this codebase has already decided.
+ *   - `type` was cast with `as any` onto an enum column, so an unknown value
+ *     became a database error rather than a rejected field.
+ *
+ * `Max` on the amount is ten billion paise — one hundred crore rupees — which
+ * is past any real sale and short of anything that makes a total meaningless.
+ */
+class ConvertDto {
+  /** The caller's own id for the sale. The deduplication key. */
+  @IsString() @Length(1, 200) externalId: string;
+
+  @IsOptional() @IsEnum(ConversionType) type?: ConversionType;
+
+  @IsOptional() @IsInt() @Min(0) @Max(10_000_000_000) revenuePaise?: number;
+
+  @IsOptional() @IsObject() metadata?: Record<string, unknown>;
+}
+
 @Controller()
 export class TrackingController {
   private readonly logger = new Logger(TrackingController.name);
@@ -78,13 +125,13 @@ export class TrackingController {
   async postbackConversion(
     @Param('code') code: string,
     @Headers('x-tracking-key') apiKey: string,
-    @Body() body: { externalId: string; type?: string; revenuePaise?: number; metadata?: any },
+    @Body() body: ConvertDto,
   ) {
     return this.tracking.recordConversion({
       shortCode: code,
       apiKey: apiKey || '',
       externalId: body.externalId,
-      type: body.type as any,
+      type: body.type,
       revenuePaise: body.revenuePaise,
       metadata: body.metadata,
     });

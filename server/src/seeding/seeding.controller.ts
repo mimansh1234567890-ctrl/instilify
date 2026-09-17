@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsOptional, IsString, Length, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsOptional, IsString, Length, Matches, Min } from 'class-validator';
 import type { Request } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -24,7 +24,14 @@ class RequestShipmentDto {
   @IsString() @IsNotEmpty() creatorId!: string;
   @IsString() @Length(1, 200) name!: string;
   @IsOptional() @IsString() @Length(0, 1000) description?: string;
-  @IsOptional() @IsString() declaredValueMinor?: string;
+  /*
+   * A string so a large paise figure survives JSON, and digits only so
+   * `BigInt()` cannot throw on it. It was any string at all, and `BigInt('abc')`
+   * raises a SyntaxError — a mistyped declared value answered 500. Fifteen
+   * digits is ten thousand crore, past anything anyone ships in a parcel.
+   */
+  @IsOptional() @IsString() @Matches(/^\d{1,15}$/, { message: 'declaredValueMinor must be a whole number of paise' })
+  declaredValueMinor?: string;
   @IsOptional() @IsInt() @Min(1) quantity?: number;
 }
 
