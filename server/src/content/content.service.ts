@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../common/prisma.service';
 import { ScheduledTaskService, withinISTBusinessHours } from '../scheduler/scheduled-task.service';
 import { key, THRESHOLDS } from '../scheduler/task-registry';
+import { licenceTerm } from './licence-rules';
 
 /**
  * The verified work record.
@@ -378,9 +379,12 @@ export class ContentService {
     if (content.brandId !== userId) {
       throw new ForbiddenException('Only the brand on this deal can record its usage rights');
     }
-    if (input.durationDays !== undefined && input.durationDays <= 0) {
-      throw new BadRequestException('A licence term must be at least a day');
-    }
+    /*
+     * A paid-media licence needs an end date; an organic one or a buyout may
+     * stand without one. `licence-rules.ts` carries the reasoning.
+     */
+    const term = licenceTerm(input.scope, input.durationDays);
+    if (!term.ok) throw new BadRequestException(term.reason);
 
     // The earliest publication is the one that starts the clock; later
     // republication does not extend a term the brand already began using.
