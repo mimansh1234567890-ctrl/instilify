@@ -127,12 +127,30 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       // Join all conversation rooms
       const conversations = await this.chatService.getConversations(userId);
-      for (const convo of conversations) {
-        void client.join(`convo:${convo.id}`);
+      const rooms = conversations.map((convo) => `convo:${convo.id}`);
+      for (const room of rooms) {
+        void client.join(room);
       }
 
-      // Broadcast online status
-      this.server.emit('userOnline', { userId });
+      /**
+       * Presence goes to the people it concerns, not to everybody connected.
+       *
+       * This was `this.server.emit`, which on a namespaced gateway reaches
+       * every socket in the namespace — so any signed-in account learned the
+       * moment any other account came online or went away, whatever their
+       * relationship. Repeated over days that is a working pattern: when a
+       * brand's team starts, when a particular creator is at their desk, when
+       * somebody stops logging in. Nobody asked for that and nothing renders
+       * it.
+       *
+       * The conversation rooms are exactly the right audience: a thread exists
+       * because two people agreed to talk, and theirs is the only screen with
+       * anywhere to put this. `client.to` rather than `server.to`, so the
+       * arriving socket is not told about itself.
+       */
+      for (const room of rooms) {
+        client.to(room).emit('userOnline', { userId });
+      }
       await this.redis.setCache(`online:${userId}`, true, 3600);
 
       this.log.log(`User ${userId} connected (socket: ${client.id})`);
@@ -150,7 +168,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     if (!sockets || sockets.size === 0) {
       this.onlineUsers.delete(userId);
-      this.server.emit('userOffline', { userId });
+
+      /*
+       * Same audience as `userOnline`, read again rather than remembered.
+       *
+       * Socket.io clears a socket's rooms before `disconnect` fires, and a
+       * list captured at connect time would miss a conversation opened during
+       * the session. One query on a disconnect is not a cost worth trading
+       * correctness for.
+       */
+      const conversations = await this.chatService.getConversations(userId).catch(() => []);
+      for (const convo of conversations) {
+        client.to(`convo:${convo.id}`).emit('userOffline', { userId });
+      }
       await this.redis.del(`online:${userId}`);
       this.log.log(`User ${userId} disconnected`);
     }
