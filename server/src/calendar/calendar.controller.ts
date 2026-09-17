@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsNumber, IsOptional, IsString, Length } from 'class-validator';
+import { IsArray, IsNumber, IsOptional, IsString, Length } from 'class-validator';
 import { Type } from 'class-transformer';
 
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CalendarService } from './calendar.service';
 
@@ -11,7 +12,7 @@ class CreateEventDto {
   @IsOptional() @IsString() @Length(0, 5000) description?: string;
   @IsString() startTime!: string;
   @IsOptional() @IsString() endTime?: string;
-  @IsOptional() @IsBoolean() allDay?: boolean;
+  @IsOptional() @IsStrictBoolean() allDay?: boolean;
   @IsOptional() @IsString() location?: string;
   @IsOptional() @IsString() meetingUrl?: string;
   @IsOptional() @IsString() color?: string;
@@ -26,7 +27,7 @@ class UpdateEventDto {
   @IsOptional() @IsString() @Length(0, 5000) description?: string;
   @IsOptional() @IsString() startTime?: string;
   @IsOptional() @IsString() endTime?: string;
-  @IsOptional() @IsBoolean() allDay?: boolean;
+  @IsOptional() @IsStrictBoolean() allDay?: boolean;
   @IsOptional() @IsString() location?: string;
   @IsOptional() @IsString() meetingUrl?: string;
   @IsOptional() @IsString() color?: string;

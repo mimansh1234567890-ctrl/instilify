@@ -1,11 +1,10 @@
 import { Body, Controller, Get, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ContentPlatform, LicenceScope, OutcomeWindow } from '@prisma/client';
-import {
-  IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min, ValidateNested,
-} from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { ContentService } from './content.service';
@@ -24,7 +23,7 @@ class LicenceDto {
   @IsOptional() @IsInt() @Min(1) @Max(3650) durationDays?: number;
   @IsOptional() @IsInt() @Min(1) @Max(3650) exclusivityDays?: number;
   @IsOptional() @IsString() @Length(0, 200) exclusivityScope?: string;
-  @IsOptional() @IsBoolean() renewable?: boolean;
+  @IsOptional() @IsStrictBoolean() renewable?: boolean;
 }
 
 class RenewDto {
@@ -49,7 +48,7 @@ class OutcomeDto {
 }
 
 class FeatureDto {
-  @IsBoolean() featured: boolean;
+  @IsStrictBoolean() featured: boolean;
 }
 
 class AICaptionPromptDto {

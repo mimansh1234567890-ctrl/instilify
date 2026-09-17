@@ -2,8 +2,9 @@ import {
   BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
+import { IsOptional, IsString, Length } from 'class-validator';
 
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperationsService } from './operations.service';
 import { RestoreCheckService } from './restore-check.service';
@@ -37,12 +38,12 @@ class ReasonDto {
  * else uses, and dispute resolution stays where it already is.
  */
 class SwitchDto {
-  @IsBoolean()
+  @IsStrictBoolean()
   paused!: boolean;
 }
 
 class VerifyDto extends ReasonDto {
-  @IsBoolean() verified!: boolean;
+  @IsStrictBoolean() verified!: boolean;
 }
 
 /**

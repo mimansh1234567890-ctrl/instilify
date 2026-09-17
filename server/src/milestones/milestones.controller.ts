@@ -1,8 +1,9 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, IsUrl, Length } from 'class-validator';
+import { IsOptional, IsString, IsUrl, Length } from 'class-validator';
 import type { Request } from 'express';
 
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { parseTimestamp } from './deliverable-comments';
@@ -13,7 +14,7 @@ class SubmitDto {
 }
 
 class FeaturedDto {
-  @IsBoolean() featured: boolean;
+  @IsStrictBoolean() featured: boolean;
 }
 
 class RevisionDto {
@@ -51,7 +52,7 @@ class CommentDto {
 }
 
 class ResolveCommentDto {
-  @IsBoolean() resolved!: boolean;
+  @IsStrictBoolean() resolved!: boolean;
 }
 
 @ApiTags('milestones')

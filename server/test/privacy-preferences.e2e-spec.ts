@@ -83,6 +83,33 @@ describe('privacy preferences (e2e)', () => {
     });
   });
 
+  it('REFUSES A STRINGLY-TYPED SWITCH rather than reading "false" as true', async () => {
+    const { token } = await register('pp-coercion@instilify.com');
+
+    /*
+     * The global pipe runs with implicit conversion, which coerces toward the
+     * property's declared type — and `Boolean("false")` is `true`. So a client
+     * sending the string `"false"` asked to be hidden from discovery, got a
+     * 200, and stayed visible. HTML form values and several HTTP clients send
+     * booleans as strings, so this is the ordinary shape of the mistake.
+     *
+     * Everything in this file is about a preference that is actually honoured.
+     * A switch that silently records the opposite of what was asked is the
+     * same failure as one that records nothing.
+     */
+    await http.patch('/account/privacy').set(auth(token)).send({ discoverable: 'false' }).expect(400);
+    await http.patch('/account/privacy').set(auth(token)).send({ showRates: 'no' }).expect(400);
+
+    // Unchanged by the refusal: a rejected request must not half-apply.
+    const after = await http.get('/account/privacy').set(auth(token)).expect(200);
+    expect(after.body.discoverable).toBe(true);
+    expect(after.body.showRates).toBe(true);
+
+    // And a real boolean still works.
+    const applied = await setPrivacy(token, { discoverable: false });
+    expect(applied.body.discoverable).toBe(false);
+  });
+
   describe('what a stranger can see', () => {
     it('omits audience size when it is turned off', async () => {
       const creator = await register('pp-hide-audience@instilify.com');

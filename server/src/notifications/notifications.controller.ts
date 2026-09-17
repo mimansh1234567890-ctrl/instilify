@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Put, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsOptional } from 'class-validator';
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 import { NotificationType } from '@prisma/client';
@@ -14,13 +15,13 @@ import { NotificationType } from '@prisma/client';
  * than one that is not offered.
  */
 class UpdatePushPreferencesDto {
-  @IsOptional() @IsBoolean() pushCampaign?: boolean;
-  @IsOptional() @IsBoolean() pushApplication?: boolean;
-  @IsOptional() @IsBoolean() pushMessage?: boolean;
-  @IsOptional() @IsBoolean() pushContract?: boolean;
-  @IsOptional() @IsBoolean() pushReview?: boolean;
-  @IsOptional() @IsBoolean() pushMilestone?: boolean;
-  @IsOptional() @IsBoolean() pushSystem?: boolean;
+  @IsOptional() @IsStrictBoolean() pushCampaign?: boolean;
+  @IsOptional() @IsStrictBoolean() pushApplication?: boolean;
+  @IsOptional() @IsStrictBoolean() pushMessage?: boolean;
+  @IsOptional() @IsStrictBoolean() pushContract?: boolean;
+  @IsOptional() @IsStrictBoolean() pushReview?: boolean;
+  @IsOptional() @IsStrictBoolean() pushMilestone?: boolean;
+  @IsOptional() @IsStrictBoolean() pushSystem?: boolean;
 }
 
 @ApiTags('notifications')

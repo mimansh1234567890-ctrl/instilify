@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import type { Request } from 'express';
 
+import { IsStrictBoolean } from '../common/is-strict-boolean';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { StepUpAction, StepUpService } from '../auth/step-up.service';
 import { AccountService, CONSENT_DOCUMENTS, type ConsentType } from './account.service';
@@ -36,11 +37,11 @@ function clientIp(req: Request): string | null {
  * preference it does not know about.
  */
 class PrivacyDto {
-  @IsOptional() @IsBoolean() discoverable?: boolean;
-  @IsOptional() @IsBoolean() showAudienceSize?: boolean;
-  @IsOptional() @IsBoolean() showRates?: boolean;
-  @IsOptional() @IsBoolean() showEarnings?: boolean;
-  @IsOptional() @IsBoolean() allowDirectMessages?: boolean;
+  @IsOptional() @IsStrictBoolean() discoverable?: boolean;
+  @IsOptional() @IsStrictBoolean() showAudienceSize?: boolean;
+  @IsOptional() @IsStrictBoolean() showRates?: boolean;
+  @IsOptional() @IsStrictBoolean() showEarnings?: boolean;
+  @IsOptional() @IsStrictBoolean() allowDirectMessages?: boolean;
 }
 
 @ApiTags('account')
