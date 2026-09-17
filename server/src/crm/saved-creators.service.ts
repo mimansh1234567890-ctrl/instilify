@@ -38,7 +38,7 @@ export class SavedCreatorsService {
         linkedUserId: { not: null },
         ...(tag && { tags: { has: tag } }),
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });

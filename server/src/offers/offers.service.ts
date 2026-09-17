@@ -56,7 +56,7 @@ export class OffersService {
     await this.loadApplication(applicationId, userId);
     return this.prisma.offer.findMany({
       where: { applicationId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: { proposedBy: { select: { id: true, name: true, handle: true, avatarUrl: true } } },

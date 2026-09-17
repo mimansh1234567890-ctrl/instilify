@@ -244,7 +244,7 @@ export class ReviewsService {
   async findForUser(userId: string, cursor?: string, take?: number) {
     return this.prisma.review.findMany({
       where: { revieweeId: userId, visible: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: {

@@ -531,7 +531,7 @@ export class CampaignsService {
   async myApplications(creatorId: string, cursor?: string, take?: number) {
     return this.prisma.campaignApplication.findMany({
       where: { creatorId },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: {

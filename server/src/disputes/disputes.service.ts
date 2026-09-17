@@ -82,7 +82,7 @@ export class DisputesService {
         ...(this.isStaff(caller) ? {} : { OR: [{ filedBy: caller.id }, { against: caller.id }] }),
         ...(status && { status }),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: this.parties,
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),

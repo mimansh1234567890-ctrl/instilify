@@ -72,7 +72,7 @@ export class MilestonesService {
         // another creator's work on the same campaign.
         ...(isBrand ? {} : { OR: [{ creatorId: userId }, { creatorId: null }] }),
       },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: { creator: { select: { id: true, name: true, handle: true, avatarUrl: true } } },

@@ -25,7 +25,7 @@ export class InvoicesService {
         toUser: { select: { id: true, name: true, handle: true } },
         campaign: { select: { id: true, title: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });

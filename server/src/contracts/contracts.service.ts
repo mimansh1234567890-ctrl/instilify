@@ -95,7 +95,7 @@ export class ContractsService {
         OR: [{ brandId: userId }, { creatorId: userId }],
         ...(status && { status }),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       // Capped so a party with thousands of contracts cannot pull them all in
       // one request; cursor forward from the last id for the next page.
       take: clampTake(take),

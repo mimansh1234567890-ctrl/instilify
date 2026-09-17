@@ -72,7 +72,7 @@ export class ProposalsController {
           OR: [{ creatorId: userId }, { campaign: { brandId: userId } }],
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       select: {

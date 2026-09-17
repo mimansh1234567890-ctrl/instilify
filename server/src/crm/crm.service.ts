@@ -51,7 +51,7 @@ export class CrmService {
 
     const contacts = await this.prisma.crmContact.findMany({
       where,
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: clampTake(filters.take),
       ...(filters.cursor && { cursor: { id: filters.cursor }, skip: 1 }),
     });
@@ -200,7 +200,7 @@ export class CrmService {
 
     const deals = await this.prisma.crmDeal.findMany({
       where,
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: clampTake(filters.take),
       ...(filters.cursor && { cursor: { id: filters.cursor }, skip: 1 }),
       include: { contact: { select: { id: true, name: true, email: true, avatarUrl: true } } },
@@ -355,7 +355,7 @@ export class CrmService {
 
     return this.prisma.crmActivity.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: clampTake(filters.take),
       ...(filters.cursor && { cursor: { id: filters.cursor }, skip: 1 }),
       include: {

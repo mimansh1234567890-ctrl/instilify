@@ -42,7 +42,7 @@ export class AuditController {
     const limit = clampTake(take);
     const rows = await this.prisma.auditLog.findMany({
       where: { userId: req.user.id },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       select: {

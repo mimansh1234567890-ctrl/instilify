@@ -209,7 +209,7 @@ export class WalletService {
   async listEscrows(userId: string, cursor?: string, take?: number) {
     return this.prisma.escrow.findMany({
       where: { OR: [{ brandId: userId }, { creatorId: userId }] },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: clampTake(take),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       /**

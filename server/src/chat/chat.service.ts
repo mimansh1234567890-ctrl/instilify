@@ -206,7 +206,7 @@ export class ChatService {
     await this.assertMember(conversationId, userId);
     return this.prisma.message.findMany({
       where: { conversationId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: clampTake(limit),
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       include: {
