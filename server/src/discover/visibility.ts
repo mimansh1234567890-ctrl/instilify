@@ -154,3 +154,18 @@ export const DISCOVERABLE: Prisma.UserWhereInput = {
 export const SHOWS_AUDIENCE: Prisma.UserWhereInput = {
   OR: [{ privacy: { is: null } }, { privacy: { showAudienceSize: true } }],
 };
+
+/**
+ * The same, for what a creator charges.
+ *
+ * `RATE_FIELDS` above decides whether a rate is printed. This decides whether a
+ * rate may be *searched on*, which is the half that was missing: omitting a
+ * number from the response while still filtering rows by it makes the filter an
+ * oracle. A brand can raise `maxRate` until a creator appears and has then read
+ * the figure they chose not to publish, to whatever precision they care to
+ * spend requests on. `minimumBudget` is in the same set and the same rule
+ * applies to it.
+ */
+export const SHOWS_RATES: Prisma.UserWhereInput = {
+  OR: [{ privacy: { is: null } }, { privacy: { showRates: true } }],
+};

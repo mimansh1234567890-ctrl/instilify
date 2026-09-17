@@ -213,4 +213,84 @@ describe('privacy preferences (e2e)', () => {
         .send({ userId: creator.id }).expect(201);
     });
   });
+
+  /**
+   * A filter is an oracle, and `showAudienceSize` did not cover it.
+   *
+   * `visibility.ts` omits the audience and rate fields from a search result when
+   * the creator has turned them off, and its own comment scopes the two flags to
+   * "what a row says once it does [appear]". Appearing is the other half.
+   * `searchCreators` filters on `totalFollowers` and `ratePerPost` in the `where`
+   * with no regard for either flag, so presence in a filtered result is itself an
+   * answer: raise `minFollowers` until the creator disappears and you have read
+   * the number they chose not to publish, to whatever precision you care to spend
+   * requests on.
+   *
+   * The response body was always clean. That is what made this worth testing —
+   * the leak is in which rows come back, not in what they contain.
+   *
+   * Hiding the flag itself is not the goal and is not achievable: a creator
+   * absent from a filtered search and present in an unfiltered one has plainly
+   * turned something off. The *value* is what has to stay private.
+   */
+  describe('a hidden number cannot be recovered by filtering for it', () => {
+    const PROFILE = {
+      niche: 'food',
+      category: 'LIFESTYLE',
+      totalFollowers: 500_000,
+      ratePerPost: 250_000,
+      platforms: ['INSTAGRAM'],
+    };
+
+    /** A creator whose figures are real, and who has hidden them. */
+    async function hiddenCreator(email: string, hide: Record<string, boolean>) {
+      const { token, id } = await register(email);
+      await http.put('/users/me/creator-profile').set(auth(token)).send(PROFILE).expect(200);
+      await setPrivacy(token, hide);
+      return { token, id };
+    }
+
+    const search = async (brand: string, query: string) => {
+      const res = await http.get(`/discover/creators?${query}`).set(auth(brand)).expect(200);
+      const rows = (res.body.creators ?? res.body.data ?? res.body) as { user?: { id?: string } }[];
+      return Array.isArray(rows) ? rows.map((r) => r.user?.id).filter(Boolean) : [];
+    };
+
+    it('does not answer an audience filter for a creator who hid their audience', async () => {
+      const { id } = await hiddenCreator('pp-aud@instilify.com', { showAudienceSize: false });
+      const { token: brand } = await register('pp-aud-brand@instilify.com', 'BRAND');
+
+      // Unfiltered, they are discoverable and should be here.
+      expect(await search(brand, 'page=1')).toContain(id);
+
+      // The oracle: one of these two would have answered, and neither may.
+      const below = await search(brand, 'minFollowers=400000');
+      const above = await search(brand, 'minFollowers=600000');
+      expect(below).not.toContain(id);
+      expect(above).not.toContain(id);
+    });
+
+    it('does not answer a rate filter for a creator who hid their rates', async () => {
+      const { id } = await hiddenCreator('pp-rate@instilify.com', { showRates: false });
+      const { token: brand } = await register('pp-rate-brand@instilify.com', 'BRAND');
+
+      expect(await search(brand, 'page=1')).toContain(id);
+
+      const under = await search(brand, 'maxRate=300000');
+      const over = await search(brand, 'maxRate=100000');
+      expect(under).not.toContain(id);
+      expect(over).not.toContain(id);
+    });
+
+    it('still answers for a creator who publishes the number', async () => {
+      const { token, id } = await register('pp-open@instilify.com');
+      await http.put('/users/me/creator-profile').set(auth(token)).send(PROFILE).expect(200);
+      const { token: brand } = await register('pp-open-brand@instilify.com', 'BRAND');
+
+      expect(await search(brand, 'minFollowers=400000')).toContain(id);
+      expect(await search(brand, 'minFollowers=600000')).not.toContain(id);
+      expect(await search(brand, 'maxRate=300000')).toContain(id);
+    });
+  });
+
 });

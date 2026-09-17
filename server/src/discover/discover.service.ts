@@ -5,6 +5,7 @@ import {
   DISCOVERABLE,
   PRIVACY_SELECT,
   SHOWS_AUDIENCE,
+  SHOWS_RATES,
   showsAudience,
   visibleCreator,
 } from './visibility';
@@ -14,6 +15,7 @@ import { fromMinor } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import OpenAI from 'openai';
+import type { Prisma } from '@prisma/client';
 import { clampPage, clampTake } from '../common/pagination';
 
 @Injectable()
@@ -56,8 +58,32 @@ export class DiscoverService {
     }
     if (filters.niche) where.niche = { contains: filters.niche, mode: 'insensitive' };
     if (filters.category) where.category = filters.category;
-    if (filters.minFollowers) where.totalFollowers = { gte: filters.minFollowers };
-    if (filters.maxRate) where.ratePerPost = { lte: filters.maxRate };
+    /*
+     * A filter on a hidden number is an oracle, so it is refused rather than
+     * answered.
+     *
+     * `visibility.ts` omits the audience and rate fields from a row that has
+     * turned them off, and its comment scopes those two flags to "what a row
+     * says once it does [appear]". Appearing is the other half. Filtering on
+     * `totalFollowers` for a creator who hid their audience size means presence
+     * in the result *is* the answer: raise the bound until they vanish and the
+     * number is yours.
+     *
+     * So a creator who has hidden the figure is excluded from a search that
+     * filters on it. That tells a brand the creator has hidden something, which
+     * is not a secret — absence from a filtered search beside presence in an
+     * unfiltered one says as much either way. The value is what stays private.
+     */
+    const gated: Prisma.UserWhereInput[] = [];
+
+    if (filters.minFollowers) {
+      where.totalFollowers = { gte: filters.minFollowers };
+      gated.push(SHOWS_AUDIENCE);
+    }
+    if (filters.maxRate) {
+      where.ratePerPost = { lte: filters.maxRate };
+      gated.push(SHOWS_RATES);
+    }
     if (filters.verified) where.user = { ...where.user, verified: true };
     if (filters.platforms?.length) {
       where.platforms = { hasSome: filters.platforms };
@@ -79,6 +105,7 @@ export class DiscoverService {
       AND: [
         ...(Array.isArray(where.user?.AND) ? where.user.AND : []),
         DISCOVERABLE,
+        ...gated,
       ],
     };
 
@@ -467,7 +494,15 @@ export class DiscoverService {
         userId: { not: userId },
         niche: profile.niche,
         totalFollowers: { gte: min, lte: max },
-        user: DISCOVERABLE,
+        /*
+         * Matched on audience size, so a creator who hid theirs is not matched.
+         *
+         * Weaker than the search oracle — the band is derived from the caller's
+         * own follower count, so they cannot walk it — but a suggestion here
+         * still says the hidden figure sits between 0.7 and 1.5 times the
+         * caller's. Same rule: hide the number and it stops being searched on.
+         */
+        user: { AND: [DISCOVERABLE, SHOWS_AUDIENCE] },
       },
       take: 5,
       include: {
