@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { IntegrityModule } from './integrity/integrity.module';
 import { UsersModule } from './users/users.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
+import { ComplianceModule } from './compliance/compliance.module';
 import { ChatModule } from './chat/chat.module';
 import { WalletModule } from './wallet/wallet.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -91,6 +92,7 @@ import { RedisThrottlerStorage } from './common/redis-throttler.storage';
     AuthModule,
     UsersModule,
     CampaignsModule,
+    ComplianceModule,
     ChatModule,
     NotificationsModule,
     DiscoverModule,
