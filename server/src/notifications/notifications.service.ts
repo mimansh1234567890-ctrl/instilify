@@ -152,7 +152,7 @@ export class NotificationsService {
           userId,
           ...(filters?.type && { type: filters.type }),
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),

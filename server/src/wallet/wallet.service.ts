@@ -264,7 +264,7 @@ export class WalletService {
     const [transactions, total] = await Promise.all([
       this.prisma.transaction.findMany({
         where: { userId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),

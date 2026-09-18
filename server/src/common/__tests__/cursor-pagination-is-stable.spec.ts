@@ -56,6 +56,42 @@ function cursorQueries(): { where: string; orderBy: string }[] {
   return found;
 }
 
+/**
+ * Every `findMany` that paginates by OFFSET, with the `orderBy` beside it.
+ *
+ * The same rule, on the queries the guard above never looked at. A `skip` that
+ * is an offset needs a unique sort just as much as a cursor does: with ties,
+ * Postgres may order them differently between two queries, so a row can land on
+ * two pages or on none.
+ *
+ * `createdAt` sounds unique and is not. `now()` in Postgres returns the
+ * **transaction's** start time, so every row written in one transaction shares
+ * a timestamp — an escrow release writes several `Transaction` rows at once,
+ * and a notification fan-out writes many. Those are the normal case for exactly
+ * the lists these queries page through, not a rare accident.
+ *
+ * `skip: 1` is excluded: that is the cursor form, which `cursorQueries` has.
+ */
+function offsetQueries(): { where: string; orderBy: string }[] {
+  const found: { where: string; orderBy: string }[] = [];
+  for (const file of tsFiles(SRC)) {
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (!/\bskip:\s*(?!1\b)/.test(line)) return;
+      const window = lines.slice(Math.max(0, i - 12), i + 4).join('\n');
+      if (window.includes('cursor:')) return;
+      if (!window.includes('.findMany(')) return;
+
+      const m = /orderBy:\s*(.+?),?\s*$/m.exec(window);
+      found.push({
+        where: `${file.slice(SRC.length + 1)}:${i + 1}`,
+        orderBy: m ? m[1].replace(/,$/, '') : '(no orderBy)',
+      });
+    });
+  }
+  return found;
+}
+
 describe('cursor pagination', () => {
   it('finds the cursor queries it is meant to be checking', () => {
     // Without this the suite passes by reading nothing, which is the one way a
@@ -83,5 +119,21 @@ describe('cursor pagination', () => {
       .map((q) => `${q.where}  ->  orderBy: ${q.orderBy}`);
 
     expect(wrongWay).toEqual([]);
+  });
+});
+
+describe('offset pagination', () => {
+  it('finds the offset queries it is meant to be checking', () => {
+    expect(offsetQueries().length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('orders every one of them by something unique too', () => {
+    // An offset page is a place only if the sort is total. Without a unique
+    // key the boundary moves, and the rows either side of it move with it.
+    const unstable = offsetQueries()
+      .filter((q) => !/\bid:\s*'(asc|desc)'/.test(q.orderBy))
+      .map((q) => `${q.where}  ->  orderBy: ${q.orderBy}`);
+
+    expect(unstable).toEqual([]);
   });
 });

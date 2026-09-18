@@ -168,7 +168,7 @@ export class CampaignsService {
           brand: { select: { id: true, name: true, avatarUrl: true } },
           _count: { select: { applications: true, milestones: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
