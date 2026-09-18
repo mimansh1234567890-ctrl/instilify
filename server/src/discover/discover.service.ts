@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Injectable, Logger } from '@nestjs/common';
 import { SocialAccountStatus } from '@prisma/client';
 import { audienceOf } from './audience';
@@ -25,6 +27,37 @@ const RATE_COLUMN = {
   video: 'ratePerVideo',
 } as const;
 import { clampPage, clampTake } from '../common/pagination';
+
+/**
+ * The cache key for one AI match, over every input that changes the answer.
+ *
+ * It used to be the brief alone, base64'd and then **truncated to 50
+ * characters** — about the first 37 bytes of the brief. Two problems, and both
+ * served one brand the matches computed for another:
+ *
+ *   - `niche` and `maxResults` were not in the key at all, so the same brief
+ *     filtered to "fashion" and to "fitness" shared an entry.
+ *   - briefs sharing a prefix collided, and campaign briefs share prefixes
+ *     constantly — "We are looking for creators to…" is most of 37 bytes
+ *     before anything specific has been said.
+ *
+ * A SHA-256 over the delimited inputs is fixed-length, so nothing is truncated,
+ * and the delimiter means `("ab", "c")` cannot collide with `("a", "bc")`.
+ *
+ * The cached value is a list of ids, and the read re-fetches them through
+ * `DISCOVERABLE` and `PRIVACY_SELECT` — so a collision was never a privacy
+ * leak. It was the wrong creators, presented to a brand as a match.
+ */
+export function aiMatchCacheKey(brief: string, niche: string | undefined, maxResults: number): string {
+  const digest = createHash('sha256')
+    .update(brief, 'utf8')
+    .update('\u0000')
+    .update(niche ?? '', 'utf8')
+    .update('\u0000')
+    .update(String(maxResults), 'utf8')
+    .digest('hex');
+  return `ai-match:${digest}`;
+}
 
 @Injectable()
 export class DiscoverService {
@@ -315,7 +348,7 @@ export class DiscoverService {
 
   /** AI-powered creator matching based on campaign brief. */
   async aiMatch(campaignBrief: string, niche?: string, maxResults = 10) {
-    const cacheKey = `ai-match:${Buffer.from(campaignBrief).toString('base64').slice(0, 50)}`;
+    const cacheKey = aiMatchCacheKey(campaignBrief, niche, maxResults);
     const cached = await this.redis.getCache<string[]>(cacheKey);
     if (cached) {
       const creators = await this.prisma.creatorProfile.findMany({
@@ -374,8 +407,17 @@ export class DiscoverService {
 
       const content = response.choices[0]?.message?.content || '[]';
       const indices: number[] = JSON.parse(content);
-      const matched = indices
+      /*
+       * `maxResults` is asked for in the prompt and enforced here.
+       *
+       * A model is asked for the top N; what comes back is whatever it decided
+       * to return. The caller's limit was a suggestion, and a model that
+       * answered with fifty indices handed the brand fifty. Deduplicated for
+       * the same reason: a repeated index listed one creator twice.
+       */
+      const matched = [...new Set(indices)]
         .filter(i => i >= 1 && i <= allCreators.length)
+        .slice(0, maxResults)
         .map(i => allCreators[i - 1]);
 
       // Cache for 5 minutes
