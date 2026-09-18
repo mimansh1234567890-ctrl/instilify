@@ -91,6 +91,28 @@ export function normalisePhone(phone: string): string {
 /** How stale a signed webhook may be before it is refused. */
 const WEBHOOK_MAX_AGE_MS = 5 * 60 * 1000;
 
+/**
+ * The instant a webhook header names, in milliseconds, or null.
+ *
+ * Cashfree sends epoch seconds today. Epoch milliseconds and ISO-8601 are the
+ * other two shapes a payment provider plausibly moves to, and reading all
+ * three costs nothing. Anything else returns null so the caller can refuse:
+ * an unreadable timestamp must never be the same as a fresh one.
+ */
+export function webhookTimestampMs(timestamp: string): number | null {
+  const text = timestamp.trim();
+  if (!text) return null;
+
+  if (/^\d{1,14}$/.test(text)) {
+    const n = Number(text);
+    // Ten digits or fewer is seconds until the year 2286; more is milliseconds.
+    return text.length <= 10 ? n * 1000 : n;
+  }
+
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 /** Cashfree's event names, mapped to ours. */
 const EVENT_MAP: Record<string, NormalisedEventType> = {
   PAYMENT_SUCCESS_WEBHOOK: 'payment.succeeded',
@@ -514,13 +536,39 @@ export class CashfreeProvider implements PaymentProvider {
      * during a recovery window would be acted on again. Five minutes is
      * Cashfree's own retry cadence with room to spare.
      */
-    const age = Math.abs(Date.now() - Number(timestamp) * (timestamp.length <= 10 ? 1000 : 1));
-    if (Number.isFinite(age) && age > WEBHOOK_MAX_AGE_MS) {
+    const sentAt = webhookTimestampMs(timestamp);
+    /*
+     * A timestamp that cannot be read is refused, not waved through.
+     *
+     * This was `Number.isFinite(age) && age > MAX` — so anything `Number()`
+     * could not parse became NaN, the condition was false, and the only
+     * defence against replaying a captured delivery vanished. Nothing was
+     * forgeable, because the signature still had to match; the danger was that
+     * the day this header's format changed, replay protection would switch
+     * itself off and no test would say so.
+     *
+     * `webhookTimestampMs` reads the two shapes a provider plausibly sends —
+     * epoch and ISO-8601 — and returns null for anything else, which lands
+     * here as a refusal an operator can see.
+     */
+    if (sentAt === null) {
+      throw new Error(`Webhook timestamp is not a time this can read: ${timestamp.slice(0, 40)}`);
+    }
+    if (Math.abs(Date.now() - sentAt) > WEBHOOK_MAX_AGE_MS) {
       throw new Error('Webhook timestamp is too old');
     }
 
+    /*
+     * Signed over bytes, not over a re-encoded string.
+     *
+     * `rawBody.toString('utf8')` round-trips only while the body is valid
+     * UTF-8; a stray byte becomes U+FFFD and the signature of a genuine
+     * delivery stops matching. Two `update` calls hash exactly the timestamp
+     * followed by exactly the bytes that arrived.
+     */
     const expected = createHmac('sha256', secret)
-      .update(timestamp + rawBody.toString('utf8'))
+      .update(timestamp, 'utf8')
+      .update(rawBody)
       .digest('base64');
 
     const a = Buffer.from(expected);

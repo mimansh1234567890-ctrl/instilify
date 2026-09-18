@@ -193,6 +193,32 @@ describe('verifyWebhook', () => {
     );
   });
 
+  it('refuses a timestamp it cannot read rather than skipping the age check', () => {
+    // The freshness check read `Number(timestamp)`, and anything unparseable
+    // made that NaN — so `Number.isFinite(age) && age > MAX` was false and the
+    // only defence against replay was silently skipped. A signature still had
+    // to match, so this was not forgeable; it was a defence that would
+    // disappear without a sound the day the provider changed the format of a
+    // header nothing in this repository controls.
+    for (const bad of ['not-a-number', '', 'NaN', '2026-09-18T10:00:00Z']) {
+      const body = JSON.stringify(payload);
+      expect(() =>
+        provider.verifyWebhook(Buffer.from(body), sign(body, bad), bad),
+      ).toThrow(/timestamp/);
+    }
+  });
+
+  it('reads an ISO-8601 timestamp, because the format is the provider to change', () => {
+    const iso = new Date().toISOString();
+    const body = JSON.stringify(payload);
+    expect(() => provider.verifyWebhook(Buffer.from(body), sign(body, iso), iso)).not.toThrow();
+
+    const stale = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    expect(() => provider.verifyWebhook(Buffer.from(body), sign(body, stale), stale)).toThrow(
+      'too old',
+    );
+  });
+
   it('rejects an event with no timestamp rather than signing without one', () => {
     expect(() =>
       provider.verifyWebhook(Buffer.from(JSON.stringify(payload)), 'whatever', undefined),
