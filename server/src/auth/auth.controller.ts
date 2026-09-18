@@ -186,6 +186,16 @@ function sessionMeta(req: any) {
   };
 }
 
+/**
+ * The optional current-session token.
+ *
+ * An inline type here meant an unbounded string reached `hashToken` on a route
+ * any signed-in account can call.
+ */
+class ListSessionsDto {
+  @IsOptional() @IsString() @Length(1, 512) refreshToken?: string;
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -467,7 +477,7 @@ export class AuthController {
       'POST rather than GET: the optional refresh token identifies the current session, ' +
       'and credentials must not travel in query strings where they are logged, cached, and leaked via Referer.',
   })
-  async listSessions(@Req() req: any, @Body() body: { refreshToken?: string }) {
+  async listSessions(@Req() req: any, @Body() body: ListSessionsDto) {
     return this.sessions.list(req.user.id, body?.refreshToken ? hashToken(body.refreshToken) : undefined);
   }
 

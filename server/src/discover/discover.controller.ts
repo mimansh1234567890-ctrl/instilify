@@ -67,6 +67,19 @@ class CreatorSearchQuery {
   @IsOptional() @IsInt() @Min(1) limit?: number;
 }
 
+/**
+ * A brief to match creators against.
+ *
+ * Inline, so nothing bounded the brief and nothing bounded `maxResults` — and
+ * the second is a page size a caller was choosing for a query over every
+ * creator on the platform.
+ */
+class AiMatchDto {
+  @IsString() @Length(1, 2000) brief: string;
+  @IsOptional() @IsString() @Length(1, 100) niche?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(50) maxResults?: number;
+}
+
 @ApiTags('discover')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -103,7 +116,7 @@ export class DiscoverController {
   }
 
   @Post('ai-match')
-  async aiMatch(@Body() body: { brief: string; niche?: string; maxResults?: number }) {
+  async aiMatch(@Body() body: AiMatchDto) {
     return this.discoverService.aiMatch(body.brief, body.niche, body.maxResults);
   }
 

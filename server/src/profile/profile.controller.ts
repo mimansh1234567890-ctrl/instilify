@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ArrayMaxSize, IsArray, IsOptional } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import { CampaignStatus, DeliverableStatus, MilestoneStatus } from '@prisma/client';
+import { CampaignStatus, DeliverableStatus, MilestoneStatus, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../common/prisma.service';
 import { audienceOf } from '../discover/audience';
@@ -14,6 +15,18 @@ const RATE_KINDS = [
   { kind: 'story', column: 'ratePerStory', label: 'Per story' },
   { kind: 'video', column: 'ratePerVideo', label: 'Per video' },
 ] as const;
+
+/**
+ * The media-kit layout a creator arranges.
+ *
+ * The blocks are the client's own shapes and this endpoint does not interpret
+ * them, so there is no schema to declare — but an inline type meant no bound
+ * either, and the value is written whole into a JSON column. A caller could
+ * park as much as they liked in their own row.
+ */
+class MediaKitDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(60) blocks?: unknown[];
+}
 
 @ApiTags('profile')
 @ApiBearerAuth()
@@ -216,13 +229,13 @@ export class ProfileController {
       'Persists the creator\'s custom block layout, visibility toggles, and any ' +
       'custom sections into CreatorProfile.mediaKitData JSON field.',
   })
-  async saveMediaKit(@Req() req: any, @Body() body: { blocks?: any[] }) {
+  async saveMediaKit(@Req() req: any, @Body() body: MediaKitDto) {
     const userId = req.user.id;
 
     await this.prisma.creatorProfile.update({
       where: { userId },
       data: {
-        mediaKitData: { blocks: body.blocks ?? [] },
+        mediaKitData: { blocks: (body.blocks ?? []) as Prisma.InputJsonValue[] },
       },
     });
 

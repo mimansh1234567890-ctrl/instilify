@@ -21,6 +21,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUrl,
   Length,
   Max,
   Min,
@@ -73,6 +74,33 @@ class ConvertDto {
   @IsOptional() @IsInt() @Min(0) @Max(10_000_000_000) revenuePaise?: number;
 
   @IsOptional() @IsObject() metadata?: Record<string, unknown>;
+}
+
+/**
+ * A tracking link, as a class so the pipe validates it.
+ *
+ * It was an inline type, which compiles to `Object` and is therefore skipped
+ * entirely — so `destinationUrl` reached the service as whatever was sent, of
+ * whatever length, alongside any other properties the caller cared to include,
+ * which were then spread into the service call.
+ */
+class CreateLinkDto {
+  @IsString() @Length(1, 64) campaignId: string;
+  @IsString() @Length(1, 64) creatorId: string;
+
+  /**
+   * The scheme is asserted here as well as in the service.
+   *
+   * `@IsUrl` accepts `ftp://` by default and the service is the authority on
+   * what a destination may be — but a caller sending nonsense should be told at
+   * the edge rather than after two database reads.
+   */
+  @IsString()
+  @Length(1, 2048)
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  destinationUrl: string;
+
+  @IsOptional() @IsString() @Length(1, 200) utmCampaign?: string;
 }
 
 @Controller()
@@ -144,10 +172,7 @@ export class TrackingController {
    */
   @Post('tracking/links')
   @UseGuards(JwtAuthGuard)
-  async createLink(
-    @Req() req: any,
-    @Body() body: { campaignId: string; creatorId: string; destinationUrl: string; utmCampaign?: string },
-  ) {
+  async createLink(@Req() req: any, @Body() body: CreateLinkDto) {
     return this.tracking.createLink({
       ...body,
       requesterId: req.user.id,

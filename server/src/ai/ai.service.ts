@@ -53,7 +53,7 @@ export class AiService {
     }
   }
 
-  async chatAssistance(userId: string, messages: any[]) {
+  async chatAssistance(userId: string, messages: { role: 'user' | 'assistant'; content: string }[]) {
     try {
       const response = await this.openai.chat.completions.create({
         model: 'gpt-4o-mini',

@@ -80,6 +80,65 @@ describe('TrackingService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
+    /**
+     * `new URL(...)` answers "is this a URL", which is not the question.
+     *
+     * Every one of these parses. `javascript:` and `data:` are stored and then
+     * handed to whatever renders a link's destination, and an `http(s)` host
+     * anybody chooses turns `instilify.com/t/XXXXXXXX` into a redirect to it —
+     * on the one domain this product asks creators to post in public.
+     */
+    it('refuses a destination that is not a web address', async () => {
+      const hostile = [
+        'javascript:alert(document.cookie)',
+        'JaVaScRiPt:alert(1)',
+        'data:text/html,<script>alert(1)</script>',
+        'file:///etc/passwd',
+        'vbscript:msgbox(1)',
+        'ftp://example.com/x',
+      ];
+
+      for (const destinationUrl of hostile) {
+        const { service, prisma } = makeService({
+          campaign: { id: 'c1', brandId: 'b1', title: 'Test' },
+          application: { id: 'app1' },
+        });
+        await expect(
+          service.createLink({ campaignId: 'c1', creatorId: 'user1', destinationUrl, requesterId: 'user1' }),
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.trackingLink.create).not.toHaveBeenCalled();
+      }
+    });
+
+    it('refuses a destination carrying credentials, which is what a phishing link looks like', async () => {
+      const { service } = makeService({
+        campaign: { id: 'c1', brandId: 'b1', title: 'Test' },
+        application: { id: 'app1' },
+      });
+      await expect(
+        service.createLink({
+          campaignId: 'c1',
+          creatorId: 'user1',
+          destinationUrl: 'https://instilify.com@evil.example/login',
+          requesterId: 'user1',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('still takes an ordinary http address, so the rule is not simply refusing everything', async () => {
+      const { service } = makeService({
+        campaign: { id: 'c1', brandId: 'b1', title: 'Test' },
+        application: { id: 'app1' },
+      });
+      const link = await service.createLink({
+        campaignId: 'c1',
+        creatorId: 'user1',
+        destinationUrl: 'http://shop.example.co.in/product?id=7#top',
+        requesterId: 'user1',
+      });
+      expect(link.destinationUrl).toBe('http://shop.example.co.in/product?id=7#top');
+    });
+
     it('rejects creation if creator is not accepted on campaign', async () => {
       const { service } = makeService({
         campaign: { id: 'c1', brandId: 'b1', title: 'Test' },
@@ -94,6 +153,45 @@ describe('TrackingService', () => {
           requesterId: 'user1',
         }),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('resolveLink', () => {
+    /**
+     * The rows already in the table were written before the rule existed, and
+     * this is the method whose return value reaches `res.redirect`.
+     */
+    it('treats a stored destination that is not a web address as no link at all', async () => {
+      const { service } = makeService({
+        link: {
+          id: 'l1',
+          destinationUrl: 'javascript:alert(1)',
+          active: true,
+          expiresAt: null,
+          utmSource: null,
+          utmMedium: null,
+          utmCampaign: null,
+        },
+      });
+      await expect(service.resolveLink('abc12345')).resolves.toBeNull();
+    });
+
+    it('still resolves an ordinary link and carries its UTM parameters', async () => {
+      const { service } = makeService({
+        link: {
+          id: 'l1',
+          destinationUrl: 'https://shop.example.com/p/1',
+          active: true,
+          expiresAt: null,
+          utmSource: 'instilify',
+          utmMedium: 'creator',
+          utmCampaign: 'diwali',
+        },
+      });
+      const out = await service.resolveLink('abc12345');
+      expect(out).not.toBeNull();
+      expect(out!.url).toContain('utm_source=instilify');
+      expect(out!.url).toContain('utm_campaign=diwali');
     });
   });
 

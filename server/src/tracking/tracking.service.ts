@@ -68,6 +68,36 @@ function isBot(userAgent: string): boolean {
   return BOT_PATTERNS.some(p => lower.includes(p));
 }
 
+/**
+ * The destination, parsed, if it is somewhere a browser should be sent.
+ *
+ * `new URL(x)` was the whole check, and it answers a different question:
+ * `javascript:alert(1)`, `data:text/html,...`, `file:///etc/passwd` and
+ * `vbscript:` all parse. Those were stored and then handed to whatever renders
+ * a link's destination, and any `http(s)` host at all turned
+ * `instilify.com/t/XXXXXXXX` into a redirect to it — on the one domain this
+ * product exists to get creators to post in public.
+ *
+ * Credentials are refused as well: `https://instilify.com@evil.example/` reads
+ * as our domain to a person and resolves to theirs.
+ */
+export function webAddress(value: string): URL | null {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  if (!url.hostname) return null;
+
+  return url;
+}
+
 @Injectable()
 export class TrackingService {
   private readonly logger = new Logger(TrackingService.name);
@@ -121,11 +151,11 @@ export class TrackingService {
       }
     }
 
-    // Validate destination URL
-    try {
-      new URL(params.destinationUrl);
-    } catch {
-      throw new BadRequestException('Invalid destination URL');
+    // A destination is a web address, and `new URL` does not ask that.
+    if (!webAddress(params.destinationUrl)) {
+      throw new BadRequestException(
+        'A destination has to be an http or https web address, without a username in it',
+      );
     }
 
     // Generate short code with collision retry
@@ -201,8 +231,16 @@ export class TrackingService {
     if (!link || !link.active) return null;
     if (link.expiresAt && link.expiresAt < new Date()) return null;
 
-    // Build the destination URL with UTM parameters
-    const url = new URL(link.destinationUrl);
+    /*
+     * Checked again on the way out, not only on the way in.
+     *
+     * Rows written before the rule existed are still in the table, and this is
+     * the line that hands a string to `res.redirect`. A link whose destination
+     * is not a web address is treated as missing rather than redirected to.
+     */
+    const url = webAddress(link.destinationUrl);
+    if (!url) return null;
+
     if (link.utmSource) url.searchParams.set('utm_source', link.utmSource);
     if (link.utmMedium) url.searchParams.set('utm_medium', link.utmMedium);
     if (link.utmCampaign) url.searchParams.set('utm_campaign', link.utmCampaign);

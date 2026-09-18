@@ -28,6 +28,11 @@ class AIChatPromptDto {
 }
 
 
+/** The other person, as a class: an inline type is not validated at all. */
+class StartConversationDto {
+  @IsString() @Length(1, 64) userId: string;
+}
+
 @ApiTags('chat')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
@@ -52,7 +57,7 @@ export class ChatController {
   }
 
   @Post('conversations')
-  async createConversation(@Req() req: any, @Body() body: { userId: string }) {
+  async createConversation(@Req() req: any, @Body() body: StartConversationDto) {
     return this.chatService.getOrCreateConversation(req.user.id, body.userId);
   }
 
