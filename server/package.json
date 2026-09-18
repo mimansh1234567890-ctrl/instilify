@@ -22,7 +22,9 @@
     "grant-admin": "ts-node scripts/grant-admin.ts",
     "migrate:deploy": "prisma migrate deploy",
     "preflight": "ts-node scripts/preflight.ts",
-    "verify:screens": "ts-node scripts/verify-screens.ts"
+    "verify:screens": "ts-node scripts/verify-screens.ts",
+    "verify:cashfree": "ts-node --transpile-only -P tsconfig.json scripts/verify-cashfree.ts",
+    "verify:delivery": "ts-node --transpile-only -P tsconfig.json scripts/verify-captured-delivery.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",

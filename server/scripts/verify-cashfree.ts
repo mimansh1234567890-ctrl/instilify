@@ -24,13 +24,33 @@
  */
 import * as crypto from 'crypto';
 
+import { CashfreeProvider } from '../src/payments/cashfree.provider';
+
 const ID = process.env.CASHFREE_CLIENT_ID ?? '';
 const SECRET = process.env.CASHFREE_CLIENT_SECRET ?? '';
 const ENV = process.env.CASHFREE_ENV ?? 'sandbox';
 const PG_VERSION = process.env.CASHFREE_API_VERSION ?? '2023-08-01';
+const PAYOUT_VERSION = process.env.CASHFREE_PAYOUT_API_VERSION ?? '2024-01-01';
+
+/** Sending money is opt-in, even in sandbox. */
+const WITH_PAYOUTS = process.argv.includes('--payouts');
+
+/**
+ * The versions worth asking about: what we send, and every one Cashfree's
+ * overview page lists as current or previous. The account's own answer decides,
+ * not the documentation.
+ */
+const VERSIONS_TO_PROBE = ['2023-08-01', '2025-01-01', '2026-01-01'];
 
 const PG_BASE =
   ENV === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg';
+
+/**
+ * Payouts V2. `payout-gamma` and `payout-api` are the V1 hosts and refuse V2
+ * bodies — the mismatch `cashfree.provider.ts` records having been caught by.
+ */
+const PAYOUT_BASE =
+  ENV === 'production' ? 'https://api.cashfree.com/payout' : 'https://sandbox.cashfree.com/payout';
 
 let pass = 0;
 let fail = 0;
@@ -130,33 +150,158 @@ async function main() {
     readBack?.order_status,
   );
 
-  // ── 3. Webhook signature ────────────────────────────────────────────
-  console.log('\n3. Webhook signature');
-  console.log('   Constructed locally — a real delivery needs a public URL.');
+  // ── 3. Which API versions this account is served ────────────────────
+  console.log('\n3. API version');
+  console.log('   The gate deferred this: we send 2023-08-01 and the current');
+  console.log('   version is 2026-01-01. Asked here rather than assumed.');
+
+  for (const candidate of VERSIONS_TO_PROBE) {
+    const probe = await fetch(`${PG_BASE}/orders/${orderId}`, {
+      headers: { ...headers, 'x-api-version': candidate },
+    });
+    const served = probe.status < 400;
+    check(
+      `x-api-version ${candidate}`,
+      served || probe.status === 404,
+      served ? 'accepted' : `refused, HTTP ${probe.status}`,
+    );
+    if (!served && probe.status !== 404) {
+      const why: any = await probe.json().catch(() => null);
+      console.log(`      ${JSON.stringify(why)?.slice(0, 160)}`);
+    }
+  }
+  console.log('   Move CASHFREE_API_VERSION only to one that answered here.');
+
+  // ── 4. Webhook signature ────────────────────────────────────────────
+  console.log('\n4. Webhook signature');
+
+  /*
+   * The real verifier, over a locally signed delivery.
+   *
+   * This section used to read:
+   *
+   *     const expected = hmac(timestamp + rawBody);
+   *     const ours     = hmac(timestamp + rawBody);
+   *     check('signature is HMAC-SHA256 over timestamp + rawBody', ours === expected);
+   *
+   * — two identical computations compared to each other, which passes whatever
+   * the truth is. A check that cannot fail is worse than no check, because it
+   * gets counted.
+   *
+   * What follows runs `CashfreeProvider.verifyWebhook`, the function the route
+   * actually calls, and is honest about its limit: it proves our verifier
+   * agrees with our documented construction. It does NOT prove Cashfree signs
+   * that way. Only a delivery Cashfree signed can do that, and
+   * `scripts/verify-captured-delivery.ts` is how to feed it one.
+   */
+  const provider = new CashfreeProvider({
+    get: (key: string) => ({ CASHFREE_CLIENT_ID: ID, CASHFREE_CLIENT_SECRET: SECRET })[key],
+  } as never);
 
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const rawBody = JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: orderId } } });
-  const expected = crypto
+  const rawBody = Buffer.from(
+    JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: orderId } } }),
+  );
+  const signature = crypto
     .createHmac('sha256', SECRET)
-    .update(timestamp + rawBody)
+    .update(timestamp, 'utf8')
+    .update(rawBody)
     .digest('base64');
 
-  const ours = crypto.createHmac('sha256', SECRET).update(timestamp + rawBody).digest('base64');
-  check('signature is HMAC-SHA256 over timestamp + rawBody, base64', ours === expected);
-  check(
-    'a tampered body produces a different signature',
-    crypto.createHmac('sha256', SECRET).update(timestamp + rawBody + 'x').digest('base64') !== expected,
-  );
+  let accepted = false;
+  try {
+    provider.verifyWebhook(rawBody, signature, timestamp);
+    accepted = true;
+  } catch (err) {
+    console.log(`      ${err instanceof Error ? err.message : String(err)}`);
+  }
+  check('the production verifier accepts a correctly signed delivery', accepted);
 
-  console.log('\n   UNVERIFIED: whether Cashfree signs exactly this way in practice.');
-  console.log('   Only a real delivered webhook proves that. Run this again with');
-  console.log('   ngrok pointed at /api/webhooks/cashfree and pay the order below.');
+  for (const [name, mutate] of [
+    ['a tampered body is refused', () => provider.verifyWebhook(Buffer.concat([rawBody, Buffer.from('x')]), signature, timestamp)],
+    ['a tampered timestamp is refused', () => provider.verifyWebhook(rawBody, signature, String(Number(timestamp) + 1))],
+    ['a stale delivery is refused', () => provider.verifyWebhook(rawBody, crypto.createHmac('sha256', SECRET).update('1', 'utf8').update(rawBody).digest('base64'), '1')],
+    ['an unreadable timestamp is refused, not skipped', () => provider.verifyWebhook(rawBody, signature, 'not-a-time')],
+  ] as [string, () => unknown][]) {
+    let refused = false;
+    try {
+      mutate();
+    } catch {
+      refused = true;
+    }
+    check(name, refused);
+  }
 
-  // ── 4. Payouts ──────────────────────────────────────────────────────
-  console.log('\n4. Payouts');
-  console.log('   NOT ATTEMPTED. Payouts are a separate product with separate');
-  console.log('   credentials and a beneficiary that must be created first.');
-  console.log('   Sending money in a smoke test is not something to do casually.');
+  console.log('\n   STILL UNVERIFIED: that Cashfree signs exactly this way.');
+  console.log('   Capture one real delivery from Developers → Webhooks and run:');
+  console.log('     CASHFREE_CLIENT_SECRET=... npx ts-node --transpile-only -P tsconfig.json \\');
+  console.log('       scripts/verify-captured-delivery.ts <file>');
+
+  // ── 5. Payouts ──────────────────────────────────────────────────────
+  console.log('\n5. Payouts');
+
+  if (!WITH_PAYOUTS) {
+    console.log('   SKIPPED. Payouts move money, even in sandbox, so they are opt-in:');
+    console.log('     --payouts   create a test beneficiary and send ₹1 to it');
+    console.log('   The payout half of the money path stays UNVERIFIED until you do.');
+  } else {
+    const payoutHeaders = {
+      'Content-Type': 'application/json',
+      'x-api-version': PAYOUT_VERSION,
+      'x-client-id': ID,
+      'x-client-secret': SECRET,
+    };
+    const beneId = `instilify_smoke_bene_${Date.now()}`;
+
+    /*
+     * V2 shapes, against the V2 host. The two are versioned independently and
+     * do not accept each other's — sending a V2 body to the V1 host is the
+     * mismatch that once meant no creator could be paid, and the comment in
+     * `cashfree.provider.ts` records it.
+     */
+    const beneCreated = await fetch(`${PAYOUT_BASE}/beneficiary`, {
+      method: 'POST',
+      headers: payoutHeaders,
+      body: JSON.stringify({
+        beneficiary_id: beneId,
+        beneficiary_name: 'Instilify Smoke Test',
+        beneficiary_instrument_details: {
+          bank_account_number: '00011020001772',
+          bank_ifsc: 'HDFC0000001',
+        },
+        beneficiary_contact_details: {
+          beneficiary_email: 'smoke@example.com',
+          beneficiary_phone: '9999999999',
+        },
+      }),
+    });
+    const bene: any = await beneCreated.json().catch(() => null);
+    check('a beneficiary can be created', beneCreated.status < 400, `HTTP ${beneCreated.status}`);
+    if (beneCreated.status >= 400) {
+      console.log(`      ${JSON.stringify(bene)?.slice(0, 300)}`);
+      console.log('      Payouts is a separate product — it may not be enabled on this account.');
+    } else {
+      const transferId = `instilify_smoke_txn_${Date.now()}`;
+      const sent = await fetch(`${PAYOUT_BASE}/transfers`, {
+        method: 'POST',
+        headers: payoutHeaders,
+        body: JSON.stringify({
+          transfer_id: transferId,
+          transfer_amount: 1,
+          transfer_mode: 'banktransfer',
+          beneficiary_details: { beneficiary_id: beneId },
+        }),
+      });
+      const transfer: any = await sent.json().catch(() => null);
+      check('a ₹1 transfer is accepted', sent.status < 400, `HTTP ${sent.status} ${transfer?.status ?? ''}`);
+      if (sent.status >= 400) console.log(`      ${JSON.stringify(transfer)?.slice(0, 300)}`);
+
+      const read = await fetch(`${PAYOUT_BASE}/transfers?transfer_id=${transferId}`, { headers: payoutHeaders });
+      const status: any = await read.json().catch(() => null);
+      check('the transfer can be read back', read.status === 200, status?.status ?? `HTTP ${read.status}`);
+      console.log(`      transfer ${transferId}: ${JSON.stringify(status)?.slice(0, 200)}`);
+    }
+  }
 
   console.log('\n════ ' + pass + ' passed, ' + fail + ' failed ════');
   console.log('\nTo finish the payment path by hand:');

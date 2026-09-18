@@ -132,6 +132,32 @@ describe('checkout (e2e)', () => {
       await http.get(path).expect(200);
     });
 
+    /**
+     * The one page here that loads somebody else's script, so the one page
+     * whose policy cannot be written from the documentation alone.
+     *
+     * Report-only is the whole point: the browser evaluates it and reports what
+     * it *would* have blocked without blocking anything, so a wrong origin list
+     * costs a console line rather than a payment that never opens. This test
+     * exists to stop it being switched to the enforcing header before anybody
+     * has watched a real payment succeed under it.
+     */
+    it('watches the checkout page under a policy rather than enforcing one', async () => {
+      const { brand, escrow } = await setUp();
+      const { path } = await linkFor(brand, escrow);
+      const res = await http.get(path).expect(200);
+
+      expect(res.headers['content-security-policy-report-only']).toBeDefined();
+      // Enforcing this one blind is how a security header becomes an outage.
+      expect(res.headers['content-security-policy']).toBeUndefined();
+
+      const csp = res.headers['content-security-policy-report-only'];
+      expect(csp).toContain("default-src 'none'");
+      expect(csp).toContain('https://sdk.cashfree.com');
+      expect(csp).toContain("base-uri 'none'");
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+    });
+
     it('refuses a tampered signature', async () => {
       const { brand, escrow } = await setUp();
       const { url } = await linkFor(brand, escrow);

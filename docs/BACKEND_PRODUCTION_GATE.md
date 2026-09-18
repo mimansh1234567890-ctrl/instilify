@@ -197,13 +197,31 @@ connected with a real `orders/paid` delivery. Until then the money path is
 proven correct *against our reading of the contract*, which is not the same as
 proven correct.
 
+**The tooling for all of it now exists and is tested**, so this is a step
+somebody with credentials takes rather than a project.
+`docs/PROVIDER_VERIFICATION.md` is the runbook. The cheapest step is also the
+one that closes the most: `npm run verify:delivery <file>` takes a **single real
+webhook delivery** copied out of either provider's dashboard and runs it through
+the production verifier — no public URL, no API keys, five minutes — and that
+alone settles whether each provider signs the way this code believes.
+`npm run verify:cashfree` covers order creation, the API-version question and,
+with `--payouts`, a ₹1 transfer to a test beneficiary.
+
+Both refuse to run without credentials (exit 3) rather than passing vacuously,
+and the sandbox script refuses outright when `CASHFREE_ENV` is production
+(exit 4).
+
 ### Payment Gateway API version is three releases behind
 
 This sends `x-api-version: 2023-08-01`. The current version is `2026-01-01`.
 `2023-08-01` is still listed by Cashfree as a supported previous version and no
 sunset date is published, so this is not broken today. It is also not something
-to change under a test suite that cannot reach a sandbox. Move it with the
-sandbox verification above, not before.
+to change under a test suite that cannot reach a sandbox.
+
+`verify:cashfree` now **asks the account** which of `2023-08-01`, `2025-01-01`
+and `2026-01-01` it is served, instead of leaving the question to the
+documentation. Move `CASHFREE_API_VERSION` to a version that answered there, and
+not before.
 
 ### Cumulative partial refunds do not claw back
 
@@ -295,10 +313,15 @@ validate` and `prisma generate` both still exit 0 with `deepmerge-ts` 8, and the
 the defence and is still tested where it lives; this is the second line for the
 day somebody adds a field and forgets.
 
-The checkout page is deliberately excluded. It loads Cashfree's SDK and runs an
-inline script against their origins, and a policy written against a provider no
-test in this repository can reach is a policy that breaks payments the first
-time it is wrong. It belongs with the sandbox verification below.
+The checkout page is the exception, and it is now **watched rather than
+enforced**. It loads Cashfree's SDK and runs an inline script against their
+origins, and a policy written against a provider no test here can reach is a
+policy that breaks payments the first time it is wrong — so it sends
+`Content-Security-Policy-Report-Only`, which blocks nothing and reports what it
+would have blocked. Take one sandbox payment with the console open, read the
+violations, then change the header name to enforce it. A test asserts that the
+report-only header is present and the enforcing one is not, so it cannot be
+switched on blind.
 
 ---
 

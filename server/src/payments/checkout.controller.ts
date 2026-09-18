@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { sendCheckout } from '../common/document-page';
 import { CheckoutService } from './checkout.service';
 
 /**
@@ -35,7 +36,7 @@ export class CheckoutPageController {
     const html = await this.checkout.renderCheckout(escrowId, expires, signature);
     // Never cached: it carries a one-time session and a short-lived signature.
     res.set('Cache-Control', 'no-store');
-    res.type('html').send(html);
+    sendCheckout(res, html);
   }
 }
 
