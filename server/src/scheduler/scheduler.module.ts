@@ -4,6 +4,7 @@ import { AccountModule } from '../account/account.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AffiliateModule } from '../affiliate/affiliate.module';
 import { AuthModule } from '../auth/auth.module';
+import { CommerceModule } from '../commerce/commerce.module';
 import { IntegrityModule } from '../integrity/integrity.module';
 import { PartnershipsModule } from '../partnerships/partnerships.module';
 
@@ -27,6 +28,8 @@ import { TaskHandlersService } from './task-handlers.service';
     AffiliateModule,
     // Supplies MagicLinkService for the nightly purge.
     AuthModule,
+    // Supplies CommerceWebhooksService for the nightly purge of parked refunds.
+    CommerceModule,
     // Supplies IntegrityService for the nightly sweep of the money invariants.
     IntegrityModule,
     PartnershipsModule,

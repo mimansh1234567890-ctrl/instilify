@@ -79,6 +79,15 @@ export const TASK_KINDS = [
    * A detector that runs when somebody remembers is not a detector.
    */
   'integrity-sweep',
+  /**
+   * Forgets refunds parked against an order that never arrived.
+   *
+   * `CommercePendingRefund` exists so a refund that overtook its own order is
+   * applied when the order lands. Most rows are never read — a refund on an
+   * order carrying no code of ours looks the same from there — so without this
+   * the table only grows.
+   */
+  'commerce-refund-purge',
 ] as const;
 
 /** The nightly kinds, for the bootstrap that seeds them. */
@@ -90,6 +99,7 @@ export const DAILY_KINDS = [
   'commission-maturity',
   'ad-permission-expiry',
   'integrity-sweep',
+  'commerce-refund-purge',
 ] as const satisfies readonly TaskKind[];
 
 export type TaskKind = (typeof TASK_KINDS)[number];

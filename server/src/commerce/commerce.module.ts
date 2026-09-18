@@ -16,6 +16,9 @@ import { CommerceWebhooksService } from './commerce-webhooks.service';
   imports: [AffiliateModule, AuditModule],
   controllers: [CommerceController],
   providers: [CommerceShopsService, CommerceWebhooksService],
-  exports: [CommerceShopsService],
+  // CommerceWebhooksService is exported for the nightly purge of parked
+  // refunds, which the scheduler owns; nothing else outside this module
+  // calls it.
+  exports: [CommerceShopsService, CommerceWebhooksService],
 })
 export class CommerceModule {}

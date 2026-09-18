@@ -3556,10 +3556,47 @@ model CommerceShop {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  conversions Conversion[]
+  conversions     Conversion[]
+  pendingRefunds  CommercePendingRefund[]
 
   /// One store belongs to one brand. A second brand claiming the same domain is
   /// either a mistake or a theft of somebody else's orders.
   @@unique([provider, externalId])
   @@index([brandId, status])
+}
+
+/// A refund that arrived before the order it reverses.
+///
+/// Webhook topics are not ordered, and an `orders/paid` delivery that hit a
+/// transient fault is retried seconds later — so a `refunds/create` can reach
+/// us while the sale it belongs to is still in flight. Answering it terminally
+/// and forgetting it left the commission standing on a refunded sale, because
+/// nothing looked again once the order landed.
+///
+/// The row is written when a refund names an order we cannot attribute, and
+/// read once when that order is attributed. Most rows are never read: a refund
+/// on an order that simply carries no code of ours looks exactly the same from
+/// here. `commerce-refund-purge` removes them after the provider has stopped
+/// retrying and the order is certainly not coming.
+model CommercePendingRefund {
+  id String @id @default(uuid())
+
+  shopId String
+  shop   CommerceShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  /// The merchant's own order number, as the refund payload gave it.
+  externalId String
+
+  /// The largest refund seen for this order, in paise. The largest rather than
+  /// the sum, because the clawback rule asks whether one refund covered the
+  /// whole sale — the same question `refund()` asks when the order is known.
+  refundedMinor BigInt
+
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @updatedAt
+
+  /// One row per order per store, so repeated deliveries of the same refund
+  /// update it instead of accumulating.
+  @@unique([shopId, externalId])
+  @@index([firstSeenAt])
 }

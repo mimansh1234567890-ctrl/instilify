@@ -4,6 +4,7 @@ import request = require('supertest');
 
 import { assertTestDatabase, bootE2E, closeE2E, resetDb } from './app.e2e';
 import { PrismaService } from '../src/common/prisma.service';
+import { CommerceWebhooksService } from '../src/commerce/commerce-webhooks.service';
 
 assertTestDatabase();
 
@@ -646,14 +647,19 @@ describe('a sale arriving from a store (e2e)', () => {
     expect(accruals[0].status).toBe('CLAWED_BACK');
   });
 
-  // ── GAUNTLET: a refund that overtakes its own order ─────────────────
+  // ── A refund that overtakes its own order ──────────────────────────
 
-  it('leaves the commission standing when a refund is delivered before its order', async () => {
+  /**
+   * Webhook topics are not ordered, and an `orders/paid` that hit a transient
+   * fault is retried seconds later — so a `refunds/create` can reach us while
+   * the sale it reverses is still in flight.
+   *
+   * This used to be answered terminally and forgotten, which left the
+   * commission standing on a refunded sale with nothing to look at it again.
+   */
+  it('claws back when a refund was delivered before its order', async () => {
     const s = await setUp();
 
-    // Shopify does not guarantee that two topics arrive in the order they
-    // happened, and an `orders/paid` delivery that hit a transient fault is
-    // retried seconds later — so a refund can reach us first.
     const early = await deliver(s.domain, 'refunds/create', {
       id: 9500, order_id: '9500', transactions: [{ id: 1, amount: '2000.00' }],
     }, { webhookId: 'wh-early-refund' });
@@ -661,18 +667,91 @@ describe('a sale arriving from a store (e2e)', () => {
 
     await deliver(s.domain, 'orders/paid', order('9500', '2000.00', [s.code])).expect(201);
 
-    // The documented limitation, pinned so it cannot change silently: the
-    // refund was answered terminally because there was nothing to reverse yet,
-    // and nothing reconciles it once the order lands. The commission stands on
-    // a refunded sale until a person settles it.
-    //
-    // Closing this needs the refund to be parked against the order number and
-    // replayed when the conversion appears — a durable record this module does
-    // not have. It is recorded in the gate report rather than fixed inside a
-    // regression test.
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).toBe('CLAWED_BACK');
+
+    // Read once, then forgotten — a second order could not be reversed by the
+    // same refund.
+    const parked = await prisma.commercePendingRefund.findMany({ where: { externalId: '9500' } });
+    expect(parked).toHaveLength(0);
+  });
+
+  it('leaves a partial refund that arrived early for a person, exactly as it would a late one', async () => {
+    const s = await setUp();
+
+    await deliver(s.domain, 'refunds/create', {
+      id: 9501, order_id: '9501', transactions: [{ id: 1, amount: '500.00' }],
+    }, { webhookId: 'wh-early-partial' });
+
+    await deliver(s.domain, 'orders/paid', order('9501', '2000.00', [s.code])).expect(201);
+
     const accruals = await accrualsFor(s.creatorId);
     expect(accruals).toHaveLength(1);
     expect(accruals[0].status).not.toBe('CLAWED_BACK');
+    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9501' } })).toHaveLength(0);
+  });
+
+  it('keeps the largest early refund, not the last one to arrive', async () => {
+    const s = await setUp();
+
+    // The small one lands second. A read-then-write would let it overwrite the
+    // one that actually covers the order.
+    await deliver(s.domain, 'refunds/create', {
+      id: 9502, order_id: '9502', transactions: [{ id: 1, amount: '2000.00' }],
+    }, { webhookId: 'wh-early-big' });
+    await deliver(s.domain, 'refunds/create', {
+      id: 9503, order_id: '9502', transactions: [{ id: 2, amount: '10.00' }],
+    }, { webhookId: 'wh-early-small' });
+
+    await deliver(s.domain, 'orders/paid', order('9502', '2000.00', [s.code])).expect(201);
+
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals[0].status).toBe('CLAWED_BACK');
+  });
+
+  it('does not let one store’s parked refund reverse another store’s order', async () => {
+    const a = await setUp();
+    const b = await setUp();
+
+    await deliver(a.domain, 'refunds/create', {
+      id: 9504, order_id: '9504', transactions: [{ id: 1, amount: '2000.00' }],
+    }, { webhookId: 'wh-early-cross' });
+
+    // Same order number, different store.
+    await deliver(b.domain, 'orders/paid', order('9504', '2000.00', [b.code])).expect(201);
+
+    const accruals = await accrualsFor(b.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).not.toBe('CLAWED_BACK');
+  });
+
+  it('forgets a parked refund whose order never came', async () => {
+    const s = await setUp();
+
+    await deliver(s.domain, 'refunds/create', {
+      id: 9505, order_id: '9505', transactions: [{ id: 1, amount: '2000.00' }],
+    }, { webhookId: 'wh-early-orphan' });
+    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9505' } })).toHaveLength(1);
+
+    // Aged past the window the nightly purge keeps.
+    await prisma.commercePendingRefund.updateMany({
+      where: { externalId: '9505' },
+      data: { firstSeenAt: new Date(Date.now() - 40 * 86_400_000) },
+    });
+    await app.get(CommerceWebhooksService).purgeStale();
+
+    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9505' } })).toHaveLength(0);
+  });
+
+  it('does not purge a parked refund whose order could still arrive', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'refunds/create', {
+      id: 9506, order_id: '9506', transactions: [{ id: 1, amount: '2000.00' }],
+    }, { webhookId: 'wh-early-fresh' });
+
+    await app.get(CommerceWebhooksService).purgeStale();
+    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9506' } })).toHaveLength(1);
   });
 
 });

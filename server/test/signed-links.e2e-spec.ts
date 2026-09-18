@@ -132,6 +132,34 @@ describe('signed receipt and agreement links (e2e)', () => {
       expect(res.text).toContain('Receipt');
     });
 
+    /**
+     * The second line, after escaping.
+     *
+     * These pages interpolate names, handles, campaign titles and dispute
+     * notes, and every one of them is escaped — that is what stops a script
+     * getting into the markup, and it is tested where the escaping lives. This
+     * asserts what happens on the day somebody adds a field and forgets: a
+     * document that may not script, fetch, frame or submit anywhere.
+     */
+    it('serves the page under a policy that can run nothing', async () => {
+      const d = await settled('csp');
+      const l = await receiptLink(d.brand, d.escrowId);
+
+      const res = await http
+        .get(`${l.path}?expires=${l.expires}&signature=${l.signature}`)
+        .expect(200);
+
+      const csp = res.headers['content-security-policy'];
+      expect(csp).toContain("default-src 'none'");
+      expect(csp).toContain("base-uri 'none'");
+      expect(csp).toContain("form-action 'none'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      // No script source of any kind is named, so `default-src 'none'` is what
+      // a script falls back to.
+      expect(csp).not.toMatch(/script-src/);
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+    });
+
     it('does not open on a signature this server did not produce', async () => {
       const d = await settled('forged');
       const l = await receiptLink(d.brand, d.escrowId);

@@ -3,6 +3,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 
+import { sendDocument } from '../common/document-page';
+
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { CreatorCardService } from './creator-card.service';
@@ -32,7 +34,7 @@ export class ReceiptsController {
     // Cached briefly: a card that is forwarded around should not hit the
     // database once per recipient, and it changes only when a deal settles.
     res.set('Cache-Control', 'public, max-age=300');
-    res.type('html').send(this.cards.html(data, base));
+    sendDocument(res, this.cards.html(data, base));
   }
 
   /**
@@ -53,7 +55,7 @@ export class ReceiptsController {
     @Res() res: Response,
   ) {
     const html = await this.receipts.renderAgreement(campaignId, creatorId, expires, signature);
-    res.type('html').send(html);
+    sendDocument(res, html);
   }
 
   @Get('receipts/:escrowId')
@@ -65,7 +67,7 @@ export class ReceiptsController {
     @Res() res: Response,
   ) {
     const html = await this.receipts.render(escrowId, expires, signature);
-    res.type('html').send(html);
+    sendDocument(res, html);
   }
 }
 

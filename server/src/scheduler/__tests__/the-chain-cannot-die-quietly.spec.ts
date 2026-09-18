@@ -123,7 +123,7 @@ function handlers(check: unknown) {
   const service = new TaskHandlersService(
     stub(), audit as never, stub(), stub(), stub(), stub(), stub(),
     stub(), stub(), stub(), stub(), stub(),
-    integrity as never, reporter as never, tasks as never,
+    integrity as never, stub(), reporter as never, tasks as never,
   );
   return { service, reporter, tasks };
 }

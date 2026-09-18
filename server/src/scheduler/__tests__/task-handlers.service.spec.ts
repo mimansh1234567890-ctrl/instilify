@@ -69,6 +69,7 @@ function makeService(opts: Record<string, any> = {}) {
     }),
   };
   const tasks = { schedule: jest.fn().mockResolvedValue(undefined) };
+  const commerce = { purgeStale: jest.fn().mockResolvedValue(0) };
   const reporter = { name: 'test', captureException: jest.fn(), captureMessage: jest.fn() };
   return {
     reporter,
@@ -77,7 +78,7 @@ function makeService(opts: Record<string, any> = {}) {
       offers as never, socialSync as never, exports as never, metrics as never,
       subscriptions as never, reports as never, magic as never,
       affiliate as never, partnerships as never, integrity as never,
-      reporter as never, tasks as never,
+      commerce as never, reporter as never, tasks as never,
     ),
     prisma,
     audit,

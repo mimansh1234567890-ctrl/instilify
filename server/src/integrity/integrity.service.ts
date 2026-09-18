@@ -23,7 +23,18 @@ import {
   INVARIANTS,
 } from './money-invariants';
 
-/** One ESCROW_HELD movement, with enough context to say what it was. */
+/**
+ * One ESCROW_HELD movement, with enough context to say what it was.
+ *
+ * Since `escrowMovements` aggregates, most of these stand for every posting of
+ * one kind and one sign against one escrow rather than for a single row —
+ * which is exactly what every consumer here sums. `postingId` and
+ * `idempotencyKey` then name the first posting that landed in that bucket, so
+ * they still point at something real.
+ *
+ * Unclassified movements are the exception and are kept one by one, because
+ * each is a violation that has to name its own posting.
+ */
 type Movement = {
   escrowId: string;
   kind: MovementKind;
@@ -31,7 +42,21 @@ type Movement = {
   delta: bigint;
   postingId: string;
   idempotencyKey: string;
+  /** Set only on the marker row that stands for unlisted unclassified postings. */
+  overflow?: number;
 };
+
+/** Ledger entries read per round trip, so peak memory does not follow the ledger. */
+const MOVEMENT_PAGE = 5_000;
+
+/**
+ * How many unclassified postings are reported individually.
+ *
+ * Each is a CRITICAL violation, so in a healthy system this is zero and the cap
+ * never applies. It exists so that a catastrophe cannot turn the sweep that is
+ * meant to report it into an out-of-memory crash.
+ */
+const UNCLASSIFIED_KEPT = 1_000;
 
 /**
  * Does the money say what the domain says?
@@ -702,8 +727,12 @@ export class IntegrityService {
     return movements
       .filter((m) => m.kind === 'unclassified')
       .map((m) =>
-        violation('escrow-movement-unclassified', 'CRITICAL', 'ledger_posting', m.postingId, 0n, m.delta,
-          `Posting ${m.idempotencyKey} moves ESCROW_HELD but matches no known movement kind.`),
+        m.overflow
+          ? violation('escrow-movement-unclassified', 'CRITICAL', 'ledger_posting', 'many', 0n,
+              BigInt(m.overflow),
+              `${m.overflow} further ESCROW_HELD postings match no known movement kind and are not listed individually.`)
+          : violation('escrow-movement-unclassified', 'CRITICAL', 'ledger_posting', m.postingId, 0n, m.delta,
+              `Posting ${m.idempotencyKey} moves ESCROW_HELD but matches no known movement kind.`),
       );
   }
 
@@ -718,45 +747,113 @@ export class IntegrityService {
    * reference belonging to no local object.
    */
   private async escrowMovements(): Promise<Movement[]> {
-    const entries = await this.prisma.ledgerEntry.findMany({
-      where: { account: { type: LedgerAccountType.ESCROW_HELD } },
-      select: {
-        direction: true,
-        amount: true,
-        posting: { select: { id: true, refType: true, refId: true, idempotencyKey: true } },
-      },
-    });
-    if (entries.length === 0) return [];
+    /*
+     * Read in pages, kept as buckets.
+     *
+     * This used to `findMany` every ESCROW_HELD entry at once and keep one
+     * object per row. The ledger is append-only, so that grew with every
+     * release, fee and refund the platform ever posted and had no ceiling at
+     * all — it worked until the nightly sweep ran out of heap, which is the
+     * worst moment for the thing that checks the money to stop running.
+     *
+     * Two bounds replace it. Rows are read a page at a time, so no more than
+     * `MOVEMENT_PAGE` of them are ever in hand. And they are summed into one
+     * bucket per (escrow, kind, sign) rather than kept, so what survives the
+     * scan is proportional to the escrows that have moved money rather than to
+     * the number of times they moved it.
+     *
+     * Splitting on the SIGN as well as the kind is what makes this exactly
+     * equivalent to the version that kept every row: `escrowHeldSound` counts
+     * only funding movements whose delta is positive, and a signed bucket
+     * answers that identically to a list. Every other consumer sums, and a sum
+     * does not care how its terms were grouped.
+     */
+    const buckets = new Map<string, Movement>();
+    const unclassified: Movement[] = [];
+    let unclassifiedSeen = 0;
 
-    const refundIds = entries
-      .filter((e) => e.posting.refType === 'refund' && e.posting.refId)
-      .map((e) => e.posting.refId!);
-    const refundToEscrow = new Map<string, string>();
-    if (refundIds.length > 0) {
-      const refunds = await this.prisma.refund.findMany({
-        where: { id: { in: refundIds } },
-        select: { id: true, escrowId: true },
+    // Refund postings name the `Refund` row, not the escrow. Misses are
+    // remembered as null so a refund that does not exist is looked up once.
+    const refundToEscrow = new Map<string, string | null>();
+
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.prisma.ledgerEntry.findMany({
+        where: { account: { type: LedgerAccountType.ESCROW_HELD } },
+        select: {
+          id: true,
+          direction: true,
+          amount: true,
+          posting: { select: { id: true, refType: true, refId: true, idempotencyKey: true } },
+        },
+        // By id, which is unique — an ordering by a non-unique column would
+        // let a cursor skip or repeat rows across pages.
+        orderBy: { id: 'asc' },
+        take: MOVEMENT_PAGE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
-      for (const r of refunds) refundToEscrow.set(r.id, r.escrowId);
+      if (page.length === 0) break;
+      cursor = page[page.length - 1].id;
+
+      const needed = [
+        ...new Set(
+          page
+            .filter((e) => e.posting.refType === 'refund' && e.posting.refId)
+            .map((e) => e.posting.refId!)
+            .filter((id) => !refundToEscrow.has(id)),
+        ),
+      ];
+      if (needed.length > 0) {
+        for (const id of needed) refundToEscrow.set(id, null);
+        const refunds = await this.prisma.refund.findMany({
+          where: { id: { in: needed } },
+          select: { id: true, escrowId: true },
+        });
+        for (const r of refunds) refundToEscrow.set(r.id, r.escrowId);
+      }
+
+      for (const e of page) {
+        const { refType, refId, id, idempotencyKey } = e.posting;
+        if (!refId) continue;
+        const escrowId =
+          refType === 'escrow' ? refId : refType === 'refund' ? refundToEscrow.get(refId) : undefined;
+        if (!escrowId) continue;
+
+        const delta = signed(e.direction, e.amount);
+        const kind = classify(idempotencyKey, refType, delta);
+
+        if (kind === 'unclassified') {
+          unclassifiedSeen++;
+          if (unclassified.length < UNCLASSIFIED_KEPT) {
+            unclassified.push({ escrowId, kind, delta, postingId: id, idempotencyKey });
+          }
+          continue;
+        }
+
+        const sign = delta > 0n ? '+' : delta < 0n ? '-' : '0';
+        const key = `${escrowId}\u0000${kind}\u0000${sign}`;
+        const at = buckets.get(key);
+        if (at) at.delta += delta;
+        else buckets.set(key, { escrowId, kind, delta, postingId: id, idempotencyKey });
+      }
+
+      if (page.length < MOVEMENT_PAGE) break;
     }
 
-    const out: Movement[] = [];
-    for (const e of entries) {
-      const { refType, refId, id, idempotencyKey } = e.posting;
-      if (!refId) continue;
-      const escrowId =
-        refType === 'escrow' ? refId : refType === 'refund' ? refundToEscrow.get(refId) : undefined;
-      if (!escrowId) continue;
-      const delta = signed(e.direction, e.amount);
-      out.push({
-        escrowId,
-        kind: classify(idempotencyKey, refType, delta),
-        delta,
-        postingId: id,
-        idempotencyKey,
+    if (unclassifiedSeen > unclassified.length) {
+      // Truncated, and said so. A silently shortened list of critical
+      // violations is worse than a long one.
+      unclassified.push({
+        escrowId: '',
+        kind: 'unclassified',
+        delta: 0n,
+        postingId: 'many',
+        idempotencyKey: 'many',
+        overflow: unclassifiedSeen - unclassified.length,
       });
     }
-    return out;
+
+    return [...buckets.values(), ...unclassified];
   }
 
   private heldByEscrow(movements: Movement[]): Map<string, bigint> {

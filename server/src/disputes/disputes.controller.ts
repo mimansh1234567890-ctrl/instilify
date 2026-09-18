@@ -6,6 +6,7 @@ import type { Request, Response } from 'express';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { sendDocument } from '../common/document-page';
 import { DisputePackService } from './dispute-pack.service';
 import { DisputesService } from './disputes.service';
 
@@ -142,6 +143,6 @@ export class DisputePackController {
     // Never cached: the record changes as the dispute does, and a shared cache
     // would keep serving a version of it that has moved on.
     res.set('Cache-Control', 'no-store');
-    res.type('html').send(html);
+    sendDocument(res, html);
   }
 }

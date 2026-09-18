@@ -261,6 +261,7 @@ export class CommerceWebhooksService {
      * however many codes name it. A violation here means this sale is already
      * attributed — which is the answer, not a fault.
      */
+    let outcome: Outcome = 'processed';
     try {
       await this.affiliate.redeem(ours[0].code, brandId, {
       externalId: saleKey(shop.id, order.externalId),
@@ -272,11 +273,119 @@ export class CommerceWebhooksService {
         metadata: { source: SHOPIFY, orderId: order.externalId },
       });
     } catch (err) {
-      if ((err as { code?: string })?.code === 'P2002') return 'duplicate';
-      throw err;
+      if ((err as { code?: string })?.code !== 'P2002') throw err;
+      outcome = 'duplicate';
     }
 
-    return 'processed';
+    /*
+     * Run on the duplicate path too, deliberately.
+     *
+     * If the clawback below fails once, this delivery is recorded FAILED and
+     * retried — and on the retry `redeem` is a duplicate. Reconciling only
+     * after a fresh redemption would mean the retry skipped the very thing it
+     * was retrying for.
+     */
+    await this.applyParkedRefund(shop, brandId, order, ours[0].code);
+
+    return outcome;
+  }
+
+  /**
+   * The refund that arrived before this order, if one did.
+   *
+   * Webhook topics are not ordered, and an `orders/paid` that hit a transient
+   * fault is retried seconds later, so a `refunds/create` can reach us while
+   * the sale is still in flight. `refund()` parks what it cannot attribute;
+   * this is where it is read.
+   *
+   * Ordered so a failure is recoverable: the clawback happens first and the
+   * row is removed only once the question has actually been answered. Deleting
+   * first would mean a transient error lost the refund entirely, since the
+   * retry would find nothing parked.
+   */
+  private async applyParkedRefund(
+    shop: { id: string },
+    brandId: string,
+    order: { externalId: string; revenueMinor: bigint },
+    code: string,
+  ): Promise<void> {
+    const parked = await this.prisma.commercePendingRefund.findUnique({
+      where: { shopId_externalId: { shopId: shop.id, externalId: order.externalId } },
+      select: { id: true, refundedMinor: true },
+    });
+    if (!parked) return;
+
+    const forget = () =>
+      this.prisma.commercePendingRefund.deleteMany({ where: { id: parked.id } });
+
+    // The same rule `refund()` applies when the order is already known: full
+    // refunds reverse, partial ones are a person's decision.
+    if (parked.refundedMinor < order.revenueMinor) {
+      this.log.warn(
+        `Order ${order.externalId} was partly refunded before the sale was recorded; the commission is unchanged and needs a decision`,
+      );
+      await forget();
+      return;
+    }
+
+    try {
+      await this.affiliate.clawBack(
+        code,
+        saleKey(shop.id, order.externalId),
+        brandId,
+        'The order was refunded in full at the store before the sale reached us',
+      );
+    } catch (err) {
+      if (!(err instanceof BadRequestException)) throw err;
+      // A permanent refusal — a commission already released, say. Retrying
+      // will not change it, and it is a person's matter now.
+      this.log.warn(`Parked refund for order ${order.externalId} could not be applied: ${err.message}`);
+    }
+
+    await forget();
+  }
+
+  /**
+   * Parks a refund whose order we cannot attribute.
+   *
+   * The largest refund seen wins, because the clawback rule asks whether one
+   * refund covered the whole sale rather than what they add up to — the same
+   * question, and the same answer, as when the order is already known.
+   *
+   * Written as a conditional claim rather than a read and an upsert: two
+   * deliveries of different refunds for one order can land together, and a
+   * read-then-write would let the smaller one overwrite the larger.
+   */
+  private async park(shopId: string, externalId: string, refundedMinor: bigint): Promise<void> {
+    const raised = await this.prisma.commercePendingRefund.updateMany({
+      where: { shopId, externalId, refundedMinor: { lt: refundedMinor } },
+      data: { refundedMinor },
+    });
+    if (raised.count > 0) return;
+
+    try {
+      await this.prisma.commercePendingRefund.create({ data: { shopId, externalId, refundedMinor } });
+    } catch (err) {
+      // P2002 means a row already exists holding at least this much — which is
+      // the answer, not a fault.
+      if ((err as { code?: string })?.code !== 'P2002') throw err;
+    }
+  }
+
+  /**
+   * Forgets parked refunds whose order is never coming.
+   *
+   * Most parked rows are never read: a refund on an order that simply carries
+   * no code of ours looks exactly like one that overtook its order. Shopify
+   * stops retrying after 48 hours and an order that has not arrived in a month
+   * will not, so after that the row is only growth.
+   */
+  async purgeStale(olderThanDays = 30): Promise<number> {
+    const before = new Date(Date.now() - olderThanDays * 86_400_000);
+    const { count } = await this.prisma.commercePendingRefund.deleteMany({
+      where: { firstSeenAt: { lt: before } },
+    });
+    return count;
   }
 
   /**
@@ -307,7 +416,18 @@ export class CommerceWebhooksService {
       },
       select: { revenuePaise: true, promoCode: { select: { code: true } } },
     });
-    if (!conversion?.promoCode) return 'unattributed';
+    if (!conversion?.promoCode) {
+      /*
+       * Kept, not just answered.
+       *
+       * This returned `unattributed` and forgot, and the outcome is terminal —
+       * so a refund that overtook its own order left the commission standing on
+       * a refunded sale, with nothing to look at it again. `applyParkedRefund`
+       * reads this row when the order lands.
+       */
+      await this.park(shop.id, refund.orderExternalId, refund.refundedMinor);
+      return 'unattributed';
+    }
 
     const sold = conversion.revenuePaise ?? 0n;
     if (refund.refundedMinor < sold) {

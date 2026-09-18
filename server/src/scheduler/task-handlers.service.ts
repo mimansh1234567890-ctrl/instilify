@@ -22,6 +22,7 @@ import { MagicLinkService } from '../auth/magic-link.service';
 import { SubscriptionsService } from '../account/subscriptions.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { PartnershipsService } from '../partnerships/partnerships.service';
+import { CommerceWebhooksService } from '../commerce/commerce-webhooks.service';
 import { IntegrityService } from '../integrity/integrity.service';
 import { ERROR_REPORTER, type ErrorReporter } from '../observability/error-reporter.interface';
 import { ScheduledTaskService } from './scheduled-task.service';
@@ -69,6 +70,7 @@ export class TaskHandlersService {
     private affiliate: AffiliateService,
     private partnerships: PartnershipsService,
     private integrity: IntegrityService,
+    private commerce: CommerceWebhooksService,
     @Inject(ERROR_REPORTER) private reporter: ErrorReporter,
     private tasks: ScheduledTaskService,
   ) {}
@@ -85,6 +87,8 @@ export class TaskHandlersService {
         return this.daily(kind, payload.id, () => this.reports.sendDue());
       case 'magic-link-purge':
         return this.daily(kind, payload.id, () => this.magic.purgeExpired());
+      case 'commerce-refund-purge':
+        return this.daily(kind, payload.id, () => this.commerce.purgeStale());
       /* Both domain methods report what they touched as a named count; `daily`
          wants the bare number, and the name is what makes the call readable. */
       case 'commission-maturity':
