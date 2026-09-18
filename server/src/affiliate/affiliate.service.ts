@@ -289,7 +289,20 @@ export class AffiliateService {
   async redeem(
     code: string,
     brandId: string,
-    input: { externalId: string; revenueMinor: bigint; occurredAt?: Date; metadata?: Prisma.InputJsonValue },
+    input: {
+      externalId: string;
+      revenueMinor: bigint;
+      occurredAt?: Date;
+      metadata?: Prisma.InputJsonValue;
+      /**
+       * The store this sale came from, when it came from one.
+       *
+       * Carried so `@@unique([shopId, externalId])` can hold "one order, one
+       * conversion" at the database. Deduplicating on (promoCode, externalId)
+       * alone let a second code open a second scope for the same sale.
+       */
+      shopId?: string;
+    },
   ) {
     const promo = await this.prisma.promoCode.findUnique({
       where: { code: code.toUpperCase() },
@@ -320,8 +333,24 @@ export class AffiliateService {
      */
     if (!promo || promo.campaign.brandId !== brandId) throw new NotFoundException('No such code.');
 
+    /*
+     * Scoped to the store, too.
+     *
+     * An order number is only unique inside the store that issued it, so one
+     * brand with two stores — both numbering from 1 — had its second sale read
+     * as a repeat of the first. `shopId` is null for a sale reported through
+     * the API, which keeps those matching each other and nothing else.
+     *
+     * This is the cheap half. The half that cannot be raced is
+     * `@@unique([shopId, externalId])`, which also catches the case this read
+     * cannot see: the same order arriving under a *different* code.
+     */
     const existing = await this.prisma.conversion.findFirst({
-      where: { promoCodeId: promo.id, externalId: input.externalId },
+      where: {
+        promoCodeId: promo.id,
+        externalId: input.externalId,
+        shopId: input.shopId ?? null,
+      },
       include: { commission: true },
     });
     if (existing) return { conversion: existing, accrual: existing.commission, repeated: true };
@@ -370,6 +399,7 @@ export class AffiliateService {
       const conversion = await tx.conversion.create({
         data: {
           promoCodeId: promo.id,
+          shopId: input.shopId ?? null,
           externalId: input.externalId,
           type: ConversionType.SALE,
           revenuePaise: input.revenueMinor,

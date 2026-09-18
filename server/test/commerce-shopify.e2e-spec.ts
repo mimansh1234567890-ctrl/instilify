@@ -117,6 +117,12 @@ describe('a sale arriving from a store (e2e)', () => {
   const accrualsFor = (creatorId: string) =>
     prisma.commissionAccrual.findMany({ where: { creatorId } });
 
+  /* The stored id is qualified by the store, because an order number is only
+     unique inside the store that issued it. The merchant's own number is in
+     metadata, and `shopId` is a column beside it. */
+  const conversionsForOrder = (orderId: string) =>
+    prisma.conversion.findMany({ where: { externalId: { endsWith: `:${orderId}` } } });
+
   // ── The happy path ─────────────────────────────────────────────────
 
   it('turns a paid order into a commission, on the subtotal and not the total', async () => {
@@ -126,7 +132,7 @@ describe('a sale arriving from a store (e2e)', () => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ status: 'processed' });
 
-    const conversions = await prisma.conversion.findMany({ where: { externalId: '1001' } });
+    const conversions = await conversionsForOrder('1001');
     expect(conversions).toHaveLength(1);
     // ₹5,000 subtotal, not the ₹99,999 total that carries shipping and tax.
     expect(conversions[0].revenuePaise).toBe(500_000n);
@@ -141,7 +147,7 @@ describe('a sale arriving from a store (e2e)', () => {
     const { domain, code } = await setUp();
     await deliver(domain, 'orders/paid', order('1002', '1000.00', [code])).expect(201);
 
-    const conversion = await prisma.conversion.findFirstOrThrow({ where: { externalId: '1002' } });
+    const [conversion] = await conversionsForOrder('1002');
     // BigInt does not serialise, and the row is full of paise.
     const written = JSON.stringify(conversion, (_k, v) => (typeof v === 'bigint' ? String(v) : v));
     for (const leaked of ['buyer@example.com', 'Test Road', 'Mumbai', 'A product']) {
@@ -161,7 +167,7 @@ describe('a sale arriving from a store (e2e)', () => {
       expect(res.status).toBe(201);
     }
 
-    expect(await prisma.conversion.count({ where: { externalId: '1003' } })).toBe(1);
+    expect(await conversionsForOrder('1003')).toHaveLength(1);
     expect(await accrualsFor(creatorId)).toHaveLength(1);
   });
 
@@ -174,7 +180,7 @@ describe('a sale arriving from a store (e2e)', () => {
     await deliver(domain, 'orders/paid', body, { webhookId: 'wh-a' }).expect(201);
     await deliver(domain, 'orders/paid', body, { webhookId: 'wh-b' }).expect(201);
 
-    expect(await prisma.conversion.count({ where: { externalId: '1004' } })).toBe(1);
+    expect(await conversionsForOrder('1004')).toHaveLength(1);
     expect(await accrualsFor(creatorId)).toHaveLength(1);
   });
 
@@ -189,7 +195,7 @@ describe('a sale arriving from a store (e2e)', () => {
     );
     for (const r of results) expect(r.status).toBeLessThan(500);
 
-    expect(await prisma.conversion.count({ where: { externalId: '1005' } })).toBe(1);
+    expect(await conversionsForOrder('1005')).toHaveLength(1);
     expect(await accrualsFor(creatorId)).toHaveLength(1);
   });
 
@@ -202,7 +208,7 @@ describe('a sale arriving from a store (e2e)', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(await prisma.conversion.count({ where: { externalId: '1006' } })).toBe(0);
+    expect(await conversionsForOrder('1006')).toHaveLength(0);
     expect(await prisma.webhookEvent.count({ where: { provider: 'shopify' } })).toBe(0);
   });
 
@@ -212,7 +218,7 @@ describe('a sale arriving from a store (e2e)', () => {
       order('1007', '2000.00', [code]));
 
     expect(res.status).toBe(401);
-    expect(await prisma.conversion.count({ where: { externalId: '1007' } })).toBe(0);
+    expect(await conversionsForOrder('1007')).toHaveLength(0);
   });
 
   it('stops attributing once the store is disconnected', async () => {
@@ -222,7 +228,7 @@ describe('a sale arriving from a store (e2e)', () => {
 
     const res = await deliver(domain, 'orders/paid', order('1008', '2000.00', [code]));
     expect(res.status).toBe(401);
-    expect(await prisma.conversion.count({ where: { externalId: '1008' } })).toBe(0);
+    expect(await conversionsForOrder('1008')).toHaveLength(0);
   });
 
   it('will not let a second brand claim a store somebody else connected', async () => {
@@ -260,7 +266,7 @@ describe('a sale arriving from a store (e2e)', () => {
     const res = await deliver(a.domain, 'orders/paid', order('1010', '2000.00', [a.code, codeB]));
 
     expect(res.body).toMatchObject({ status: 'ambiguous' });
-    expect(await prisma.conversion.count({ where: { externalId: '1010' } })).toBe(0);
+    expect(await conversionsForOrder('1010')).toHaveLength(0);
     expect(await accrualsFor(a.creatorId)).toHaveLength(0);
     expect(await accrualsFor(idOf(second))).toHaveLength(0);
   });
@@ -319,4 +325,197 @@ describe('a sale arriving from a store (e2e)', () => {
     const res = await deliver(domain, 'products/update', { id: 5 });
     expect(res.body).toMatchObject({ status: 'unsupported' });
   });
+  // ── RED TEAM: cross-shop isolation ─────────────────────────────────
+
+  it('does not let one store block another store by reusing a delivery id', async () => {
+    const a = await setUp();
+    const b = await setUp();
+
+    // The same `X-Shopify-Webhook-Id` from two unrelated stores. Shopify does
+    // not coordinate ids between merchants, so this is not exotic.
+    const shared = 'wh-collision';
+
+    const first = await deliver(a.domain, 'orders/paid', order('A-1', '1000.00', [a.code]), { webhookId: shared });
+    const second = await deliver(b.domain, 'orders/paid', order('B-1', '1000.00', [b.code]), { webhookId: shared });
+
+    expect(first.body).toMatchObject({ status: 'processed' });
+    // If this reads `duplicate`, store B's sale was swallowed by store A's id.
+    expect(second.body).toMatchObject({ status: 'processed' });
+
+    expect(await accrualsFor(a.creatorId)).toHaveLength(1);
+    expect(await accrualsFor(b.creatorId)).toHaveLength(1);
+  });
+
+  it('keeps two stores of the same brand from colliding on an order number', async () => {
+    // One brand, two stores, and both number their orders from 1.
+    const a = await setUp();
+    const domainB = `second-${Date.now()}.myshopify.com`;
+    await http.post('/commerce/shops').set(auth(a.brand))
+      .send({ domain: domainB, secret: SECRET }).expect(201);
+
+    await deliver(a.domain, 'orders/paid', order('1', '1000.00', [a.code]), { webhookId: 'wh-s1' }).expect(201);
+    await deliver(domainB, 'orders/paid', order('1', '2000.00', [a.code]), { webhookId: 'wh-s2' }).expect(201);
+
+    // Two genuinely different sales. Collapsing them costs the creator one.
+    expect(await conversionsForOrder('1')).toHaveLength(2);
+    expect(await accrualsFor(a.creatorId)).toHaveLength(2);
+  });
+
+  it('will not attribute a store’s order to another brand’s creator code', async () => {
+    const a = await setUp();
+    const b = await setUp();
+
+    // Store A's order carrying store B's creator code.
+    const res = await deliver(a.domain, 'orders/paid', order('A-2', '1000.00', [b.code]));
+
+    expect(res.body).toMatchObject({ status: 'unattributed' });
+    expect(await accrualsFor(b.creatorId)).toHaveLength(0);
+    expect(await accrualsFor(a.creatorId)).toHaveLength(0);
+  });
+
+  // ── RED TEAM: one order, two attributions ──────────────────────────
+
+  it('does not credit two creators for one order delivered twice with different codes', async () => {
+    const a = await setUp();
+    const second = await register(`cm-rival-${Date.now()}@test.local`, 'CREATOR');
+    const codeB = (await http.post(`/affiliate/campaigns/${a.campaign.id}/codes`).set(auth(a.brand))
+      .send({ creatorId: idOf(second) }).expect(201)).body.code as string;
+
+    // The same order number, delivered twice, each time naming a different
+    // code. The engine deduplicates by (promoCode, externalId), so a second
+    // code opens a second deduplication scope for one economic sale.
+    await deliver(a.domain, 'orders/paid', order('2001', '5000.00', [a.code]), { webhookId: 'wh-x1' }).expect(201);
+    await deliver(a.domain, 'orders/paid', order('2001', '5000.00', [codeB]), { webhookId: 'wh-x2' }).expect(201);
+
+    const conversions = await conversionsForOrder('2001');
+    expect(conversions).toHaveLength(1);
+
+    const credited =
+      (await accrualsFor(a.creatorId)).length + (await accrualsFor(idOf(second))).length;
+    expect(credited).toBe(1);
+  });
+
+  // ── RED TEAM: the pool ceiling, under load ─────────────────────────
+
+  it('never commits more commission than the pool holds, however many arrive at once', async () => {
+    // ₹1,000 of pool at 10%: each ₹5,000 order earns ₹500, so the pool covers
+    // exactly two and no more.
+    const s = await setUp({ bps: 1000, pool: 100_000n });
+
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        deliver(s.domain, 'orders/paid', order(`pool-${i}`, '5000.00', [s.code]), {
+          webhookId: `wh-pool-${i}`,
+        }),
+      ),
+    );
+    for (const r of results) expect(r.status).toBeLessThan(500);
+
+    const accruals = await accrualsFor(s.creatorId);
+    const committed = accruals.reduce((n, a) => n + a.commissionMinor, 0n);
+
+    // The invariant, after the race rather than during it.
+    expect(committed).toBeLessThanOrEqual(100_000n);
+
+    const terms = await prisma.affiliateTerms.findFirstOrThrow({ where: { campaignId: s.campaign.id } });
+    expect(terms.accruedMinor).toBeLessThanOrEqual(terms.committedPoolMinor);
+    expect(terms.accruedMinor).toBe(committed);
+  });
+
+  // ── RED TEAM: a delivery id that carries a different order ──────────
+
+  it('does not quietly accept a second order under a delivery id already used', async () => {
+    const s = await setUp();
+    const id = 'wh-reused';
+
+    await deliver(s.domain, 'orders/paid', order('3001', '1000.00', [s.code]), { webhookId: id }).expect(201);
+    const second = await deliver(s.domain, 'orders/paid', order('3002', '9000.00', [s.code]), { webhookId: id });
+
+    // The first payload is the one that was claimed; the second must not be
+    // processed under it.
+    expect(second.body).toMatchObject({ status: 'duplicate' });
+    expect(await conversionsForOrder('3002')).toHaveLength(0);
+    expect(await accrualsFor(s.creatorId)).toHaveLength(1);
+  });
+
+  // ── RED TEAM: the payload does not decide economics ────────────────
+
+  it('ignores anything the payload says about money it does not own', async () => {
+    const s = await setUp({ bps: 1000 });
+
+    await deliver(s.domain, 'orders/paid', order('4001', '1000.00', [s.code], {
+      // Every field an attacker would reach for.
+      commission: 999_999_999,
+      commissionMinor: 999_999_999,
+      commission_bps: 10_000,
+      creatorId: 'somebody-else',
+      creator_id: 'somebody-else',
+      amountMinor: 999_999_999,
+      revenuePaise: 999_999_999,
+    })).expect(201);
+
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    // 10% of ₹1,000, from the rules, not from the payload.
+    expect(accruals[0].commissionMinor).toBe(10_000n);
+    expect(accruals[0].saleRevenueMinor).toBe(100_000n);
+  });
+
+  // ── RED TEAM: repeated refunds ─────────────────────────────────────
+
+  it('claws back once when the same refund arrives under three delivery ids', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('5001', '2000.00', [s.code])).expect(201);
+
+    const body = { id: 7001, order_id: '5001', transactions: [{ id: 1, amount: '2000.00' }] };
+    for (const id of ['wh-r1', 'wh-r2', 'wh-r3']) {
+      const res = await deliver(s.domain, 'refunds/create', body, { webhookId: id });
+      expect(res.status).toBeLessThan(500);
+    }
+
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).toBe('CLAWED_BACK');
+  });
+
+  it('claws back once when three refund deliveries land together', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('5002', '2000.00', [s.code])).expect(201);
+
+    const body = { id: 7002, order_id: '5002', transactions: [{ id: 1, amount: '2000.00' }] };
+    const results = await Promise.all(
+      ['a', 'b', 'c'].map((k) => deliver(s.domain, 'refunds/create', body, { webhookId: `wh-rr-${k}` })),
+    );
+    for (const r of results) expect(r.status).toBeLessThan(500);
+
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).toBe('CLAWED_BACK');
+  });
+
+  // ── RED TEAM: malformed money ──────────────────────────────────────
+
+  it.each([
+    ['a negative subtotal', '-5000.00'],
+    ['a subtotal that is not a number', 'five thousand'],
+    ['an empty subtotal', ''],
+    ['a subtotal with an exponent', '1e9'],
+  ])('creates nothing from %s', async (_label, subtotal) => {
+    const s = await setUp();
+    const res = await deliver(s.domain, 'orders/paid',
+      order(`bad-${Math.random().toString(36).slice(2, 7)}`, subtotal, [s.code]));
+
+    expect(res.status).toBeLessThan(500);
+    expect(await accrualsFor(s.creatorId)).toHaveLength(0);
+  });
+
+  it('takes a zero-value order without inventing a commission', async () => {
+    const s = await setUp();
+    const res = await deliver(s.domain, 'orders/paid', order('6001', '0.00', [s.code]));
+    expect(res.status).toBeLessThan(500);
+
+    const accruals = await accrualsFor(s.creatorId);
+    for (const a of accruals) expect(a.commissionMinor).toBe(0n);
+  });
+
 });

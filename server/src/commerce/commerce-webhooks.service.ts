@@ -17,6 +17,45 @@ export type Outcome =
 export class UnverifiedDelivery extends Error {}
 
 /**
+ * Identity, and why the shop is in both of these.
+ *
+ * `WebhookEvent` is unique on `(provider, eventId)`, and the first version of
+ * this used `provider: 'shopify'` for every store. Shopify does not coordinate
+ * `X-Shopify-Webhook-Id` between merchants, so two unrelated stores can deliver
+ * the same id — and the second one was answered `duplicate` and its sale
+ * silently swallowed. A test of exactly that is what found it.
+ *
+ * The conversion's own identity moved into the schema instead of into a string:
+ * `Conversion.shopId` plus `@@unique([shopId, externalId])` says "one order, one
+ * conversion" where the database can enforce it, and leaves the merchant's own
+ * order number readable rather than encoded.
+ *
+ * The shop id rather than its domain: a domain can be renamed and an identity
+ * that moves is not one.
+ */
+const deliveryKey = (shopId: string, webhookId: string) => `${shopId}:${webhookId}`;
+
+/**
+ * And the sale, for the same reason and one more.
+ *
+ * `Conversion` already carried `@@unique([promoCodeId, externalId])` — written
+ * for the API path, where the brand supplies the id and owns its uniqueness. An
+ * order number is not that: it is unique only inside the store that issued it,
+ * so one brand with two stores, both numbering from 1, had its second sale
+ * refused as a repeat of the first.
+ *
+ * Qualifying the id with the shop makes that constraint true again. It does not
+ * cover the other case — the same order arriving under a *different* code,
+ * which opens a different deduplication scope — and that is what
+ * `@@unique([shopId, externalId])` is for. Both are needed; neither is the
+ * other.
+ *
+ * The merchant's own number stays in the conversion's metadata, so a brand
+ * reconciling against their store has something to match on.
+ */
+const saleKey = (shopId: string, orderId: string) => `${shopId}:${orderId}`;
+
+/**
  * Where an order becomes a commission.
  *
  * Almost nothing here is new. `AffiliateService.redeem` and `clawBack` are
@@ -69,19 +108,19 @@ export class CommerceWebhooksService {
      * column that already exists. `X-Shopify-Webhook-Id` is documented as the
      * key for exactly this.
      */
-    const claimed = await this.claim(webhookId, topic ?? '', rawBody);
+    const claimed = await this.claim(deliveryKey(shop.id, webhookId), topic ?? '', rawBody);
     if (!claimed) return { status: 'duplicate' };
 
     let outcome: Outcome = 'unsupported';
     try {
-      if (topic === ORDER_PAID) outcome = await this.order(shop.brandId, rawBody);
-      else if (topic === REFUND_CREATED) outcome = await this.refund(shop.brandId, rawBody);
+      if (topic === ORDER_PAID) outcome = await this.order(shop, rawBody);
+      else if (topic === REFUND_CREATED) outcome = await this.refund(shop, rawBody);
 
-      await this.settle(webhookId, outcome);
+      await this.settle(deliveryKey(shop.id, webhookId), outcome);
       await this.shops.sawDelivery(shop.id);
       return { status: outcome };
     } catch (err) {
-      await this.settle(webhookId, 'failed', err);
+      await this.settle(deliveryKey(shop.id, webhookId), 'failed', err);
       throw err;
     }
   }
@@ -137,7 +176,11 @@ export class CommerceWebhooksService {
    * but nothing carries a click identity into somebody else's checkout, so link
    * attribution needs a primitive this does not have yet.
    */
-  private async order(brandId: string, rawBody: Buffer): Promise<Outcome> {
+  private async order(
+    shop: { id: string; brandId: string },
+    rawBody: Buffer,
+  ): Promise<Outcome> {
+    const brandId = shop.brandId;
     const order = readOrder(this.parse(rawBody));
     if (!order) return 'ignored';
 
@@ -173,12 +216,27 @@ export class CommerceWebhooksService {
       return 'ambiguous';
     }
 
-    await this.affiliate.redeem(ours[0].code, brandId, {
-      externalId: order.externalId,
+    /*
+     * The constraint decides, not the read.
+     *
+     * `@@unique([shopId, externalId])` is what makes one order one conversion
+     * however many codes name it. A violation here means this sale is already
+     * attributed — which is the answer, not a fault.
+     */
+    try {
+      await this.affiliate.redeem(ours[0].code, brandId, {
+      externalId: saleKey(shop.id, order.externalId),
+      shopId: shop.id,
       revenueMinor: order.revenueMinor,
       occurredAt: order.occurredAt,
-      metadata: { source: SHOPIFY },
-    });
+      // The merchant's own number, kept readable so a brand reconciling against
+      // their store has something to match on.
+        metadata: { source: SHOPIFY, orderId: order.externalId },
+      });
+    } catch (err) {
+      if ((err as { code?: string })?.code === 'P2002') return 'duplicate';
+      throw err;
+    }
 
     return 'processed';
   }
@@ -195,12 +253,20 @@ export class CommerceWebhooksService {
    * that recovering paid money is a refund rather than a clawback and has to go
    * through the escrow it came from. That is correct and is not touched here.
    */
-  private async refund(brandId: string, rawBody: Buffer): Promise<Outcome> {
+  private async refund(
+    shop: { id: string; brandId: string },
+    rawBody: Buffer,
+  ): Promise<Outcome> {
+    const brandId = shop.brandId;
     const refund = readRefund(this.parse(rawBody));
     if (!refund) return 'ignored';
 
     const conversion = await this.prisma.conversion.findFirst({
-      where: { externalId: refund.orderExternalId, promoCode: { campaign: { brandId } } },
+      where: {
+        shopId: shop.id,
+        externalId: saleKey(shop.id, refund.orderExternalId),
+        promoCode: { campaign: { brandId } },
+      },
       select: { revenuePaise: true, promoCode: { select: { code: true } } },
     });
     if (!conversion?.promoCode) return 'unattributed';
@@ -215,7 +281,7 @@ export class CommerceWebhooksService {
 
     await this.affiliate.clawBack(
       conversion.promoCode.code,
-      refund.orderExternalId,
+      saleKey(shop.id, refund.orderExternalId),
       brandId,
       'The order was refunded in full at the store',
     );

@@ -1919,6 +1919,13 @@ model Conversion {
 
   /// The brand's own identifier for this event (order ID, signup ID, etc.).
   /// Required for deduplication.
+  /// The store this sale came from, when it arrived through one.
+  ///
+  /// Null for a sale a brand reported through the API itself, where the brand
+  /// owns the uniqueness of its own `externalId`.
+  shopId String?
+  shop   CommerceShop? @relation(fields: [shopId], references: [id], onDelete: SetNull)
+
   externalId String
 
   type         ConversionType @default(CUSTOM)
@@ -1937,6 +1944,18 @@ model Conversion {
    */
   @@unique([trackingLinkId, externalId])
   @@unique([promoCodeId, externalId])
+  /// One order, one conversion — whatever code it arrived under.
+  ///
+  /// `redeem` deduplicates on (promoCode, externalId), and a *different* code
+  /// opens a different deduplication scope. One order delivered twice naming
+  /// two creators therefore produced two conversions and two commissions for
+  /// one economic sale. A test of exactly that is what found it.
+  ///
+  /// `shopId` is nullable and Postgres treats NULLs as distinct, so this
+  /// constrains only the rows that came from a store — which is the intent:
+  /// two brands reporting their own order "1001" through the API are two
+  /// different sales, and always were.
+  @@unique([shopId, externalId])
   @@index([trackingLinkId])
   @@index([promoCodeId])
   @@index([attributedAt])
@@ -3536,6 +3555,8 @@ model CommerceShop {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  conversions Conversion[]
 
   /// One store belongs to one brand. A second brand claiming the same domain is
   /// either a mistake or a theft of somebody else's orders.

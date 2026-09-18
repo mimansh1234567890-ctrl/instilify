@@ -7,7 +7,16 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 54 migrations. Nine contain destructive statements, classified below.
+There are 55 migrations. Nine contain destructive statements, classified below.
+
+`20260918020000_one_order_one_conversion` adds a nullable column, a foreign key
+and a unique index — no drop, no delete — so it is not in the destructive class.
+It closes the case webhook deduplication could not: `redeem` deduplicated a sale
+on (promoCode, externalId), and a *different* discount code opened a different
+deduplication scope, so one order delivered twice naming two creators produced
+two commissions for one sale. The nullable `shopId` constrains only sales that
+arrived through a connected store, which is deliberate — two brands reporting
+their own order "1001" through the API are two different sales.
 
 `20260918010000_commerce_shop` adds one table and nothing else — no drop, no
 delete, no altered column — so it is not in the destructive class. It is the
