@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { PrismaService } from '../common/prisma.service';
@@ -12,7 +12,9 @@ export type Outcome =
   | 'ignored'
   | 'ambiguous'
   | 'unattributed'
-  | 'unsupported';
+  | 'unsupported'
+  /** The engine declined on business grounds. Terminal, and not a fault. */
+  | 'refused';
 
 export class UnverifiedDelivery extends Error {}
 
@@ -113,8 +115,28 @@ export class CommerceWebhooksService {
 
     let outcome: Outcome = 'unsupported';
     try {
-      if (topic === ORDER_PAID) outcome = await this.order(shop, rawBody);
-      else if (topic === REFUND_CREATED) outcome = await this.refund(shop, rawBody);
+      /*
+       * A refusal is not a failure.
+       *
+       * `redeem` raises `BadRequestException` for conditions that are permanent
+       * for this order — a paused or expired code, a sale outside the
+       * attribution window, a campaign with no terms. Letting that reach the
+       * controller answered 4xx, and Shopify reads any non-2xx as "not
+       * delivered" and retries for two days over a sale that can never be
+       * attributed.
+       *
+       * Recording it and answering normally stops the retries and keeps the
+       * reason. Anything that is *not* a refusal still throws, because a real
+       * fault is exactly what a retry is for.
+       */
+      try {
+        if (topic === ORDER_PAID) outcome = await this.order(shop, rawBody);
+        else if (topic === REFUND_CREATED) outcome = await this.refund(shop, rawBody);
+      } catch (err) {
+        if (!(err instanceof BadRequestException)) throw err;
+        this.log.warn(`Delivery ${webhookId} refused: ${err.message}`);
+        outcome = 'refused';
+      }
 
       await this.settle(deliveryKey(shop.id, webhookId), outcome);
       await this.shops.sawDelivery(shop.id);
@@ -131,7 +153,22 @@ export class CommerceWebhooksService {
       where: { provider_eventId: { provider: SHOPIFY, eventId } },
       select: { status: true },
     });
-    if (existing && existing.status !== 'RECEIVED') return false;
+
+    /*
+     * PROCESSED and IGNORED are finished; everything else is not.
+     *
+     * This read `status !== 'RECEIVED'`, which made FAILED terminal — so a
+     * delivery that lost a database connection for a moment was answered
+     * `duplicate` on every retry and the sale was never recorded. Silent, and
+     * the money belonged to a creator.
+     *
+     * The Cashfree handler beside this has always treated only PROCESSED and
+     * IGNORED as done, for exactly this reason: a provider's retry is the
+     * recovery mechanism, and refusing it throws the recovery away.
+     */
+    if (existing && (existing.status === 'PROCESSED' || existing.status === 'IGNORED')) {
+      return false;
+    }
 
     if (!existing) {
       try {
@@ -159,7 +196,8 @@ export class CommerceWebhooksService {
 
   private async settle(eventId: string, outcome: string, err?: unknown) {
     await this.prisma.webhookEvent.updateMany({
-      where: { provider: SHOPIFY, eventId, status: 'RECEIVED' },
+      // Not scoped to RECEIVED: a row this run reclaimed may have been FAILED.
+      where: { provider: SHOPIFY, eventId, status: { in: ['RECEIVED', 'FAILED'] } },
       data: {
         status: outcome === 'failed' ? 'FAILED' : outcome === 'processed' ? 'PROCESSED' : 'IGNORED',
         processedAt: new Date(),

@@ -518,4 +518,161 @@ describe('a sale arriving from a store (e2e)', () => {
     for (const a of accruals) expect(a.commissionMinor).toBe(0n);
   });
 
+  // ── GAUNTLET: a delivery that failed once must still be retryable ───
+
+  it('reprocesses a delivery recorded as failed, because that is what a retry is for', async () => {
+    const s = await setUp();
+    const id = 'wh-transient';
+    const body = order('7001', '2000.00', [s.code]);
+
+    // A delivery that did not complete. A database blip leaves exactly this:
+    // the row as evidence it arrived, and no sale recorded.
+    await prisma.webhookEvent.create({
+      data: {
+        provider: 'shopify',
+        eventId: `${(await prisma.commerceShop.findFirstOrThrow({ where: { externalId: s.domain } })).id}:${id}`,
+        type: 'orders/paid',
+        status: 'FAILED',
+        payload: {},
+      },
+    });
+    expect(await accrualsFor(s.creatorId)).toHaveLength(0);
+
+    // Shopify retries it. Answering `duplicate` here loses the sale for good.
+    const retry = await deliver(s.domain, 'orders/paid', body, { webhookId: id });
+    expect(retry.status).toBeLessThan(300);
+    expect(retry.body).toMatchObject({ status: 'processed' });
+
+    expect(await accrualsFor(s.creatorId)).toHaveLength(1);
+  });
+
+  it('answers a refusal the provider should stop retrying, not an error', async () => {
+    const s = await setUp();
+    await prisma.promoCode.updateMany({ where: { code: s.code }, data: { status: 'PAUSED' } });
+
+    // A paused code is a permanent condition for this order. A 4xx or 5xx tells
+    // Shopify to retry for two days over a sale that can never be attributed.
+    const res = await deliver(s.domain, 'orders/paid', order('7002', '2000.00', [s.code]));
+    expect(res.status).toBeLessThan(300);
+    expect(await accrualsFor(s.creatorId)).toHaveLength(0);
+  });
+
+  // ── GAUNTLET: code matching ────────────────────────────────────────
+
+  it('matches a code however the store cased or padded it', async () => {
+    const s = await setUp();
+    const messy = `  ${s.code.toLowerCase()}  `;
+
+    await deliver(s.domain, 'orders/paid', order('7003', '1000.00', [messy])).expect(201);
+    expect(await accrualsFor(s.creatorId)).toHaveLength(1);
+  });
+
+  it('treats the same code twice on one order as one code, not two', async () => {
+    const s = await setUp();
+    const res = await deliver(s.domain, 'orders/paid',
+      order('7004', '1000.00', [s.code, s.code.toLowerCase()]));
+
+    // Duplicates collapse, so this is not ambiguous — it is one creator.
+    expect(res.body).toMatchObject({ status: 'processed' });
+    expect(await accrualsFor(s.creatorId)).toHaveLength(1);
+  });
+
+  // ── GAUNTLET: identity across brands ───────────────────────────────
+
+  it('keeps two brands numbering orders the same way apart', async () => {
+    const a = await setUp();
+    const b = await setUp();
+
+    await deliver(a.domain, 'orders/paid', order('1', '1000.00', [a.code]), { webhookId: 'wh-b1' }).expect(201);
+    await deliver(b.domain, 'orders/paid', order('1', '3000.00', [b.code]), { webhookId: 'wh-b2' }).expect(201);
+
+    expect(await accrualsFor(a.creatorId)).toHaveLength(1);
+    expect(await accrualsFor(b.creatorId)).toHaveLength(1);
+  });
+
+  // ── GAUNTLET: the pool, at its exact edge ──────────────────────────
+
+  it('lets the final paise through and nothing after it', async () => {
+    // ₹100 of pool at 10%: a ₹1,000 order earns exactly ₹100 and empties it.
+    const s = await setUp({ bps: 1000, pool: 10_000n });
+
+    await deliver(s.domain, 'orders/paid', order('8001', '1000.00', [s.code])).expect(201);
+    await deliver(s.domain, 'orders/paid', order('8002', '1000.00', [s.code])).expect(201);
+
+    const accruals = await accrualsFor(s.creatorId);
+    const committed = accruals.reduce((n, a) => n + a.commissionMinor, 0n);
+    expect(committed).toBe(10_000n);
+
+    const terms = await prisma.affiliateTerms.findFirstOrThrow({ where: { campaignId: s.campaign.id } });
+    expect(terms.accruedMinor).toBe(10_000n);
+    expect(terms.accruedMinor).toBeLessThanOrEqual(terms.committedPoolMinor);
+  });
+
+  // ── GAUNTLET: partial refunds do not accumulate into a clawback ─────
+
+  it('does not claw back when partial refunds add up to the whole order', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('9001', '5000.00', [s.code])).expect(201);
+
+    // Five refunds of ₹1,000 against a ₹5,000 order.
+    for (let i = 0; i < 5; i++) {
+      const res = await deliver(s.domain, 'refunds/create', {
+        id: 8000 + i, order_id: '9001', transactions: [{ id: i, amount: '1000.00' }],
+      }, { webhookId: `wh-pr-${i}` });
+      expect(res.status).toBeLessThan(500);
+    }
+
+    // The documented limitation, pinned so it cannot change silently: each
+    // refund is weighed against the order on its own, so five of them never
+    // become one full reversal. A person has to decide.
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).not.toBe('CLAWED_BACK');
+  });
+
+  it('does not claw back twice when a refund exceeds the order', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('9002', '2000.00', [s.code])).expect(201);
+
+    for (const [i, amount] of ['5000.00', '5000.00'].entries()) {
+      const res = await deliver(s.domain, 'refunds/create', {
+        id: 8100 + i, order_id: '9002', transactions: [{ id: i, amount }],
+      }, { webhookId: `wh-over-${i}` });
+      expect(res.status).toBeLessThan(500);
+    }
+
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).toBe('CLAWED_BACK');
+  });
+
+  // ── GAUNTLET: a refund that overtakes its own order ─────────────────
+
+  it('leaves the commission standing when a refund is delivered before its order', async () => {
+    const s = await setUp();
+
+    // Shopify does not guarantee that two topics arrive in the order they
+    // happened, and an `orders/paid` delivery that hit a transient fault is
+    // retried seconds later — so a refund can reach us first.
+    const early = await deliver(s.domain, 'refunds/create', {
+      id: 9500, order_id: '9500', transactions: [{ id: 1, amount: '2000.00' }],
+    }, { webhookId: 'wh-early-refund' });
+    expect(early.body).toMatchObject({ status: 'unattributed' });
+
+    await deliver(s.domain, 'orders/paid', order('9500', '2000.00', [s.code])).expect(201);
+
+    // The documented limitation, pinned so it cannot change silently: the
+    // refund was answered terminally because there was nothing to reverse yet,
+    // and nothing reconciles it once the order lands. The commission stands on
+    // a refunded sale until a person settles it.
+    //
+    // Closing this needs the refund to be parked against the order number and
+    // replayed when the conversion appears — a durable record this module does
+    // not have. It is recorded in the gate report rather than fixed inside a
+    // regression test.
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).not.toBe('CLAWED_BACK');
+  });
+
 });
