@@ -2,7 +2,7 @@
 
 **Scope** — the NestJS server at `server/`. No UI, web or mobile file was opened or changed.
 **Baseline** — branch `org-roles-and-reliability`, clean tree at `416b115`.
-**Head at the time of writing** — `2aba74c`.
+**Head at the time of writing** — `d40666e`.
 
 A note on what this document is. It is not a certificate. It records what was
 attacked, what broke, what was fixed with a test that fails without the fix, and
@@ -318,13 +318,31 @@ meaningless readings in this repository before.
 | `npm audit --omit=dev` | 0 | 0 vulnerabilities (was 14, 11 high) |
 | money-integrity + commerce + signed-links + scheduler + platform-revenue e2e | 0 | 115 passed |
 | tracking / sessions / creator-search / portfolio e2e | 0 | 45 passed |
-| full e2e | 0 | 707 passed, 56 suites, 63 min (first pass) |
-| full e2e, after the second pass | PENDING | PENDING |
+| full e2e, first pass | 0 | 707 passed, 56 suites, 63 min |
+| full e2e, second pass | 0 | 713 passed, 56 suites, 25 min |
 
-The full e2e run takes an hour on this machine, almost all of it in password
-hashing during the ~1,400 account registrations the suites create. That is the
-hash cost doing its job rather than a fault, but it is worth knowing before
-somebody puts this in a pipeline with a 30-minute timeout.
+The full e2e run takes between 25 and 63 minutes on this machine depending on
+what else is running, almost all of it in password hashing across the ~1,400
+account registrations the suites create. That is the hash cost doing its job
+rather than a fault, but it is worth knowing before somebody puts this behind a
+30-minute CI timeout.
+
+**One run in three failed, and it is worth saying exactly how.** Between the two
+green runs above, a full pass exited 1 on `seeding.e2e-spec.ts` — not an
+assertion, but `beforeEach(resetDb)` exceeding jest's 120-second hook budget.
+That run took 3,345 seconds on a machine carrying other work; the run after it
+took 1,495. The same suite passes alone in 99 seconds (24 of 24, exit 0) and
+passed inside the green full run.
+
+The evidence points at the hook running out of budget under load rather than at
+anything in the product: `resetDb` sets `lock_timeout = '5s'` and names the
+relation when something holds a lock, so a blocked TRUNCATE would have failed in
+five seconds with an explanation instead of hanging for two minutes. **The
+mechanism was not proved**, though, so it is recorded as an unexplained flake
+rather than dismissed. It matters for CI: a suite that occasionally exceeds a
+per-hook timeout under load will fail a pipeline, and the fix is to give the
+hook a budget that matches the machine rather than to retry until it is
+green.
 
 ---
 
@@ -332,9 +350,11 @@ somebody puts this in a pipeline with a 30-minute timeout.
 
 **BACKEND NOT YET PRODUCTION READY.**
 
-Not because of the code that is here. The five defects found this pass are
-fixed, each with a test that fails without its fix, and the structural hole that
-let an unguarded controller ship is now closed in a way that fails loudly.
+Not because of the code that is here. The six defects found across this pass are
+fixed, each with a test that fails without its fix; the structural hole that let
+an unguarded controller ship is closed in a way that fails loudly; the sweep, the
+out-of-order refund, the document policy and fourteen dependency advisories are
+shut.
 
 It is not ready for one reason, and it is the same reason it was not ready
 before this pass began:
