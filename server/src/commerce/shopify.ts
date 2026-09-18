@@ -109,6 +109,14 @@ export function readOrder(body: unknown): ShopifyOrder | null {
 }
 
 export type ShopifyRefund = {
+  /**
+   * The provider's own id for this refund.
+   *
+   * Required, because refunds are now counted towards the order they reverse
+   * and a thing that is counted has to be identifiable. A body without one is
+   * not a `refunds/create` payload.
+   */
+  externalId: string;
   /** The order this reverses, which is the conversion's `externalId`. */
   orderExternalId: string;
   refundedMinor: bigint;
@@ -127,6 +135,9 @@ export function readRefund(body: unknown): ShopifyRefund | null {
   const orderId = r.order_id;
   if (orderId == null || (typeof orderId !== 'string' && typeof orderId !== 'number')) return null;
 
+  const refundId = r.id;
+  if (refundId == null || (typeof refundId !== 'string' && typeof refundId !== 'number')) return null;
+
   const txs = Array.isArray(r.transactions) ? r.transactions : [];
   let refunded = 0n;
   for (const t of txs) {
@@ -135,5 +146,9 @@ export function readRefund(body: unknown): ShopifyRefund | null {
     if (amount != null && amount > 0n) refunded += amount;
   }
 
-  return { orderExternalId: String(orderId), refundedMinor: refunded };
+  return {
+    externalId: String(refundId),
+    orderExternalId: String(orderId),
+    refundedMinor: refunded,
+  };
 }

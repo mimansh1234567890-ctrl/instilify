@@ -285,7 +285,7 @@ export class CommerceWebhooksService {
      * after a fresh redemption would mean the retry skipped the very thing it
      * was retrying for.
      */
-    await this.applyParkedRefund(shop, brandId, order, ours[0].code);
+    await this.settleAgainstRefunds(shop, brandId, order.externalId, order.revenueMinor, ours[0].code);
 
     return outcome;
   }
@@ -303,110 +303,152 @@ export class CommerceWebhooksService {
    * first would mean a transient error lost the refund entirely, since the
    * retry would find nothing parked.
    */
-  private async applyParkedRefund(
+  /**
+   * Claws back when the refunds we know about reach the sale.
+   *
+   * Called from both sides, because either can be the last to arrive: a refund
+   * that overtook its own order is read here when the order lands, and a refund
+   * for a known order is checked here as it comes in.
+   *
+   * The comparison is against the SUM, which is the fix. Each refund used to be
+   * weighed against the order alone, so a ₹5,000 order refunded as five ₹1,000
+   * refunds was never "full" and the commission stood — a loophole a brand
+   * could use on purpose by splitting a refund. Nothing about the reversal
+   * changed; it is the same all-or-nothing clawback, triggered by the right
+   * number.
+   */
+  private async settleAgainstRefunds(
     shop: { id: string },
     brandId: string,
-    order: { externalId: string; revenueMinor: bigint },
+    orderExternalId: string,
+    revenueMinor: bigint,
     code: string,
-  ): Promise<void> {
-    const parked = await this.prisma.commercePendingRefund.findUnique({
-      where: { shopId_externalId: { shopId: shop.id, externalId: order.externalId } },
-      select: { id: true, refundedMinor: true },
-    });
-    if (!parked) return;
+  ): Promise<'reversed' | 'short' | 'none'> {
+    const refunded = await this.refundedSoFar(shop.id, orderExternalId);
+    if (refunded === 0n) return 'none';
 
-    const forget = () =>
-      this.prisma.commercePendingRefund.deleteMany({ where: { id: parked.id } });
-
-    // The same rule `refund()` applies when the order is already known: full
-    // refunds reverse, partial ones are a person's decision.
-    if (parked.refundedMinor < order.revenueMinor) {
+    if (refunded < revenueMinor) {
       this.log.warn(
-        `Order ${order.externalId} was partly refunded before the sale was recorded; the commission is unchanged and needs a decision`,
+        `Order ${orderExternalId} is refunded ${refunded} of ${revenueMinor}; the commission stands until they reach it`,
       );
-      await forget();
-      return;
+      return 'short';
     }
 
     try {
       await this.affiliate.clawBack(
         code,
-        saleKey(shop.id, order.externalId),
+        saleKey(shop.id, orderExternalId),
         brandId,
-        'The order was refunded in full at the store before the sale reached us',
+        'The order was refunded in full at the store',
       );
     } catch (err) {
       if (!(err instanceof BadRequestException)) throw err;
-      // A permanent refusal — a commission already released, say. Retrying
-      // will not change it, and it is a person's matter now.
-      this.log.warn(`Parked refund for order ${order.externalId} could not be applied: ${err.message}`);
+      /*
+       * A permanent refusal — a commission already released, most likely, which
+       * `clawBack` declines because recovering paid money is a refund and has
+       * to go back through the escrow it came from. Retrying cannot change it.
+       */
+      this.log.warn(`Order ${orderExternalId} could not be clawed back: ${err.message}`);
     }
+    return 'reversed';
+  }
 
-    await forget();
+  /** Everything this store has told us it refunded against one order. */
+  private async refundedSoFar(shopId: string, orderExternalId: string): Promise<bigint> {
+    const rows = await this.prisma.commerceRefund.findMany({
+      where: { shopId, orderExternalId },
+      select: { amountPaise: true },
+    });
+    return rows.reduce((sum, r) => sum + r.amountPaise, 0n);
   }
 
   /**
-   * Parks a refund whose order we cannot attribute.
+   * Remembers one refund, once.
    *
-   * The largest refund seen wins, because the clawback rule asks whether one
-   * refund covered the whole sale rather than what they add up to — the same
-   * question, and the same answer, as when the order is already known.
-   *
-   * Written as a conditional claim rather than a read and an upsert: two
-   * deliveries of different refunds for one order can land together, and a
-   * read-then-write would let the smaller one overwrite the larger.
+   * Keyed on the provider's own refund id, so the same refund delivered under
+   * three webhook ids is counted once while three different refunds against one
+   * order are counted three times. The unique index decides that, not a read.
    */
-  private async park(shopId: string, externalId: string, refundedMinor: bigint): Promise<void> {
-    const raised = await this.prisma.commercePendingRefund.updateMany({
-      where: { shopId, externalId, refundedMinor: { lt: refundedMinor } },
-      data: { refundedMinor },
-    });
-    if (raised.count > 0) return;
-
+  private async record(
+    shopId: string,
+    externalId: string,
+    orderExternalId: string,
+    amountPaise: bigint,
+  ): Promise<void> {
     try {
-      await this.prisma.commercePendingRefund.create({ data: { shopId, externalId, refundedMinor } });
+      await this.prisma.commerceRefund.create({
+        data: { shopId, externalId, orderExternalId, amountPaise },
+      });
     } catch (err) {
-      // P2002 means a row already exists holding at least this much — which is
-      // the answer, not a fault.
+      // P2002 means this refund is already counted, which is the answer.
       if ((err as { code?: string })?.code !== 'P2002') throw err;
     }
   }
 
   /**
-   * Forgets parked refunds whose order is never coming.
+   * Forgets refunds whose order was never attributed.
    *
-   * Most parked rows are never read: a refund on an order that simply carries
-   * no code of ours looks exactly like one that overtook its order. Shopify
-   * stops retrying after 48 hours and an order that has not arrived in a month
-   * will not, so after that the row is only growth.
+   * Rows belonging to a real sale are kept: a refund arriving a year later has
+   * to count against the ones before it, and that is the whole mechanism. What
+   * can go are refunds on orders that carry no code of ours — indistinguishable
+   * from one that overtook its order when it arrives, and certainly not coming
+   * once the provider has stopped retrying.
+   *
+   * Reads a bounded batch rather than every old row, for the same reason the
+   * integrity sweep does.
    */
-  async purgeStale(olderThanDays = 30): Promise<number> {
+  async purgeStale(olderThanDays = 30, batch = 500): Promise<number> {
     const before = new Date(Date.now() - olderThanDays * 86_400_000);
-    const { count } = await this.prisma.commercePendingRefund.deleteMany({
-      where: { firstSeenAt: { lt: before } },
+
+    const old = await this.prisma.commerceRefund.findMany({
+      where: { seenAt: { lt: before } },
+      select: { id: true, shopId: true, orderExternalId: true },
+      orderBy: { seenAt: 'asc' },
+      take: batch,
+    });
+    if (old.length === 0) return 0;
+
+    const attributed = new Set(
+      (
+        await this.prisma.conversion.findMany({
+          where: { externalId: { in: old.map((r) => saleKey(r.shopId, r.orderExternalId)) } },
+          select: { externalId: true },
+        })
+      ).map((c) => c.externalId),
+    );
+
+    const removable = old
+      .filter((r) => !attributed.has(saleKey(r.shopId, r.orderExternalId)))
+      .map((r) => r.id);
+    if (removable.length === 0) return 0;
+
+    const { count } = await this.prisma.commerceRefund.deleteMany({
+      where: { id: { in: removable } },
     });
     return count;
   }
 
-  /**
-   * A refund reverses the commission the order earned.
-   *
-   * Full refunds only. The existing clawback is all-or-nothing, and a
-   * proportional reversal changes a financial state machine — that deserves its
-   * own design rather than arriving inside an integration. A partial refund is
-   * recorded and left for a person.
-   *
-   * A commission already released is refused by `clawBack` itself, which says
-   * that recovering paid money is a refund rather than a clawback and has to go
-   * through the escrow it came from. That is correct and is not touched here.
-   */
   private async refund(
     shop: { id: string; brandId: string },
     rawBody: Buffer,
   ): Promise<Outcome> {
     const brandId = shop.brandId;
     const refund = readRefund(this.parse(rawBody));
-    if (!refund) return 'ignored';
+    if (!refund) {
+      // No order id, or no refund id — and a refund that cannot be identified
+      // cannot be counted without counting it twice.
+      this.log.warn('A refunds/create delivery carried no refund id or no order id');
+      return 'ignored';
+    }
+
+    /*
+     * Written down before anything is decided.
+     *
+     * The row is the record whether or not the order is known yet: a refund can
+     * reach us before the `orders/paid` it reverses, and one that is answered
+     * and forgotten leaves the commission standing on a refunded sale.
+     */
+    await this.record(shop.id, refund.externalId, refund.orderExternalId, refund.refundedMinor);
 
     const conversion = await this.prisma.conversion.findFirst({
       where: {
@@ -416,34 +458,16 @@ export class CommerceWebhooksService {
       },
       select: { revenuePaise: true, promoCode: { select: { code: true } } },
     });
-    if (!conversion?.promoCode) {
-      /*
-       * Kept, not just answered.
-       *
-       * This returned `unattributed` and forgot, and the outcome is terminal —
-       * so a refund that overtook its own order left the commission standing on
-       * a refunded sale, with nothing to look at it again. `applyParkedRefund`
-       * reads this row when the order lands.
-       */
-      await this.park(shop.id, refund.orderExternalId, refund.refundedMinor);
-      return 'unattributed';
-    }
+    if (!conversion?.promoCode) return 'unattributed';
 
-    const sold = conversion.revenuePaise ?? 0n;
-    if (refund.refundedMinor < sold) {
-      this.log.warn(
-        `Order ${refund.orderExternalId} was partly refunded; the commission is unchanged and needs a decision`,
-      );
-      return 'ambiguous';
-    }
-
-    await this.affiliate.clawBack(
-      conversion.promoCode.code,
-      saleKey(shop.id, refund.orderExternalId),
+    const settled = await this.settleAgainstRefunds(
+      shop,
       brandId,
-      'The order was refunded in full at the store',
+      refund.orderExternalId,
+      conversion.revenuePaise ?? 0n,
+      conversion.promoCode.code,
     );
-    return 'processed';
+    return settled === 'reversed' ? 'processed' : 'ambiguous';
   }
 
   /** A body that is not JSON is not a delivery we can act on. */

@@ -3557,7 +3557,7 @@ model CommerceShop {
   updatedAt DateTime @updatedAt
 
   conversions     Conversion[]
-  pendingRefunds  CommercePendingRefund[]
+  refunds         CommerceRefund[]
 
   /// One store belongs to one brand. A second brand claiming the same domain is
   /// either a mistake or a theft of somebody else's orders.
@@ -3565,38 +3565,44 @@ model CommerceShop {
   @@index([brandId, status])
 }
 
-/// A refund that arrived before the order it reverses.
+/// Every refund a connected store has told us about.
 ///
-/// Webhook topics are not ordered, and an `orders/paid` delivery that hit a
-/// transient fault is retried seconds later — so a `refunds/create` can reach
-/// us while the sale it belongs to is still in flight. Answering it terminally
-/// and forgetting it left the commission standing on a refunded sale, because
-/// nothing looked again once the order landed.
+/// One row per refund, not per order, and that is the whole point. The rule
+/// used to weigh each refund against the order on its own, so a ₹5,000 order
+/// refunded as five ₹1,000 refunds was never "full" and the commission stood —
+/// a loophole a brand could drive through deliberately by splitting a refund.
+/// Counting them means the existing all-or-nothing clawback fires when the
+/// refunds reach the sale. Nothing about the reversal changed; only what
+/// triggers it.
 ///
-/// The row is written when a refund names an order we cannot attribute, and
-/// read once when that order is attributed. Most rows are never read: a refund
-/// on an order that simply carries no code of ours looks exactly the same from
-/// here. `commerce-refund-purge` removes them after the provider has stopped
-/// retrying and the order is certainly not coming.
-model CommercePendingRefund {
+/// It also answers the ordering problem. A `refunds/create` can reach us before
+/// the `orders/paid` it reverses — topics are not ordered, and an order
+/// delivery that hit a transient fault is retried seconds later. Rows written
+/// before the order is known are read when it lands.
+///
+/// Rows whose order is never attributed are removed by
+/// `commerce-refund-purge`; rows belonging to a real sale are kept, because a
+/// refund a year later still has to count against the ones before it.
+model CommerceRefund {
   id String @id @default(uuid())
 
   shopId String
   shop   CommerceShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
-  /// The merchant's own order number, as the refund payload gave it.
+  /// The provider's own id for the refund. One row per refund, so a delivery
+  /// repeated under three webhook ids is still counted once.
   externalId String
 
-  /// The largest refund seen for this order, in paise. The largest rather than
-  /// the sum, because the clawback rule asks whether one refund covered the
-  /// whole sale — the same question `refund()` asks when the order is known.
-  refundedMinor BigInt
+  /// The merchant's own order number, as the refund payload gave it.
+  orderExternalId String
 
-  firstSeenAt DateTime @default(now())
-  lastSeenAt  DateTime @updatedAt
+  /// What this refund returned, in paise.
+  amountPaise BigInt
 
-  /// One row per order per store, so repeated deliveries of the same refund
-  /// update it instead of accumulating.
+  seenAt DateTime @default(now())
+
   @@unique([shopId, externalId])
-  @@index([firstSeenAt])
+  @@index([shopId, orderExternalId])
+  @@index([seenAt])
 }
+

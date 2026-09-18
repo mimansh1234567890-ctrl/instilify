@@ -2,7 +2,7 @@
 
 **Scope** — the NestJS server at `server/`. No UI, web or mobile file was opened or changed.
 **Baseline** — branch `org-roles-and-reliability`, clean tree at `416b115`.
-**Head at the time of writing** — `d40666e`.
+**Head at the time of writing** — see the log; this section is rewritten each pass.
 
 A note on what this document is. It is not a certificate. It records what was
 attacked, what broke, what was fixed with a test that fails without the fix, and
@@ -223,19 +223,14 @@ and `2026-01-01` it is served, instead of leaving the question to the
 documentation. Move `CASHFREE_API_VERSION` to a version that answered there, and
 not before.
 
-### Cumulative partial refunds do not claw back
-
-Five ₹1,000 refunds against a ₹5,000 order never become one full reversal; each
-is weighed against the order on its own. Deliberate — a proportional reversal
-changes a financial state machine and deserves its own design — and pinned by a
-test.
-
 ---
 
 ## 5. Closed on the second pass
 
-Four things. Three were open when this document was first written; the fourth
-had not been looked at, which is why it is here. They are recorded here rather than deleted, because how a thing was
+Six things. Three were open when this document was first written, one was
+written down as a limitation and should not have been, one had not been looked
+at, and the last is the tooling that turns the remaining blocker into a command
+somebody can run. They are recorded here rather than deleted, because how a thing was
 closed is part of knowing whether it is.
 
 ### The nightly sweep no longer grows with the ledger
@@ -278,6 +273,37 @@ Six e2e tests: the full reversal, the partial one left for a person, the larger
 refund winning, one store's parked refund not touching another's order, the
 purge removing an aged row, and the purge leaving a fresh one. Removal-proofs:
 without the parking four fail, without the read-back three.
+
+### Splitting a refund no longer dodges the clawback
+
+Written down on the first pass as a deliberate design limitation: five ₹1,000
+refunds against a ₹5,000 order never became one reversal, because each refund
+was weighed against the order on its own.
+
+Calling that a limitation was the mistake. It is a **loophole a brand can use on
+purpose** — refund in chunks, keep the commission — and the reasoning that
+excused it conflated two different things:
+
+- a *proportional* reversal (refund 40% → claw back 40%) genuinely is a new
+  financial state machine, and is still out of scope;
+- a *cumulative threshold* (refunds reach 100% → the existing all-or-nothing
+  clawback fires) is the same operation this code already performs, with a
+  correct trigger instead of a wrong one.
+
+Only the second was ever needed. `CommerceRefund` now holds one row per refund,
+keyed on the provider's own refund id, and the comparison is against their sum.
+Nothing about the reversal changed.
+
+The identity is what makes it safe. Deliveries are not refunds: the same refund
+arrives under several webhook ids, and counting deliveries would reverse a sale
+nobody refunded. The unique index on `(shopId, externalId)` decides that, not a
+read. Rows for a real sale are kept forever, because a refund a year later has
+to count against the ones before it; only refunds whose order was never
+attributed are purged, in bounded batches.
+
+Removal-proofs: keeping only the largest refund instead of summing fails two
+tests; dropping the per-refund identity fails the one that sends the same refund
+five times.
 
 ### Fourteen known vulnerabilities in production dependencies, now none
 
@@ -393,9 +419,10 @@ settled.
 Everything else this repository could close is closed. The sweep's memory
 ceiling, the refund that overtakes its order and the missing policy on the
 document pages were the three open engineering items at the first writing, and
-section 5 records how each was shut and how that was proved. What remains open
-is the provider verification, the API version that should move with it, and one
-deliberate design limitation on cumulative partial refunds.
+section 5 records how each was shut and how that was proved. What remains open is the
+provider verification and the API version that should move with it. Nothing
+else — and section 5 includes the limitation this document itself talked itself
+into on the first pass, which was a loophole rather than a design.
 
 **To close the gate:**
 

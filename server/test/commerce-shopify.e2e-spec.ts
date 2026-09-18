@@ -611,11 +611,13 @@ describe('a sale arriving from a store (e2e)', () => {
 
   // ── GAUNTLET: partial refunds do not accumulate into a clawback ─────
 
-  it('does not claw back when partial refunds add up to the whole order', async () => {
+  it('claws back once partial refunds add up to the whole order', async () => {
     const s = await setUp();
     await deliver(s.domain, 'orders/paid', order('9001', '5000.00', [s.code])).expect(201);
 
-    // Five refunds of ₹1,000 against a ₹5,000 order.
+    // Five refunds of ₹1,000 against a ₹5,000 order. Each was weighed against
+    // the order on its own, so none was ever "full" and the commission stood —
+    // a loophole a brand could use on purpose by splitting a refund.
     for (let i = 0; i < 5; i++) {
       const res = await deliver(s.domain, 'refunds/create', {
         id: 8000 + i, order_id: '9001', transactions: [{ id: i, amount: '1000.00' }],
@@ -623,11 +625,39 @@ describe('a sale arriving from a store (e2e)', () => {
       expect(res.status).toBeLessThan(500);
     }
 
-    // The documented limitation, pinned so it cannot change silently: each
-    // refund is weighed against the order on its own, so five of them never
-    // become one full reversal. A person has to decide.
     const accruals = await accrualsFor(s.creatorId);
     expect(accruals).toHaveLength(1);
+    expect(accruals[0].status).toBe('CLAWED_BACK');
+  });
+
+  it('leaves the commission alone while the refunds are still short', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('9011', '5000.00', [s.code])).expect(201);
+
+    for (let i = 0; i < 4; i++) {
+      await deliver(s.domain, 'refunds/create', {
+        id: 8200 + i, order_id: '9011', transactions: [{ id: i, amount: '1000.00' }],
+      }, { webhookId: `wh-short-${i}` });
+    }
+
+    // ₹4,000 of ₹5,000. The sale is not reversed, so neither is the commission.
+    const accruals = await accrualsFor(s.creatorId);
+    expect(accruals[0].status).not.toBe('CLAWED_BACK');
+  });
+
+  it('counts one refund once, however many deliveries carry it', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('9012', '5000.00', [s.code])).expect(201);
+
+    // The same refund id, five times. If deliveries were counted instead of
+    // refunds, this would reach ₹5,000 and reverse a sale nobody refunded.
+    for (let i = 0; i < 5; i++) {
+      await deliver(s.domain, 'refunds/create', {
+        id: 8300, order_id: '9012', transactions: [{ id: 1, amount: '1000.00' }],
+      }, { webhookId: `wh-same-${i}` });
+    }
+
+    const accruals = await accrualsFor(s.creatorId);
     expect(accruals[0].status).not.toBe('CLAWED_BACK');
   });
 
@@ -671,10 +701,10 @@ describe('a sale arriving from a store (e2e)', () => {
     expect(accruals).toHaveLength(1);
     expect(accruals[0].status).toBe('CLAWED_BACK');
 
-    // Read once, then forgotten — a second order could not be reversed by the
-    // same refund.
-    const parked = await prisma.commercePendingRefund.findMany({ where: { externalId: '9500' } });
-    expect(parked).toHaveLength(0);
+    // The refund is kept, because a later one has to count against it — but
+    // counted once, so the reversal cannot happen twice.
+    const kept = await prisma.commerceRefund.findMany({ where: { orderExternalId: '9500' } });
+    expect(kept).toHaveLength(1);
   });
 
   it('leaves a partial refund that arrived early for a person, exactly as it would a late one', async () => {
@@ -689,16 +719,17 @@ describe('a sale arriving from a store (e2e)', () => {
     const accruals = await accrualsFor(s.creatorId);
     expect(accruals).toHaveLength(1);
     expect(accruals[0].status).not.toBe('CLAWED_BACK');
-    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9501' } })).toHaveLength(0);
+    // Kept, so the next partial refund on this order adds to it.
+    expect(await prisma.commerceRefund.findMany({ where: { orderExternalId: '9501' } })).toHaveLength(1);
   });
 
-  it('keeps the largest early refund, not the last one to arrive', async () => {
+  it('adds up early refunds rather than keeping only one of them', async () => {
     const s = await setUp();
 
-    // The small one lands second. A read-then-write would let it overwrite the
-    // one that actually covers the order.
+    // Two refunds before the order. Keeping only the largest would leave ₹10
+    // of this sale unreversed; counting them is what makes them reach it.
     await deliver(s.domain, 'refunds/create', {
-      id: 9502, order_id: '9502', transactions: [{ id: 1, amount: '2000.00' }],
+      id: 9502, order_id: '9502', transactions: [{ id: 1, amount: '1990.00' }],
     }, { webhookId: 'wh-early-big' });
     await deliver(s.domain, 'refunds/create', {
       id: 9503, order_id: '9502', transactions: [{ id: 2, amount: '10.00' }],
@@ -732,16 +763,34 @@ describe('a sale arriving from a store (e2e)', () => {
     await deliver(s.domain, 'refunds/create', {
       id: 9505, order_id: '9505', transactions: [{ id: 1, amount: '2000.00' }],
     }, { webhookId: 'wh-early-orphan' });
-    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9505' } })).toHaveLength(1);
+    expect(await prisma.commerceRefund.findMany({ where: { orderExternalId: '9505' } })).toHaveLength(1);
 
     // Aged past the window the nightly purge keeps.
-    await prisma.commercePendingRefund.updateMany({
-      where: { externalId: '9505' },
-      data: { firstSeenAt: new Date(Date.now() - 40 * 86_400_000) },
+    await prisma.commerceRefund.updateMany({
+      where: { orderExternalId: '9505' },
+      data: { seenAt: new Date(Date.now() - 40 * 86_400_000) },
     });
     await app.get(CommerceWebhooksService).purgeStale();
 
-    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9505' } })).toHaveLength(0);
+    expect(await prisma.commerceRefund.findMany({ where: { orderExternalId: '9505' } })).toHaveLength(0);
+  });
+
+  it('never purges a refund belonging to a real sale, however old', async () => {
+    const s = await setUp();
+    await deliver(s.domain, 'orders/paid', order('9507', '5000.00', [s.code])).expect(201);
+    await deliver(s.domain, 'refunds/create', {
+      id: 9507, order_id: '9507', transactions: [{ id: 1, amount: '1000.00' }],
+    }, { webhookId: 'wh-attributed-old' });
+
+    await prisma.commerceRefund.updateMany({
+      where: { orderExternalId: '9507' },
+      data: { seenAt: new Date(Date.now() - 400 * 86_400_000) },
+    });
+    await app.get(CommerceWebhooksService).purgeStale();
+
+    // Dropping it would silently reset the total, and the next ₹4,000 refund
+    // would leave the commission standing on a fully refunded sale.
+    expect(await prisma.commerceRefund.findMany({ where: { orderExternalId: '9507' } })).toHaveLength(1);
   });
 
   it('does not purge a parked refund whose order could still arrive', async () => {
@@ -751,7 +800,7 @@ describe('a sale arriving from a store (e2e)', () => {
     }, { webhookId: 'wh-early-fresh' });
 
     await app.get(CommerceWebhooksService).purgeStale();
-    expect(await prisma.commercePendingRefund.findMany({ where: { externalId: '9506' } })).toHaveLength(1);
+    expect(await prisma.commerceRefund.findMany({ where: { orderExternalId: '9506' } })).toHaveLength(1);
   });
 
 });

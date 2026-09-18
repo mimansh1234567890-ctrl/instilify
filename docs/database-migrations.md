@@ -7,7 +7,7 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 56 migrations. Nine contain destructive statements, classified below.
+There are 57 migrations. Nine contain destructive statements, classified below.
 
 `20260918020000_one_order_one_conversion` adds a nullable column, a foreign key
 and a unique index — no drop, no delete — so it is not in the destructive class.
