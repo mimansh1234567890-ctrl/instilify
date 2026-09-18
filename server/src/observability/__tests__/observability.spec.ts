@@ -144,6 +144,60 @@ describe('AllExceptionsFilter', () => {
     expect(JSON.stringify(body(res))).not.toContain('email');
   });
 
+  /**
+   * The same rule the `HttpException` branch states, applied to the branch
+   * beside it.
+   *
+   * `translatePrisma` returned `report: true` for every known Prisma error —
+   * so a duplicate email on sign-up and a row that simply was not there were
+   * both sent to error monitoring as exceptions. The comment twenty lines
+   * above says why that is wrong: "4xx is the client's problem and would drown
+   * out real faults". A monitor full of 409s is a monitor nobody reads.
+   */
+  const prismaError = (code: string) =>
+    new Prisma.PrismaClientKnownRequestError('x', { code, clientVersion: '6.19.3' });
+
+  it('does not report a Prisma conflict, which is the caller’s problem too', () => {
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(prismaError('P2002'), host as never);
+
+    expect(res.status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(reporter.captureException).not.toHaveBeenCalled();
+  });
+
+  it('does not report a Prisma not-found', () => {
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(prismaError('P2025'), host as never);
+
+    expect(res.status).toHaveBeenCalledWith(HttpStatus.NOT_FOUND);
+    expect(reporter.captureException).not.toHaveBeenCalled();
+  });
+
+  it('does not report a bad foreign key', () => {
+    const { filter, reporter } = makeFilter();
+    const { host } = makeHost();
+    filter.catch(prismaError('P2003'), host as never);
+    expect(reporter.captureException).not.toHaveBeenCalled();
+  });
+
+  it('still reports a Prisma error nobody has mapped, because that is ours', () => {
+    const { filter, reporter } = makeFilter();
+    const { host, res } = makeHost();
+    filter.catch(prismaError('P2037'), host as never);
+
+    expect(res.status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(reporter.captureException).toHaveBeenCalled();
+  });
+
+  it('still reports an unreachable database, which is not the caller’s doing', () => {
+    const { filter, reporter } = makeFilter();
+    const { host } = makeHost();
+    filter.catch(prismaError('P1001'), host as never);
+    expect(reporter.captureException).toHaveBeenCalled();
+  });
+
   it('reports an unreachable database as 503, not 500', () => {
     const { filter } = makeFilter();
     const { host, res } = makeHost();

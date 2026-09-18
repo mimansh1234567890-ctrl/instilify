@@ -88,7 +88,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      return { ...this.translatePrisma(exception), report: true };
+      /*
+       * The same rule as the `HttpException` branch above, which this one used
+       * to ignore.
+       *
+       * It reported every known Prisma error, so a duplicate email on sign-up
+       * and a row that simply was not there both arrived in error monitoring as
+       * exceptions — exactly the "drown out real faults" the comment twenty
+       * lines up warns about. A monitor full of 409s is a monitor nobody reads.
+       *
+       * An unreachable database is still reported: it translates to 503, and a
+       * code nobody has mapped still translates to 500.
+       */
+      const translated = this.translatePrisma(exception);
+      return { ...translated, report: translated.status >= 500 };
     }
 
     if (exception instanceof Prisma.PrismaClientValidationError) {

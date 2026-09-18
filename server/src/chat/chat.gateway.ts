@@ -166,14 +166,26 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       for (const room of rooms) {
         client.to(room).emit('userOnline', { userId });
       }
-      await this.redis.setCache(`online:${userId}`, true, 3600);
-
       this.log.log(`User ${userId} connected (socket: ${client.id})`);
     } catch {
       client.disconnect();
     }
   }
 
+  /**
+   * Presence lives in this process, and deliberately not in Redis.
+   *
+   * A `online:{userId}` key was written on connect and deleted on disconnect,
+   * and **nothing anywhere read it** — two round trips per socket lifecycle for
+   * state nobody consulted. Removed rather than left, because it was worse
+   * than unused: the delete fires when `onlineUsers` — an in-process Map — has
+   * no sockets left for that user, so on a second instance it would have
+   * marked somebody offline while their other device was still connected. The
+   * first person to read that key would have inherited a bug.
+   *
+   * Presence across instances needs a set keyed per socket with a refreshed
+   * expiry, and a reason to exist. Neither is here yet.
+   */
   async handleDisconnect(client: Socket) {
     const userId = (client as any).userId;
     if (!userId) return;
@@ -196,7 +208,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       for (const convo of conversations) {
         client.to(`convo:${convo.id}`).emit('userOffline', { userId });
       }
-      await this.redis.del(`online:${userId}`);
       this.log.log(`User ${userId} disconnected`);
     }
   }
