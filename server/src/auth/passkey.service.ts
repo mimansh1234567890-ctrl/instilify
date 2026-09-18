@@ -7,6 +7,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 
+import { normaliseEmail } from '../common/email';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { PendingAuthService } from './pending-auth.service';
@@ -209,7 +210,7 @@ export class PasskeyService {
    */
   async startAuthentication(email: string) {
     const { rpID } = this.rp();
-    const normalised = email.trim().toLowerCase();
+    const normalised = normaliseEmail(email);
 
     const user = await this.prisma.user.findFirst({
       where: { email: { equals: normalised, mode: 'insensitive' } },
@@ -256,7 +257,7 @@ export class PasskeyService {
   > {
     const INVALID = 'That passkey could not be used to sign in.';
     const { rpID, origin } = this.rp();
-    const normalised = email.trim().toLowerCase();
+    const normalised = normaliseEmail(email);
 
     // GETDEL — see the note on registration. Without it, two replays of one
     // captured assertion both read the challenge and both mint a session.

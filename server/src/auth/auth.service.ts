@@ -63,6 +63,7 @@ export const ABSENT_ACCOUNT_HASH =
   '$2a$12$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 import { v4 as uuid } from 'uuid';
 import { OAuth2Client } from 'google-auth-library';
+import { normaliseEmail } from '../common/email';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
@@ -128,16 +129,6 @@ const LOGIN_MAX_FAILURES = 10;
 const LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
 const LOGIN_LOCK_SECONDS = 15 * 60;
 
-/**
- * The single definition of what an email address is for lookup and storage.
- *
- * Trimmed and lowercased. Deliberately nothing cleverer — stripping dots or
- * `+tags` would silently merge addresses that are genuinely different at some
- * providers.
- */
-function normaliseEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
 
 @Injectable()
 export class AuthService {

@@ -316,8 +316,17 @@ export class TaxService {
       }),
     ]);
 
-    const sum = (rows: { total: bigint }[]) => rows.reduce((t, r) => t + Number(r.total), 0);
-    const sumTax = (rows: { taxAmount: bigint }[]) => rows.reduce((t, r) => t + Number(r.taxAmount), 0);
+    /*
+     * Summed in BigInt, which is the rule everywhere else money is added.
+     *
+     * These accumulated in Number. Integer paise are exact in a Number below
+     * 2^53, so nothing was wrong at any figure this platform will reach — but
+     * a yearly tax total is the last place to leave a conversion that becomes
+     * lossy at some size nobody has written down. The serializer turns a
+     * BigInt into a Number on the wire, so the response is byte-identical.
+     */
+    const sum = (rows: { total: bigint }[]) => rows.reduce((t, r) => t + r.total, 0n);
+    const sumTax = (rows: { taxAmount: bigint }[]) => rows.reduce((t, r) => t + r.taxAmount, 0n);
 
     return {
       fyStartYear,

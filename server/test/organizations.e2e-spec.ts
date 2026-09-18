@@ -165,6 +165,26 @@ describe('organizations (e2e)', () => {
       expect(res.body.yourRole).toBe('member');
     });
 
+    /**
+     * Addresses are stored lowercased, and the invite looked one up as typed.
+     *
+     * `@IsEmail()` validates an address; it does not change it. So inviting
+     * `Riya@Brand.com` — the way a person writes their own address — missed the
+     * row entirely and answered "User must have an account before being
+     * invited" about somebody who has one. Every other place that looks up an
+     * address in this application matches without case; this one did not.
+     */
+    it('invites somebody who typed their own address with capitals', async () => {
+      const { owner, orgId } = await withOrg('org-case@instilify.com', 'Case Agency', 3);
+      await register('org-mixed@instilify.com');
+
+      await http.post('/teams/invite').set(auth(owner.token))
+        .send({ email: 'Org-Mixed@Instilify.com', role: 'member' })
+        .expect(201);
+
+      expect(await prisma.orgMember.count({ where: { orgId } })).toBe(2);
+    });
+
     it('refuses somebody who already belongs to another organisation', async () => {
       const { owner } = await withOrg('org-poach-a@instilify.com', 'First');
       await withOrg('org-poach-b@instilify.com', 'Second');

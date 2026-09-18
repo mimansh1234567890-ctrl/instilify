@@ -41,6 +41,36 @@ describe('user-facing money', () => {
     });
   }
 
+  /**
+   * A locale is not optional on a server.
+   *
+   * `toLocaleString()` with no argument formats in whatever locale the process
+   * happens to run in — which on a server is not the reader's. Two user-facing
+   * strings did exactly that, so the leaderboard and search results showed
+   * ₹1,234,567 where every other surface in this India-first product shows
+   * ₹12,34,567. `rupees()` exists for precisely this and both bypassed it.
+   *
+   * The guard above did not catch them: it looks for `${fromMinor(` on a line
+   * carrying `body:`, `title:` or `subject:`, which is the shape of the bug it
+   * was written for and not the shape of this one.
+   */
+  it('never formats a number in whatever locale the server happens to have', () => {
+    const offenders: string[] = [];
+    for (const file of walk('src')) {
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          // A comment about the rule is not a breach of it.
+          if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+          // `toLocaleString('en-IN')` and `toLocaleDateString('en-IN', …)` are
+          // fine; the bare call is the one that moves with the server.
+          if (!/toLocale(String|DateString|TimeString)\(\s*\)/.test(line)) return;
+          offenders.push(`${file}:${i + 1} ${line.trim().slice(0, 70)}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('never puts a bare amount into something a person reads', () => {
     const offenders: string[] = [];
     for (const file of walk('src')) {

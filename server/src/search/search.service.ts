@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { rupees } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 
 export interface SearchResult {
@@ -57,7 +58,9 @@ export class SearchService {
           id: c.id,
           type: 'campaign',
           title: c.title,
-          subtitle: `${c.brand.name} · ${c.status} · ₹${(Number(c.budgetTotal) / 100).toLocaleString()}`,
+          // `rupees` groups the Indian way; a bare `toLocaleString()` groups
+          // in whatever locale the server happens to run in.
+          subtitle: `${c.brand.name} · ${c.status} · ${rupees(c.budgetTotal)}`,
         });
       }
     }

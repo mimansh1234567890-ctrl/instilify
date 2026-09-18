@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../common/prisma.service';
 import { CampaignMetricsService } from './campaign-metrics.service';
@@ -73,6 +73,8 @@ function cleanRecipients(list: unknown): string[] {
 
 @Injectable()
 export class SavedReportsService {
+  private readonly log = new Logger(SavedReportsService.name);
+
   constructor(
     private prisma: PrismaService,
     private metrics: CampaignMetricsService,
@@ -281,13 +283,27 @@ export class SavedReportsService {
   async sendDue(now = new Date()): Promise<number> {
     const rows = await this.due(now);
     let ran = 0;
+    let failed = 0;
     for (const row of rows) {
       try {
         await this.run(row.userId, row.id);
         ran++;
-      } catch {
-        // One report failing must not stop the rest.
+      } catch (err) {
+        /*
+         * One report failing must not stop the rest — but a report that has
+         * failed every night since somebody deleted the campaign it reads is
+         * indistinguishable from one that was not due, because this caught and
+         * said nothing.
+         */
+        failed++;
+        this.log.error(
+          `Saved report ${row.id} failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
+    }
+
+    if (failed > 0) {
+      this.log.error(`${failed} of ${rows.length} scheduled reports failed tonight`);
     }
     return ran;
   }

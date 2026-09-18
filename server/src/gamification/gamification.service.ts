@@ -385,7 +385,8 @@ export class GamificationService {
       }),
     ]);
 
-    const totalEarnings = escrows.reduce((sum, e) => sum + Number(e.creatorAmount), 0);
+    // BigInt, like every other sum of money here.
+    const totalEarnings = escrows.reduce((sum, e) => sum + e.creatorAmount, 0n);
     const avgRating = reviews.length > 0
       ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
       : 0;

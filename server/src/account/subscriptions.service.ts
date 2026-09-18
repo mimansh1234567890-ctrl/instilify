@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { SubscriptionTier } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
@@ -136,6 +136,8 @@ export function priceLabel(plan: Plan): string {
 
 @Injectable()
 export class SubscriptionsService {
+  private readonly log = new Logger(SubscriptionsService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -370,6 +372,7 @@ export class SubscriptionsService {
   async reconcile(now = new Date()): Promise<number> {
     const rows = await this.expired(now);
     let closed = 0;
+    let failed = 0;
 
     for (const row of rows) {
       try {
@@ -393,9 +396,23 @@ export class SubscriptionsService {
           });
         }
         closed++;
-      } catch {
-        // One organisation failing must not stop the rest of the night.
+      } catch (err) {
+        /*
+         * One organisation failing must not stop the rest of the night — but
+         * it must not vanish either. This caught and did nothing at all, so a
+         * subscription that failed to close every night for a month looked
+         * exactly like a night with nothing to do: the count simply came back
+         * lower, and nobody could tell it apart from a quiet one.
+         */
+        failed++;
+        this.log.error(
+          `Subscription ${row.id} could not be reconciled: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
+    }
+
+    if (failed > 0) {
+      this.log.error(`${failed} of ${rows.length} subscriptions could not be reconciled tonight`);
     }
     return closed;
   }

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 
+import { normaliseEmail as normalise } from '../common/email';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { EmailService } from './email.service';
@@ -51,9 +52,6 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function normalise(email: string): string {
-  return email.trim().toLowerCase();
-}
 
 @Injectable()
 export class MagicLinkService {

@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { emailMatches } from '../common/email';
 import { PrismaService } from '../common/prisma.service';
 import { SubscriptionsService } from '../account/subscriptions.service';
 import { assertMayGrant, assertOutranks } from './org-roles';
@@ -50,8 +51,15 @@ export class TeamsService {
     const actor = await this.actor(orgId, inviterId);
     assertMayGrant(actor.role, role);
 
-    const user = await this.prisma.user.findUnique({
-      where: { email },
+    /*
+     * Matched however it was typed.
+     *
+     * `@IsEmail()` validates an address and does not change it, and addresses
+     * are stored lowercased — so looking one up as typed missed the row and
+     * answered "User must have an account" about somebody who has one.
+     */
+    const user = await this.prisma.user.findFirst({
+      where: { email: emailMatches(email) },
       select: { id: true, orgId: true, deletedAt: true },
     });
     if (!user || user.deletedAt) {

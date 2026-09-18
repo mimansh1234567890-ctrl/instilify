@@ -11,7 +11,7 @@ import {
 } from './visibility';
 import { SETTLED_ESCROW_STATUSES } from '../reviews/reputation.service';
 import { ConfigService } from '@nestjs/config';
-import { fromMinor } from '../common/money';
+import { fromMinor, rupees } from '../common/money';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import OpenAI from 'openai';
@@ -429,7 +429,10 @@ export class DiscoverService {
           name: w.user.name,
           handle: w.user.handle,
           avatarUrl: w.user.avatarUrl,
-          value: `₹${(Number(w.totalEarned) / 100).toLocaleString()}`,
+          // `rupees` and not a bare `toLocaleString()`: with no locale the
+          // server formats in its own, which groups ₹12,34,567 as ₹1,234,567
+          // for every reader of an India-first product.
+          value: rupees(w.totalEarned),
           raw: Number(w.totalEarned),
         }));
     }

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { Prisma } from '@prisma/client';
 
 import { AuditService } from '../audit/audit.service';
+import { emailMatches } from '../common/email';
 import { PrismaService } from '../common/prisma.service';
 import { clampTake } from '../common/pagination';
 
@@ -89,8 +90,11 @@ export class CrmService {
   ) {
     let linkedUserId: string | undefined;
     if (data.email) {
-      const existing = await this.prisma.user.findUnique({
-        where: { email: data.email },
+      // Matched without case for the same reason the team invite is: a contact
+      // whose address differs only in case is the same person, and failing to
+      // link is silent — the contact is simply created unlinked.
+      const existing = await this.prisma.user.findFirst({
+        where: { email: emailMatches(data.email) },
         select: { id: true },
       });
       if (existing) linkedUserId = existing.id;
