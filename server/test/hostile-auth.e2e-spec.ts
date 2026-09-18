@@ -191,4 +191,65 @@ describe('hostile authentication (e2e)', () => {
       expect(res.body.message).toBe('Incorrect email or password');
     });
   });
+
+  /**
+   * A reset budget that counts spellings instead of people is not a budget.
+   *
+   * The lookup normalises the address and every Redis key was built from the
+   * raw one, so `riya@x.com` and `Riya@x.com` each got their own allowance of
+   * three — while both found the same account and sent that person a real
+   * code. Case alone multiplies the allowance by 2^(letters in the address),
+   * which is a way to put thousands of password-reset emails into somebody's
+   * inbox and our SMTP reputation behind them.
+   */
+  describe('the password-reset budget', () => {
+    /*
+     * A fresh address per run.
+     *
+     * `resetDb` truncates Postgres and does not touch Redis, so the hourly
+     * counter this test fills survives into the next run and the setup fails
+     * before the assertion is reached. The address is what keys it, so the
+     * address is what has to be new.
+     */
+    const ADDRESS = `reset-budget-${Date.now()}@instilify.com`;
+
+    const forgot = (email: string) =>
+      http.post('/auth/forgot-password').send({ email });
+
+    /**
+     * The endpoint answers the same whether or not the account exists — and
+     * that has to survive the mail server being down.
+     *
+     * `sendOTP` was awaited bare, so an unreachable SMTP server turned a real
+     * address into a 500 while an unknown one still returned 200. The oracle
+     * the flow is carefully built to avoid was handed over by an outage. There
+     * is no SMTP server in this suite, which is why this test can assert it at
+     * all: every send here fails.
+     */
+    it('answers a real address and an unknown one alike when mail is down', async () => {
+      const real = `enum-real-${Date.now()}@instilify.com`;
+      await register(real);
+
+      const known = await forgot(real);
+      const unknown = await forgot(`enum-nobody-${Date.now()}@instilify.com`);
+
+      expect(known.status).toBe(unknown.status);
+      expect(known.status).toBeLessThan(400);
+      expect(known.body).toEqual(unknown.body);
+    });
+
+    it('counts the person, not the spelling', async () => {
+      await register(ADDRESS);
+
+      // Three is the hourly allowance, and the third is the last one allowed.
+      for (let i = 0; i < 3; i++) await forgot(ADDRESS).expect(200);
+      await forgot(ADDRESS).expect(400);
+
+      // The same account, typed the way its owner would type it.
+      const [local, domain] = ADDRESS.split('@');
+      await forgot(`${local.toUpperCase()}@${domain}`).expect(400);
+      await forgot(ADDRESS.toUpperCase()).expect(400);
+      await forgot(`  ${ADDRESS}  `).expect(400);
+    });
+  });
 });

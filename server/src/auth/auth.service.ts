@@ -252,8 +252,10 @@ export class AuthService {
     // credential stuffing works. This caps attempts against a *single account*
     // regardless of where they come from. Redis-backed, so it survives a
     // restart and holds across instances rather than resetting per process.
-    const lockKey = `login:lock:${email.toLowerCase()}`;
-    const failKey = `login:fail:${email.toLowerCase()}`;
+    // `normaliseEmail`, not `toLowerCase`: a leading space is a different
+    // key and therefore a fresh lockout budget.
+    const lockKey = `login:lock:${normaliseEmail(email)}`;
+    const failKey = `login:fail:${normaliseEmail(email)}`;
     if (await this.redis.get(lockKey)) {
       // Deliberately the same message and shape as a wrong password: telling an
       // attacker they found a real account worth locking is the enumeration
@@ -534,7 +536,21 @@ export class AuthService {
 
   // ── Forgot Password ──
 
-  async forgotPassword(email: string): Promise<void> {
+  async forgotPassword(rawEmail: string): Promise<void> {
+    /*
+     * Normalised before it becomes a key.
+     *
+     * Every key in this flow was built from the address exactly as typed while
+     * the account lookup normalised it — so `riya@x.com` and `Riya@x.com` found
+     * the same person and got a budget each. Case alone multiplies the hourly
+     * allowance by two to the power of the letters in the address, which is a
+     * way to put thousands of reset emails into somebody's inbox with our SMTP
+     * reputation behind them. It also broke the honest case: a code requested
+     * under one spelling could not be verified under another, and the answer
+     * was "OTP expired" forever.
+     */
+    const email = normaliseEmail(rawEmail);
+
     // Rate limit first. Doing it after storing meant a limited request still
     // rotated the stored OTP, invalidating a code the user had already been
     // sent — a way to break someone else's reset.
@@ -546,7 +562,7 @@ export class AuthService {
     }
 
     const user = await this.prisma.user.findFirst({
-      where: { email: { equals: normaliseEmail(email), mode: 'insensitive' } },
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
 
     // Answer identically whether or not the account exists. Saying "no account
@@ -562,12 +578,33 @@ export class AuthService {
     // Fresh code, fresh attempt budget.
     await this.redis.del(`otp:tries:${email}`);
 
-    await this.emailService.sendOTP(email, otp, user.name);
+    /*
+     * A mail failure must not answer differently from an unknown account.
+     *
+     * This was awaited bare, so an unreachable SMTP server turned a real
+     * address into a 500 while an unknown one still returned 201 — which is
+     * precisely the oracle the comment above exists to prevent, handed over by
+     * an outage rather than by the code. `sendWelcome` has always caught its
+     * own failure for the same reason; this one did not.
+     *
+     * The code stays in Redis. A send that failed may still have been
+     * delivered, and throwing away a code somebody is holding is worse than
+     * leaving one nobody uses — it expires in ten minutes either way.
+     */
+    try {
+      await this.emailService.sendOTP(email, otp, user.name);
+    } catch (err) {
+      this.log.error(
+        `Reset code for ${user.id} could not be sent: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   // ── Verify OTP ──
 
-  async verifyOtp(email: string, otp: string): Promise<{ valid: boolean }> {
+  async verifyOtp(rawEmail: string, otp: string): Promise<{ valid: boolean }> {
+    // The same address the code was stored under, however this one was typed.
+    const email = normaliseEmail(rawEmail);
     const key = `otp:reset:${email}`;
     const stored = await this.redis.get(key);
 
@@ -594,7 +631,9 @@ export class AuthService {
 
   // ── Reset Password ──
 
-  async resetPassword(email: string, otp: string, newPassword: string): Promise<void> {
+  async resetPassword(rawEmail: string, otp: string, newPassword: string): Promise<void> {
+    const email = normaliseEmail(rawEmail);
+
     // Verify OTP is still valid and was verified
     const verified = await this.redis.get(`otp:verified:${email}`);
     const storedOtp = await this.redis.get(`otp:reset:${email}`);
@@ -606,7 +645,7 @@ export class AuthService {
     if (newPassword.length < 8) throw new BadRequestException('Password must be at least 8 characters');
 
     const user = await this.prisma.user.findFirst({
-      where: { email: { equals: normaliseEmail(email), mode: 'insensitive' } },
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
     if (!user) throw new NotFoundException('User not found');
 
