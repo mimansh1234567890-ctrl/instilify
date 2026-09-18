@@ -24,6 +24,7 @@ const complete = (over: Record<string, string | undefined> = {}) => {
     S3_ACCESS_KEY_ID: 'k',
     S3_SECRET_ACCESS_KEY: 's',
     SOCIAL_ENCRYPTION_KEY: 'c'.repeat(48),
+    COMMERCE_ENCRYPTION_KEY: 'e'.repeat(48),
     ...over,
   };
   for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];

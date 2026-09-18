@@ -58,6 +58,10 @@ process.env.SHIPPING_ENCRYPTION_KEY ??= 'e2e-shipping-encryption-key-not-a-real-
  */
 process.env.SOCIAL_ENCRYPTION_KEY ??= 'e2e-social-encryption-key-not-a-real-secret';
 
+/* A store’s webhook signing key is encrypted under its own key, like the
+   social tokens and the shipping addresses beside it. */
+process.env.COMMERCE_ENCRYPTION_KEY ??= 'e2e-commerce-encryption-key-not-a-real-secret';
+
 /**
  * Rate limiting off, effectively.
  *

@@ -37,6 +37,7 @@ const prodBase = {
   // one leak compromises both the session layer and the second factor.
   TWO_FACTOR_ENCRYPTION_KEY: 'b'.repeat(48),
   SOCIAL_ENCRYPTION_KEY: 'c'.repeat(48),
+  COMMERCE_ENCRYPTION_KEY: 'e'.repeat(48),
   REDIS_URL: 'redis://cache.internal:6379',
   PUBLIC_URL: 'https://api.instilify.com',
   SENTRY_DSN: 'https://key@o1.ingest.sentry.io/1',

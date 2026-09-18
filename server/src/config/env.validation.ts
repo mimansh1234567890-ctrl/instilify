@@ -172,6 +172,26 @@ export function validateEnv(config: Env): Env {
     }
 
     /**
+     * A store's webhook signing key, under its own key again.
+     *
+     * The same reasoning as the two above: this one decides whether an order
+     * claiming to come from a merchant really did, so a leak of it is a leak of
+     * the ability to mint commissions. It must not share a value with anything
+     * that protects a different class of secret.
+     */
+    require('COMMERCE_ENCRYPTION_KEY');
+    const commerceKey = config.COMMERCE_ENCRYPTION_KEY ?? '';
+    if (commerceKey && commerceKey.length < 32) {
+      errors.push('COMMERCE_ENCRYPTION_KEY must be at least 32 characters');
+    }
+    if (commerceKey && looksLikeDevSecret(commerceKey)) {
+      errors.push('COMMERCE_ENCRYPTION_KEY looks like a development placeholder');
+    }
+    if (commerceKey && [jwtSecret, twoFactorKey, socialKey].includes(commerceKey)) {
+      errors.push('COMMERCE_ENCRYPTION_KEY must not repeat another secret');
+    }
+
+    /**
      * Shipping addresses are encrypted under their own key — when seeding is
      * used at all.
      *

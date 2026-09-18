@@ -18,7 +18,12 @@ import { validateEnv } from '../env.validation';
 const EXAMPLE = join(__dirname, '..', '..', '..', '.env.example');
 
 /** The variables whose value is key material — a leak of any is a full compromise. */
-const KEY_MATERIAL = ['JWT_SECRET', 'TWO_FACTOR_ENCRYPTION_KEY', 'SOCIAL_ENCRYPTION_KEY'];
+const KEY_MATERIAL = [
+  'JWT_SECRET',
+  'TWO_FACTOR_ENCRYPTION_KEY',
+  'SOCIAL_ENCRYPTION_KEY',
+  'COMMERCE_ENCRYPTION_KEY',
+];
 
 function exampleValues(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -40,6 +45,7 @@ function prodEnv(): Record<string, string> {
     JWT_SECRET: 'Jq4h8ZzT1nWx7YbK3vLpR9sDfG2mCeAu6XyQ0NhVtEo=',
     TWO_FACTOR_ENCRYPTION_KEY: 'Bn5kPw2XcVr8TgYh4LqZs7DjF1MoAe6UiRy3NbKtWvQ=',
     SOCIAL_ENCRYPTION_KEY: 'Zx9CvBn3MaSdF7GhJ2KlQw5ErTy8UiOp1AsDfGh4JkL=',
+    COMMERCE_ENCRYPTION_KEY: 'Qw8ErTy2UiOp5AsDf9GhJk3LzXc6VbNm1QaZ4WsXe=',
     CASHFREE_CLIENT_ID: 'cf-live-id',
     CASHFREE_CLIENT_SECRET: 'cf-live-key',
     METRICS_TOKEN: 'a-real-scrape-token-value-here',

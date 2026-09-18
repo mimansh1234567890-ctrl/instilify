@@ -597,11 +597,12 @@ model User {
   adPermissionsHeld    AdPermission[] @relation("adPermissionBrand")
 
   // Safety
-  reportsMade     AbuseReport[] @relation("abuseReporter")
-  reportsAbout    AbuseReport[] @relation("abuseSubject")
-  reportsReviewed AbuseReport[] @relation("abuseReviewer")
-  blocksMade      UserBlock[]   @relation("blockMaker")
-  blocksAgainst   UserBlock[]   @relation("blockTarget")
+  reportsMade     AbuseReport[]  @relation("abuseReporter")
+  reportsAbout    AbuseReport[]  @relation("abuseSubject")
+  reportsReviewed AbuseReport[]  @relation("abuseReviewer")
+  blocksMade      UserBlock[]    @relation("blockMaker")
+  blocksAgainst   UserBlock[]    @relation("blockTarget")
+  commerceShops   CommerceShop[] @relation("commerceShopBrand")
 
   @@index([email])
   @@index([handle])
@@ -3492,4 +3493,52 @@ model TdsRecord {
   @@index([deducteeId])
   @@index([financialYear, quarter])
   @@index([depositedAt])
+}
+
+/// A merchant store that belongs to a brand, and the secret it signs with.
+///
+/// The one primitive the commerce engine was missing. Everything downstream of
+/// "a sale happened" already existed — commission terms, per-creator rates,
+/// promo codes with limits, a pool ceiling, accrual states, clawback,
+/// settlement — and the only ways in required the brand to write and operate
+/// backend code. This is what lets an order arrive on its own.
+///
+/// Deliberately the *only* new model. An order Instilify can attribute becomes
+/// a `Conversion`, which already carries the merchant's id for the sale and the
+/// money; one it cannot attribute is not Instilify's to store. No customers, no
+/// addresses, no line items, no product mirror.
+model CommerceShop {
+  id String @id @default(uuid())
+
+  brandId String
+  brand   User   @relation("commerceShopBrand", fields: [brandId], references: [id], onDelete: Cascade)
+
+  /// `shopify` today. A column rather than an enum so the second one is not a
+  /// migration.
+  provider String
+
+  /// The store's own identifier — for Shopify, its `myshopify.com` domain.
+  externalId String
+
+  /// The store's webhook signing key, encrypted at rest under
+  /// `COMMERCE_ENCRYPTION_KEY`. Never returned by any endpoint.
+  secretEnc String
+
+  /// CONNECTED | DISCONNECTED. A disconnected shop stops attributing without
+  /// deleting the commissions it already earned.
+  status String @default("CONNECTED")
+
+  connectedAt    DateTime  @default(now())
+  disconnectedAt DateTime?
+  /// When a delivery was last accepted, so a brand can tell a silent store from
+  /// a working one.
+  lastEventAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// One store belongs to one brand. A second brand claiming the same domain is
+  /// either a mistake or a theft of somebody else's orders.
+  @@unique([provider, externalId])
+  @@index([brandId, status])
 }

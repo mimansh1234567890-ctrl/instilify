@@ -7,7 +7,13 @@ same command a deploy runs. It applies pending migrations in order and never
 generates new ones, so a deploy cannot invent schema from a drifted local
 database.
 
-There are 53 migrations. Nine contain destructive statements, classified below.
+There are 54 migrations. Nine contain destructive statements, classified below.
+
+`20260918010000_commerce_shop` adds one table and nothing else — no drop, no
+delete, no altered column — so it is not in the destructive class. It is the
+single new model the commerce engine needed: a verified mapping from a merchant
+store to a brand, plus the key that store signs its webhooks with. Everything
+downstream of a sale already existed and had no way to be reached.
 
 `20260917020000_one_export_in_flight` is the second of the two that delete rows,
 and for the same reason: a partial unique index cannot be created over existing

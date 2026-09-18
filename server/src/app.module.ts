@@ -61,6 +61,7 @@ import { AgencyModule } from './agency/agency.module';
 import { validateEnv } from './config/env.validation';
 import { requestsPerMinute } from './config/request-rate';
 import { RedisThrottlerStorage } from './common/redis-throttler.storage';
+import { CommerceModule } from './commerce/commerce.module';
 
 @Module({
   imports: [
@@ -135,6 +136,7 @@ import { RedisThrottlerStorage } from './common/redis-throttler.storage';
     ProfileModule,
     ProposalsModule,
     AffiliateModule,
+    CommerceModule,
     SavedModule,
     SeedingModule,
     AgencyModule,
