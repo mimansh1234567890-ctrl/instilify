@@ -2,7 +2,7 @@
 
 **Scope** — the NestJS server at `server/`. No UI, web or mobile file was opened or changed.
 **Baseline** — branch `org-roles-and-reliability`, clean tree at `416b115`.
-**Head at the time of writing** — `c7d62f7`.
+**Head at the time of writing** — `2aba74c`.
 
 A note on what this document is. It is not a certificate. It records what was
 attacked, what broke, what was fixed with a test that fails without the fix, and
@@ -205,34 +205,6 @@ sunset date is published, so this is not broken today. It is also not something
 to change under a test suite that cannot reach a sandbox. Move it with the
 sandbox verification above, not before.
 
-### The nightly integrity sweep's memory grows with the ledger — **scale blocker**
-
-`integrity.service.ts`, `escrowMovements()` loads **every** `ESCROW_HELD` ledger
-entry into memory. The ledger is append-only, so this grows without bound. It is
-fine now and it does not fail gradually: it works until the sweep OOMs, which on
-a default heap is somewhere around a few million entries — order of 200k–500k
-completed deals.
-
-Not fixed here deliberately. The correct fix is per-escrow batching or SQL
-aggregation inside the invariant engine, and rewriting the money-invariant
-engine at the end of an adversarial pass is how a safe system becomes an unsafe
-one. It is named here with its threshold so it is scheduled rather than
-discovered.
-
-### A refund delivered before its own order is never reconciled
-
-If a `refunds/create` delivery is processed before the `orders/paid` that earns
-the commission, the refund is answered terminally — there is nothing to reverse
-yet — and nothing replays it when the order lands. The commission stands on a
-refunded sale until a person settles it.
-
-The window is narrow: it needs a refund to arrive while the order delivery is
-still being retried. Pinned by
-`leaves the commission standing when a refund is delivered before its order` so
-it cannot change silently. Closing it needs the refund parked against the order
-number and replayed when the conversion appears — a durable record this module
-does not have.
-
 ### Cumulative partial refunds do not claw back
 
 Five ₹1,000 refunds against a ₹5,000 order never become one full reversal; each
@@ -240,16 +212,97 @@ is weighed against the order on its own. Deliberate — a proportional reversal
 changes a financial state machine and deserves its own design — and pinned by a
 test.
 
-### Content Security Policy is off
+---
 
-`helmet({ contentSecurityPolicy: false })`. Right for a JSON API, thinner than
-it should be for the four routes that render HTML. Those four escape every
-user-controlled value, verified above, so CSP would be a second line rather than
-the only one. Worth adding; not a blocker.
+## 5. Closed on the second pass
+
+Four things. Three were open when this document was first written; the fourth
+had not been looked at, which is why it is here. They are recorded here rather than deleted, because how a thing was
+closed is part of knowing whether it is.
+
+### The nightly sweep no longer grows with the ledger
+
+`escrowMovements` read every ESCROW_HELD entry in one query and kept an object
+per row, which followed the number of times money had ever moved. It now reads
+in pages of 5,000 and sums into one bucket per (escrow, kind, sign), so what
+survives a scan is proportional to escrows rather than to postings.
+
+Splitting on the **sign** as well as the kind is what makes the aggregation
+exactly equivalent to the version that kept every row: `escrowHeldSound` counts
+only funding movements whose delta is positive, and `classify` happens to
+guarantee that today — so netting would give the right answer by luck rather
+than by construction. Unclassified postings are still kept individually,
+because each is a violation that must name its own posting, capped at a
+thousand with a marker row stating how many were not listed.
+
+The 47-test money-integrity e2e suite — positive and negative cases for every
+invariant — is unchanged and green, which is the real proof that detection did
+not change. Removal-proofs: dropping the cursor fails the two paging tests;
+dropping the sign from the bucket key fails the one that pins it.
+
+*A note on that last one.* The first version of the sign test used two
+different **kinds**, so removing the sign from the key did not fail it — the
+test asserted something it did not actually check. The removal-proof is what
+showed that, which is the entire reason for doing it rather than trusting a
+green test.
+
+### A refund that overtakes its order is now applied when the order lands
+
+`CommercePendingRefund` parks what `refund()` cannot attribute, and `order()`
+reads it — on the duplicate path too, because a retry after a failed clawback
+is precisely when it matters. The clawback runs *before* the row is removed, so
+a transient error leaves something for the retry to find. The largest parked
+refund wins, claimed conditionally so two deliveries landing together cannot
+lose the larger. A nightly `commerce-refund-purge` forgets rows whose order was
+never coming, so the table does not become the next unbounded thing.
+
+Six e2e tests: the full reversal, the partial one left for a person, the larger
+refund winning, one store's parked refund not touching another's order, the
+purge removing an aged row, and the purge leaving a fresh one. Removal-proofs:
+without the parking four fail, without the read-back three.
+
+### Fourteen known vulnerabilities in production dependencies, now none
+
+Not on the first pass's list because it had not been looked at, which is its own
+finding: `npm audit --omit=dev` reported **14 advisories, 11 of them high**, and
+nothing in this repository was checking.
+
+What was actually reachable mattered more than the count:
+
+| Package | Reachable here? |
+|---|---|
+| `multer` 2.2.0 | **Yes.** It is the file-upload path. Denial of service via crafted multipart field names, from any authenticated account. The file-size-bypass advisory needs an async `fileFilter`, which this application does not set. |
+| `nodemailer` 9.0.5 | Barely. Recipients are always the account's own registered address and no domain allow-list is configured, so the two bypass advisories have nothing to bypass; the quadratic address parser is a theoretical DoS behind `@IsEmail`. |
+| `qs` 6.15.3 | Yes, as Express's query parser. |
+| `js-yaml` 5.2.1 | Only through `@nestjs/swagger`, parsing a document this application generates. |
+| `deepmerge-ts`, `uuid` | No. The first is the Prisma **CLI** config loader; the second's advisory is `v3/v5/v6` called with a `buf`, and the one use here is `v4`. |
+
+Fixed by pinning the transitives with `overrides` — `multer ^2.4.0`, `qs
+^6.16.0`, `js-yaml ^5.4.2`, `uuid ^11.1.1`, `deepmerge-ts ^8.0.0` — and moving
+`nodemailer` to `^9.1.1`. Deliberately not by bumping `@nestjs/platform-express`
+11 → 12, which is the other way to reach multer 2.4.0 and is a major framework
+upgrade nobody asked for at the end of a security pass.
+
+`npm audit --omit=dev` now exits **0** with **0 vulnerabilities**. The two
+overrides that cross a major version were verified rather than assumed: `prisma
+validate` and `prisma generate` both still exit 0 with `deepmerge-ts` 8, and the
+`uuid` v4 import typechecks and passes its suites.
+
+### The document pages carry a policy
+
+`default-src 'none'`, no script source of any kind, `base-uri` and
+`form-action` pinned, on all four server-rendered HTML routes. Escaping remains
+the defence and is still tested where it lives; this is the second line for the
+day somebody adds a field and forgets.
+
+The checkout page is deliberately excluded. It loads Cashfree's SDK and runs an
+inline script against their origins, and a policy written against a provider no
+test in this repository can reach is a policy that breaks payments the first
+time it is wrong. It belongs with the sandbox verification below.
 
 ---
 
-## 5. Verification, with real exit codes
+## 6. Verification, with real exit codes
 
 Captured by redirecting to a file and reading `$?` on the next statement — never
 through a pipe, which reports the last command's status and has produced
@@ -260,11 +313,13 @@ meaningless readings in this repository before.
 | `tsc --noEmit` | 0 | clean |
 | `lint:ci` | 0 | 0 errors, 14 warnings (cap 20) |
 | `lint:promises` | 0 | clean |
-| `npm test` (unit) | 0 | 2185 passed, 3 skipped, 146 suites |
+| `npm test` (unit) | 0 | 2192 passed, 3 skipped, 147 suites |
 | `prisma validate` | 0 | clean |
-| commerce e2e | 0 | 40 passed |
+| `npm audit --omit=dev` | 0 | 0 vulnerabilities (was 14, 11 high) |
+| money-integrity + commerce + signed-links + scheduler + platform-revenue e2e | 0 | 115 passed |
 | tracking / sessions / creator-search / portfolio e2e | 0 | 45 passed |
-| full e2e | 0 | 707 passed, 56 suites, 63 min |
+| full e2e | 0 | 707 passed, 56 suites, 63 min (first pass) |
+| full e2e, after the second pass | PENDING | PENDING |
 
 The full e2e run takes an hour on this machine, almost all of it in password
 hashing during the ~1,400 account registrations the suites create. That is the
@@ -273,7 +328,7 @@ somebody puts this in a pipeline with a 30-minute timeout.
 
 ---
 
-## 6. Verdict
+## 7. Verdict
 
 **BACKEND NOT YET PRODUCTION READY.**
 
@@ -292,8 +347,12 @@ caught a version mismatch, a fail-open freshness check and a signature taken
 over the wrong bytes — and it is not the same as a payment that actually
 settled.
 
-The two other open items are scheduled, not blocking: the sweep's memory ceiling
-has a known threshold and a known fix, and the out-of-order refund is pinned.
+Everything else this repository could close is closed. The sweep's memory
+ceiling, the refund that overtakes its order and the missing policy on the
+document pages were the three open engineering items at the first writing, and
+section 5 records how each was shut and how that was proved. What remains open
+is the provider verification, the API version that should move with it, and one
+deliberate design limitation on cumulative partial refunds.
 
 **To close the gate:**
 
@@ -301,6 +360,9 @@ has a known threshold and a known fix, and the out-of-order refund is pinned.
    payout to a test beneficiary. Record the real headers received.
 2. One Shopify development store — connect it and take one real `orders/paid`
    delivery, signed by the store's own key.
-3. Then, and only then, move `x-api-version` forward against the sandbox.
+3. Then, and only then, move `x-api-version` forward against the sandbox, and
+   write the checkout page's Content-Security-Policy against a payment you can
+   watch succeed.
 
-Items 1 and 2 are the gate. Nothing in this repository can close them.
+Items 1 and 2 are the gate. They need credentials, not code, and nothing in
+this repository can close them.
