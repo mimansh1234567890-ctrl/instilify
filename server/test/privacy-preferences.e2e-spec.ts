@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request = require('supertest');
 
 import { assertTestDatabase, bootE2E, closeE2E, resetDb } from './app.e2e';
+import { PrismaService } from '../src/common/prisma.service';
 
 assertTestDatabase();
 
@@ -22,10 +23,12 @@ assertTestDatabase();
 describe('privacy preferences (e2e)', () => {
   let app: NestExpressApplication;
   let http: ReturnType<typeof request>;
+  let prisma: PrismaService;
 
   beforeAll(async () => {
     app = await bootE2E();
     http = request(app.getHttpServer());
+    prisma = app.get(PrismaService);
   });
 
   afterAll(async () => await closeE2E(app));
@@ -139,6 +142,57 @@ describe('privacy preferences (e2e)', () => {
       const res = await http.get(`/users/${creator.id}`).set(auth(brand.token)).expect(200);
       expect(res.body.creatorProfile).not.toHaveProperty('ratePerPost');
       expect(res.body.creatorProfile).toHaveProperty('totalFollowers');
+    });
+  });
+
+  /**
+   * The public card is the surface with no login at all, and it was the one
+   * surface that read no privacy setting.
+   *
+   * `/users/:id` honours `showRates` and `showAudienceSize` with a documented
+   * default. `/c/:handle` — openable by anyone who can guess a handle — read
+   * neither, and printed the rate and the follower count straight into the
+   * page. A creator could turn their rate off, watch it disappear from the app,
+   * and leave it on the internet.
+   */
+  describe('the public card at /c/:handle', () => {
+    const cardFor = async (token: string, id: string) => {
+      const me = await http.get('/users/me').set(auth(token)).expect(200);
+      const handle = me.body.handle as string;
+      await prisma.creatorProfile.update({
+        where: { userId: id },
+        data: { ratePerPost: 4_242_00n, totalFollowers: 987_654 },
+      });
+      return { handle };
+    };
+
+    it('leaves the rate off the page when the creator turned rates off', async () => {
+      const creator = await register('pp-card-rate@instilify.com');
+      const { handle } = await cardFor(creator.token, creator.id);
+
+      const before = await http.get(`/c/${handle}`).expect(200);
+      expect(before.text).toContain('4,242');
+
+      await setPrivacy(creator.token, { showRates: false });
+
+      const after = await http.get(`/c/${handle}`).expect(200);
+      expect(after.text).not.toContain('4,242');
+      // The rest of the card still renders.
+      expect(after.status).toBe(200);
+    });
+
+    it('leaves the audience off the page when the creator turned it off', async () => {
+      const creator = await register('pp-card-audience@instilify.com');
+      const { handle } = await cardFor(creator.token, creator.id);
+
+      // Indian grouping, which is what the card uses: 9,87,654 and not 987,654.
+      const before = await http.get(`/c/${handle}`).expect(200);
+      expect(before.text).toContain('9,87,654');
+
+      await setPrivacy(creator.token, { showAudienceSize: false });
+
+      const after = await http.get(`/c/${handle}`).expect(200);
+      expect(after.text).not.toContain('9,87,654');
     });
   });
 

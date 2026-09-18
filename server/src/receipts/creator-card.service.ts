@@ -43,6 +43,22 @@ export class CreatorCardService {
         avatarUrl: true,
         bio: true,
         verified: true,
+        /*
+         * The privacy switches, read here for the same reason
+         * `findPublicProfile` reads them: what a stranger is shown has to be
+         * decided in the same breath as fetching it.
+         *
+         * This page read none of them. `/users/:id` needs a session and
+         * honours both; this one needs nothing at all and honoured neither, so
+         * a creator could turn their rate off, watch it disappear from the app,
+         * and leave it on the open internet at a URL anybody can guess from
+         * their handle.
+         *
+         * `discoverable` is deliberately not consulted: it governs being
+         * *found* in search, and this is a card the creator shares by link —
+         * the same reading `/users/:id` takes.
+         */
+        privacy: { select: { showAudienceSize: true, showRates: true } },
         creatorProfile: {
           select: {
             niche: true,
@@ -139,9 +155,20 @@ export class CreatorCardService {
      * nothing revisited it. Under-claiming, where everything else found in this
      * area over-claimed.
      */
-    const synced = (user.socialAccounts ?? [])
-      .map((a) => ({ ...a, latest: a.snapshots[0] }))
-      .filter((a) => a.latest !== undefined);
+    /*
+     * Absent means default, and the default is to show — the same rule
+     * `findPublicProfile` states, for the same reason: a privacy row only
+     * exists once somebody has changed something, so reading a missing one as
+     * "hide" would blank every existing card the day this shipped.
+     */
+    const showAudienceSize = user.privacy?.showAudienceSize ?? true;
+    const showRates = user.privacy?.showRates ?? true;
+
+    const synced = showAudienceSize
+      ? (user.socialAccounts ?? [])
+          .map((a) => ({ ...a, latest: a.snapshots[0] }))
+          .filter((a) => a.latest !== undefined)
+      : [];
 
     const facts: [string, string][] = [];
     if (h.campaignsCompleted > 0) facts.push(['Campaigns completed', String(h.campaignsCompleted)]);
@@ -207,7 +234,7 @@ export class CreatorCardService {
     <div class="chips">
       ${p?.niche ? `<span class="chip">${esc(p.niche)}</span>` : ''}
       ${(p?.platforms ?? []).map((x) => `<span class="chip">${esc(String(x))}</span>`).join('')}
-      ${p?.ratePerPost && p.ratePerPost > 0n ? `<span class="chip">From ₹${fromMinor(p.ratePerPost).toLocaleString('en-IN')} / post</span>` : ''}
+      ${showRates && p?.ratePerPost && p.ratePerPost > 0n ? `<span class="chip">From ₹${fromMinor(p.ratePerPost).toLocaleString('en-IN')} / post</span>` : ''}
     </div>
 
     ${
@@ -231,7 +258,7 @@ export class CreatorCardService {
         : ''
     }
     ${
-      p?.totalFollowers
+      showAudienceSize && p?.totalFollowers
         ? `<h2>Reach — stated by the creator</h2>
            <table>
              <tr><td>Followers${p.instagramHandle ? ' · @' + esc(p.instagramHandle) : ''}</td><td>${p.totalFollowers.toLocaleString('en-IN')}</td></tr>
